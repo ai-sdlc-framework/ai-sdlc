@@ -402,6 +402,18 @@ zero.
   `Esc` hint at the top. Esc or the link returns to the previous view with the same item open. One
   step only; a menu entry or a project drops it. Views call `useNavigate()` from `src/nav.tsx`.
 
+### Plan reader
+
+- **Where (AISDLC-1816):** "Read the full plan" puts the document in the content area in place of
+  the list. A bar at the top holds Back (also Esc), Contents and the plan id. Back returns to the
+  same plan and list position.
+- **Text:** rendered Markdown at the reading measure; tables and code may use the full width and
+  scroll sideways in their own block. The frontmatter is not shown.
+- **Outline:** the headings beside the text, in order. In a narrow pane it folds away and Contents
+  opens it.
+- **Scrolling:** the content pane is the only vertical scroll area. The whole document is read at
+  once.
+
 ### Overlays
 
 - **Dialog:** 30rem wide, centered over the scrim, raised surface, 0.625rem corners, Modal shadow;

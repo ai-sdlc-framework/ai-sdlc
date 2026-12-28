@@ -430,7 +430,6 @@ describe('RfcsView plan detail', () => {
     expect(text(el)).toContain('OQ-1 Why? open');
     expect(text(el)).toContain('AISDLC-9 Do it landed');
     expect(el.querySelector('[title="Open AISDLC-9 in Tasks"]')).not.toBeNull();
-    expect(el.querySelector('details')!.hasAttribute('open')).toBe(false);
     expect(text(el)).not.toContain('Read RFC-1');
     await click(el, /AISDLC-9 Do it/);
     expect(seen).toEqual([
@@ -453,7 +452,7 @@ describe('RfcsView plan detail', () => {
     expect(text(el)).not.toContain('OQ-2');
   });
 
-  it('opens the full RFC text from a closed disclosure at the end', async () => {
+  it('does not read the text before the reader opens', async () => {
     const s = createStubApi({
       'rfcs.list': list,
       'rfcs.detail': () => detail(),
@@ -461,13 +460,8 @@ describe('RfcsView plan detail', () => {
     });
     const el = await mount(<RfcsView api={s.api} project={P} focusId="RFC-1" />);
     expect(s.calls.some((c) => c.name === 'rfcs.show')).toBe(false);
-    const details = el.querySelector('details')!;
-    expect(details.lastElementChild).toBe(details.querySelector('summary'));
-    await act(async () => details.querySelector('summary')!.click());
-    expect(details.hasAttribute('open')).toBe(true);
-    expect(text(details)).toContain('body');
-    await act(async () => details.querySelector('summary')!.click());
-    expect(details.hasAttribute('open')).toBe(false);
+    await click(el, 'Read the full plan');
+    expect(el.querySelector('[aria-label="Text of RFC-1"]')!.textContent).toBe('body');
   });
 
   it('shows the task chips from the board join and the empty task text', async () => {
@@ -634,10 +628,10 @@ describe('RfcsView', () => {
     expect(text(el)).toContain('RFC-1T11 open question');
     expect(text(el)).toContain('2 open questions');
     await click(el, /RFC-1/);
-    await act(async () => el.querySelector('summary')!.click());
+    await click(el, 'Read the full plan');
     expect(text(el)).toContain('first');
-    await click(el, 'Load more');
     expect(text(el)).toContain('second');
+    expect(text(el)).not.toContain('Load more');
   });
 
   it('refreshes on a board event', async () => {
@@ -658,8 +652,10 @@ describe('RfcsView', () => {
     );
     const el = await mount(<RfcsView api={s.api} project={P} />);
     await click(el, /RFC-1/);
-    await act(async () => el.querySelector('summary')!.click());
+    await click(el, 'Read the full plan');
     expect(text(el)).toContain('RFC-1 was not found');
+    // Closed here: the next mount leaves this root in place, with the reader's Escape key.
+    await click(el, /Back/);
     const failing = createStubApi({ 'rfcs.list': () => Promise.reject(new Error('down')) });
     expect(text(await mount(<RfcsView api={failing.api} project={P} />))).toContain('down');
   });
@@ -795,9 +791,7 @@ describe('MemoriesView reading pane', () => {
   it('renders the body and shows the metadata as a header', async () => {
     const { pane } = await open(() => whole(file));
     const body = pane().querySelector('[data-testid="markdown"]')!;
-    expect(body.querySelector('[role="heading"][aria-level="4"]')!.textContent).toBe(
-      'Why it happens',
-    );
+    expect(body.querySelector('h4')!.textContent).toBe('Why it happens');
     expect(body.querySelector('ul li strong')!.textContent).toBe('Cause:');
     expect(body.querySelector('ul li code')!.textContent).toBe('sessions');
     expect(text(pane())).not.toContain('---');
@@ -1490,7 +1484,7 @@ describe('untrusted repository text', () => {
     });
     const el = await mount(<RfcsView api={s.api} project={P} />);
     await click(el, /RFC-1/);
-    await act(async () => el.querySelector('summary')!.click());
+    await click(el, 'Read the full plan');
     assertInert(el, spies);
   });
 
@@ -1611,7 +1605,7 @@ describe('RfcsView backlog documents', () => {
     expect(text(el)).toContain('1 superseded or archived document, listed last.');
     expect(text(el)).toContain(line);
     expect(text(el)).toContain('No task links to this document.');
-    expect(text(el)).toContain('Read the full document');
+    expect(text(el)).toContain('Read the full plan');
     expect(text(el)).not.toContain('Open questions');
   });
 });

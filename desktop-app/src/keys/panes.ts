@@ -13,7 +13,8 @@ const stops = new WeakMap<Element, Element>();
 /** The rows of one pane; rows of a pane nested inside it (a detail under a row) are not its own. */
 export function navItems(pane: Element): HTMLElement[] {
   return [...pane.querySelectorAll<HTMLElement>('[data-nav]')].filter(
-    (el) => el.closest('[data-pane]') === pane && !el.hasAttribute('disabled'),
+    (el) =>
+      el.closest('[data-pane]') === pane && !el.hasAttribute('disabled') && !el.closest('[hidden]'),
   );
 }
 

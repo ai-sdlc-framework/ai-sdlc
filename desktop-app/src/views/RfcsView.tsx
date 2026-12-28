@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import {
   Button,
@@ -12,13 +12,10 @@ import {
 } from '../design/index.js';
 import styles from './Board.module.css';
 import { useNavigate } from '../nav.js';
-import { SafeText } from './SafeText.js';
+import { PlanReader } from './PlanReader.js';
 import {
   PAGE_SIZE,
   PagedBody,
-  TEXT_BYTES,
-  offsetCursor,
-  offsetOf,
   useLoaded,
   useRefreshOn,
   usePaged,
@@ -33,33 +30,6 @@ const isTemplate = (id: string, title: string) => /^RFC-NNNN\b/i.test(`${id} ${t
 
 /** A Backlog.md document used as a plan (AISDLC-1801). */
 const isDoc = (id: string) => /^doc-/i.test(id);
-
-/** The text of one plan, a range at a time. */
-function RfcText({ api, project, id }: ViewProps & { id: string }) {
-  const version = useRefreshOn(api, project, ['board']);
-  const paged = usePaged(
-    async (cursor) => {
-      const r = await api.call(
-        'rfcs.show',
-        { id, offset: offsetOf(cursor), maxBytes: TEXT_BYTES },
-        project,
-      );
-      if (!r.ok) throw new Error(`${id} was not found`);
-      return { items: [r.text], next: offsetCursor(r.nextOffset) };
-    },
-    [api, project, id],
-    version,
-  );
-  return (
-    <PagedBody
-      paged={paged}
-      what={id}
-      empty={isDoc(id) ? 'This document has no text.' : 'This RFC has no text.'}
-    >
-      {(parts) => <SafeText text={parts.join('')} label={`Text of ${id}`} />}
-    </PagedBody>
-  );
-}
 
 /** The stage word of a raw lifecycle value; a value this map does not know is shown as it is. */
 export function stageWord(lifecycle: string): string {
@@ -106,10 +76,15 @@ function goalLine(goal: string | null): string {
 }
 
 /** Stage, landed count, summary, open questions and linked tasks of one plan (AISDLC-1608). */
-function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title: string }) {
+function PlanDetail({
+  api,
+  project,
+  id,
+  title,
+  onRead,
+}: ViewProps & { id: string; title: string; onRead: (id: string, title: string) => void }) {
   const version = useRefreshOn(api, project, ['board']);
   const navigate = useNavigate();
-  const [textOpen, setTextOpen] = useState(false);
   const loaded = useLoaded(async () => {
     const [detail, board] = await Promise.all([
       api.call('rfcs.detail', { id }, project),
@@ -196,17 +171,9 @@ function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title
           Showing {d.tasks.length} of {d.taskTotal} tasks.
         </p>
       )}
-      <details open={textOpen}>
-        <summary
-          onClick={(e) => {
-            e.preventDefault();
-            setTextOpen(!textOpen);
-          }}
-        >
-          {isDoc(id) ? 'Read the full document' : 'Read the full RFC'}
-        </summary>
-        {textOpen && <RfcText api={api} project={project} id={id} />}
-      </details>
+      <p>
+        <Button onClick={() => onRead(d.id, d.title)}>Read the full plan</Button>
+      </p>
     </section>
   );
 }
@@ -215,6 +182,28 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['board']);
   const [open, setOpen] = useState<string | null>(focusId ?? null);
   const [retired, setRetired] = useState(0);
+  const [reading, setReading] = useState<{ id: string; title: string } | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  /** Where the list was when the reader opened. */
+  const left = useRef<{ top: number; focus: HTMLElement | null } | null>(null);
+  const scroller = () => list.current?.closest<HTMLElement>('[data-pane="list"]');
+  const read = (id: string, title: string) => {
+    left.current = {
+      top: scroller()?.scrollTop ?? 0,
+      focus: document.activeElement as HTMLElement | null,
+    };
+    setReading({ id, title });
+  };
+  useLayoutEffect(() => {
+    const pane = scroller();
+    if (reading) {
+      if (pane) pane.scrollTop = 0;
+    } else if (left.current) {
+      if (pane) pane.scrollTop = left.current.top;
+      left.current.focus?.focus({ preventScroll: true });
+      left.current = null;
+    }
+  }, [reading]);
   const paged = usePaged(
     async () => {
       const r = await api.call('rfcs.list', { limit: PLAN_LIMIT }, project);
@@ -230,62 +219,88 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
       {(items) => {
         const current = items.find((r) => r.id === open);
         return (
-          <div className={styles.split}>
-            <section className={styles.groups} aria-label="Plan list">
-              <h2>
-                Plans <span>{paged.total ?? items.length}</span>
-              </h2>
-              {(paged.total ?? 0) > items.length && (
-                <p role="status">
-                  The list is cut: showing {items.length} of {paged.total} plans.
-                </p>
-              )}
-              {retired > 0 && (
-                <p>
-                  {retired} superseded or archived {retired === 1 ? 'document' : 'documents'},
-                  listed last.
-                </p>
-              )}
-              <List aria-label="RFCs">
-                {items.map((r) => (
-                  <ListRow key={r.id} selected={open === r.id}>
-                    <button
-                      type="button"
-                      data-nav
-                      className={styles.rowButton}
-                      aria-pressed={open === r.id}
-                      onClick={() => setOpen(r.id)}
-                    >
-                      <RowId>{r.id}</RowId>
-                      <span className={styles.title}>{r.title}</span>
-                      {r.openQuestions > 0 ? (
-                        <StateBadge word="open">
-                          {r.openQuestions} open {r.openQuestions === 1 ? 'question' : 'questions'}
-                        </StateBadge>
-                      ) : (
-                        <StateBadge word={r.lifecycle} />
-                      )}
-                    </button>
-                  </ListRow>
-                ))}
-              </List>
-            </section>
-            <aside className={styles.detail} aria-label="Plan detail">
-              {current ? (
-                <PlanDetail
-                  key={current.id}
-                  api={api}
-                  project={project}
-                  id={current.id}
-                  title={current.title}
-                />
-              ) : open ? (
-                <PlanDetail key={open} api={api} project={project} id={open} title={open} />
-              ) : (
-                <EmptyState>Select a plan to see its summary, open questions and tasks.</EmptyState>
-              )}
-            </aside>
-          </div>
+          <>
+            {reading && (
+              <PlanReader
+                key={reading.id}
+                api={api}
+                project={project}
+                id={reading.id}
+                title={reading.title}
+                onClose={() => setReading(null)}
+              />
+            )}
+            {/* Kept while reading, so Back finds the same plan and rows. */}
+            <div ref={list} hidden={reading !== null}>
+              <div className={styles.split}>
+                <section className={styles.groups} aria-label="Plan list">
+                  <h2>
+                    Plans <span>{paged.total ?? items.length}</span>
+                  </h2>
+                  {(paged.total ?? 0) > items.length && (
+                    <p role="status">
+                      The list is cut: showing {items.length} of {paged.total} plans.
+                    </p>
+                  )}
+                  {retired > 0 && (
+                    <p>
+                      {retired} superseded or archived {retired === 1 ? 'document' : 'documents'},
+                      listed last.
+                    </p>
+                  )}
+                  <List aria-label="RFCs">
+                    {items.map((r) => (
+                      <ListRow key={r.id} selected={open === r.id}>
+                        <button
+                          type="button"
+                          data-nav
+                          className={styles.rowButton}
+                          aria-pressed={open === r.id}
+                          onClick={() => setOpen(r.id)}
+                        >
+                          <RowId>{r.id}</RowId>
+                          <span className={styles.title}>{r.title}</span>
+                          {r.openQuestions > 0 ? (
+                            <StateBadge word="open">
+                              {r.openQuestions} open{' '}
+                              {r.openQuestions === 1 ? 'question' : 'questions'}
+                            </StateBadge>
+                          ) : (
+                            <StateBadge word={r.lifecycle} />
+                          )}
+                        </button>
+                      </ListRow>
+                    ))}
+                  </List>
+                </section>
+                <aside className={styles.detail} aria-label="Plan detail">
+                  {current ? (
+                    <PlanDetail
+                      key={current.id}
+                      api={api}
+                      project={project}
+                      id={current.id}
+                      title={current.title}
+                      onRead={read}
+                    />
+                  ) : open ? (
+                    <PlanDetail
+                      key={open}
+                      api={api}
+                      project={project}
+                      id={open}
+                      title={open}
+                      onRead={read}
+                    />
+                  ) : (
+                    <EmptyState>
+                      Select a plan to see its summary, open questions and tasks.
+                    </EmptyState>
+                  )}
+                </aside>
+              </div>
+            </div>
+          </>
         );
       }}
     </PagedBody>
