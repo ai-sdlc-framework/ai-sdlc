@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1848
 title: 'feat(release): every release carries a prebuilt control service'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
