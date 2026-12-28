@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"routing-changed","ts":"2026-12-28T02:28:56.021Z","decisionId":"DEC-0706","fromTier":"operational","toTier":"operational","reason":"PR #4243 is still open 4.07h after the last listed board event ended","by":"operator-dispatch"}
