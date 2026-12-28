@@ -167,7 +167,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.20.0');
+    expect(CONTRACT_VERSION).toBe('1.21.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

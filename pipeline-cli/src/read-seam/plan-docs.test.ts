@@ -58,7 +58,20 @@ describe('plans from backlog documents', () => {
       rfcDetail(root, 'doc-2'),
     ];
     expect(before[0]).toEqual({
-      items: [{ id: 'RFC-0001', title: 'A', lifecycle: 'Draft', openQuestions: 0 }],
+      items: [
+        {
+          id: 'RFC-0001',
+          title: 'A',
+          lifecycle: 'Draft',
+          openQuestions: 0,
+          taskTotal: 0,
+          landedCount: 0,
+          stage: 'no-tasks',
+          next: { kind: 'sign-off', text: 'Sign off the plan' },
+        },
+      ],
+      stages: { implemented: 0, decide: 0, building: 0, 'no-tasks': 1, close: 0 },
+      nextPlanId: null,
       total: 1,
       offset: 0,
       limit: 50,
@@ -148,7 +161,7 @@ describe('plans from backlog documents', () => {
     const root = tmp();
     configure(root, '.');
     put(root, 'doc-7 - From name.md', 'no frontmatter\n');
-    expect(listRfcs(root).items).toEqual([
+    expect(listRfcs(root).items).toMatchObject([
       { id: 'doc-7', title: 'From name', lifecycle: 'no status', openQuestions: 0 },
     ]);
     expect(docGoalText('```\n## Goal\nx\n```\n', 600)).toBeNull();
