@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1778
 title: 'docs: pages no longer name the removed signing key command'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
