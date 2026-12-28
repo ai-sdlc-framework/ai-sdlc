@@ -6,11 +6,11 @@ import { dirname, join } from 'node:path';
 
 import { FakeRunner, fail, ok } from '../__test-helpers/fake-runner.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { writeRedMain } from '../dispatch/red-main.js';
+import { readRedMain, runRedMainTick, writeRedMain } from '../dispatch/red-main.js';
 import { checkParkedOnMain } from '../hierarchy/red-main-recheck.js';
 import { exclusiveHeld } from '../runtime/verify-slots.js';
 import { failingFilesCommand, isFailingFilesCommand } from './failing-files.js';
-import { checkRedOnMain, isRecheckable } from './red-main-check.js';
+import { checkRedOnMain, isRecheckable, type MainRun } from './red-main-check.js';
 import { loadFullRuns } from './verification-config.js';
 import { runVerifyCommands, type VerifyCommandResult } from './verify-commands.js';
 
@@ -303,10 +303,15 @@ describe('main check under manual', () => {
     expect(held).toEqual([false]);
   });
 
-  it('rechecks a recorded whole-suite command as its failing files (AC6)', async () => {
-    const s = main('manual', ['pipeline-cli/src/b.test.ts']);
+  /** A parked board rechecked against a main that holds `onSha`. */
+  async function recheck(
+    records: Array<[string, string, string[]]>,
+    onSha: string[] | null,
+    result: MainRun | null = { passed: true },
+  ) {
+    const s = main('manual', ['pipeline-cli/src/b.test.ts', 'orchestrator/src/b.test.ts']);
     const board = join(s.dir, 'board');
-    const record = (taskId: string, command: string, items: string[]) =>
+    for (const [taskId, command, items] of records)
       writeRedMain(board, {
         schemaVersion: 'v1',
         taskId,
@@ -316,24 +321,106 @@ describe('main check under manual', () => {
         detectedAt: '2026-12-28T00:00:00Z',
         parkedAt: '2026-12-28T00:00:00Z',
       });
-    record('AISDLC-1', 'pnpm --filter ./pipeline-cli test', ['src/b.test.ts > x']);
-    record('AISDLC-2', 'pnpm test', ['src/gone.test.ts > x']);
     const ran: string[] = [];
     const out = await checkParkedOnMain({
       boardDir: board,
       repoRoot: s.dir,
       runner: new FakeRunner()
         .on(/rev-parse origin\/main/, ok('new\n'))
+        .on(
+          /ls-tree -r/,
+          onSha
+            ? ok([...PACKAGES.map((p) => `${p}/package.json`), ...onSha].join('\n'))
+            : fail('boom'),
+        )
         .on(/ls-tree/, ok('.ai-sdlc/verification.yaml'))
         .on(/^git show/, ok(yaml('manual')))
         .toRunner(),
       onMain: async (o) => {
         ran.push(o.command);
-        return { passed: true };
+        return result ?? undefined;
       },
     });
-    expect(ran).toEqual(['pnpm --filter ./pipeline-cli exec vitest run src/b.test.ts']);
-    expect(out.map((c) => c.command)).toEqual(['pnpm --filter ./pipeline-cli test']);
+    const tick = runRedMainTick({
+      boardDir: board,
+      now: () => new Date('2026-12-29T00:00:00Z'),
+      checks: out,
+      notifyPlanner: () => {},
+    });
+    return { ran, out, tick, board };
+  }
+
+  const ONE = 'pnpm --filter ./pipeline-cli exec vitest run src/b.test.ts';
+  const SUITE = 'pnpm --filter ./pipeline-cli test';
+
+  it('rechecks a recorded whole-suite command as its failing files (AC6)', async () => {
+    const r = await recheck(
+      [['AISDLC-1', SUITE, ['src/b.test.ts > x']]],
+      ['pipeline-cli/src/b.test.ts'],
+    );
+    expect(r.ran).toEqual([ONE]);
+    expect(r.out).toMatchObject([{ command: SUITE, passed: true }]);
+  });
+
+  it.each([ONE, SUITE, 'pnpm test'])('passes when main removed the file of %s', async (command) => {
+    const r = await recheck([['AISDLC-1', command, ['src/b.test.ts > x']]], []);
+    expect(r.ran).toEqual([]);
+    expect(r.out).toMatchObject([{ command, passed: true }]);
+    expect(readRedMain(r.board, 'AISDLC-1')).toBeUndefined();
+  });
+
+  it('runs only the files main still has', async () => {
+    const gate = 'node --import ./vitest.git-env.setup.mjs --test scripts/g.test.mjs';
+    const recorded = `${gate} && pnpm --filter ./pipeline-cli exec vitest run src/b.test.ts src/c.test.ts`;
+    const r = await recheck(
+      [['AISDLC-1', recorded, ['src/c.test.ts > x']]],
+      ['pipeline-cli/src/b.test.ts'],
+    );
+    expect(r.ran).toEqual([ONE]);
+    const kept = await recheck(
+      [['AISDLC-1', gate, ['scripts/g.test.mjs > x']]],
+      ['scripts/g.test.mjs'],
+    );
+    expect(kept.ran).toEqual([gate]);
+  });
+
+  it.each([
+    ['passed', { passed: true } as MainRun],
+    ['failed', { passed: false, items: ['src/b.test.ts > x'] } as MainRun],
+  ])('keeps only the unresolved record waiting when the run %s', async (_name, result) => {
+    const r = await recheck(
+      [
+        ['AISDLC-1', 'pnpm test', ['src/gone.test.ts > x']],
+        ['AISDLC-2', 'pnpm test', ['src/b.test.ts > x']],
+        ['AISDLC-3', 'pnpm test', ['scripts/a b.mjs > x']],
+        ['AISDLC-4', 'pnpm test', ['pipeline-cli/src/b.test.ts > y']],
+      ],
+      ['pipeline-cli/src/b.test.ts', 'orchestrator/src/b.test.ts'],
+      result,
+    );
+    // AISDLC-2 is in two packages and AISDLC-3 is no safe path.
+    expect(r.ran).toEqual([ONE]);
+    // A released record is dropped.
+    expect(readRedMain(r.board, 'AISDLC-1')).toBeUndefined();
+    expect(readRedMain(r.board, 'AISDLC-4')).toBeUndefined();
+    expect(readRedMain(r.board, 'AISDLC-2')?.mainSha).toBe('new');
+    expect(readRedMain(r.board, 'AISDLC-3')?.mainSha).toBe('new');
+  });
+
+  it('releases nothing when the run cannot be read', async () => {
+    const r = await recheck(
+      [['AISDLC-1', ONE, ['src/b.test.ts > x']]],
+      ['pipeline-cli/src/b.test.ts'],
+      null,
+    );
+    expect(r.out).toMatchObject([{ passed: false }]);
+    expect(readRedMain(r.board, 'AISDLC-1')?.mainSha).toBe('new');
+  });
+
+  it('tries the sha again when its files cannot be listed', async () => {
+    const r = await recheck([['AISDLC-1', ONE, ['src/b.test.ts > x']]], null);
+    expect(r.out).toEqual([]);
+    expect(readRedMain(r.board, 'AISDLC-1')?.mainSha).toBe('old');
   });
 
   it('refuses any other recorded shape (AC7)', () => {
