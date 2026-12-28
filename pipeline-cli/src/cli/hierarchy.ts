@@ -1952,9 +1952,23 @@ export async function runHierarchyCli(
         useGhReadCacheDir(deps.boardDir);
         const { startTickJob, takeTickJobResult } = await import('../hierarchy/tick-jobs.js');
         // AISDLC-1681.1: the rows alone; the full status report costs several times as much.
+        // AISDLC-1837: built once per tick and shared by every reader; a restart, spawn or stop
+        // drops them, so the next reader builds them again.
+        let builtRows: ReturnType<typeof readStatusRows> | undefined;
         const tickRows = () => {
-          repairHierarchy(deps);
-          return readStatusRows(deps);
+          if (!builtRows) {
+            repairHierarchy(deps);
+            builtRows = readStatusRows(deps);
+          }
+          return builtRows;
+        };
+        // Also after a failure: a half-done restart or spawn has still changed the sessions.
+        const changingSessions = async <T>(change: () => Promise<T>): Promise<T> => {
+          try {
+            return await change();
+          } finally {
+            builtRows = undefined;
+          }
         };
         const startJob = (name: TickJobName): void => {
           startTickJob({
@@ -2067,7 +2081,9 @@ export async function runHierarchyCli(
               })),
             restartSession: async (name) => {
               try {
-                await hierarchyRestart({ session: name, lockHolder: worker }, deps);
+                await changingSessions(() =>
+                  hierarchyRestart({ session: name, lockHolder: worker }, deps),
+                );
                 return { ok: true };
               } catch (err) {
                 return { ok: false, reason: (err as Error).message };
@@ -2114,12 +2130,12 @@ export async function runHierarchyCli(
               : {
                   ephemeral: {
                     down: async (name: string) => {
-                      const r = await hierarchyDown({ role: name }, deps);
+                      const r = await changingSessions(() => hierarchyDown({ role: name }, deps));
                       const refusal = r.refused.find((x) => x.name === name);
                       return refusal ? { ok: false, reason: refusal.reason } : { ok: true };
                     },
                     spawn: async (taskId: string) => {
-                      await hierarchySpawn({ taskId }, deps);
+                      await changingSessions(() => hierarchySpawn({ taskId }, deps));
                       // AISDLC-1808: one start per window.
                       try {
                         restartCpuWindow(deps.boardDir, deps.now(), deps.resources().cpuTimes);
@@ -2127,7 +2143,11 @@ export async function runHierarchyCli(
                         /* the executor runs; an unwritable board stops the readings too */
                       }
                     },
-                    reapOrphans: () => reapOrphanExecutorSessions(deps),
+                    reapOrphans: () => {
+                      const reaped = reapOrphanExecutorSessions(deps);
+                      if (reaped.length > 0) builtRows = undefined;
+                      return reaped;
+                    },
                     // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.
                     sessionGone: (entry) => executorSessionGone(deps, entry),
                     // AISDLC-1076: min(executors.max, budget pacer allowance), read every tick.
