@@ -10,6 +10,7 @@
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
+import { reviewsLedgerRelativePath } from '../attestation/reviews-ledger.js';
 import { now } from '../clock.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { strippedSessionEnv } from '../hierarchy/session-env.js';
@@ -398,7 +399,7 @@ async function laterRoundScope(
     return undefined;
   }
   // The record is `verify-runs/<task-id>.json`; ledger names are the lower-cased task id.
-  const ledger = `.ai-sdlc/reviews/${basename(recordFile, '.json').toLowerCase()}.jsonl`;
+  const ledger = reviewsLedgerRelativePath(basename(recordFile, '.json'));
   if (rec.ok !== true || rec.clean !== true || !rec.headSha) {
     const first = await firstRoundScope(runner, cwd, touched, ledger);
     return first ? { packages: first.packages, first } : undefined;
