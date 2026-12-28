@@ -2131,7 +2131,12 @@ export async function runHierarchyCli(
                     // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.
                     sessionGone: (entry) => executorSessionGone(deps, entry),
                     // AISDLC-1076: min(executors.max, budget pacer allowance), read every tick.
-                    cap: (live) => spawnCap(deps)(live ?? 0).cap,
+                    cap: (live) => {
+                      const c = spawnCap(deps)(live ?? 0);
+                      // AISDLC-1779: the tick log names the limit that set the cap.
+                      timer.cap(c);
+                      return c.cap;
+                    },
                   },
                 }),
             // AISDLC-1243: a failed verdict whose task landed anyway is retired.

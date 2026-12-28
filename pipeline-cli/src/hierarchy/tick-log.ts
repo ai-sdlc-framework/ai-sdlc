@@ -18,6 +18,8 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
+import type { ExecutorCap } from './executor-cap.js';
+
 export const TICK_LOG_FILE = 'tick-log.jsonl';
 const RUNNING_FILE = 'tick-running.json';
 
@@ -31,6 +33,10 @@ export interface TickLogLine {
   /** The step that was running when the tick failed or was aborted. */
   failedStep?: string;
   msg?: string;
+  /** The executor cap of the tick (AISDLC-1779); absent on older lines and without ephemeral executors. */
+  cap?: number;
+  /** The limit that set `cap`. */
+  limitedBy?: ExecutorCap['winner'];
 }
 
 export const tickLogPath = (boardDir: string): string => path.join(boardDir, TICK_LOG_FILE);
@@ -88,6 +94,11 @@ export interface TickTimer {
   part: <R>(name: string, fn: () => R) => R;
   /** An upkeep line, written to the log instead of stdout. */
   note: (msg: string) => void;
+  /**
+   * Keep the executor cap for the tick's line. The first call wins: it is the cap the spawn step
+   * saw, before a new executor changed the load headroom.
+   */
+  cap: (c: ExecutorCap) => void;
   /** Close the tick: append its line and clear the running marker. */
   finish: (exitCode: number) => void;
 }
@@ -114,6 +125,7 @@ export function createTickTimer(boardDir: string, nowMs: () => number = Date.now
   const startedAt = new Date(started).toISOString();
   const steps: Record<string, number> = {};
   let current = '';
+  let limit: Pick<TickLogLine, 'cap' | 'limitedBy'> | undefined;
   const mark = (): void => {
     try {
       mkdirSync(boardDir, { recursive: true });
@@ -168,6 +180,9 @@ export function createTickTimer(boardDir: string, nowMs: () => number = Date.now
       (...a: A): R =>
         part(name, () => fn(...a)),
     note: (msg) => append(boardDir, { event: 'upkeep', startedAt, msg }),
+    cap: (c) => {
+      limit ??= { cap: c.cap, limitedBy: c.winner };
+    },
     finish: (exitCode) => {
       append(boardDir, {
         event: 'tick',
@@ -175,6 +190,7 @@ export function createTickTimer(boardDir: string, nowMs: () => number = Date.now
         durationMs: nowMs() - started,
         exitCode,
         steps,
+        ...limit,
         ...(exitCode !== 0 && current ? { failedStep: current } : {}),
       });
       try {
