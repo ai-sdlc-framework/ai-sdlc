@@ -420,8 +420,14 @@ const MOVE_REFS = ['origin/main', `origin/${DECISIONS_SYNC_BRANCH}`];
  * AISDLC-1343: tier moves (`<decisionId>><toTier>`) recorded in `routing-changed` events on
  * `origin/main` and on the open sync branch, whether or not the file is in the local tree.
  * A missing ref or an unreadable file is skipped.
+ *
+ * AISDLC-1834: only files of `decisionIds` are read, picked by name. Each read is one `git`
+ * process, and reading every event made the dispatch tick run past its host limit.
  */
-export function readRemoteTierMoves(workDir: string): Set<string> {
+export function readRemoteTierMoves(
+  workDir: string,
+  decisionIds: ReadonlySet<string>,
+): Set<string> {
   const moves = new Set<string>();
   const git = (args: string[]): string =>
     execFileSync('git', args, {
@@ -430,12 +436,14 @@ export function readRemoteTierMoves(workDir: string): Set<string> {
       stdio: ['ignore', 'pipe', 'ignore'],
       maxBuffer: 64 * 1024 * 1024,
     });
+  // The `__` on both sides keeps an id from matching a longer one that starts with it.
+  const markers = [...decisionIds].map((id) => `__${id}__routing-changed__`);
   for (const ref of MOVE_REFS) {
     let names: string[];
     try {
       names = git(['ls-tree', '--name-only', ref, `${EVENTS_DIR}/`])
         .split('\n')
-        .filter((n) => n.includes('__routing-changed__'));
+        .filter((n) => markers.some((m) => n.includes(m)));
     } catch {
       continue;
     }
@@ -471,7 +479,10 @@ export function promoteExpiredDecisions(
   );
   if (candidates.length === 0) return [];
   // A move that already merged counts even when its file is gone locally.
-  const moved = readRemoteTierMoves(opts.workDir);
+  const moved = readRemoteTierMoves(
+    opts.workDir,
+    new Set(candidates.map((d) => d.decision.metadata.id)),
+  );
   const due = candidates.filter((d) => !moved.has(`${d.decision.metadata.id}>${d.toTier}`));
   if (due.length === 0) return [];
   const chain = opts.dryRun ? undefined : deps();

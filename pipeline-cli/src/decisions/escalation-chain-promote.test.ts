@@ -1,14 +1,43 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { promoteExpiredDecisions, type ChainDeps } from './escalation-chain.js';
-import { appendDecisionEvent, makeOperatorAnsweredEvent } from './event-log.js';
+import {
+  promoteExpiredDecisions,
+  readRemoteTierMoves,
+  type ChainDeps,
+} from './escalation-chain.js';
+import {
+  appendDecisionEvent,
+  eventFileName,
+  makeOperatorAnsweredEvent,
+  makeRoutingChangedEvent,
+} from './event-log.js';
 import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import type { RosterEntry } from '../hierarchy/types.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+
+// Records every `git show` argument while still running the real command.
+const shown = vi.hoisted((): string[] => []);
+vi.mock('node:child_process', async (orig) => {
+  const real = await orig<typeof import('node:child_process')>();
+  return {
+    ...real,
+    execFileSync: (file: string, args: string[], opts: object) => {
+      if (args[0] === 'show') shown.push(args[1]!);
+      return real.execFileSync(file, args, opts);
+    },
+  };
+});
 
 const OPENED = new Date('2026-10-07T00:00:00.000Z');
 const LATER = new Date('2026-10-29T07:00:00.000Z');
@@ -146,5 +175,53 @@ describe('promoteExpiredDecisions repeat guard (AISDLC-1343)', () => {
     initRepo();
     open('operational');
     expect(promoteExpiredDecisions(chain([]), { workDir: dir, now: LATER })).toHaveLength(1);
+  });
+
+  /** Put a move of each id on `ref` only: nothing stays in the local tree. */
+  function moveOnlyOn(ref: string, ids: string[]): void {
+    mkdirSync(eventsDir(), { recursive: true });
+    const files = ids.map((decisionId) => {
+      const event = makeRoutingChangedEvent({
+        decisionId,
+        fromTier: 'operational',
+        toTier: 'design',
+        reason: 'r',
+        by: 'framework',
+        now: LATER,
+      });
+      const file = join(eventsDir(), eventFileName(event));
+      writeFileSync(file, JSON.stringify(event) + '\n');
+      return file;
+    });
+    git('add', '--', ...files);
+    git('commit', '-q', '-m', 'moves');
+    git('update-ref', ref, 'HEAD');
+    git('reset', '-q', '--soft', 'HEAD~1');
+    git('reset', '-q');
+    for (const file of files) rmSync(file);
+  }
+  const others = Array.from({ length: 40 }, (_, i) => `DEC-${1000 + i}`);
+
+  it.each(['refs/remotes/origin/main', 'refs/remotes/origin/ai-sdlc/decisions-sync'])(
+    'reads only the files of the due decisions among many on %s (AISDLC-1834)',
+    (ref) => {
+      initRepo();
+      open('operational');
+      moveOnlyOn(ref, [...others, 'DEC-0003']);
+      shown.length = 0;
+      expect(promoteExpiredDecisions(chain([]), { workDir: dir, now: LATER })).toEqual([]);
+      expect(shown).toHaveLength(1);
+      expect(shown[0]).toContain('__DEC-0003__routing-changed__');
+      expect(routing()).toHaveLength(0);
+    },
+  );
+
+  it('does not match an id that only starts a longer one (AISDLC-1834)', () => {
+    initRepo();
+    moveOnlyOn('refs/remotes/origin/main', ['DEC-00030']);
+    shown.length = 0;
+    expect(readRemoteTierMoves(dir, new Set(['DEC-0003']))).toEqual(new Set());
+    expect(shown).toEqual([]);
+    expect(readRemoteTierMoves(dir, new Set(['DEC-00030']))).toEqual(new Set(['DEC-00030>design']));
   });
 });
