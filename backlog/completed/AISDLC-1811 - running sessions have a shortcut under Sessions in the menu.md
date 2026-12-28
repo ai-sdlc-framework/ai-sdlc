@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1811
 title: 'feat(desktop-app): running sessions have a shortcut under Sessions in the menu'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-27'
 labels:
@@ -34,12 +34,12 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 With one planner, one dispatch and two executors running, the submenu shows four entries in that order (test).
-- [ ] #2 A stopped session is not listed (test).
-- [ ] #3 A click shows the session attached, and a second click keeps it attached (test).
-- [ ] #4 The menu and the Sessions screen do not each start their own status poll (test).
-- [ ] #5 The sub-entries are reachable from the keyboard and from Go to anything (test).
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 With one planner, one dispatch and two executors running, the submenu shows four entries in that order (test).
+- [x] #2 A stopped session is not listed (test).
+- [x] #3 A click shows the session attached, and a second click keeps it attached (test).
+- [x] #4 The menu and the Sessions screen do not each start their own status poll (test).
+- [x] #5 The sub-entries are reachable from the keyboard and from Go to anything (test).
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -47,3 +47,39 @@ references:
 - **Knowledge store.** `cli-context query` returned no entries for this topic on 2026-12-27.
 - **Not in this task.** The history of past runs. That needs its own design.
 - **Control.** Display and an existing attach action. It weakens no check.
+
+## Final Summary
+
+## Summary
+
+The menu now lists each running session under Sessions (planner, dispatch, then executors); a click opens Sessions with that session attached, and a second click keeps it attached. Go to anything lists the running sessions too, and the menu and Sessions screen share one status read.
+
+## Changes
+
+- desktop-app/DESIGN.md
+- desktop-app/src/App.module.css
+- desktop-app/src/App.tsx
+- desktop-app/src/keys/Palette.tsx
+- desktop-app/src/keys/targets.ts
+- desktop-app/src/session-shortcuts.test.tsx
+- desktop-app/src/views/ControlViews.tsx
+- desktop-app/src/views/attached-terminal.tsx
+- desktop-app/src/views/control-views.test.tsx
+- desktop-app/src/views/sessions.ts
+
+## Design decisions
+
+Draft PR. Behaviour change: the 10 s hierarchy.status read now runs on every screen of an open project, not only Sessions, because the menu needs the list; one test in control-views.test.tsx is updated for this. The full four-command run was made before the rebase onto origin/main; after it, the desktop-app build and tests were rerun and passed, and the pre-push patch coverage was 100%. The backlog task file's status change to In Progress is left uncommitted in the worktree for the pipeline to handle.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (239 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
