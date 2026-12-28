@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1830
 title: 'feat(pipeline-cli): this repository starts no full local test run automatically'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
