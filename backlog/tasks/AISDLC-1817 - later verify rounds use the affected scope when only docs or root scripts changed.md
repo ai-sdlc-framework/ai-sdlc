@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1817
 title: 'fix(pipeline-cli): later verify rounds use the affected scope when only docs or root scripts changed'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
