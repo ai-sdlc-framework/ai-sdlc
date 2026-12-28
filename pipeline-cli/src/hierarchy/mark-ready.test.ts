@@ -253,3 +253,24 @@ describe('repos without CodeQL (AISDLC-896)', () => {
     expect(decidePrDraft(root, true).draft).toBe(false);
   });
 });
+
+describe('markReadyAfterCodeql and the hold label (AISDLC-1821)', () => {
+  const list = [{ number: 7, headRefName: 'ai-sdlc/aisdlc-7-x', mergeStateStatus: 'CLEAN' }];
+  const view = (labels: { name: string }[]) => ({
+    7: { statusCheckRollup: [analyze('SUCCESS')], comments: [], labels },
+  });
+
+  it('keeps a held draft with a verdict record and clean checks a draft', () => {
+    const { run, calls } = fakeGh(list, view([{ name: 'ai-sdlc/hold' }]));
+    const report = markReadyAfterCodeql(run, '/repo');
+    expect(report.readied).toEqual([]);
+    expect(report.skipped).toEqual([{ pr: 7, reason: 'held (label ai-sdlc/hold)' }]);
+    expect(calls.some((c) => c[1] === 'ready')).toBe(false);
+    expect(calls.find((c) => c[1] === 'view')?.at(-1)).toContain('labels');
+  });
+
+  it('marks the same draft ready without the label', () => {
+    const { run } = fakeGh(list, view([{ name: 'other' }]));
+    expect(markReadyAfterCodeql(run, '/repo').readied).toEqual([7]);
+  });
+});

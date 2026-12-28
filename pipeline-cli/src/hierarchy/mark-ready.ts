@@ -11,6 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { PR_HOLD_LABEL } from '../governance/merge-if-eligible.js';
 import { load } from '../util/yaml.js';
 import type { CommandRunner } from './types.js';
 
@@ -240,15 +241,24 @@ export function markReadyAfterCodeql(
     }
     const view = run(
       'gh',
-      ['pr', 'view', String(pr.number), '--json', 'statusCheckRollup,comments'],
+      ['pr', 'view', String(pr.number), '--json', 'statusCheckRollup,comments,labels'],
       { cwd },
     );
     const detail =
       view.status === 0
-        ? parseJson<{ statusCheckRollup?: Check[]; comments?: { body?: string }[] }>(view.stdout)
+        ? parseJson<{
+            statusCheckRollup?: Check[];
+            comments?: { body?: string }[];
+            labels?: { name?: string }[];
+          }>(view.stdout)
         : undefined;
     if (!detail) {
       report.skipped.push({ pr: pr.number, reason: 'its checks could not be read' });
+      continue;
+    }
+    // AISDLC-1821: a held draft stays a draft.
+    if ((detail.labels ?? []).some((l) => l.name === PR_HOLD_LABEL)) {
+      report.skipped.push({ pr: pr.number, reason: `held (label ${PR_HOLD_LABEL})` });
       continue;
     }
     if ((detail.comments ?? []).some((c) => SUPERSEDED_RE.test(c.body ?? ''))) {

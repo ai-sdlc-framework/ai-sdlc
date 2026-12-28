@@ -1835,6 +1835,54 @@ describe('AISDLC-1336: scaffolded workflows and first-merge rule', () => {
     expect(steps.some((s) => String(s.uses ?? '').startsWith('actions/checkout'))).toBe(false);
   });
 
+  it('AISDLC-1821: enable-auto-merge skips a pull request with the hold label', () => {
+    const text = WORKFLOWS_TEMPLATES.files['.github/workflows/auto-enable-auto-merge.yml']!;
+    const doc = parseYaml(text) as {
+      jobs: Record<string, { steps: (Step & { id?: string })[] }>;
+    };
+    const guard = doc.jobs['enable-auto-merge']!.steps.find((s) => s.id === 'guard')!;
+    const dir = mkdtempSync(join(tmpdir(), 'hold-guard-'));
+    // `gh pr view` applies the step's own jq expression; `gh api` and `yq` give the author list.
+    const stubs = {
+      gh: '#!/bin/sh\nif [ "$1" = api ]; then echo x; exit 0; fi\nfor last; do :; done\njq -c "$last" "$FIXTURE"\n',
+      yq: '#!/bin/sh\ncat >/dev/null\necho \'["dev"]\'\n',
+    };
+    for (const [name, body] of Object.entries(stubs)) {
+      writeFileSync(join(dir, name), body, { mode: 0o755 });
+    }
+    const run = (labels: { name: string }[]): string => {
+      const fixture = join(dir, 'pr.json');
+      const output = join(dir, `out-${labels.length}`);
+      writeFileSync(
+        fixture,
+        JSON.stringify({
+          isDraft: false,
+          labels,
+          headRepositoryOwner: { login: 'o' },
+          headRepository: { name: 'r' },
+          headRefName: 'ai-sdlc/x',
+          baseRefName: 'main',
+          author: { login: 'dev' },
+        }),
+      );
+      const r = spawnSync('bash', ['-c', guard.run!], {
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          FIXTURE: fixture,
+          GITHUB_OUTPUT: output,
+          PR: '1',
+          REPO: 'o/r',
+        },
+      });
+      expect(r.status).toBe(0);
+      return readFileSync(output, 'utf8').trim();
+    };
+    expect(guard.run).toMatch(/--json [^\n]*\blabels\b/);
+    expect(run([{ name: 'ai-sdlc/hold' }])).toBe('skip=true');
+    expect(run([])).toBe('skip=false');
+  });
+
   it('enable-auto-merge first step names AI_SDLC_PAT; no github.token fallback', () => {
     const text = WORKFLOWS_TEMPLATES.files['.github/workflows/auto-enable-auto-merge.yml']!;
     const doc = parseYaml(text) as { jobs: Record<string, { steps: Step[] }> };
