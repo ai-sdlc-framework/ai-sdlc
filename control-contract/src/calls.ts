@@ -505,7 +505,26 @@ export const calls = {
   'resources.warnings': {
     request: z.object({}),
     response: z.object({
-      warnings: z.array(z.object({ id: z.string(), since: z.string(), text: z.string() })).max(5),
+      warnings: z.array(z.object({ id: z.string(), since: z.string(), text: z.string() })).max(6),
+    }),
+  },
+
+  // The transcripts of this machine (contract 1.20.0, AISDLC-1815). Needs no project.
+  'transcripts.read': {
+    request: z.object({}),
+    response: z.object({
+      /** `cleanupPeriodDays` of the Claude Code settings; null when it cannot be read. */
+      days: z.number().nullable(),
+      daysIsDefault: z.boolean(),
+      settingsError: z.string().nullable(),
+      limitGb: count,
+      /** Null, with the figures below, until the first measurement. */
+      measuredAt: z.string().nullable(),
+      bytes: count.nullable(),
+      files: count.nullable(),
+      oldestAt: z.string().nullable(),
+      growthBytesPerDay: count.nullable(),
+      expectedBytes: count.nullable(),
     }),
   },
 
@@ -1120,6 +1139,28 @@ export const calls = {
       on: z.boolean(),
     }),
     response: z.union([z.object({ ok: z.literal(true) }), refusal]),
+  },
+  /**
+   * Sets how long Claude Code keeps transcripts (`cleanupPeriodDays`, this one key of its settings)
+   * and the size limit of this machine (contract 1.20.0, AISDLC-1815). A lower number of days is
+   * answered with what it deletes until `confirmLower` is sent. Needs no project.
+   */
+  'transcripts.set': {
+    write: true,
+    request: z.object({
+      cleanupPeriodDays: z.number().int().min(7).max(365).optional(),
+      limitGb: z.number().int().min(1).max(100_000).optional(),
+      confirmLower: z.boolean().optional(),
+    }),
+    response: z.union([
+      z.object({ ok: z.literal(true) }),
+      z.object({
+        ok: z.literal(false),
+        reason: z.string(),
+        confirm: z.object({ files: count, bytes: count }),
+      }),
+      refusal,
+    ]),
   },
   'hierarchy.hold': {
     write: true,

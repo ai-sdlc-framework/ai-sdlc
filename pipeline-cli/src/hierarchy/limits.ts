@@ -32,6 +32,13 @@ import { describeIdleCpu, MIN_IDLE_PERCENT } from './cpu-idle.js';
 import { DISK_LIMITS, DISK_UNITS, readDiskReport } from './disk-report.js';
 import { dynamicExecutors } from './ephemeral-tick.js';
 import { HOST_WARNING_THRESHOLDS } from './host-warnings.js';
+import {
+  readTranscriptLimitGb,
+  readTranscriptSize,
+  TRANSCRIPT_GB,
+  TRANSCRIPT_WARN_PERCENT,
+  transcriptLimitFile,
+} from './transcripts.js';
 import { DEFAULT_EXECUTORS_MAX, executorCap, resolveExecutorsMaxSource } from './executor-cap.js';
 import {
   DEFAULT_QUOTA_FLOOR,
@@ -256,9 +263,29 @@ function resourceGateRow(root: string): LimitRow {
   };
 }
 
-function diskRows(boardDir: string): LimitRow[] {
+/** The transcripts row reads the limit the app stores and the service's own measurement. */
+function transcriptRow(home: string): LimitRow {
+  const size = readTranscriptSize(home);
+  return {
+    name: 'disk.transcriptBytes',
+    value: readTranscriptLimitGb(home) * TRANSCRIPT_GB,
+    unit: DISK_UNITS.transcriptBytes,
+    ...use(size?.bytes),
+    default: DISK_LIMITS.transcriptBytes,
+    ...(existsSync(transcriptLimitFile(home))
+      ? file(transcriptLimitFile(home))
+      : code('hierarchy/transcripts')),
+    whenReached: `a warning from ${TRANSCRIPT_WARN_PERCENT}% of it; nothing is deleted`,
+    ...(size ? { detail: `measured ${size.measuredAt}` } : {}),
+  };
+}
+
+function diskRows(boardDir: string, home: string): LimitRow[] {
   const report = readDiskReport(boardDir);
-  return (Object.keys(DISK_LIMITS) as (keyof typeof DISK_LIMITS)[]).map((key) => ({
+  const keys = (Object.keys(DISK_LIMITS) as (keyof typeof DISK_LIMITS)[]).filter(
+    (key) => key !== 'transcriptBytes',
+  );
+  const rows = keys.map((key): LimitRow => ({
     name: `disk.${key}`,
     value: DISK_LIMITS[key],
     unit: DISK_UNITS[key],
@@ -272,6 +299,7 @@ function diskRows(boardDir: string): LimitRow[] {
         }
       : {}),
   }));
+  return [...rows, transcriptRow(home)];
 }
 
 function logRows(
@@ -464,7 +492,7 @@ export function readLimits(target: ReadTarget, opts: LimitsOptions = {}): Limits
     rows: [
       ...executorRows(boardDir, now.getTime(), vars, budget, resources),
       resourceGateRow(root),
-      ...diskRows(boardDir),
+      ...diskRows(boardDir, opts.home ?? os.homedir()),
       ...logRows(vars, opts.home ?? os.homedir(), now.getTime()),
       ...testRows(vars),
       ...budgetRows(boardDir, budget),

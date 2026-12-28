@@ -227,6 +227,7 @@ describe('host warnings (AISDLC-1739)', () => {
       projectId: 'proj',
       port: 0,
       tokenFile: path.join(config, 'control-service.token'),
+      home: fx.home,
       sampler: { system, intervalMs: 20 },
       warnings: {
         platform: 'darwin',

@@ -45,6 +45,7 @@ describe('the control service log', () => {
       projectRoot: fx.root,
       port: 0,
       tokenFile: fx.tokenFile,
+      home: fx.home,
     });
     const url = `ws://127.0.0.1:${service.address.port}`;
     await settle(new WebSocket(url, { headers: { Authorization: 'Bearer wrong' } }));

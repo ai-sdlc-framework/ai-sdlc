@@ -159,6 +159,7 @@ describe('a registered root that is gone (AC2)', () => {
       registryFile: reg,
       port: 0,
       tokenFile: path.join(tmpDir('control-cfg-'), 'token'),
+      home: tmpDir('control-home-'),
     });
     try {
       expect(s.projects()).toEqual([
@@ -175,7 +176,11 @@ describe('a registered root that is gone (AC2)', () => {
 describe('the sign of life of a running service', () => {
   const start = async () => {
     const tokenFile = path.join(tmpDir('control-cfg-'), 'token');
-    const service = await startControlService({ port: 0, tokenFile });
+    const service = await startControlService({
+      port: 0,
+      tokenFile,
+      home: path.dirname(tokenFile),
+    });
     return { service, file: serviceStateFilePath(path.dirname(tokenFile)) };
   };
 

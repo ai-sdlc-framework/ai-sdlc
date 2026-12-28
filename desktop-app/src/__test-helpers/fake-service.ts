@@ -128,6 +128,19 @@ export class FakeService {
         return result(p?.summary);
       case 'worktrees.fileDiff':
         return result(p?.fileDiff);
+      case 'transcripts.read':
+        return result({
+          days: 30,
+          daysIsDefault: true,
+          settingsError: null,
+          limitGb: 60,
+          measuredAt: null,
+          bytes: null,
+          files: null,
+          oldestAt: null,
+          growthBytesPerDay: null,
+          expectedBytes: null,
+        });
       case 'hierarchy.loadout':
         return result(p?.loadout ?? { ok: false, reason: 'no loadout in this fake' });
       case 'config.files':

@@ -3,8 +3,8 @@ import type { CallName, TerminalCallName, calls } from '@ai-sdlc/control-contrac
 import { writeHandlers, type WriteContext } from './writes.js';
 
 /**
- * The calls that read or write one project; `projects.list`, `projects.add` and `resources.read`
- * and `resources.warnings` are answered by the service itself and the terminal calls by the connection's terminals
+ * The calls that read or write one project; `projects.list`, `projects.add`, `resources.read`,
+ * `resources.warnings` and the `transcripts.*` calls are answered by the service itself and the terminal calls by the connection's terminals
  * (`terminal.ts`).
  */
 export type ProjectCallName = Exclude<
@@ -14,6 +14,8 @@ export type ProjectCallName = Exclude<
   | 'resources.read'
   | 'resources.warnings'
   | 'update.status'
+  | 'transcripts.read'
+  | 'transcripts.set'
   | TerminalCallName
 >;
 import {

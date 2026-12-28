@@ -24,6 +24,14 @@ import { join } from 'node:path';
 import { LOG_LIMITS, resolveLogDir } from '@ai-sdlc/reference/log';
 import { now as clockNow } from '../clock.js';
 import { WORKTREE_SWEEP_DEFAULTS } from '../steps/00-worktree-disposition.js';
+import {
+  readTranscriptLimitGb,
+  readTranscriptSize,
+  TRANSCRIPT_GB,
+  TRANSCRIPT_LIMIT_DEFAULT_GB,
+  TRANSCRIPT_MEASURE_INTERVAL_MS,
+  transcriptsDir,
+} from './transcripts.js';
 
 export const DISK_REPORT_FILE = 'disk-report.json';
 /** The tick measures again once the report is older than this. */
@@ -44,6 +52,8 @@ export const DISK_LIMITS = {
   usageBytes: 1 * GIB,
   pluginVersions: 3,
   oldProcesses: 0,
+  /** The default; the limit set in the app replaces it. */
+  transcriptBytes: TRANSCRIPT_LIMIT_DEFAULT_GB * TRANSCRIPT_GB,
 } as const;
 
 export type DiskUnit = 'bytes' | 'count' | 'days';
@@ -59,6 +69,7 @@ export const DISK_UNITS: Readonly<Record<keyof typeof DISK_LIMITS, DiskUnit>> = 
   usageBytes: 'bytes',
   pluginVersions: 'count',
   oldProcesses: 'count',
+  transcriptBytes: 'bytes',
 };
 
 export interface DiskMetric {
@@ -272,6 +283,7 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
     path: string,
     value: number,
     detail?: string,
+    limit: number = DISK_LIMITS[key],
   ): void => {
     metrics.push({
       key,
@@ -279,7 +291,7 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
       label,
       path,
       value,
-      limit: DISK_LIMITS[key],
+      limit,
       unit: DISK_UNITS[key],
       ...(detail ? { detail } : {}),
     });
@@ -375,6 +387,22 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
     `node_modules: up to ${formatValue(deps, 'bytes')}, shared with the pnpm store where cloned`,
   );
   add('worktreeAgeDays', 'board', 'oldest worktree age', worktrees, Math.floor(oldest / DAY_MS));
+
+  // Transcripts last: the control service measures them hourly, and that figure is used when fresh.
+  const transcripts = transcriptsDir(opts.home);
+  const stored = readTranscriptSize(opts.home);
+  const fresh =
+    stored !== undefined &&
+    now.getTime() - Date.parse(stored.measuredAt) < TRANSCRIPT_MEASURE_INTERVAL_MS;
+  add(
+    'transcriptBytes',
+    'machine',
+    'agent transcripts',
+    transcripts,
+    fresh ? stored.bytes : measured(transcripts),
+    undefined,
+    readTranscriptLimitGb(opts.home) * TRANSCRIPT_GB,
+  );
 
   return {
     measuredAt: now.toISOString(),
