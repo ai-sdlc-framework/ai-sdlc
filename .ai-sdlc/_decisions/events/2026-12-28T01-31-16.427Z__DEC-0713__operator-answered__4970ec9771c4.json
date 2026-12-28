@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2026-12-28T01:31:16.427Z","decisionId":"DEC-0713","chosenOptionId":"no-automatic-full","rationale":"Accepted the recommendation: GitHub runs every package's test script before merge, and one full local run can hold up every other task","by":"operator:dominique"}
