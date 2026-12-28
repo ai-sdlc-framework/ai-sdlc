@@ -8,6 +8,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The diff grows with its text; the page scrolls, not the block. The second class outranks the
+   height cap of CodeBlock whatever order the two stylesheets load in. */
+pre.diff {
+  max-height: none;
+}
+
 /* The view shares the content area with its title, so it takes what the title leaves: a height of
    100% would push the bottom of the terminal below the fold. */
 *:has(> .sessions) {

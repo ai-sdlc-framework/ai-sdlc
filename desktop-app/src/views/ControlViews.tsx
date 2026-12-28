@@ -247,6 +247,9 @@ function Sessions({ api, project }: ViewProps) {
 type Summary = CallResponse<'worktrees.diffSummary'>;
 type FileDiff = CallResponse<'worktrees.fileDiff'>;
 
+/** The most files one summary can name (`HARD_MAX_DIFF_FILES` of the service). */
+const MAX_CHANGED_FILES = 1000;
+
 const REFUSED: Record<string, string> = {
   'not-a-registered-worktree': 'This is not a registered worktree.',
   'no-base': 'The worktree has no base to compare with.',
@@ -259,7 +262,8 @@ function Changes({ api, project, path }: ViewProps & { path: string }) {
   const state = useRead<Summary>(
     api,
     project,
-    () => api.call('worktrees.diffSummary', { worktree: path }, project),
+    () =>
+      api.call('worktrees.diffSummary', { worktree: path, maxFiles: MAX_CHANGED_FILES }, project),
     ['board', 'orchestrator'],
   );
   const { load, stale } = state;
@@ -284,12 +288,26 @@ function Changes({ api, project, path }: ViewProps & { path: string }) {
       {staleNote}
       <List aria-label="Changed files">
         {sum.files.map((f) => (
-          <ListRow key={f.path} selected={file === f.path}>
+          <ListRow
+            key={f.path}
+            selected={file === f.path}
+            keepFocus
+            detail={
+              file === f.path && (
+                <FileDiffView api={api} project={project} worktree={path} file={f.path} />
+              )
+            }
+          >
             <Button
               variant="ghost"
               data-nav
-              aria-pressed={file === f.path}
-              onClick={() => setFile(f.path)}
+              aria-expanded={file === f.path}
+              className={styles.path}
+              onClick={(e) => {
+                // WebKit does not focus a clicked button; Escape needs focus on the row.
+                e.currentTarget.focus();
+                setFile(file === f.path ? null : f.path);
+              }}
             >
               {f.path}
             </Button>
@@ -308,7 +326,6 @@ function Changes({ api, project, path }: ViewProps & { path: string }) {
           The list is cut: {sum.files.length} of {sum.totalFiles} files are shown.
         </Notice>
       )}
-      {file && <FileDiffView api={api} project={project} worktree={path} file={file} />}
     </div>
   );
 }
@@ -345,7 +362,7 @@ function FileDiffView(props: ViewProps & { worktree: string; file: string }) {
       {d.binary && <EmptyState>Binary file.</EmptyState>}
       {d.truncated && <Notice>The diff is cut at {d.maxBytes} bytes.</Notice>}
       {/* Text only: React escapes it; no markup from a diff is ever interpreted. */}
-      <CodeBlock diff data-testid="diff">
+      <CodeBlock diff data-testid="diff" className={styles.diff}>
         {d.diff}
       </CodeBlock>
     </section>

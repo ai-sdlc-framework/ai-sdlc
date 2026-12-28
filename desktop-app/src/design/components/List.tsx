@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   type HTMLAttributes,
+  type KeyboardEvent,
   type ReactNode,
   type TableHTMLAttributes,
 } from 'react';
@@ -16,25 +17,41 @@ export function List({ className, ...rest }: HTMLAttributes<HTMLUListElement>) {
 /**
  * One compact row; `detail` opens beneath it. A selected row says so to assistive technology
  * (`aria-current`) and draws an edge. When the detail opens, focus moves into it; Escape inside it
- * closes it (by activating the row's expanded toggle) and returns focus to that toggle.
+ * closes it (by activating the row's expanded toggle) and returns focus to that toggle. With
+ * `keepFocus`, focus stays where it is when the detail opens, and Escape anywhere in the row closes
+ * it.
  */
 export function ListRow({
   className,
   detail,
   selected,
+  keepFocus,
   children,
   ...rest
-}: HTMLAttributes<HTMLLIElement> & { detail?: ReactNode; selected?: boolean }) {
+}: HTMLAttributes<HTMLLIElement> & {
+  detail?: ReactNode;
+  selected?: boolean;
+  keepFocus?: boolean;
+}) {
   const head = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const hasDetail = Boolean(detail);
   useEffect(() => {
-    if (hasDetail) body.current?.focus();
-  }, [hasDetail]);
+    if (hasDetail && !keepFocus) body.current?.focus();
+  }, [hasDetail, keepFocus]);
+  const closeOnEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    const toggle = head.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
+    if (!toggle) return;
+    e.stopPropagation();
+    toggle.click();
+    toggle.focus();
+  };
   return (
     <li
       className={cx(styles.row, selected && styles.selected, className)}
       aria-current={selected ? 'true' : undefined}
+      onKeyDown={keepFocus ? closeOnEscape : undefined}
       {...rest}
     >
       <div className={styles.head} ref={head}>
@@ -48,14 +65,7 @@ export function ListRow({
           aria-label="Detail"
           data-pane="detail"
           className={styles.detail}
-          onKeyDown={(e) => {
-            if (e.key !== 'Escape') return;
-            const toggle = head.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
-            if (!toggle) return;
-            e.stopPropagation();
-            toggle.click();
-            toggle.focus();
-          }}
+          onKeyDown={keepFocus ? undefined : closeOnEscape}
         >
           {detail}
         </div>
