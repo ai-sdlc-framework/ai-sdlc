@@ -149,6 +149,35 @@ export function writeAutoBrief(
   return dest;
 }
 
+/**
+ * AISDLC-1800: write `briefs/<name>.md` with one entry for each dispatchable task of a batch
+ * filing; a task whose every path is blocked gets no entry (the caller prints why). Returns the
+ * path written, or undefined when no task has an entry or a brief of that name already exists.
+ */
+export function writeBatchBrief(
+  repo: string,
+  taskFiles: readonly string[],
+  name: string,
+  boardDir: string = path.join(repo, DEFAULT_BOARD_DIR),
+): string | undefined {
+  const blocked = readBlockedPaths(repo);
+  const entries = taskFiles.flatMap((file) => {
+    const raw = readFileSync(file, 'utf8');
+    const facts = readDispatchFacts(raw);
+    if (!facts?.eligible || blockedOnlyPaths(raw, blocked)) return [];
+    const priority = facts.priority !== undefined ? { priority: facts.priority } : {};
+    return [{ task: facts.id, after: [], wave: 1, ...priority }];
+  });
+  const dest = path.join(briefsDir(boardDir), `${name}.md`);
+  if (entries.length === 0 || existsSync(dest)) return undefined;
+  mkdirSync(path.dirname(dest), { recursive: true });
+  writeFileSync(
+    dest,
+    `# Dispatch brief: ${name}\n\nWritten by \`cli-file task <path>... --pr\` (AISDLC-1800). Independent tasks; no sequence group or hold.\n\n${renderBriefBlock(entries)}\n`,
+  );
+  return dest;
+}
+
 /** A dependency an unbriefed task waits on; `missing` when no task file has that id. */
 export interface WaitingDependency {
   id: string;
