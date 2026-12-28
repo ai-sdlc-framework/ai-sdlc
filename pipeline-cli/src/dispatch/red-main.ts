@@ -1,6 +1,7 @@
 /**
  * Board side of "red on main" (AISDLC-1751): the record a red verification writes, the park of the
- * task's manifest, and the re-entry once the same command passes on a later `origin/main`.
+ * task's manifest, and the re-entry once none of the task's recorded items fails in the same command
+ * on a later `origin/main`.
  *
  * Records live in `<board>/red-main/<task-id>.json`. A record without `parkedAt` belongs to a run
  * that has not completed yet and is ignored by the tick. No decision record is opened here.
@@ -33,9 +34,9 @@ export interface RedMainRecord {
   taskId: string;
   /** The command run on main; only a configured command or a package `test` is ever re-run. */
   command: string;
-  /** Failing files or test names of `command` on main. */
+  /** Failing files or test names the task shared with main: what it waits for. */
   items: string[];
-  /** `origin/main` the command was last run at without passing. */
+  /** `origin/main` the command was last run at without releasing the task. */
   mainSha: string;
   detectedAt: string;
   /** Set when the manifest was parked. */
@@ -47,6 +48,8 @@ export interface RedMainCheck {
   command: string;
   sha: string;
   passed: boolean;
+  /** What fails in a red run; absent when the run passed or could not be read. */
+  items?: string[];
   /** When the job that ran it started; a task parked later is not judged by it. */
   startedAt: string;
 }
@@ -154,10 +157,22 @@ export function parkWaitingForMain(
   writeRedMain(boardDir, { ...record, parkedAt: at });
 }
 
-/** The note the re-entered round receives. */
-export function rebaseNote(record: RedMainRecord, sha: string): string {
+/** True when the check shows that nothing `record` waits for fails any more. */
+function releases(check: RedMainCheck, record: RedMainRecord): boolean {
+  if (check.passed) return true;
+  const failing = check.items;
+  return failing !== undefined && !record.items.some((item) => failing.includes(item));
+}
+
+/** The note the re-entered round receives; `passed` is false while other things still fail. */
+export function rebaseNote(record: RedMainRecord, sha: string, passed = true): string {
+  const command = `\`${oneLine(record.command, 200)}\``;
+  const at = `origin/main ${sha.slice(0, 9)}`;
   return (
-    `main is green again: \`${oneLine(record.command, 200)}\` passes on origin/main ${sha.slice(0, 9)}. ` +
+    (passed
+      ? `main is green again: ${command} passes on ${at}. `
+      : `what this task waited for is repaired: none of it fails in ${command} on ${at}, ` +
+        'though the command still fails there on other items. ') +
     'Rebase and rerun: the pipeline rebases this branch onto origin/main before your round; ' +
     'run the verification commands again and change nothing else.'
   );
@@ -173,6 +188,7 @@ export function reenterFromMain(
   record: RedMainRecord,
   sha: string,
   now: Date,
+  passed = true,
 ): boolean {
   const file = path.join(boardDir, 'blocked', `${record.taskId}.dispatch.json`);
   const manifest = readJson<DispatchManifest>(file);
@@ -184,7 +200,7 @@ export function reenterFromMain(
     ...manifest,
     resume: {
       ...manifest.resume,
-      note: rebaseNote(record, sha),
+      note: rebaseNote(record, sha, passed),
       resumedAt: now.toISOString(),
       resumedBy: 'dispatch-tick',
       priorOutcome: 'blocked',
@@ -229,29 +245,32 @@ export interface RedMainTickReport {
 /** The mechanical part of the tick: re-enter what main has released, report each new cause once. */
 export function runRedMainTick(o: RedMainTickOptions): RedMainTickReport {
   const report: RedMainTickReport = { reentered: [], notified: 0, waiting: false };
-  let sent = readJson<Record<string, string>>(causesPath(o.boardDir)) ?? {};
+  const sent = readJson<Record<string, string>>(causesPath(o.boardDir)) ?? {};
   let dirty = false;
   for (const check of o.checks ?? []) {
     const newer = new Set<string>();
+    const released = new Set<string>();
     for (const r of listParkedRedMain(o.boardDir)) {
       if (r.command !== check.command) continue;
       if (Date.parse(r.parkedAt!) > Date.parse(check.startedAt)) {
         newer.add(causeKey(r));
         continue;
       }
-      if (!check.passed) {
+      if (!releases(check, r)) {
         writeRedMain(o.boardDir, { ...r, mainSha: check.sha });
-      } else if (reenterFromMain(o.boardDir, r, check.sha, o.now())) {
+        continue;
+      }
+      released.add(causeKey(r));
+      if (reenterFromMain(o.boardDir, r, check.sha, o.now(), check.passed)) {
         report.reentered.push(r.taskId);
       }
     }
-    if (check.passed) {
-      // The next time this command turns red it is a new cause.
-      sent = Object.fromEntries(
-        Object.entries(sent).filter(([key, c]) => c !== check.command || newer.has(key)),
-      );
-      dirty = true;
-    }
+    // The next time a released cause, or a command that passed, turns red it is a new cause.
+    const over = Object.entries(sent).filter(
+      ([key, c]) => c === check.command && !newer.has(key) && (check.passed || released.has(key)),
+    );
+    for (const [key] of over) delete sent[key];
+    if (over.length > 0 || released.size > 0) dirty = true;
   }
   const parked = listParkedRedMain(o.boardDir);
   report.waiting = parked.length > 0;

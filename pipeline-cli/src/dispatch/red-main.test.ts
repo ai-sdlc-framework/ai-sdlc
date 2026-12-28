@@ -157,6 +157,43 @@ describe('the tick', () => {
     expect(collectVerdicts(board)).toEqual([]);
   });
 
+  it('releases a task once none of its items fails, though the command is still red', () => {
+    park('AISDLC-1');
+    const sent: string[] = [];
+    tick([], sent);
+    const checks = [{ ...check(false), items: ['other.md'] }];
+    expect(tick(checks, sent)).toMatchObject({ reentered: ['AISDLC-1'], waiting: false });
+    const queued = JSON.parse(
+      readFileSync(path.join(board, 'queue', 'AISDLC-1.dispatch.json'), 'utf-8'),
+    ) as DispatchManifest;
+    expect(queued.resume?.note).toContain('still fails there on other items');
+    expect(queued.resume?.note).not.toContain('green again');
+    // The released cause is new when it comes back.
+    rmSync(path.join(board, 'queue', 'AISDLC-1.dispatch.json'));
+    park('AISDLC-2');
+    tick([], sent);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('keeps a task parked while one of its items fails, and when the run cannot be read', () => {
+    park('AISDLC-1', ['a.md', 'b.md']);
+    expect(tick([{ ...check(false), items: ['b.md', 'other.md'] }]).reentered).toEqual([]);
+    expect(tick([check(false)])).toMatchObject({ reentered: [], waiting: true });
+    expect(listParkedRedMain(board)[0]?.mainSha).toBe(GREEN);
+  });
+
+  it('judges two tasks of one command by their own items', () => {
+    park('AISDLC-1', ['a.md']);
+    park('AISDLC-2', ['b.md']);
+    const sent: string[] = [];
+    tick([], sent);
+    const checks = [{ ...check(false), items: ['b.md'] }];
+    expect(tick(checks, sent)).toMatchObject({ reentered: ['AISDLC-1'], waiting: true });
+    expect(listParkedRedMain(board).map((r) => r.taskId)).toEqual(['AISDLC-2']);
+    // The cause still waiting is not reported again.
+    expect(sent).toHaveLength(2);
+  });
+
   it('leaves a manifest someone else holds', () => {
     park('AISDLC-1');
     const file = path.join(board, 'blocked', 'AISDLC-1.dispatch.json');

@@ -98,6 +98,12 @@ describe('red on main', () => {
     expect(git(repo, 'worktree', 'list').split('\n')).toHaveLength(1);
   });
 
+  it('records only what failed for the task, not everything that fails on main', async () => {
+    put(origin, 'evidence/b.bad', 'x');
+    commit(origin, 'second red file');
+    expect(await check(failing(['evidence/a.bad']))).toMatchObject({ items: ['evidence/a.bad'] });
+  });
+
   it('leaves a failure inside the diff alone', async () => {
     expect(await check(failing(['evidence/a.bad', 'src/mine.ts']))).toBeNull();
   });
@@ -221,6 +227,37 @@ describe('re-check of parked tasks', () => {
     const green = commit(origin, 'repair');
     expect(await run()).toMatchObject([{ command: COMMAND, sha: green, passed: true }]);
     expect(listParkedRedMain(board)).toHaveLength(1);
+  });
+
+  it('releases on a main that is still red once the recorded item passes there', async () => {
+    const board = path.join(root, 'board');
+    put(repo, '.ai-sdlc/verification.yaml', `verification:\n  format: "${COMMAND}"\n`);
+    writeRedMain(board, {
+      schemaVersion: 'v1',
+      taskId: 'AISDLC-1',
+      command: COMMAND,
+      items: ['evidence/a.bad'],
+      mainSha: git(origin, 'rev-parse', 'HEAD'),
+      detectedAt: '2026-12-25T00:00:00Z',
+      parkedAt: '2026-12-25T00:00:00Z',
+    });
+    git(origin, 'rm', '-q', 'evidence/a.bad');
+    put(origin, 'evidence/b.bad', 'x');
+    commit(origin, 'repair one, break another');
+    const checks = await checkParkedOnMain({
+      boardDir: board,
+      repoRoot: repo,
+      runner: defaultRunner,
+    });
+    expect(checks).toMatchObject([{ passed: false, items: ['evidence/b.bad'] }]);
+    runRedMainTick({
+      boardDir: board,
+      now: () => new Date(),
+      checks,
+      notifyPlanner: () => undefined,
+    });
+    // No manifest is parked here, so the release shows as the record being dropped.
+    expect(listParkedRedMain(board)).toEqual([]);
   });
 
   it('gives no check for a refused run, so the same sha is tried again', async () => {

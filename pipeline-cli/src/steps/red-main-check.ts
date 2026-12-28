@@ -261,6 +261,7 @@ export interface RedOnMainInput {
 
 export interface RedOnMain {
   command: string;
+  /** The task's own failing items, all of which main has too. */
   items: string[];
   mainSha: string;
 }
@@ -281,7 +282,6 @@ export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | Mai
   const onMain = o.onMain ?? runOnMain;
   // Tests run twice: a failure main shows only some of the time is flaky, not red.
   const runs = commandKind(command) === 'test' ? 2 : 1;
-  let items: string[] | undefined;
   for (let i = 0; i < runs; i++) {
     const run = await onMain({
       repoRoot: o.worktree,
@@ -293,7 +293,7 @@ export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | Mai
     if (!run || run.passed) return null;
     const seen = new Set(run.items);
     if (!mine.every((item) => seen.has(item))) return null;
-    items = items ? items.filter((item) => seen.has(item)) : run.items;
   }
-  return { command, items: items!, mainSha };
+  // What main fails besides these is not this task's wait (AISDLC-1828).
+  return { command, items: [...mine], mainSha };
 }
