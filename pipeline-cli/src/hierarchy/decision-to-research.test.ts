@@ -163,6 +163,12 @@ describe('decision-to-research row', () => {
     expect(ids()).toEqual([]);
   });
 
+  it('leaves out a KPI episode and still reports another scope in the same state', () => {
+    open('DEC-0001', 'design', 'kpi:time-to-land');
+    open('DEC-0002', 'design', 'rfc:RFC-0001');
+    expect(ids()).toEqual(['DEC-0002']);
+  });
+
   it('returns nothing without a repository root', () => {
     expect(readDecisionToResearch({ ...ctx(), repoRoot: undefined })).toEqual([]);
   });

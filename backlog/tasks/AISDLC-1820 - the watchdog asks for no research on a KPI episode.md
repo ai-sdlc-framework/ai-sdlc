@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1820
 title: 'fix(pipeline-cli): the watchdog asks for no research on a KPI episode'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
