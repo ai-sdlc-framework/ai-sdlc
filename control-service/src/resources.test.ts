@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +6,7 @@ import type { ResourceSpan } from '@ai-sdlc/control-contract';
 import { createFileLog } from '@ai-sdlc/reference/log';
 import { open } from './__test-helpers/client.js';
 import { createFixture, removeTmpDirs } from './__test-helpers/fixture.js';
-import { readResources, SPAN_MS } from './resource-history.js';
+import { readRecentSamples, readResources, SPAN_MS } from './resource-history.js';
 import type { ResourceSample, TimedSample } from './sampler.js';
 import { startControlService } from './server.js';
 
@@ -151,7 +151,73 @@ describe('the resource series', () => {
   }, 60_000);
 });
 
+const record = (msAgo: number, cpu: number, from = NOW.getTime()): string =>
+  `${JSON.stringify({ ts: new Date(from - msAgo).toISOString(), msg: 'resource sample', attrs: { sample: sample(cpu) } })}\n`;
+
+describe('the samples from before a restart', () => {
+  it('reads those of the last hour, across midnight', async () => {
+    const dir = logDir();
+    const now = new Date('2026-12-24T00:30:00.000Z');
+    writeFileSync(
+      path.join(dir, 'control-service-2026-12-23.jsonl'),
+      record(2 * 3_600_000, 1, now.getTime()) + record(40 * 60_000, 2, now.getTime()),
+    );
+    writeFileSync(
+      path.join(dir, 'control-service-2026-12-24.jsonl'),
+      record(60_000, 3, now.getTime()),
+    );
+    const earlier = await readRecentSamples({ now, dir });
+    expect(earlier.map((s) => s.sample.host!.cpu)).toEqual([2, 3]);
+    const { points, newest } = await readResources('1h', [], { now, dir, earlier });
+    expect(points.map((p) => p.cpu)).toEqual([2, 3]);
+    // The newest sample is one this process took.
+    expect(newest).toBeNull();
+  });
+
+  it('gives no samples for a missing, empty or damaged log', async () => {
+    expect(await readRecentSamples({ now: NOW, dir: null })).toEqual([]);
+    expect(await readRecentSamples({ now: NOW, dir: path.join(logDir(), 'none') })).toEqual([]);
+    const dir = logDir();
+    const file = path.join(dir, 'control-service-2026-12-24.jsonl');
+    writeFileSync(file, '');
+    expect(await readRecentSamples({ now: NOW, dir })).toEqual([]);
+    writeFileSync(file, '\0\0garbage\n{"msg":"resource sample", cut');
+    expect(await readRecentSamples({ now: NOW, dir })).toEqual([]);
+    // A file that opens and cannot be read.
+    rmSync(file);
+    mkdirSync(file);
+    expect(await readRecentSamples({ now: NOW, dir })).toEqual([]);
+  });
+});
+
 describe('the resource calls of the service', () => {
+  it('shows the samples from before its start, read once', async () => {
+    const dir = logDir();
+    vi.stubEnv('AI_SDLC_LOG_DIR', dir);
+    const file = (ms: number) =>
+      path.join(dir, `control-service-${new Date(ms).toISOString().slice(0, 10)}.jsonl`);
+    const at = Date.now() - 20 * 60_000;
+    appendFileSync(file(at), record(0, 77, at));
+    const fx = createFixture();
+    const service = await startControlService({
+      projectRoot: fx.root,
+      projectId: 'proj',
+      port: 0,
+      tokenFile: fx.tokenFile,
+      home: fx.home,
+      log: createFileLog('control-service', { projectRoot: null }),
+      sampler: { intervalMs: 60_000 },
+    });
+    const { client } = await open(service);
+    const cpus = async () => (await client.call('resources.read', {})).points.map((p) => p.cpu);
+    expect(await cpus()).toContain(77);
+    // Written after the start: a second read of the log would show it.
+    appendFileSync(file(at + 60_000), record(0, 66, at + 60_000));
+    expect(await cpus()).not.toContain(66);
+    client.close();
+    await service.close();
+  });
+
   it('answers without naming a project, and reads the samples it wrote', async () => {
     const dir = logDir();
     vi.stubEnv('AI_SDLC_LOG_DIR', dir);

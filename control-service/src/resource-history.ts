@@ -1,6 +1,7 @@
 /**
- * The series of `resources.read` (AISDLC-1736): the last hour from the sampler's memory, a longer
- * span from the sample records of the shared log. A series is cut into at most
+ * The series of `resources.read` (AISDLC-1736): the last hour from the sampler's memory and from
+ * what the log held when the service started (AISDLC-1814), a longer span from the sample records
+ * of the shared log. A series is cut into at most
  * {@link MAX_RESOURCE_POINTS} buckets of time, and a point keeps the highest value of its samples
  * (the lowest free disk), so a one-sample peak stays visible. The log is read in chunks and the
  * event loop runs between them.
@@ -129,16 +130,40 @@ async function readLog(
   return last;
 }
 
+/**
+ * The logged samples of the last hour. Read once at the start of the service, so the 1 hour series
+ * survives a restart. A log that cannot be read gives no samples.
+ */
+export async function readRecentSamples(
+  opts: { now?: Date; dir?: string | null } = {},
+): Promise<TimedSample[]> {
+  const to = (opts.now ?? clockNow()).getTime();
+  const from = to - SPAN_MS['1h'];
+  const dir = opts.dir === undefined ? resolveLogDir() : opts.dir;
+  const found: TimedSample[] = [];
+  if (!dir) return found;
+  try {
+    await readLog(dir, from, to, (ts, sample) => {
+      if (Date.parse(ts) >= from) found.push({ ts, sample });
+    });
+  } catch {
+    // The chart starts with what could be read; the service does not depend on it.
+  }
+  return found;
+}
+
 export async function readResources(
   span: ResourceSpan,
   memory: readonly TimedSample[],
-  opts: { now?: Date; dir?: string | null } = {},
+  opts: { now?: Date; dir?: string | null; earlier?: readonly TimedSample[] } = {},
 ): Promise<Result> {
   const to = (opts.now ?? clockNow()).getTime();
   const from = to - SPAN_MS[span];
   const series = bucketed(from, to);
   const dir = opts.dir === undefined ? resolveLogDir() : opts.dir;
   const logged = span === '1h' || !dir ? '' : await readLog(dir, from, to, series.add);
+  // From before this process started; a longer span reads them from the log itself.
+  if (span === '1h') for (const { ts, sample } of opts.earlier ?? []) series.add(ts, sample);
   // What the log does not hold yet, or does not hold at all when logging is off.
   for (const { ts, sample } of memory) if (ts > logged) series.add(ts, sample);
   const newest = memory.at(-1);

@@ -54,7 +54,7 @@ import { startWatcher, type WatchDirectory, type Watcher } from './watcher.js';
 import { isViewFile } from './view-files.js';
 import { createReadCache, type ReadCache } from './read-cache.js';
 import { createTerminals, type TerminalOptions } from './terminal.js';
-import { readResources } from './resource-history.js';
+import { readRecentSamples, readResources } from './resource-history.js';
 import { createWarningMonitor, type WarningSystem } from './warnings.js';
 import { startSampler, type SamplerOptions, type TimedSample } from './sampler.js';
 
@@ -422,10 +422,8 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
           result = { projects: listed() };
         } else if (call === 'resources.read') {
           // Of the machine, not of a project: answered from the sampler and its log.
-          result = readResources(
-            (parsed.data as { span?: ResourceSpan }).span ?? '1h',
-            sampler.samples(),
-          );
+          const span = (parsed.data as { span?: ResourceSpan }).span ?? '1h';
+          result = recent.then((earlier) => readResources(span, sampler.samples(), { earlier }));
         } else if (call === 'resources.warnings') {
           result = {
             warnings: monitor
@@ -604,6 +602,8 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       })
       .finally(() => (measuring = false));
   };
+  // Before the first sample of this process: what the service before it left in the log.
+  const recent = readRecentSamples({ now: (opts.sampler?.now ?? now)() });
   const sampler = startSampler(log, current, {
     ...opts.sampler,
     onSample: (sample) => {

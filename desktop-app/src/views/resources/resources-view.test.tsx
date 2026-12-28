@@ -4,6 +4,8 @@ import { ControlTransportError } from '@ai-sdlc/control-contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStubApi } from '../../__test-helpers/stub-api.js';
 import { LONG_SPAN_POLL_MS, RESOURCES_POLL_MS, ResourcesView } from './ResourcesView.js';
+import { series } from './model.js';
+import { ResourceChart, yRange } from './ResourceChart.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -244,13 +246,13 @@ describe('Resources view: history and limits', () => {
     expect(load().querySelector('[data-testid="limit-line"]')).not.toBeNull();
     expect(load().querySelectorAll('[data-testid="gap"]').length).toBeGreaterThan(0);
     expect(load().getAttribute('aria-label')).toContain('Dashed line: limit 12.');
-    expect(load().getAttribute('aria-label')).toContain('gaps with no samples');
+    expect(load().getAttribute('aria-label')).toContain('1 gap with no samples');
     expect(history.querySelector('[aria-label^="CPU,"]')!.getAttribute('aria-label')).toContain(
       'No limit.',
     );
     // A value no point carries says so.
     expect(history.querySelector('[aria-label^="Swap used,"]')!.getAttribute('aria-label')).toBe(
-      'Swap used, last 1 hour. No samples in the last 1 hour.',
+      'Swap used, last 1 hour. No samples in the last 1 hour. Axis from 10 minutes ago, 0 to 1.1 GB.',
     );
 
     const spans = () =>
@@ -271,6 +273,47 @@ describe('Resources view: history and limits', () => {
     stub.state.down = true;
     await wait(LONG_SPAN_POLL_MS);
     expect(history.textContent).toContain('The control service is not running.');
+  });
+
+  it('fills the width with 20 minutes of data, labels the axis and shades a gap', async () => {
+    const to = Date.now();
+    // One sample every 10 seconds for 20 minutes, with 2 minutes missing.
+    const points = Array.from({ length: 121 }, (_, i) => ({
+      ts: new Date(to - (120 - i) * 10_000).toISOString(),
+      load: 4,
+    })).filter((_, i) => i < 40 || i > 52);
+    const el = document.createElement('div');
+    document.body.append(el);
+    root = createRoot(el);
+    await act(async () =>
+      root!.render(
+        <ResourceChart
+          title="Load"
+          unit=""
+          span="1h"
+          to={to}
+          data={series(points, 'load', '1h', to)}
+          limit={{ value: 12, words: 'limit 12' }}
+        />,
+      ),
+    );
+    const lines = [...el.querySelectorAll('polyline')].map((p) => p.getAttribute('points')!);
+    expect(lines[0]!.startsWith('0,')).toBe(true);
+    expect(lines.at(-1)!.split(' ').at(-1)!.startsWith('600,')).toBe(true);
+    expect(el.querySelectorAll('[data-testid="gap"]')).toHaveLength(1);
+    expect(el.textContent).toContain('20 minutes ago');
+    expect(el.textContent).toContain('y: 0 to 12.6');
+    const limitY = Number(el.querySelector('[data-testid="limit-line"]')!.getAttribute('y1'));
+    expect(limitY).toBeGreaterThan(0);
+    expect(limitY).toBeLessThan(120);
+  });
+
+  it('fits the y range where a base of zero would flatten the line, and keeps the limit', () => {
+    expect(yRange([90, 90], null)).toEqual([89.5, 90.5]);
+    expect(yRange([80, 90], null)).toEqual([79, 91]);
+    expect(yRange([80, 90], 100)).toEqual([78, 102]);
+    expect(yRange([90], 12)).toEqual([0, 94.5]);
+    expect(yRange([], null)).toEqual([0, 1.05]);
   });
 
   it('lists every limit with value, use, default and source, for each project', async () => {
