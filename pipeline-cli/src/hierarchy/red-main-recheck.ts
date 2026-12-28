@@ -40,6 +40,7 @@ export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck
       command,
       sha,
       runner: o.runner,
+      everyStage: true,
     });
     if (run && 'refused' in run) continue;
     out.push({

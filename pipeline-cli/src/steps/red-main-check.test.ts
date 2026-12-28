@@ -260,6 +260,51 @@ describe('re-check of parked tasks', () => {
     expect(listParkedRedMain(board)).toEqual([]);
   });
 
+  it('stays parked when an earlier stage fails and would hide the recorded item', async () => {
+    const board = path.join(root, 'board');
+    const command = 'sh first.sh && sh format.sh';
+    put(repo, '.ai-sdlc/verification.yaml', `verification:\n  format: "${command}"\n`);
+    const record = {
+      schemaVersion: 'v1' as const,
+      taskId: 'AISDLC-1',
+      command,
+      items: ['evidence/a.bad'],
+      mainSha: git(origin, 'rev-parse', 'HEAD'),
+      detectedAt: '2026-12-25T00:00:00Z',
+      parkedAt: '2026-12-25T00:00:00Z',
+    };
+    writeRedMain(board, record);
+    put(origin, 'first.sh', 'echo "[warn] other.md"\nexit 1\n');
+    commit(origin, 'an earlier stage turns red too');
+    const recheck = () =>
+      checkParkedOnMain({ boardDir: board, repoRoot: repo, runner: defaultRunner });
+    const checks = await recheck();
+    expect(checks).toMatchObject([{ passed: false, items: ['other.md', 'evidence/a.bad'] }]);
+    const tick = (c: typeof checks) =>
+      runRedMainTick({
+        boardDir: board,
+        now: () => new Date(),
+        checks: c,
+        notifyPlanner: () => undefined,
+      });
+    tick(checks);
+    expect(listParkedRedMain(board)).toHaveLength(1);
+
+    // A failing stage that names nothing makes the whole run unreadable.
+    put(origin, 'first.sh', 'exit 1\n');
+    commit(origin, 'an earlier stage fails silently');
+    const silent = await recheck();
+    expect(silent[0]?.items).toBeUndefined();
+    tick(silent);
+    expect(listParkedRedMain(board)).toHaveLength(1);
+
+    git(origin, 'rm', '-q', 'evidence/a.bad');
+    put(origin, 'first.sh', 'echo "[warn] other.md"\nexit 1\n');
+    commit(origin, 'repair the recorded item only');
+    tick(await recheck());
+    expect(listParkedRedMain(board)).toEqual([]);
+  });
+
   it('gives no check for a refused run, so the same sha is tried again', async () => {
     const board = path.join(root, 'board');
     put(repo, '.ai-sdlc/verification.yaml', `verification:\n  format: "${COMMAND}"\n`);

@@ -182,6 +182,13 @@ describe('the tick', () => {
     expect(listParkedRedMain(board)[0]?.mainSha).toBe(GREEN);
   });
 
+  it('keeps a task parked while the file or suite of its test fails as a whole', () => {
+    park('AISDLC-1', ['a.test.ts > suite > t']);
+    for (const item of ['a.test.ts', 'a.test.ts > suite']) {
+      expect(tick([{ ...check(false), items: [item] }]).reentered).toEqual([]);
+    }
+  });
+
   it('judges two tasks of one command by their own items', () => {
     park('AISDLC-1', ['a.md']);
     park('AISDLC-2', ['b.md']);

@@ -161,7 +161,10 @@ export function parkWaitingForMain(
 function releases(check: RedMainCheck, record: RedMainRecord): boolean {
   if (check.passed) return true;
   const failing = check.items;
-  return failing !== undefined && !record.items.some((item) => failing.includes(item));
+  // A file or suite that fails as a whole (load error, hook) covers the tests under it.
+  const covers = (item: string): boolean =>
+    failing!.some((f) => item === f || item.startsWith(`${f} > `));
+  return failing !== undefined && !record.items.some(covers);
 }
 
 /** The note the re-entered round receives; `passed` is false while other things still fail. */

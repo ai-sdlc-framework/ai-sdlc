@@ -6,12 +6,13 @@
  * @module steps/red-main-check
  */
 
-import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { strippedSessionEnv } from '../hierarchy/session-env.js';
 import type { Runner } from '../runtime/exec.js';
+import { commandStages, type Scripts } from './command-stages.js';
 import { detectPackageManager } from './verify-defaults.js';
 import { runVerifyCommands, type VerifyCommandResult } from './verify-commands.js';
 
@@ -176,11 +177,33 @@ export interface MainRunOptions {
   command: string;
   sha: string;
   runner: Runner;
+  /** Run every stage of the command, so no failure hides another (AISDLC-1828). */
+  everyStage?: boolean;
+}
+
+/** `scripts` of every tracked `package.json` in `tree`, keyed by directory. */
+async function packageScripts(runner: Runner, tree: string): Promise<Map<string, Scripts>> {
+  const listed = await runner('git', ['ls-files', '--', 'package.json', '*/package.json'], {
+    cwd: tree,
+    allowFailure: true,
+    env: strippedSessionEnv(),
+  });
+  if (listed.code !== 0) throw new Error('red-main: cannot list package.json files');
+  const out = new Map<string, Scripts>();
+  for (const file of listed.stdout.split('\n').filter(Boolean)) {
+    const dir = path.dirname(file);
+    const parsed = JSON.parse(readFileSync(path.join(tree, file), 'utf-8')) as {
+      scripts?: Scripts;
+    };
+    out.set(dir === '.' ? '' : dir, parsed.scripts ?? {});
+  }
+  return out;
 }
 
 /**
  * Run `command` in a throwaway detached checkout of `sha`, after install (and build, for tests and
- * lint). `undefined` when the checkout or its setup fails, or a red run cannot be read.
+ * lint). `undefined` when the checkout or its setup fails, or a red run cannot be read. With
+ * `everyStage` a red run whose stages cannot be run separately cannot be read either.
  */
 export async function runOnMain(o: MainRunOptions): Promise<MainRun | undefined> {
   const dir = mkdtempSync(path.join(tmpdir(), 'ai-sdlc-red-main-'));
@@ -190,20 +213,28 @@ export async function runOnMain(o: MainRunOptions): Promise<MainRun | undefined>
   try {
     if ((await git(['worktree', 'add', '--detach', tree, o.sha])).code !== 0) return undefined;
     const setup: string[] = [];
+    const pm = detectPackageManager((f) => existsSync(path.join(tree, f)));
     if (existsSync(path.join(tree, 'package.json'))) {
-      const pm = detectPackageManager((f) => existsSync(path.join(tree, f)));
       setup.push(`${pm} install --frozen-lockfile`);
       const kind = commandKind(o.command);
       if (kind === 'test' || kind === 'lint') setup.push(`${pm} run build`);
     }
+    const stages = o.everyStage
+      ? commandStages(o.command, {
+          packages: await packageScripts(o.runner, tree),
+          exec: pm === 'npm' ? 'npm exec --' : `${pm} exec`,
+        })
+      : undefined;
     const run = await runVerifyCommands({
-      commands: [...setup, o.command],
+      commands: [...setup, ...(stages ?? [o.command])],
       cwd: tree,
       runner: o.runner,
       exact: true,
+      ...(stages ? { stages: { from: setup.length, command: o.command } } : {}),
     });
     if (run.refused) return { refused: run.refused.reason };
     if (run.ok) return { passed: true };
+    if (o.everyStage && !stages) return undefined;
     const failing = run.failing;
     if (!failing || failing.command !== o.command || failing.timedOut) return undefined;
     const items = failing.failingItems;
