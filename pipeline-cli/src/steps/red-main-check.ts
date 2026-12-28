@@ -13,6 +13,8 @@ import path from 'node:path';
 import { strippedSessionEnv } from '../hierarchy/session-env.js';
 import type { Runner } from '../runtime/exec.js';
 import { commandStages, type Scripts } from './command-stages.js';
+import { failingFilesCommand, isFailingFilesCommand, itemFile } from './failing-files.js';
+import { loadFullRuns } from './verification-config.js';
 import { detectPackageManager } from './verify-defaults.js';
 import { runVerifyCommands, type VerifyCommandResult } from './verify-commands.js';
 
@@ -25,7 +27,7 @@ export type CommandKind = 'format' | 'lint' | 'build' | 'test';
 
 export function commandKind(command: string): CommandKind {
   // The file arguments that follow may hold any of the words below.
-  if (/\bvitest related\b/.test(command)) return 'test';
+  if (/\bvitest (?:related|run)\b|\s--test\s/.test(command)) return 'test';
   if (/\bformat\b|\bformat:/.test(command)) return 'format';
   if (/\blint\b/.test(command) && !/\btest\b/.test(command)) return 'lint';
   if (/\bbuild\b/.test(command) && !/\btest\b/.test(command)) return 'build';
@@ -131,8 +133,7 @@ export function parseFailingItems(
   return !unattributed && found.size > 0 ? [...found] : undefined;
 }
 
-/** The file part of a failing item. */
-export const itemFile = (item: string): string => item.split(' > ')[0]!;
+export { itemFile };
 
 /** True when the item's file is one the task changed. Package-relative paths match by suffix. */
 export function insideDiff(item: string, changed: readonly string[]): boolean {
@@ -161,7 +162,9 @@ export function mainCommandFor(command: string, configured: readonly string[]): 
 
 /** True for a command the tick may run again: never an arbitrary string from a board file. */
 export function isRecheckable(command: string, configured: readonly string[]): boolean {
-  return configured.includes(command) || PACKAGE_TEST.test(command);
+  return (
+    configured.includes(command) || PACKAGE_TEST.test(command) || isFailingFilesCommand(command)
+  );
 }
 
 /** A refused slot wait (AISDLC-1769): no suite ran on main, so the question stays open. */
@@ -304,7 +307,18 @@ export interface RedOnMain {
 export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | MainRefused | null> {
   const mine = o.failing.failingItems;
   if (!mine || o.failing.timedOut) return null;
-  const command = mainCommandFor(o.failing.command, o.configured);
+  // AISDLC-1830: under `manual` a failed test step runs only its failing files on main.
+  const filesOnly =
+    commandKind(o.failing.command) === 'test' &&
+    (await loadFullRuns(o.runner, o.worktree)) === 'manual';
+  const command = filesOnly
+    ? await failingFilesCommand({
+        items: mine,
+        command: o.failing.command,
+        root: o.worktree,
+        runner: o.runner,
+      })
+    : mainCommandFor(o.failing.command, o.configured);
   if (!command) return null;
   const changed = await changedFiles(o.runner, o.worktree);
   if (!changed || mine.some((item) => insideDiff(item, changed))) return null;
@@ -319,6 +333,8 @@ export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | Mai
       command,
       sha: mainSha,
       runner: o.runner,
+      // One package's red files must not hide another's.
+      ...(filesOnly && command.includes(' && ') ? { everyStage: true } : {}),
     });
     if (run && 'refused' in run) return run;
     if (!run || run.passed) return null;

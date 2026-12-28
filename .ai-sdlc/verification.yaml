@@ -1,0 +1,9 @@
+# Verification commands (AISDLC-1263). Omit a key to skip that step.
+# fullRuns: manual (DEC-0713): no full local test run starts by itself; CI runs every test.
+# AI_SDLC_VERIFY_FULL=1 asks for one.
+verification:
+  build: 'pnpm build'
+  test: 'pnpm test'
+  lint: 'pnpm lint'
+  format: 'pnpm format:check'
+  fullRuns: manual

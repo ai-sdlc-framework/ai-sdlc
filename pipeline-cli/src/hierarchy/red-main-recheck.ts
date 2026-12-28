@@ -9,8 +9,9 @@
 import { now } from '../clock.js';
 import { listParkedRedMain, type RedMainCheck } from '../dispatch/red-main.js';
 import type { Runner } from '../runtime/exec.js';
-import { fetchMainSha, isRecheckable, runOnMain } from '../steps/red-main-check.js';
-import { loadVerification } from '../steps/verification-config.js';
+import { failingFilesOnMain, isFailingFilesCommand } from '../steps/failing-files.js';
+import { commandKind, fetchMainSha, isRecheckable, runOnMain } from '../steps/red-main-check.js';
+import { loadFullRuns, loadVerification } from '../steps/verification-config.js';
 import { verificationCommandList } from '../steps/verify-defaults.js';
 
 export interface RecheckOptions {
@@ -33,22 +34,48 @@ export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck
       .filter((r) => r.mainSha !== sha && isRecheckable(r.command, configured))
       .map((r) => r.command),
   );
+  const manual = (await loadFullRuns(o.runner, o.repoRoot)) === 'manual';
   const out: RedMainCheck[] = [];
   for (const command of due) {
-    const run = await (o.onMain ?? runOnMain)({
-      repoRoot: o.repoRoot,
-      command,
-      sha,
-      runner: o.runner,
-      everyStage: true,
-    });
+    // AISDLC-1830: failing files are looked up on `sha`, so a removed one cannot hold a task. A
+    // whole-suite command recorded earlier runs as its failing files.
+    let toRun: string | undefined = command;
+    let unresolved: string[] = [];
+    if (isFailingFilesCommand(command) || (manual && commandKind(command) === 'test')) {
+      const plan = await failingFilesOnMain({
+        items: parked.filter((r) => r.command === command).flatMap((r) => r.items),
+        command,
+        root: o.repoRoot,
+        sha,
+        runner: o.runner,
+      });
+      if (!plan) {
+        console.error(`[red-main] cannot list the files of ${sha}; \`${command}\` is tried again`);
+        continue;
+      }
+      toRun = plan.command;
+      unresolved = plan.unresolved;
+      if (unresolved.length > 0) {
+        console.error(`[red-main] no single test file for: ${unresolved.join(', ')}`);
+      }
+    }
+    const run = toRun
+      ? await (o.onMain ?? runOnMain)({
+          repoRoot: o.repoRoot,
+          command: toRun,
+          sha,
+          runner: o.runner,
+          everyStage: true,
+        })
+      : ({ passed: true } as const);
     if (run && 'refused' in run) continue;
+    const passed = run?.passed === true && unresolved.length === 0;
     out.push({
       command,
       sha,
-      passed: run?.passed === true,
+      passed,
       // The tick judges each task by its own items (AISDLC-1828).
-      ...(run && !run.passed ? { items: run.items } : {}),
+      ...(run && !passed ? { items: [...(run.passed ? [] : run.items), ...unresolved] } : {}),
       startedAt,
     });
   }

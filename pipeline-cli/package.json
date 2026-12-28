@@ -74,7 +74,8 @@
     "cli-release-content-check": "bin/cli-release-content-check.mjs",
     "cli-usage": "bin/cli-usage.mjs",
     "cli-workflow": "bin/cli-workflow.mjs",
-    "cli-logs": "bin/cli-logs.mjs"
+    "cli-logs": "bin/cli-logs.mjs",
+    "cli-verify": "bin/cli-verify.mjs"
   },
   "exports": {
     ".": {

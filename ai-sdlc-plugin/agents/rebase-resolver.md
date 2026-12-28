@@ -73,7 +73,9 @@ Stages:
    prettier on every resolved file. Continue the rebase. If main moved
    again mid-rebase, the iteration cap re-engages.
    Emit: `[ai-sdlc-progress] resolve: <N files resolved, M escalated>`
-5. **verify** — Run `pnpm build && pnpm test && pnpm lint && pnpm format:check`.
+5. **verify** — Build the project, then run `node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/cli-verify.mjs"`
+   (the configured verification with the pipeline's test scope; exit 75 means
+   nothing ran, so run it again). If the command is not available, run the project's own build, test, lint and format commands; where `.ai-sdlc/verification.yaml` sets `fullRuns: manual`, test only the packages you changed, never the whole suite.
    On any failure, escalate (do NOT push; the operator owns recovery).
    Emit: `[ai-sdlc-progress] verify: build/test/lint/format clean | <failed-stage>`
 6. **return** — DO NOT push. The slash command body (`commands/rebase.md`

@@ -80,8 +80,13 @@ After both wrappers complete, run the verification suite locally if
 the workspace allows it:
 
 ```bash
-pnpm build && pnpm test && pnpm lint && pnpm format:check
+# after building the project
+node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/cli-verify.mjs"
 ```
+
+It runs the configured verification with the pipeline's test scope and a
+verify slot; exit 75 means nothing ran, so run it again.
+If the command is not available, run the project's own build, test, lint and format commands; where `.ai-sdlc/verification.yaml` sets `fullRuns: manual`, test only the packages you changed, never the whole suite.
 
 If any of these fail, the wrappers' fixes were incomplete — surface
 the failure and stop. Do not push partial fixes.

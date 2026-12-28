@@ -139,8 +139,11 @@ Emit: `[ai-sdlc-progress] resolve: <N files resolved, M escalated>`
 
 ### Stage 6 — verify
 
-Run `pnpm build && pnpm test && pnpm lint && pnpm format:check` in the
-worktree. On any failure, escalate (do NOT push; the operator owns
+Build the project, then run `node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/cli-verify.mjs"`
+in the worktree (the configured verification with the pipeline's test scope;
+exit 75 means nothing ran, so run it again).
+If the command is not available, run the project's own build, test, lint and format commands; where `.ai-sdlc/verification.yaml` sets `fullRuns: manual`, test only the packages you changed, never the whole suite.
+On any failure, escalate (do NOT push; the operator owns
 recovery).
 
 Emit: `[ai-sdlc-progress] verify: build/test/lint/format clean | <failed-stage>`
