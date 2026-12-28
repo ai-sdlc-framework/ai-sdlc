@@ -146,11 +146,9 @@ origin/main
 3. Verification failure (build/test/lint/format) → escalate, do NOT push
 4. Iteration cap exceeded (>3 rebase attempts) → escalate
 
-## Verification commands (before push)
-- pnpm build
-- pnpm test
-- pnpm lint
-- pnpm format:check
+## Verification (before push)
+Build the project, then run `node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/cli-verify.mjs"`
+(exit 75 means nothing ran, so run it again). If the command is not available, run the project's own build, test, lint and format commands; where `.ai-sdlc/verification.yaml` sets `fullRuns: manual`, test only the packages you changed, never the whole suite.
 
 ## Return shape
 {

@@ -9,8 +9,9 @@
 import { now } from '../clock.js';
 import { listParkedRedMain, type RedMainCheck } from '../dispatch/red-main.js';
 import type { Runner } from '../runtime/exec.js';
-import { fetchMainSha, isRecheckable, runOnMain } from '../steps/red-main-check.js';
-import { loadVerification } from '../steps/verification-config.js';
+import { failingFilesCommand, isFailingFilesCommand } from '../steps/failing-files.js';
+import { commandKind, fetchMainSha, isRecheckable, runOnMain } from '../steps/red-main-check.js';
+import { loadFullRuns, loadVerification } from '../steps/verification-config.js';
 import { verificationCommandList } from '../steps/verify-defaults.js';
 
 export interface RecheckOptions {
@@ -33,11 +34,23 @@ export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck
       .filter((r) => r.mainSha !== sha && isRecheckable(r.command, configured))
       .map((r) => r.command),
   );
+  const manual = (await loadFullRuns(o.runner, o.repoRoot)) === 'manual';
   const out: RedMainCheck[] = [];
   for (const command of due) {
+    // AISDLC-1830: a whole-suite command recorded earlier runs as its failing files.
+    const toRun =
+      manual && commandKind(command) === 'test' && !isFailingFilesCommand(command)
+        ? await failingFilesCommand({
+            items: parked.filter((r) => r.command === command).flatMap((r) => r.items),
+            command,
+            root: o.repoRoot,
+            runner: o.runner,
+          })
+        : command;
+    if (!toRun) continue;
     const run = await (o.onMain ?? runOnMain)({
       repoRoot: o.repoRoot,
-      command,
+      command: toRun,
       sha,
       runner: o.runner,
       everyStage: true,

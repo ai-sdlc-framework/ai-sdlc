@@ -22,12 +22,11 @@ These rules are also enforced technically via `ai-sdlc-plugin/hooks/enforce-bloc
 Before EVERY commit, run these checks and fix any failures:
 
 ```bash
-pnpm build          # TypeScript compilation — catches type errors
-pnpm test           # All tests must pass
-pnpm lint           # ESLint — no errors allowed
-pnpm format:check   # Prettier — run `pnpm format` to fix
-# Coverage is CI-only, not a local gate (AISDLC-726)
+pnpm build
+node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/cli-verify.mjs"  # build, test, lint, format
 ```
+
+Exit 75: run it again. No such command: use the project's; under `fullRuns: manual` test only changed packages.
 
 ### Test File Check
 Before committing new `.ts` modules, verify:

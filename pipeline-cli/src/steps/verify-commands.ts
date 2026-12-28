@@ -21,6 +21,7 @@ import {
   VerifySlotWaitError,
   verifySlotsRoot,
 } from '../runtime/verify-slots.js';
+import { loadFullRuns } from './verification-config.js';
 import { DEFAULT_VERIFY_COMMANDS } from './verify-defaults.js';
 import { parseFailingItems, rootsOf } from './red-main-check.js';
 import type { DeveloperReturn, VerificationStatus } from '../types.js';
@@ -219,6 +220,8 @@ export interface FirstRoundScope {
   related: Record<string, string[]>;
   /** Merge-base with origin/main; the gate runner selects gates from the diff against it. */
   base: string;
+  /** `fullRuns: manual` only: a top-level change outside every gate runs all root checks. */
+  allRootChecks?: boolean;
 }
 
 /**
@@ -227,6 +230,9 @@ export interface FirstRoundScope {
  */
 const FORCE_FULL =
   /(^|\/)(package\.json|tsconfig[^/]*\.json|vitest\.[^/]*)$|^(pnpm-lock\.yaml|pnpm-workspace\.yaml|\.husky\/|\.ai-sdlc\/|scripts\/run-gate-tests\.mjs$|\.github\/(?!workflows\/__tests__\/))/;
+
+/** A package's own setup: under `fullRuns: manual` it runs that whole package. */
+const PACKAGE_CONFIG = /(^|\/)(package\.json|tsconfig[^/]*\.json|vitest\.[^/]*)$/;
 
 /** Paths outside a package that only gate tests, or nothing, depend on. */
 const GATE_OR_DOC = /^(scripts\/|\.github\/workflows\/__tests__\/|docs\/|backlog\/|spec\/)|\.md$/;
@@ -296,29 +302,46 @@ function forcesFull(cwd: string, file: string): boolean {
  * related test files per touched package, gates selected from the diff. `undefined` means run
  * everything; it fails closed on every doubt (no merge-base, git or pnpm failure, a forced-full
  * path, an unowned path that is neither gate-guarded nor documentation, or AI_SDLC_VERIFY_FULL=1).
+ *
+ * Under `manual` (AISDLC-1830) no changed path means run everything; `undefined` then means that
+ * git or pnpm could not say what changed (or AI_SDLC_VERIFY_FULL=1).
  */
 export async function firstRoundScope(
   runner: Runner,
   cwd: string,
   touched: readonly string[],
   ledger?: string,
+  manual = false,
 ): Promise<FirstRoundScope | undefined> {
   if (process.env['AI_SDLC_VERIFY_FULL'] === '1') return undefined;
   const mb = await quietGit(runner, cwd)(['merge-base', 'origin/main', 'HEAD']);
   const base = mb.stdout.trim();
   if (mb.code !== 0 || !base) return undefined;
   const files = await changedFiles(runner, cwd, base, ledger);
-  if (!files || files.length === 0 || files.some((f) => forcesFull(cwd, f))) return undefined;
-  const packages = await pnpmAffected(runner, cwd, base);
-  if (!packages) return undefined;
+  if (!files) return undefined;
+  if (!manual && (files.length === 0 || files.some((f) => forcesFull(cwd, f)))) return undefined;
+  const affected = await pnpmAffected(runner, cwd, base);
+  if (!affected) return undefined;
+  const owned = manual
+    ? files
+        .filter((f) => !f.endsWith('.md'))
+        .map((f) => ({ file: f, pkg: owningPackageDir(cwd, f) }))
+        .filter((o) => o.pkg !== '.')
+    : [];
+  // pnpm does not see untracked files, so the owners are added by hand.
+  const packages = [...new Set([...affected, ...owned.map((o) => o.pkg)])].sort();
+  const whole = new Set(owned.filter((o) => PACKAGE_CONFIG.test(o.file)).map((o) => o.pkg));
+  const allRootChecks =
+    manual && files.some((f) => owningPackageDir(cwd, f) === '.' && forcesFull(cwd, f));
   const related: Record<string, string[]> = {};
   for (const pkg of touched) {
+    if (whole.has(pkg)) continue;
     const own = files
       .filter((f) => f.startsWith(`${pkg}/`) && !f.endsWith('.md') && existsSync(join(cwd, f)))
       .map((f) => f.slice(pkg.length + 1));
     if (own.length > 0) related[pkg] = own;
   }
-  return { packages, related, base };
+  return { packages, related, base, ...(allRootChecks ? { allRootChecks } : {}) };
 }
 
 async function pnpmAffected(
@@ -375,9 +398,11 @@ export function expandVerifyCommands(
     ...commands.slice(0, i),
     ...packages.map((p) => coverageCommand(p, first?.related[p])),
     ...plainCmd,
-    first
-      ? ROOT_TEST_CHAIN_REST.replace('pnpm test:gates', gateCommand(first.base))
-      : ROOT_TEST_CHAIN_REST,
+    first?.allRootChecks
+      ? `${ROOT_TEST_CHAIN_REST} && pnpm lint:runtime-deps`
+      : first
+        ? ROOT_TEST_CHAIN_REST.replace('pnpm test:gates', gateCommand(first.base))
+        : ROOT_TEST_CHAIN_REST,
     ...(packages.length > 0 ? [patchGateCommand(headSha)] : []),
     ...commands.slice(i + 1),
   ];
@@ -388,36 +413,40 @@ export function expandVerifyCommands(
  * changed since it plus their dependents; a readable record that is not a clean pass gives the
  * scope of a first round (AISDLC-1817). `undefined` means run everything; it fails closed on an
  * unreadable record, on git or pnpm failure and on every path a first round would run in full.
+ * Under `manual` (AISDLC-1830) each of those takes the first round scope instead.
  */
 async function laterRoundScope(
   runner: Runner,
   cwd: string,
   recordFile: string,
   touched: readonly string[],
+  manual: boolean,
 ): Promise<{ packages: string[]; first?: FirstRoundScope } | undefined> {
   if (process.env['AI_SDLC_VERIFY_FULL'] === '1') return undefined;
+  // The record is `verify-runs/<task-id>.json`; ledger names are the lower-cased task id.
+  const ledger = reviewsLedgerRelativePath(basename(recordFile, '.json'));
+  const asFirst = async () => {
+    const first = await firstRoundScope(runner, cwd, touched, ledger, manual);
+    return first ? { packages: first.packages, first } : undefined;
+  };
+  const everything = async () => (manual ? asFirst() : undefined);
   let rec: Partial<VerifyRunResult>;
   try {
     const parsed: unknown = JSON.parse(readFileSync(recordFile, 'utf8'));
-    if (!parsed || typeof parsed !== 'object') return undefined;
+    if (!parsed || typeof parsed !== 'object') return everything();
     rec = parsed;
   } catch {
-    return undefined;
+    return everything();
   }
-  // The record is `verify-runs/<task-id>.json`; ledger names are the lower-cased task id.
-  const ledger = reviewsLedgerRelativePath(basename(recordFile, '.json'));
-  if (rec.ok !== true || rec.clean !== true || !rec.headSha) {
-    const first = await firstRoundScope(runner, cwd, touched, ledger);
-    return first ? { packages: first.packages, first } : undefined;
-  }
+  if (rec.ok !== true || rec.clean !== true || !rec.headSha) return asFirst();
   const git = quietGit(runner, cwd);
   if ((await git(['merge-base', '--is-ancestor', rec.headSha, 'HEAD'])).code !== 0)
-    return undefined;
+    return everything();
   const files = await changedFiles(runner, cwd, rec.headSha, ledger);
-  if (!files || files.some((f) => forcesFull(cwd, f))) return undefined;
+  if (!files || files.some((f) => forcesFull(cwd, f))) return everything();
   if (files.length === 0) return { packages: [] };
   const packages = await pnpmAffected(runner, cwd, rec.headSha);
-  return packages ? { packages } : undefined;
+  return packages ? { packages } : everything();
 }
 
 async function gitOut(runner: Runner, cwd: string, args: string[]): Promise<string> {
@@ -437,18 +466,19 @@ async function snapshot(runner: Runner, cwd: string) {
   return { headSha, treeSha, status, baseSha };
 }
 
-async function coveragePackages(runner: Runner, cwd: string): Promise<string[]> {
+/** `undefined` when the list cannot be worked out. */
+async function coveragePackages(runner: Runner, cwd: string): Promise<string[] | undefined> {
   try {
     const r = await runner('node', ['scripts/list-coverage-packages.mjs'], {
       cwd,
       allowFailure: true,
       env: strippedSessionEnv(),
     });
-    if (r.code !== 0) return [];
+    if (r.code !== 0) return undefined;
     const parsed: unknown = JSON.parse(r.stdout.trim().split('\n').pop() ?? '');
     return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : [];
   } catch {
-    return [];
+    return undefined;
   }
 }
 
@@ -471,20 +501,37 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
     const before = await snapshot(runner, opts.cwd);
     let commands = opts.commands;
     let affected: string[] | undefined;
-    if (!opts.exact && before.headSha && commands.includes('pnpm test')) {
+    if (!opts.exact && commands.includes('pnpm test')) {
       // Only a repo with the framework's own script gets the chain and patch gate (AISDLC-1360).
       const hasFrameworkScripts = existsSync(join(opts.cwd, 'scripts/list-coverage-packages.mjs'));
-      const touched = await coveragePackages(runner, opts.cwd);
-      let first: FirstRoundScope | undefined;
-      if (opts.narrowFrom && hasFrameworkScripts) {
-        const later = await laterRoundScope(runner, opts.cwd, opts.narrowFrom, touched);
-        affected = later?.packages;
-        first = later?.first;
-      } else if (hasFrameworkScripts) {
-        first = await firstRoundScope(runner, opts.cwd, touched);
-        affected = first?.packages;
+      const manual =
+        hasFrameworkScripts &&
+        process.env['AI_SDLC_VERIFY_FULL'] !== '1' &&
+        (await loadFullRuns(runner, opts.cwd)) === 'manual';
+      // AISDLC-1830: without a scope `manual` runs no test; the caller retries.
+      const noScope = (): VerifyRunResult => {
+        const reason =
+          'git or pnpm could not say what changed and fullRuns is manual; no test was run (retryable)';
+        (opts.slotDeps?.log ?? ((l: string) => console.error(l)))(`[verify] ${reason}`);
+        return { ok: false, results: [], verifications, refused: { reason }, ...base };
+      };
+      if (manual && !before.headSha) return noScope();
+      if (before.headSha) {
+        const listed = await coveragePackages(runner, opts.cwd);
+        if (manual && !listed) return noScope();
+        const touched = listed ?? [];
+        let first: FirstRoundScope | undefined;
+        if (opts.narrowFrom && hasFrameworkScripts) {
+          const later = await laterRoundScope(runner, opts.cwd, opts.narrowFrom, touched, manual);
+          affected = later?.packages;
+          first = later?.first;
+        } else if (hasFrameworkScripts) {
+          first = await firstRoundScope(runner, opts.cwd, touched, undefined, manual);
+          affected = first?.packages;
+        }
+        if (manual && !affected) return noScope();
+        commands = expandVerifyCommands(commands, touched, before.headSha, affected, first);
       }
-      commands = expandVerifyCommands(commands, touched, before.headSha, affected, first);
     }
     // A full-scope run holds the machine alone; an affected-scope run shares (AISDLC-1378).
     try {

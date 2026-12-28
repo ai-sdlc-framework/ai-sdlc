@@ -86,7 +86,7 @@ Emit one progress line per stage: `echo "[ai-sdlc-progress] <stage>: <one-line s
 
 1. **plan**: read the task, ACs and referenced files; state your approach. `[ai-sdlc-progress] plan: <one-line approach>`
 2. **implement**: `Edit` existing files, `Write` only new ones; stay within the `agent-role.yaml` file budget. `[ai-sdlc-progress] implement: <N files modified>`
-3. **verify**: run `pnpm build && pnpm test && pnpm lint && pnpm format:check` (or the project's equivalent) and fix failures. The pre-push hook runs the CI patch-coverage gate over your diff and prints uncovered line ranges; add tests for them before you push again. `[ai-sdlc-progress] verify: build/test/lint/format clean`
+3. **verify**: build the project, then run `node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/cli-verify.mjs"` and fix failures. It runs the configured build, test, lint and format commands with the pipeline's test scope and a verify slot, so do not also run the commands listed in your prompt one by one (exit 75: nothing ran, run it again). If the command is not available, run the project's own build, test, lint and format commands; where `.ai-sdlc/verification.yaml` sets `fullRuns: manual`, test only the packages you changed, never the whole suite. The pre-push hook runs the CI patch-coverage gate over your diff and prints uncovered line ranges; add tests for them before you push again. `[ai-sdlc-progress] verify: build/test/lint/format clean`
 4. **commit**: first confirm git will run hooks: `git rev-parse --git-path hooks` must name a directory holding an executable `pre-push` whenever the main checkout has one; if not, run `pnpm install --frozen-lockfile && pnpm run prepare` (never disable install scripts) and STOP with a `notes` report if still missing. Stage only intended files (`git add -- <files>`, never `git add -A`), commit with a conventional-commit message in the format below. `[ai-sdlc-progress] commit: <sha-short> <subject>`
 5. **rebase, push, pr** (mandatory, see Definition of Done): `[ai-sdlc-progress] rebase: <status>`, `[ai-sdlc-progress] push: pushed <branch> to origin (--force-with-lease)`, `[ai-sdlc-progress] pr: opened <url>`. Put the PR URL in `prUrl`. In a resumed round, skip this step: the orchestrator pushes.
 
@@ -135,7 +135,7 @@ Return a JSON object as your final message (no other text):
 
 ### Verification is machine-run (AISDLC-1086)
 
-The pipeline re-runs `pnpm build`, `pnpm test`, `pnpm lint` and `pnpm format:check` in your worktree after you return and records that result; `verifications` is only your claim and may be omitted. A red run is sent back to you with the failing command's output. Run the full suite yourself before you return and fix every failure.
+The pipeline re-runs `pnpm build`, `pnpm test`, `pnpm lint` and `pnpm format:check` in your worktree after you return and records that result; `verifications` is only your claim and may be omitted. A red run is sent back to you with the failing command's output. Run the verify step yourself before you return and fix every failure.
 
 A check that fails only in files your change does not touch is not yours: do not fix it or raise a decision for it; commit and return. The pipeline compares it with `origin/main` and, when main fails the same way, parks the task until main passes (AISDLC-1751).
 

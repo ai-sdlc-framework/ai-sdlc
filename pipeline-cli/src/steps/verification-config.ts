@@ -8,6 +8,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { load as yamlLoad } from 'js-yaml';
+import { strippedSessionEnv } from '../hierarchy/session-env.js';
+import type { Runner } from '../runtime/exec.js';
 import {
   VERIFICATION_CONFIG_PATH,
   detectVerificationDefaults,
@@ -27,6 +29,43 @@ export function loadVerification(projectRoot: string): VerificationCommands {
     return resolveVerification(doc?.verification);
   } catch {
     return resolveVerification(undefined);
+  }
+}
+
+/** `manual`: nothing starts a full local test run by itself (AISDLC-1830, DEC-0713). */
+export type FullRuns = 'automatic' | 'manual';
+
+function fullRunsOf(yaml: string): FullRuns {
+  try {
+    const doc = yamlLoad(yaml) as { verification?: { fullRuns?: unknown } } | null;
+    return doc?.verification?.fullRuns === 'manual' ? 'manual' : 'automatic';
+  } catch {
+    return 'automatic';
+  }
+}
+
+/**
+ * `verification.fullRuns` as `origin/main` has it, so a task branch cannot change its own scope.
+ * When git cannot read `origin/main`, the checkout's file decides: `manual` there can only stop a
+ * run, because every narrowed scope needs `origin/main` too.
+ */
+export async function loadFullRuns(runner: Runner, cwd: string): Promise<FullRuns> {
+  const git = (args: string[]) =>
+    runner('git', args, { cwd, allowFailure: true, env: strippedSessionEnv() }).catch(() => ({
+      code: 1,
+      stdout: '',
+      stderr: '',
+    }));
+  const listed = await git(['ls-tree', '--name-only', 'origin/main', VERIFICATION_CONFIG_PATH]);
+  if (listed.code === 0) {
+    if (!listed.stdout.trim()) return 'automatic';
+    const shown = await git(['show', `origin/main:${VERIFICATION_CONFIG_PATH}`]);
+    if (shown.code === 0) return fullRunsOf(shown.stdout);
+  }
+  try {
+    return fullRunsOf(readFileSync(join(cwd, VERIFICATION_CONFIG_PATH), 'utf8'));
+  } catch {
+    return 'automatic';
   }
 }
 
