@@ -193,9 +193,19 @@ describe('series', () => {
   it('breaks where samples are missing, at both ends and between', () => {
     const s = series([at(1000, 1), at(990, 2), at(500, 3), at(490), at(5, 4)], 'load', '1h', to);
     expect(s.segments.map((seg) => seg.map((p) => p[1]))).toEqual([[1, 2], [3], [4]]);
-    // Before the first sample, and between the three runs.
-    expect(s.gaps).toHaveLength(3);
+    // Between the three runs; the axis starts at the first sample.
+    expect(s.from).toBe(to - 1_000_000);
+    expect(s.gaps).toHaveLength(2);
     expect(series([at(3590, 1)], 'load', '1h', to).gaps).toHaveLength(1);
+  });
+
+  it('starts the axis at the first sample of any field, inside the span', () => {
+    expect(series([at(1200), at(600, 1)], 'load', '1h', to).from).toBe(to - 1_200_000);
+    // The field without a value at the start is shaded there.
+    expect(series([at(1200), at(600, 1)], 'load', '1h', to).gaps[0]![0]).toBe(to - 1_200_000);
+    expect(series([at(9000, 1)], 'load', '1h', to).from).toBe(to - 3_600_000);
+    expect(series([at(5, 1)], 'load', '1h', to).from).toBe(to - 60_000);
+    expect(series([], 'load', '1h', to).from).toBe(to - 3_600_000);
   });
 
   it('takes a longer step for a longer span, and drops points before it', () => {

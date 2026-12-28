@@ -384,6 +384,7 @@ function History(props: {
           {CHARTS.map((c) => {
             const data = series(read.points, c.field, span, to);
             const scaled = {
+              from: data.from,
               gaps: data.gaps,
               values: data.values.map((v) => v * c.scale),
               segments: data.segments.map((s) =>

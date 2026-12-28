@@ -308,10 +308,14 @@ export const SPAN_NAMES: Record<ResourceSpan, string> = {
 };
 /** The service cuts a span into at most this many buckets. */
 const BUCKETS = 500;
+/** The axis never covers less, so a first sample does not fill the chart. */
+const MIN_AXIS_MS = 60_000;
 
 export type PointField = Exclude<keyof ResourcePoint, 'ts'>;
 
 export interface Series {
+  /** The start of the time axis: the start of the span, or the first sample when that is later. */
+  from: number;
   /** The runs of values with no missing sample between them: `[time, value]`. */
   segments: [number, number][][];
   /** The times with no sample: `[from, to]`. */
@@ -326,14 +330,20 @@ export function series(
   span: ResourceSpan,
   to: number,
 ): Series {
-  const from = to - SPAN_MS[span];
+  const start = to - SPAN_MS[span];
+  // Of all fields, so the charts share one axis.
+  const first = points.reduce((min, p) => {
+    const t = Date.parse(p.ts);
+    return t >= start && t < min ? t : min;
+  }, Infinity);
+  const from = first === Infinity ? start : Math.max(start, Math.min(first, to - MIN_AXIS_MS));
   // Two and a half of the expected steps: one late sample is not a gap.
   const longest = 2.5 * Math.max(SAMPLE_EVERY_MS, SPAN_MS[span] / BUCKETS);
   const at = points
     .flatMap((p): [number, number][] => {
       const t = Date.parse(p.ts);
       const v = p[field];
-      return v === undefined || !(t >= from) ? [] : [[Math.min(t, to), v]];
+      return v === undefined || !(t >= start) ? [] : [[Math.min(t, to), v]];
     })
     .sort((a, b) => a[0] - b[0]);
   const segments: [number, number][][] = [];
@@ -347,5 +357,5 @@ export function series(
     last = point[0];
   }
   if (to - last > longest) gaps.push([last, to]);
-  return { segments, gaps, values: at.map((p) => p[1]) };
+  return { from, segments, gaps, values: at.map((p) => p[1]) };
 }

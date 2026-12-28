@@ -1,5 +1,5 @@
 import type { ResourceSpan } from '@ai-sdlc/control-contract';
-import { fmt, SPAN_MS, SPAN_NAMES, type Series } from './model.js';
+import { fmt, fmtAge, SPAN_MS, SPAN_NAMES, type Series } from './model.js';
 import styles from './ResourcesView.module.css';
 
 const WIDTH = 600;
@@ -11,6 +11,19 @@ export interface ChartLimit {
   value: number;
   /** For example `limit 12` or `limit 60 GB`. */
   words: string;
+}
+
+/**
+ * The y range: from zero, or around the values and the limit when a base of zero would press them
+ * into the upper half, so that for example a change of the free disk stays readable.
+ */
+export function yRange(values: readonly number[], limit: number | null): [number, number] {
+  const all = limit === null ? values : [...values, limit];
+  const high = Math.max(0, ...all);
+  const low = all.length > 0 ? Math.min(...all) : 0;
+  if (low <= high / 2) return [0, Math.max(1, high) * 1.05];
+  const pad = Math.max(0.5, (high - low) * 0.1);
+  return [Math.max(0, low - pad), high + pad];
 }
 
 /** What the chart shows, in words: the picture is never the only carrier. */
@@ -43,10 +56,13 @@ export function ResourceChart(props: {
   limit: ChartLimit | null;
 }) {
   const { title, span, to, data, limit, unit } = props;
-  const from = to - SPAN_MS[span];
-  const top = Math.max(1, ...data.values, limit?.value ?? 0) * 1.05;
-  const x = (t: number) => ((t - from) / SPAN_MS[span]) * WIDTH;
-  const y = (v: number) => HEIGHT - (v / top) * HEIGHT;
+  const { from } = data;
+  // An axis that starts at the first sample is labelled with its own age.
+  const start = to - from < SPAN_MS[span] * 0.98 ? fmtAge(to - from) : SPAN_NAMES[span];
+  const [bottom, top] = yRange(data.values, limit?.value ?? null);
+  const x = (t: number) => ((t - from) / (to - from)) * WIDTH;
+  const y = (v: number) => HEIGHT - ((v - bottom) / (top - bottom)) * HEIGHT;
+  const range = `${fmt(bottom)} to ${fmt(top)}${unit}`;
   const summary = chartSummary(data, span, unit, limit);
   return (
     <figure className={styles.chart}>
@@ -58,7 +74,7 @@ export function ResourceChart(props: {
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`${title}, last ${SPAN_NAMES[span]}. ${summary}`}
+        aria-label={`${title}, last ${SPAN_NAMES[span]}. ${summary} Axis from ${start} ago, ${range}.`}
       >
         {data.gaps.map(([a, b]) => (
           <rect
@@ -96,7 +112,8 @@ export function ResourceChart(props: {
         )}
       </svg>
       <p className={styles.axis} aria-hidden="true">
-        <span>{SPAN_NAMES[span]} ago</span>
+        <span>{start} ago</span>
+        <span>y: {range}</span>
         <span>now</span>
       </p>
     </figure>
