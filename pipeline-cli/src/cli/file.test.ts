@@ -26,6 +26,7 @@ import {
   fileDecision,
   fileRebase,
   fileTask,
+  fileTasks,
   removeSourceCopy,
   buildPrCreateArgs,
   closeTask,
@@ -34,6 +35,9 @@ import {
   taskIdOf,
   type FileDeps,
 } from './file.js';
+import { parseBrief } from '../hierarchy/brief-format.js';
+import { autoEnqueueFiled } from '../hierarchy/filing-enqueue.js';
+import { filingBatchSubject, isFilingSubject } from '../hierarchy/filing-branches.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
@@ -1955,8 +1959,16 @@ describe('cli-file', () => {
       expect(await runFileCli(['task', '--check'], strict)).toBe(2);
     });
 
-    it('task with two paths and no --check is a usage error', async () => {
-      expect(await runFileCli(['task', 'a.md', 'b.md', '--pr'], strict)).toBe(2);
+    it.each([['--update'], ['--fixes-pr=5']])(
+      'task with two paths and %s is a usage error',
+      async (flag) => {
+        expect(await runFileCli(['task', 'a.md', 'b.md', '--pr', flag], strict)).toBe(2);
+        expect(gitMutations()).toEqual([]);
+      },
+    );
+
+    it('task with no path is a usage error', async () => {
+      expect(await runFileCli(['task', '--pr'], strict)).toBe(2);
     });
 
     it('publish itself refuses a no-PR filing when called directly', () => {
@@ -1974,6 +1986,155 @@ describe('cli-file', () => {
       const h = [...logged, ...out, ...errs].join('').replace(/\s+/g, ' ');
       expect(h).toMatch(/--pr push the filing branch and open its PR/);
       expect(h).toMatch(/--check validate the task draft/);
+    });
+  });
+
+  describe('AISDLC-1800 batch filing', () => {
+    const task = (n: number, extra = '') => {
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const p = `backlog/tasks/aisdlc-${n} - thing.md`;
+      writeFileSync(join(repo, p), `---\nid: AISDLC-${n}\n${extra}---\nbody ${n}\n`);
+      return p;
+    };
+    const three = () => [task(900), task(901), task(902)];
+    const branch = 'ai-sdlc/file-aisdlc-900-batch-3';
+    const files = (ref: string) =>
+      sh(remote, 'diff', '--name-only', `main...${ref}`).split('\n').sort();
+    let cwd0: string;
+    let errs: string[];
+    beforeEach(() => {
+      errs = [];
+      cwd0 = process.cwd();
+      process.chdir(repo);
+      vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      vi.spyOn(process.stderr, 'write').mockImplementation(((m: string) => {
+        errs.push(String(m));
+        return true;
+      }) as typeof process.stderr.write);
+      vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
+        errs.push(String(m));
+      });
+    });
+    afterEach(() => {
+      process.chdir(cwd0);
+      vi.restoreAllMocks();
+    });
+
+    it('three valid drafts give one commit, one branch and one PR naming all ids', async () => {
+      const paths = three();
+      expect(await runFileCli(['task', ...paths, '--pr'], deps)).toBe(0);
+      expect(sh(remote, 'branch', '--list', 'ai-sdlc/*').trim()).toBe(branch);
+      expect(sh(remote, 'rev-list', '--count', `main..${branch}`)).toBe('1');
+      expect(files(branch)).toEqual(paths);
+      expect(ghCalls).toHaveLength(1);
+      const title = ghCalls[0][ghCalls[0].indexOf('--title') + 1];
+      const body = ghCalls[0][ghCalls[0].indexOf('--body') + 1];
+      for (const id of ['AISDLC-900', 'AISDLC-901', 'AISDLC-902']) {
+        expect(title).toContain(id);
+        expect(body).toContain(id);
+      }
+      expect(isFilingSubject(sh(remote, 'log', '-1', '--format=%s', branch))).toBe(true);
+      for (const p of paths) expect(existsSync(join(repo, p))).toBe(false);
+    });
+
+    it('one bad draft among three files nothing and lists the failure', async () => {
+      const paths = three();
+      const bad: FileDeps = {
+        ...deps,
+        dor: (f) => (f.includes('aisdlc-901') ? 'DoR: not ready' : null),
+      };
+      expect(await runFileCli(['task', ...paths, '--pr'], bad)).toBe(1);
+      expect(errs.join('')).toContain(`${paths[1]}: DoR: not ready`);
+      expect(errs.join('')).toContain('1 of 3 failed');
+      expect(ghCalls).toEqual([]);
+      expect(sh(remote, 'branch', '--list', 'ai-sdlc/*')).toBe('');
+      for (const p of paths) expect(existsSync(join(repo, p))).toBe(true);
+    });
+
+    it('refuses the same task twice in one batch', () => {
+      const p = task(900);
+      expect(() => fileTasks(repo, [p, p], { pr: true }, deps)).toThrow(/already in this batch/);
+      expect(ghCalls).toEqual([]);
+    });
+
+    it('gives every task a brief entry and enqueues them when the filing lands', () => {
+      const paths = three();
+      fileTasks(repo, paths, { pr: true }, deps);
+      const boardDir = join(repo, '.ai-sdlc/dispatch');
+      const brief = readFileSync(join(boardDir, 'briefs/tasks-aisdlc-900-batch-3.md'), 'utf8');
+      expect(parseBrief(brief).entries.map((e) => e.task)).toEqual([
+        'AISDLC-900',
+        'AISDLC-901',
+        'AISDLC-902',
+      ]);
+      const enqueued: string[] = [];
+      const line = autoEnqueueFiled(boardDir, 7, branch, {
+        readTaskOnMain: (id) => `---\nid: ${id}\n---\n`,
+        enqueue: (entries) => {
+          if (entries[0].taskId === 'AISDLC-901') throw new Error('refused');
+          enqueued.push(...entries.map((e) => e.taskId));
+        },
+      });
+      expect(enqueued).toEqual(['AISDLC-900', 'AISDLC-902']);
+      expect(line).toBe(
+        'auto-enqueued AISDLC-900, AISDLC-902 from tasks-aisdlc-900-batch-3.md (filing #7 landed)',
+      );
+    });
+
+    it('leaves a blocked-only task out of the brief and says why', () => {
+      mkdirSync(join(repo, '.ai-sdlc'), { recursive: true });
+      writeFileSync(
+        join(repo, '.ai-sdlc/agent-role.yaml'),
+        "spec:\n  constraints:\n    blockedPaths:\n      - 'x/**'\n",
+      );
+      const paths = [task(900), task(901, 'references:\n  - x/y.ts\n')];
+      fileTasks(repo, paths, { pr: true }, deps);
+      const brief = readFileSync(
+        join(repo, '.ai-sdlc/dispatch/briefs/tasks-aisdlc-900-batch-2.md'),
+        'utf8',
+      );
+      expect(parseBrief(brief).entries.map((e) => e.task)).toEqual(['AISDLC-900']);
+      expect(errs.join('')).toContain('AISDLC-901 not briefed or enqueued');
+    });
+
+    it.each(['AISDLC-900', 'AISDLC-901', 'AISDLC-902'])(
+      'rebase on %s keeps the other tasks in the pull request',
+      (id) => {
+        const paths = three();
+        fileTasks(repo, paths, { pr: true, brief: false }, deps);
+        commitMain('other.md', 'main moves\n');
+        const r = fileRebase(repo, id, { pr: true }, deps);
+        expect(r.branch).toBe(branch);
+        expect(files(branch)).toEqual(paths);
+        expect(sh(remote, 'merge-base', '--is-ancestor', 'main', branch)).toBe('');
+      },
+    );
+
+    it('--update on a later task of an open batch corrects it on the batch branch', () => {
+      fileTasks(repo, three(), { pr: true, brief: false }, deps);
+      const source = join(root, 'aisdlc-902 - thing.md');
+      writeFileSync(source, '---\nid: AISDLC-902\n---\nfixed\n');
+      const r = fileTask(repo, source, { pr: true, update: true }, deps);
+      expect(r.branch).toBe(branch);
+      expect(sh(remote, 'show', `${branch}:backlog/tasks/aisdlc-902 - thing.md`)).toContain(
+        'fixed',
+      );
+      expect(files(branch)).toHaveLength(3);
+    });
+
+    it('a call with one file keeps the branch name and title', async () => {
+      expect(await runFileCli(['task', task(900), '--pr'], deps)).toBe(0);
+      expect(sh(remote, 'branch', '--list', 'ai-sdlc/*').trim()).toBe('ai-sdlc/file-aisdlc-900');
+      expect(ghCalls[0][ghCalls[0].indexOf('--title') + 1]).toBe(
+        'chore(docs): file backlog task AISDLC-900 (AISDLC-900)',
+      );
+    });
+
+    it('shortens a subject too long for a commit header', () => {
+      const ids = Array.from({ length: 11 }, (_, i) => `AISDLC-${1789 + i}`);
+      const subject = filingBatchSubject(ids);
+      expect(subject).toBe('chore(docs): file 11 backlog tasks AISDLC-1789..AISDLC-1799');
+      expect(isFilingSubject(`${subject} (#12)`)).toBe(true);
     });
   });
 

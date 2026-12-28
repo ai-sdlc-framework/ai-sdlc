@@ -1,6 +1,6 @@
 /**
  * Auto-enqueue of a landed filing (AISDLC-1242). A merged `ai-sdlc/file-<id>` PR whose one-task
- * brief exists, whose task file on main is dispatchable and unblocked, and whose task is off the
+ * brief exists (or a batch filing's brief), whose task file on main is dispatchable and unblocked, and whose task is off the
  * board is enqueued from that brief on the tick, so it does not wait for a planner wake.
  */
 
@@ -12,7 +12,7 @@ import type { EnqueueEntry } from '../dispatch/enqueue.js';
 import { blockedOnlyLine, blockedOnlyPaths, readDispatchFacts } from './auto-brief.js';
 import { parseBrief } from './brief-format.js';
 import { briefToEnqueueEntries } from './dispatch-loop.js';
-import { FILE_BRANCH_PREFIX } from './filing-branches.js';
+import { FILE_BRANCH_PREFIX, isBatchFilingBranch } from './filing-branches.js';
 import type { CommandRunner } from './types.js';
 
 /** What the enqueue needs from the repository; injected so tests need no git. */
@@ -47,9 +47,9 @@ export function filedTaskIdFrom(headBranch: string | undefined): string | undefi
 }
 
 /**
- * Enqueue the task a landed filing PR created. Returns the one planner line when it enqueued,
- * undefined when it left the task alone (no brief, not eligible, every referenced path blocked,
- * already on the board, or an enqueue refusal).
+ * Enqueue the task, or the batch of tasks (AISDLC-1800), a landed filing PR created. Returns the
+ * one planner line when it enqueued, undefined when it left every task alone (no brief, not
+ * eligible, every referenced path blocked, already on the board, or an enqueue refusal).
  */
 export function autoEnqueueFiled(
   boardDir: string,
@@ -57,29 +57,44 @@ export function autoEnqueueFiled(
   headBranch: string | undefined,
   deps: FilingEnqueueDeps,
 ): string | undefined {
-  const taskId = filedTaskIdFrom(headBranch);
-  if (!taskId) return undefined;
-  const briefName = `tasks-${taskId.toLowerCase()}.md`;
+  const single = filedTaskIdFrom(headBranch);
+  const batch = headBranch !== undefined && isBatchFilingBranch(headBranch);
+  if (!single && !batch) return undefined;
+  const slug = single?.toLowerCase() ?? (headBranch as string).slice(FILE_BRANCH_PREFIX.length);
+  const briefName = `tasks-${slug}.md`;
   const briefPath = path.join(boardDir, 'briefs', briefName);
   if (!existsSync(briefPath)) return undefined;
+  let entries: EnqueueEntry[];
   try {
-    const raw = deps.readTaskOnMain(taskId);
-    if (raw === undefined || !readDispatchFacts(raw)?.eligible) return undefined;
-    const blocked = blockedOnlyPaths(raw, deps.blockedPaths ?? []);
-    if (blocked) {
-      logBlockedOnce(boardDir, taskId, blockedOnlyLine(taskId, blocked), deps);
-      return undefined;
-    }
-    if (isOnBoard(boardDir, taskId)) return undefined;
-    const entries = briefToEnqueueEntries(parseBrief(readFileSync(briefPath, 'utf8'))).filter(
-      (e) => e.taskId === taskId,
-    );
-    if (entries.length !== 1) return undefined;
-    deps.enqueue(entries);
+    entries = briefToEnqueueEntries(parseBrief(readFileSync(briefPath, 'utf8')));
   } catch {
     return undefined;
   }
-  return `auto-enqueued ${taskId} from ${briefName} (filing #${pr} landed)`;
+  if (single) entries = entries.filter((e) => e.taskId === single);
+  if (single && entries.length !== 1) return undefined;
+  // One enqueue per task, so a refused task does not hold back the rest of its batch.
+  const done = entries.filter((e) => enqueueFiledEntry(boardDir, e, deps)).map((e) => e.taskId);
+  if (done.length === 0) return undefined;
+  return `auto-enqueued ${done.join(', ')} from ${briefName} (filing #${pr} landed)`;
+}
+
+/** Enqueue one filed task when its file on main allows it; true when it was enqueued. */
+function enqueueFiledEntry(boardDir: string, entry: EnqueueEntry, deps: FilingEnqueueDeps) {
+  const { taskId } = entry;
+  try {
+    const raw = deps.readTaskOnMain(taskId);
+    if (raw === undefined || !readDispatchFacts(raw)?.eligible) return false;
+    const blocked = blockedOnlyPaths(raw, deps.blockedPaths ?? []);
+    if (blocked) {
+      logBlockedOnce(boardDir, taskId, blockedOnlyLine(taskId, blocked), deps);
+      return false;
+    }
+    if (isOnBoard(boardDir, taskId)) return false;
+    deps.enqueue([entry]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The task file for `taskId` as it is on `origin/main` (what a landed filing put there). */
