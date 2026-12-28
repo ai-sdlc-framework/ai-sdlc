@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1819
 title: 'fix(pipeline-cli): plans count only questions that are really open'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
