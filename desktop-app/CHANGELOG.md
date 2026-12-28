@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.5.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.4.0...desktop-app-v0.5.0) (2026-12-28)
+
+
+### Features
+
+* **desktop-app:** a plan opens in a full width markdown reader (AISDLC-1816) ([#4289](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4289)) ([df857f1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/df857f1fcb1d39d76ea5bfa5c110900889c02c52))
+* **desktop-app:** memories open as readable text beside the list (AISDLC-1810) ([#4248](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4248)) ([b4aae1f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b4aae1fd58c2421953f5041fe4df801d1de32634))
+* **desktop-app:** running sessions have a shortcut under Sessions in the menu (AISDLC-1811) ([#4304](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4304)) ([f928134](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f9281343169c364b4d2cba4acb9168ab754ac9b8))
+* **desktop-app:** the decision map shows settled decisions and leaves out alarms (AISDLC-1803) ([#4205](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4205)) ([cadbc88](https://github.com/ai-sdlc-framework/ai-sdlc/commit/cadbc88e08726b9fe8ce3cc23fc84d2101387e39))
+* **desktop-app:** the Plans screen lists backlog documents from a configured folder (AISDLC-1801) ([#4234](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4234)) ([e50232f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e50232f9f541362ed9b6947462a5846ac360b8da))
+* feat(desktop-app): transcript retention is set in the app and its disk use is watched (AISDLC-1815) ([#4295](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4295)) ([8ea4243](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8ea424398d8e5540d6960d9b493b388c6c05bcc4))
+* **pipeline-cli:** the executor cap follows idle CPU instead of load average (AISDLC-1808) ([#4224](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4224)) ([6c5f067](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6c5f06729a90be370a1c389d7555333cbdb90286))
+* preview decision options and drill into linked decisions (AISDLC-1745) ([#4121](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4121)) ([6c661c9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6c661c9162372081846437db26c3a67996b58313))
+* rebuild and restart the control service and desktop app when main changes (AISDLC-1768) ([#4150](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4150)) ([afaedcb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/afaedcb45fde2960da4b383295dc93c19f7e74b6))
+* record the counter-argument of a recommendation and show it on the Decisions screen (AISDLC-1767) ([#4151](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4151)) ([7293664](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7293664eff21e7873d79d9a3ad0af4c7cee334e6))
+* show the decision map and the best order to answer (AISDLC-1746) ([#4179](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4179)) ([1267b2a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1267b2a1227a7df50d532fc363a5d961b61f2e97))
+
+
+### Bug Fixes
+
+* **desktop-app:** a file diff opens under its own row in Worktrees (AISDLC-1812) ([#4252](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4252)) ([c4550b5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c4550b54d31d2523589c3165f110c01eea37f114))
+* **desktop-app:** automatic alarms stand apart from decisions in the app (AISDLC-1829) ([#4296](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4296)) ([8eeab93](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8eeab93e420932b2951a3ce999c438e1b35eef21))
+* **desktop-app:** list closed decisions by last change (AISDLC-1764) ([#4220](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4220)) ([7365cb2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7365cb2df862134e191d73d2b3db81ea5132586b))
+* **desktop-app:** the app window never scrolls as a whole (AISDLC-1813) ([#4257](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4257)) ([bbbbf10](https://github.com/ai-sdlc-framework/ai-sdlc/commit/bbbbf1098dc50b8b484e568cd40125381dad8926))
+
 ## [0.4.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.3.2...desktop-app-v0.4.0) (2026-12-26)
 
 

@@ -1,5 +1,23 @@
 # @ai-sdlc/reference
 
+## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.57.0...reference-v0.58.0) (2026-12-28)
+
+
+### Features
+
+* a late-pr alarm records its cause and closes when the PR merges (AISDLC-1750) ([#4156](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4156)) ([7728d79](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7728d7939330246b078a422bd91ab9d9e03f0e50))
+* one validator covers every settings file the app shows (AISDLC-1822) ([#4284](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4284)) ([eb05646](https://github.com/ai-sdlc-framework/ai-sdlc/commit/eb056463192cdb4008a2adf9de46844a267f5070))
+* **pipeline-cli:** past decision research records its links (AISDLC-1804) ([#4209](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4209)) ([8882fa9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8882fa96d8ff8e3f99940754beb4da7d2bb4b471))
+* record the counter-argument of a recommendation and show it on the Decisions screen (AISDLC-1767) ([#4151](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4151)) ([7293664](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7293664eff21e7873d79d9a3ad0af4c7cee334e6))
+* wait for main when a check is red outside the task change (AISDLC-1751) ([#4114](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4114)) ([8c61139](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8c61139fb1fb56cc3022d670a4d097235d814dd1))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** a planner-ordered round can resolve a rebase conflict (AISDLC-1788) ([#4188](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4188)) ([3430a67](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3430a67a59508ae59a8eca2868fac985eb8f3466))
+* **pipeline-cli:** keep evidence ledgers valid when quoted code moves (AISDLC-1784) ([#4192](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4192)) ([70a855d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/70a855d82bf4a601f3ad8791513fd79c0d60646a))
+* the fork PR sandbox has time to test pipeline-cli (AISDLC-1760) ([#4106](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4106)) ([c0b9f1c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c0b9f1c3cea0f0fc50e6dca38d0a37a9382f3bec))
+
 ## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.56.1...reference-v0.57.0) (2026-12-26)
 
 
