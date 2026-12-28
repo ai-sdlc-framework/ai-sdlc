@@ -309,6 +309,26 @@ export function retireFailedLanded(boardDir: string, deps: RetireFailedLandedDep
   return retired;
 }
 
+/**
+ * True when `retired/` records the task as landed (AISDLC-1836): a failed verdict retired by
+ * {@link retireFailedLanded}, or a queued manifest retired as already landed. The record says
+ * nothing about a task that has since been queued again, so callers ask only about a task with
+ * no other board state.
+ */
+export function isRetiredLanded(boardDir: string, taskId: string): boolean {
+  if (!TASK_ID_RE.test(taskId)) return false;
+  // `retireQueued` keeps the queue's `.dispatch.json` name.
+  return [VERDICT_SUFFIX, '.dispatch.json'].some((suffix) => {
+    try {
+      const raw = readFileSync(path.join(boardDir, 'retired', `${taskId}${suffix}`), 'utf-8');
+      const { retiredReason } = JSON.parse(raw) as { retiredReason?: unknown };
+      return typeof retiredReason === 'string' && /^(task|already) landed\b/.test(retiredReason);
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** Task ids under `backlog/completed/` on `origin/main`, each mapped to that commit (AISDLC-1243). */
 export function completedTaskIdsOnMain(workDir: string): ReadonlyMap<string, string> | undefined {
   const git = (args: string[]) => spawnSync('git', args, { cwd: workDir, encoding: 'utf-8' });

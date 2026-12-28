@@ -16,9 +16,12 @@ import {
   removeVerdict,
   writeManifest,
   writeVerdict,
+  retireQueued,
 } from '../dispatch/board.js';
+import { retireFailedLanded } from '../dispatch/retire-landed.js';
 import type { DispatchManifest } from '../dispatch/types.js';
 import type { IdentityDeps } from './caller-identity.js';
+import { downFinishedExecutors, type EphemeralReport } from './ephemeral-tick.js';
 import { withIsolatedBoard, type IsolatedBoard } from './__test-helpers/isolated-board.js';
 import { executorStart, PARENT_DIRTY_NOTICE_DIR } from './executor-start.js';
 import { readHold, writeHold } from './hold.js';
@@ -558,6 +561,104 @@ describe('executorStart under AI_SDLC_EXECUTOR_TASK (AISDLC-1073)', () => {
     writeManifest(board, mkManifest('AISDLC-9'));
     const r = await run('AISDLC-9');
     expect(r.taskId).toBe('AISDLC-9');
+  });
+});
+
+describe('executorStart for a retired task (AISDLC-1836)', () => {
+  const name = 'ai-sdlc-executor-aisdlc-9';
+  const run = () =>
+    executorStart(
+      { boardDir: board, cwd: tmp },
+      {
+        identity: identityFor('executor', name),
+        repoGit: gitAt(tmp),
+        env: { AI_SDLC_EXECUTOR_TASK: 'AISDLC-9' },
+      },
+    );
+
+  /** A failed verdict that the tick retired because the task landed. */
+  const retireAsLanded = (): void => {
+    writeVerdict(board, verdictOf('AISDLC-9', 'failed'));
+    const retired = retireFailedLanded(board, {
+      completedOnMain: () => new Map([['AISDLC-9', 'abc1234']]),
+      now: () => new Date('2026-05-20T11:00:02.000Z'),
+    });
+    expect(retired).toEqual(['AISDLC-9']);
+  };
+
+  /** The spawned executor's roster entry, restarted after the verdict was written. */
+  const rosterSpawned = () =>
+    writeRoster(board, {
+      schemaVersion: 'v1',
+      sessions: [
+        entry({
+          name,
+          taskId: 'AISDLC-9',
+          tmuxSession: name,
+          tmuxWindow: name,
+          startedAt: '2026-05-20T11:05:00.000Z',
+        }),
+        entry({ role: 'operator-dispatch', name: 'proj-operator-dispatch', pid: 4000 }),
+      ],
+    });
+
+  it('reports finished and writes a finished start record', async () => {
+    rosterSpawned();
+    retireAsLanded();
+    await expect(run()).resolves.toMatchObject({ taskId: null, finished: true });
+    expect(readStartRecord(board, name).finished).toBe('AISDLC-9');
+  });
+
+  it('exits 0 through the CLI', async () => {
+    rosterSpawned();
+    retireAsLanded();
+    vi.stubEnv('AI_SDLC_EXECUTOR_TASK', 'AISDLC-9');
+    const out: string[] = [];
+    const code = await runHierarchyCli(
+      ['executor-start'],
+      { boardDir: board, cwd: tmp, log: (l) => void out.push(l) },
+      { identity: identityFor('executor', name), repoGit: gitAt(tmp) },
+    );
+    expect(code).toBe(0);
+    expect(out.join('\n')).toContain('FINISHED: AISDLC-9');
+  });
+
+  it('is stopped by the next tick, though it started after the verdict', async () => {
+    rosterSpawned();
+    retireAsLanded();
+    const down = vi.fn().mockResolvedValue({ ok: true });
+    const tick = async (): Promise<void> => {
+      const out: EphemeralReport = { downed: [], spawned: [], spawnErrors: [] };
+      await downFinishedExecutors(board, { down, spawn: vi.fn(), cap: () => 1 }, out);
+    };
+    await tick();
+    expect(down).not.toHaveBeenCalled();
+    await run();
+    await tick();
+    expect(down).toHaveBeenCalledWith(name);
+  });
+
+  it('reports finished for a queued manifest retired as already landed', async () => {
+    writeVerdict(board, verdictOf('AISDLC-9', 'success'));
+    removeVerdict(board, 'AISDLC-9');
+    writeManifest(board, mkManifest('AISDLC-9'));
+    retireQueued(board, 'AISDLC-9', 'stale');
+    rmSync(path.join(board, 'done'), { recursive: true, force: true });
+    await expect(run()).resolves.toMatchObject({ finished: true });
+  });
+
+  it('keeps refusing a task retired for another reason', async () => {
+    writeManifest(board, mkManifest('AISDLC-9'));
+    retireQueued(board, 'AISDLC-9', 'superseded by another task');
+    await expect(run()).rejects.toThrow(/cannot claim AISDLC-9/);
+  });
+
+  it('claims a retired task that is queued again and has not landed since', async () => {
+    retireAsLanded();
+    writeManifest(board, mkManifest('AISDLC-9'));
+    const r = await run();
+    expect(r.taskId).toBe('AISDLC-9');
+    expect(r.finished).toBeUndefined();
   });
 });
 

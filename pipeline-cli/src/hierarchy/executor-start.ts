@@ -14,7 +14,8 @@
  *     before any model call: the lease-push hook binds an executor to its task by
  *     that heartbeat, so it must hold from the first push. A write failure throws.
  *  Under `AI_SDLC_EXECUTOR_TASK=<id>` (a spawned executor, RFC-0059) step 3 claims exactly that
- *  task and never polls: `--wait` is refused. A task already in `done/` returns `finished`, and a
+ *  task and never polls: `--wait` is refused. A task already in `done/`, or only in `retired/` as
+ *  landed (AISDLC-1836), returns `finished`, and a
  *  queued one that is not eligible, or a held board, returns `held` (AISDLC-1689); both are
  *  ordinary results, not errors. A task inflight elsewhere, in `failed/` or not on the board
  *  exits non-zero with the reason.
@@ -38,6 +39,7 @@ import {
   writeHeartbeat,
 } from '../dispatch/board.js';
 import { claimWithWait } from '../dispatch/claim-wait.js';
+import { isRetiredLanded } from '../dispatch/retire-landed.js';
 import { changedPathsOf, PARENT_DIRTY_CAUSE, parentDirtyMessage } from '../steps/parent-dirty.js';
 import { formatResumeFeedback } from '../dispatch/resume.js';
 import type { DispatchManifest, WorkerKind } from '../dispatch/types.js';
@@ -85,10 +87,14 @@ function recordStart(boardDir: string, name: string, idle: boolean, queue: strin
   writeStartRecord(boardDir, name, idle ? { at: now().toISOString(), queue } : {});
 }
 
-/** True when the pinned task has finished: it is in `done/`, or its queued manifest has landed. */
+/**
+ * True when the pinned task has finished: it is in `done/`, its queued manifest has landed, or
+ * it is on the board only as a `retired/` record of a landed task.
+ */
 function isFinished(boardDir: string, taskId: string): boolean {
   const state = boardStateOf(boardDir, taskId);
   if (state === 'done') return true;
+  if (state === undefined) return isRetiredLanded(boardDir, taskId);
   return state === 'queue' && loadEligibilityContext(boardDir).doneTaskIds.has(taskId);
 }
 
@@ -277,7 +283,7 @@ export async function executorStart(
       at: now().toISOString(),
       finished: pinnedTask,
     });
-    deps.log?.(`[executor] FINISHED: ${pinnedTask} is in done/; not claiming.`);
+    deps.log?.(`[executor] FINISHED: ${pinnedTask} is done; not claiming.`);
     return { ...idle, finished: true };
   }
   const hold = readHold(opts.boardDir);
