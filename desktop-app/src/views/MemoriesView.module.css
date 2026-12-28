@@ -1,0 +1,82 @@
+.split {
+  display: grid;
+  /* --split-list is set only once the operator has moved the splitter. */
+  grid-template-columns:
+    clamp(
+      var(--size-sidebar),
+      var(--split-list, calc(var(--size-sidebar) * 1.5)),
+      calc(100% - var(--size-pane-min) - var(--space-2))
+    )
+    auto
+    minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* The panes take what the view heading leaves, so the window itself has nothing to scroll. */
+:global(#content):has(> .split) {
+  display: flex;
+  flex-direction: column;
+}
+
+.left,
+.right {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.left {
+  padding-inline-end: var(--space-3);
+}
+
+.right {
+  padding: var(--space-2) var(--space-5);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.description,
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.title {
+  margin-block: 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* The pane is the one scroll area: a long code line wraps instead of scrolling sideways. */
+.text pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text ul {
+  list-style: disc;
+}
+
+.text ol {
+  list-style: decimal;
+}

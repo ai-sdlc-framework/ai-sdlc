@@ -75,7 +75,7 @@ describe('every view uses the design system (no browser-default look)', () => {
       await vi.waitFor(() => expect(el.querySelector('[data-id="k-0412"]')).not.toBeNull());
     },
     Memories: async (el) => {
-      await click(buttonNamed(el, 'Read a.md'));
+      await click(buttonNamed(el, 'Pattern C routing races'));
       await vi.waitFor(() => expect(el.textContent).toContain('Edit worktree files directly'));
     },
     Sessions: async () => undefined,

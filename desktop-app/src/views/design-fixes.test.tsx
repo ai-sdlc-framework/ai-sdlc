@@ -277,7 +277,7 @@ describe('selection, details and paging', () => {
     expect(text(el.querySelector('[data-testid="figure"]'))).toBe('3 of 3');
   });
 
-  it('shows a memory with no type without brackets, and opens it under its row', async () => {
+  it('shows a memory with no type without brackets, and opens it beside the list', async () => {
     const s = createStubApi({
       'memory.list': () => ({
         items: [{ file: 'a.md', name: 'A', description: 'd', type: '', bytes: 1 }],
