@@ -294,6 +294,10 @@ describe('rfcs read seam', () => {
       title: 'Alpha',
       lifecycle: 'Draft',
       openQuestions: 2,
+      taskTotal: 0,
+      landedCount: 0,
+      stage: 'decide',
+      next: { kind: 'answer-question', id: 'Q1', text: 'Answer Q1: what about x?' },
     });
     expect(page.items[1]).toMatchObject({ id: 'RFC-0002', openQuestions: 0 });
     expect(listRfcs(rfcProject(), { limit: 1 }).nextOffset).toBe(1);

@@ -300,6 +300,35 @@ const rfcSummary = z.object({
   openQuestions: count,
 });
 
+/** A plan's stage (contract 1.21.0). */
+const planStage = z.enum(['retired', 'implemented', 'decide', 'building', 'no-tasks', 'close']);
+
+/** A plan's next step (contract 1.21.0); `id` is the task or question it names. */
+const planNext = z.object({
+  kind: z.enum([
+    'none',
+    'answer-question',
+    'failed-task',
+    'running-task',
+    'claim-task',
+    'queue-task',
+    'blocked-task',
+    'sign-off',
+    'file-tasks',
+    'mark-implemented',
+  ]),
+  text: z.string().max(200),
+  id: z.string().optional(),
+});
+
+// Optional, so a client can still read a service older than 1.21.0.
+const rfcListItem = rfcSummary.extend({
+  taskTotal: count.optional(),
+  landedCount: count.optional(),
+  stage: planStage.optional(),
+  next: planNext.optional(),
+});
+
 const memoryNote = z.object({
   file: z.string(),
   name: z.string(),
@@ -946,7 +975,20 @@ export const calls = {
   'rfcs.list': {
     request: z.object(offsetRequest),
     // `retired` (contract 1.19.0): superseded and archived documents of `plans.docsDir`.
-    response: offsetPage(rfcSummary).extend({ retired: count.optional() }),
+    // `stages` and `nextPlanId` (contract 1.21.0) describe the whole list, not the page.
+    response: offsetPage(rfcListItem).extend({
+      retired: count.optional(),
+      stages: z
+        .object({
+          implemented: count,
+          decide: count,
+          building: count,
+          'no-tasks': count,
+          close: count,
+        })
+        .optional(),
+      nextPlanId: z.string().nullable().optional(),
+    }),
   },
   'rfcs.show': {
     request: z.object({ id: nonEmpty, ...rangeRequest }),
@@ -987,6 +1029,8 @@ export const calls = {
           .max(200),
         taskTotal: count,
         landedCount: count,
+        stage: planStage.optional(),
+        next: planNext.optional(),
         /** Documents only (contract 1.19.0): null when the document has no goal section. */
         goal: z.string().max(600).nullable().optional(),
       }),

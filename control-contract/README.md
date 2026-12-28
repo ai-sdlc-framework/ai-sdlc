@@ -19,7 +19,7 @@ client does not know.
 `decisions.list` takes an optional `state` of `open` or `closed` (contract 1.11.0); `total` and
 `nextCursor` then describe the filtered list.
 
-`resources.read` and `resources.limits` came with contract 1.12.0; both are reads. `resources.warnings` (the open warnings about the host) came with 1.13.0. With 1.19.0, `rfcs.list` may carry `retired` and `rfcs.detail` may carry `goal` (documents of `plans.docsDir`).
+`resources.read` and `resources.limits` came with contract 1.12.0; both are reads. `resources.warnings` (the open warnings about the host) came with 1.13.0. With 1.19.0, `rfcs.list` may carry `retired` and `rfcs.detail` may carry `goal` (documents of `plans.docsDir`). With 1.21.0, each item of `rfcs.list` may carry `taskTotal`, `landedCount`, `stage` and `next` (`kind`, `text` and, when it names one, the task or question `id`), the list may carry `stages` (plans per stage over the whole list, retired plans left out) and `nextPlanId`, and `rfcs.detail` may carry `stage` and `next`.
 
 ## Error reasons
 
