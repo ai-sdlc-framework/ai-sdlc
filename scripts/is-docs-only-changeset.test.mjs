@@ -550,16 +550,13 @@ describe('AISDLC-876 decision event files and gate concurrency', () => {
     );
   });
 
-  it('gate workflow does not cancel the running gate on ready_for_review', async () => {
+  it('gate workflow cancels the older run, ready_for_review included (AISDLC-1844)', async () => {
     const { readFileSync } = await import('node:fs');
     const yml = readFileSync(
       join(dirname(new URL(import.meta.url).pathname), '..', '.github/workflows/ai-sdlc-gate.yml'),
       'utf8',
     );
-    assert.match(
-      yml,
-      /cancel-in-progress: \$\{\{ github\.event\.action != 'ready_for_review' \}\}/,
-    );
+    assert.match(yml, /\n  cancel-in-progress: true\n/);
     assert.match(yml, /types: \[opened, synchronize, reopened, ready_for_review\]/);
   });
 });
