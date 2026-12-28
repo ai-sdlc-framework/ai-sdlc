@@ -5,7 +5,7 @@ status: Signed Off
 lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0035, RFC-0051, RFC-0053, RFC-0058, RFC-0064]
@@ -22,7 +22,7 @@ deferredDocs: false
 **Lifecycle:** Signed Off (Engineering + Operator, 2026-12-13; Product and Design pending)
 **Author:** Dominique Legault
 **Created:** 2026-12-12
-**Updated:** 2026-12-13
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's direction of 2026-12-12, given in the planner session: a
@@ -413,6 +413,12 @@ lets dispatch read through the service.
 **Operator confirmation (2026-12-13, DEC-0493):** the operator re-walked this question and
 confirmed option (a) as resolved above.
 
+**Operator amendment (2026-12-28, DEC-0723):** on Linux the installer no longer only prints
+the command. Where a systemd user manager answers, `cli-hierarchy service install` installs a
+user unit that starts the service at login; where none answers, it prints the command as
+before. This replaces the Linux sentence above and leaves the rest of the resolution as it is.
+AISDLC-1850 implements it.
+
 ### OQ-3: Transport and contract
 
 Open: (a) HTTP with a schema and server-sent events; (b) WebSocket RPC with one typed
@@ -561,6 +567,9 @@ confirmed option (b) as resolved above.
   signed build that waits for the operator's signing account. Not signed off.
 - 2026-12-13: Signed Off (Engineering + Operator) on the operator's instruction, before the
   implementation tasks are filed. No change to the design. Product and Design pending.
+- 2026-12-28: Amended on the operator's instruction: OQ-2, the control service starts at login
+  on Linux through a systemd user unit, and the printed command stays as the fallback
+  (DEC-0723). No other change.
 
 ## References
 
