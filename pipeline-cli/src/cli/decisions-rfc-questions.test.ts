@@ -5,6 +5,7 @@
 
 import { withRecommendation } from '../__test-helpers/evidence-ledger-fixture.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -87,8 +88,12 @@ afterEach(() => {
 });
 
 async function run(...args: string[]): Promise<string> {
+  return runIn(tmp, ...args);
+}
+
+async function runIn(dir: string, ...args: string[]): Promise<string> {
   out = [];
-  process.argv = ['node', 'cli-decisions', '--work-dir', tmp, ...withRecommendation(args)];
+  process.argv = ['node', 'cli-decisions', '--work-dir', dir, ...withRecommendation(args)];
   await buildDecisionsCli().parseAsync();
   return out.join('');
 }
@@ -210,6 +215,80 @@ describe('opening the records of an RFC', () => {
       expect(err.join('')).toMatch(/--evidence <ledger> is required/);
     },
   );
+});
+
+describe('AISDLC-1841 — an RFC that is only in a linked worktree', () => {
+  let wt: string;
+
+  const git = (...args: string[]): void => {
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@test', ...args], {
+      cwd: tmp,
+      stdio: 'ignore',
+    });
+  };
+  const openInWorktree = (rfc = 'RFC-9002'): Promise<string> =>
+    runIn(wt, 'open-rfc-questions', rfc);
+  const summaries = (workDir: string): string[] =>
+    listDecisions({ workDir }).decisions.map((d) => `${d.metadata.id} ${d.spec.summary}`);
+
+  beforeEach(() => {
+    // A hook that runs the tests exports these; they would redirect git to this repository.
+    for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE']) {
+      vi.stubEnv(name, undefined);
+    }
+    git('init', '-q');
+    git('add', 'src/a.ts');
+    git('commit', '-q', '--no-verify', '-m', 'init');
+    wt = join(tmp, '.worktrees', 'task');
+    git('worktree', 'add', '-q', '-b', 'task', wt);
+    mkdirSync(join(wt, 'spec', 'rfcs'), { recursive: true });
+    writeFileSync(join(wt, 'spec', 'rfcs', 'RFC-9002-y.md'), RFC.replace('9001', '9002'));
+  });
+
+  it('opens the records in the worktree, and nothing on a second run', async () => {
+    await openInWorktree();
+    expect(summaries(wt)).toEqual([
+      'DEC-0001 RFC-9002 OQ-1: First',
+      'DEC-0002 RFC-9002 OQ-2: Second',
+      'DEC-0003 RFC-9002 OQ-3: Third',
+    ]);
+    expect(listDecisions({ workDir: wt }).decisions[0]?.spec.body).toContain(
+      '`spec/rfcs/RFC-9002-y.md`',
+    );
+    expect(summaries(tmp)).toEqual([]);
+
+    expect(await openInWorktree()).toMatch(/every open question has a record/);
+    expect(summaries(wt)).toHaveLength(3);
+  });
+
+  it('does not record again, or reuse the id of, a record only in the main checkout', async () => {
+    appendDecisionEvent(
+      makeDecisionOpenedEvent({
+        decisionId: 'DEC-0001',
+        source: 'ad-hoc',
+        scope: 'rfc:RFC-9002',
+        summary: 'RFC-9002 OQ-2: already asked',
+        options: [{ id: 'a', description: 'A' }],
+        by: 'op@test',
+      }),
+      { workDir: tmp },
+    );
+    await openInWorktree();
+    expect(summaries(wt)).toEqual([
+      'DEC-0002 RFC-9002 OQ-1: First',
+      'DEC-0003 RFC-9002 OQ-3: Third',
+    ]);
+  });
+
+  it('refuses an RFC that is in neither place', async () => {
+    await expect(openInWorktree('RFC-9999')).rejects.toThrow(/exit\(1\)/);
+    expect(err.join('')).toMatch(/no file for RFC-9999/);
+  });
+
+  it('still finds an RFC that is only in the main checkout', async () => {
+    await openInWorktree('RFC-9001');
+    expect(summaries(wt)).toHaveLength(3);
+  });
 });
 
 describe('matching records to questions', () => {

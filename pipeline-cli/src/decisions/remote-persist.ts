@@ -490,10 +490,13 @@ export function remoteScopedDecisionEvents(
 /**
  * Next DEC-NNNN id = max(local ledger, origin/main ledger, sync-branch ledger) + 1.
  * A number consumed anywhere durable can never be reissued.
+ * `alsoLocal` names further checkouts whose local ledger counts too (AISDLC-1841).
  */
-export function nextDecisionIdDurable(opts: DurableOpts): string {
+export function nextDecisionIdDurable(opts: DurableOpts & { alsoLocal?: string[] }): string {
   const ids = new Set<string>([
-    ...idsOf(localEntries(opts.workDir).map((e) => e.line)),
+    ...[opts.workDir, ...(opts.alsoLocal ?? [])].flatMap((dir) => [
+      ...idsOf(localEntries(dir).map((e) => e.line)),
+    ]),
     ...remoteDecisionIds(opts, true),
   ]);
   let max = 0;

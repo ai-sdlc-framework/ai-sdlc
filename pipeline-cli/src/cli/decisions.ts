@@ -1218,14 +1218,16 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         const rfcId = String(argv.rfc).toUpperCase();
         if (!/^RFC-\d{4}$/.test(rfcId)) fail(`open-rfc-questions: expected RFC-NNNN, got ${rfcId}`);
         const projectRoot = String(argv['work-dir']);
-        const file = resolveRfcFilePath(rfcId, projectRoot);
+        // AISDLC-1841: a new RFC exists only in the worktree the records are written to.
+        const rfcRoot = resolveRfcFilePath(rfcId, workDir) !== null ? workDir : projectRoot;
+        const file = resolveRfcFilePath(rfcId, rfcRoot);
         if (file === null) fail(`open-rfc-questions: no file for ${rfcId} under spec/rfcs`);
-        const questions = findUnrecordedOqs(
-          readFileSync(file, 'utf8'),
-          rfcId,
-          listDecisions({ workDir }).decisions,
-        );
-        const rel = relative(projectRoot, file);
+        // A record may be in either store; both count, and neither id is reused.
+        const questions = findUnrecordedOqs(readFileSync(file, 'utf8'), rfcId, [
+          ...listDecisions({ workDir }).decisions,
+          ...(workDir === projectRoot ? [] : listDecisions({ workDir: projectRoot }).decisions),
+        ]);
+        const rel = relative(rfcRoot, file);
         const by =
           typeof argv.by === 'string' && argv.by.trim() !== ''
             ? argv.by
@@ -1233,7 +1235,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               ? `dispatched-session:${process.env.AI_SDLC_ACTIVE_TASK_ID}`
               : (process.env.USER ?? 'unknown-cli');
         for (const [i, q] of questions.entries()) {
-          const decisionId = nextDecisionIdDurable({ workDir });
+          const decisionId = nextDecisionIdDurable({ workDir, alsoLocal: [projectRoot] });
           const event = makeDecisionOpenedEvent({
             decisionId,
             source: 'rfc-open-question',
