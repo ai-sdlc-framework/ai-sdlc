@@ -301,6 +301,8 @@ For end-to-end PR shipping, the operator experience is unchanged. The cryptograp
 
 ### 7.2 Onboarding cost
 
+> **Historical:** this section describes the retired signing design. The command it names no longer exists, and no key is needed today (RFC-0061, DEC-0284).
+
 New contributors: install AI-SDLC, run `/ai-sdlc init-signing-key` once, commit the pubkey via a normal PR. After the pubkey lands on `main`, the contributor can sign envelopes. No transparency-service registration. No certificate enrollment. No HSM provisioning (HSM-backed keys are supported but not required).
 
 The bootstrap problem (first PR ever in a repo) is resolved per §OQ-6: the first push is the genesis. There is no chicken-and-egg.
@@ -312,6 +314,8 @@ A typical reviewer transcript is 3–10 KB. For a repository at 100 PRs/month wi
 The Merkle leaf file itself (committed, never garbage-collected) grows at ~300 bytes per leaf, or roughly 1 MB per 3,300 PRs. At any realistic project lifetime this is negligible.
 
 ### 7.4 Recovery from key loss
+
+> **Historical:** this section describes the retired signing design. The command it names no longer exists, and no key is needed today (RFC-0061, DEC-0284).
 
 If an operator loses their signing key (hardware loss, key compromise), the recovery flow is:
 
