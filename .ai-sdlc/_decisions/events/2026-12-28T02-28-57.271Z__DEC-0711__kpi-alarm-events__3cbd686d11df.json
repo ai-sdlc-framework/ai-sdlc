@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"kpi-alarm-events","ts":"2026-12-28T02:28:57.271Z","decisionId":"DEC-0711","events":[{"kind":"main-red","from":"2026-12-27T21:22:46.386Z","to":"2026-12-27T21:59:41.901Z"}],"by":"operator-dispatch"}
