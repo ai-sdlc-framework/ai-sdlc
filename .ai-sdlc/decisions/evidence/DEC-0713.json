@@ -1,0 +1,625 @@
+{
+  "schemaVersion": 1,
+  "ref": "no-automatic-full-local-runs",
+  "draftSha256": "f81984bde9e9c64dd963b943a16405671e2a8596640f68f5d21019189e2b94f3",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-28T01:16:56Z",
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0423 (\"Local verify and pre-push run only affected tests from the first round; CI keeps the full suite\") is answered: option affected-from-first-round was chosen by an unnamed answerer on 2026-11-22 01:54:06 UTC. Its options are affected-from-first-round, package-level-only, keep-dec-0372.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0423",
+        "output": "{\"summary\":\"Local verify and pre-push run only affected tests from the first round; CI keeps the full suite\",\"lifecycle\":\"answered\",\"options\":[\"affected-from-first-round\",\"package-level-only\",\"keep-dec-0372\"],\"answeredOptionId\":\"affected-from-first-round\",\"answeredBy\":null,\"answeredAt\":\"2026-11-22T01:54:06.321Z\"}",
+        "ranAt": "2026-12-28T01:08:48.616Z"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1378 (\"Verify runs at most one full test suite per machine and test-spawned tsc counts against the worker budget\") has status Done and sits in backlog/completed.",
+      "source": {
+        "command": "cat 'backlog/completed/AISDLC-1378 - verify runs at most one full test suite per machine and tsc-spawning tests share the slot budget.md'",
+        "output": "{\"title\":\"Verify runs at most one full test suite per machine and test-spawned tsc counts against the worker budget\",\"status\":\"Done\",\"folder\":\"backlog/completed\"}",
+        "ranAt": "2026-12-28T01:08:49.092Z"
+      }
+    },
+    {
+      "id": "g4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1817 (\"fix(pipeline-cli): later verify rounds use the affected scope when only docs or root scripts changed\") has status To Do and sits in backlog/tasks.",
+      "source": {
+        "command": "cat 'backlog/tasks/AISDLC-1817 - later verify rounds use the affected scope when only docs or root scripts changed.md'",
+        "output": "{\"title\":\"fix(pipeline-cli): later verify rounds use the affected scope when only docs or root scripts changed\",\"status\":\"To Do\",\"folder\":\"backlog/tasks\"}",
+        "ranAt": "2026-12-28T01:08:49.095Z"
+      }
+    },
+    {
+      "id": "g5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1828 (\"fix(pipeline-cli): a task held for main is released once its own failures pass\") has status To Do and sits in backlog/tasks.",
+      "source": {
+        "command": "cat 'backlog/tasks/AISDLC-1828 - a task held for main is released once its own failures pass.md'",
+        "output": "{\"title\":\"fix(pipeline-cli): a task held for main is released once its own failures pass\",\"status\":\"To Do\",\"folder\":\"backlog/tasks\"}",
+        "ranAt": "2026-12-28T01:08:49.121Z"
+      }
+    },
+    {
+      "id": "g6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/steps/verify-commands.ts line 465 reads \"exclusive: !affected && opts.commands.includes('pnpm test'),\".",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 465,
+        "quote": "exclusive: !affected && opts.commands.includes('pnpm test'),"
+      }
+    },
+    {
+      "id": "g7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/steps/verify-commands.ts line 261 reads \"if (process.env['AI_SDLC_VERIFY_FULL'] === '1') return undefined;\".",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 261,
+        "quote": "if (process.env['AI_SDLC_VERIFY_FULL'] === '1') return undefined;"
+      }
+    },
+    {
+      "id": "g9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/runtime/verify-slots.ts line 50 reads \"export const VERIFY_SLOT_COUNT = 2;\".",
+      "source": {
+        "file": "pipeline-cli/src/runtime/verify-slots.ts",
+        "line": 50,
+        "quote": "export const VERIFY_SLOT_COUNT = 2;"
+      }
+    },
+    {
+      "id": "g10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": ".github/workflows/ai-sdlc-gate.yml line 379 reads \"- run: pnpm test:coverage\".",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 379,
+        "quote": "- run: pnpm test:coverage"
+      }
+    },
+    {
+      "id": "e1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A full-scope verify run waits for every slot holder and blocks new slot takers while it runs.",
+      "source": {
+        "file": "pipeline-cli/src/runtime/verify-slots.ts",
+        "line": 102,
+        "quote": "A full-scope run (AISDLC-1378): waits until no other verify holds a slot, and blocks new"
+      }
+    },
+    {
+      "id": "e2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A first-round partial run covers the changed packages plus their dependents.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 209,
+        "quote": "/** Package dirs whose vitest suites run: changed packages plus their dependents. */"
+      }
+    },
+    {
+      "id": "e3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The DEC-0423 record says the operator ruled on 2026-11-22 to run only changed code and dependents locally, with CI's full suite as the merge gate.",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-11-22T01-34-36.580Z__DEC-0423__decision-opened__fb21069e718f.json",
+        "line": 1,
+        "quote": "Operator ruled 2026-11-22 in the planner session: run only the changed code and its dependents locally."
+      }
+    },
+    {
+      "id": "e4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0423 forces a full run on root config, lockfile, package.json, tsconfig, vitest config or gate-runner changes, and also on an unmapped path or an unreadable record.",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-11-22T01-34-36.580Z__DEC-0423__decision-opened__fb21069e718f.json",
+        "line": 1,
+        "quote": "any root config, lockfile, package.json, tsconfig, vitest config or gate-runner change, an unmapped path, or an unreadable record forces the full run"
+      }
+    },
+    {
+      "id": "e5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The GitHub build-test job is skipped only for draft, docs-only and records-only PRs.",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 334,
+        "quote": "if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.docs_only != 'true' && needs.detect.outputs.records_only != 'true'"
+      }
+    },
+    {
+      "id": "e6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The root test:coverage script runs test:coverage in every workspace package.",
+      "source": {
+        "file": "package.json",
+        "line": 17,
+        "quote": "\"test:coverage\": \"pnpm -r test:coverage\","
+      }
+    },
+    {
+      "id": "e7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The ai-sdlc/pr-ready rollup needs build-test; a failed job fails the rollup (only skips are allowed for it).",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1714,
+        "quote": "#   failure | cancelled (any job) → fail"
+      }
+    },
+    {
+      "id": "e8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "ai-sdlc/pr-ready is a required status check on main.",
+      "source": {
+        "command": "gh api repos/{owner}/{repo}/branches/main/protection --jq '.required_status_checks.contexts'",
+        "output": "[\"Backlog Drift\",\"ai-sdlc/pr-ready\"]",
+        "ranAt": "2026-12-28T01:16:56Z"
+      }
+    },
+    {
+      "id": "e9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Slot records from 2026-12-27T16:32Z to 2026-12-28T00:41Z hold 17 full-run slot requests with a median of 25.0 minutes; 3 were refused at 60.0 minutes (one of the 17 did not wait).",
+      "source": {
+        "command": "python3 .ai-sdlc/artifacts/_evidence/no-automatic-full-local-runs/measure-waits.py",
+        "output": "coverage 2026-12-27T16:32:04.262Z 2026-12-28T00:41:23.099Z 59; exclusive n=17 median_min=25.0 max_min=60.0 total_h=7.8 refused=3 no_task=4",
+        "ranAt": "2026-12-28T01:16:56Z"
+      }
+    },
+    {
+      "id": "e10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "25 partial-run waits were last blocked by a full run, 6.4 hours in total.",
+      "source": {
+        "command": "python3 .ai-sdlc/artifacts/_evidence/no-automatic-full-local-runs/measure-waits.py",
+        "output": "shared_blocked_by_full_run n=25 median_min=14.5 max_min=30.0 total_h=6.4 refused=2 no_task=1",
+        "ranAt": "2026-12-28T01:16:56Z"
+      }
+    },
+    {
+      "id": "e13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The main check records failing items as file and test name for a failed test command.",
+      "source": {
+        "file": "pipeline-cli/src/steps/red-main-check.ts",
+        "line": 35,
+        "quote": "* The failing files (format, lint, build) or `file > test name` entries (test) of a failed"
+      }
+    },
+    {
+      "id": "e14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1378 was filed after two vitest runs at once were seen on a machine at load 21 on 12 cores.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1378 - verify runs at most one full test suite per machine and tsc-spawning tests share the slot budget.md",
+        "line": 21,
+        "quote": "**Gap.** On 2026-11-22 at load average 21 on 12 cores, `ps` showed two vitest runs at once"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The test scope code exists.",
+      "what": "test scope code",
+      "exists": {
+        "path": "pipeline-cli/src/steps/verify-commands.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The slot code exists.",
+      "what": "verify slot code",
+      "exists": {
+        "path": "pipeline-cli/src/runtime/verify-slots.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The main check exists.",
+      "what": "red-on-main check",
+      "exists": {
+        "path": "pipeline-cli/src/steps/red-main-check.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The main check's release recheck exists.",
+      "what": "red-on-main recheck",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/red-main-recheck.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "Option C waits for AISDLC-1817.",
+      "what": "later-round scope fix",
+      "prerequisite": "AISDLC-1817"
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "Option C waits for AISDLC-1828.",
+      "what": "held-task release fix",
+      "prerequisite": "AISDLC-1828"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "A dependency update can break a test that a partial run skips.",
+      "restsOn": ["e2", "e4"],
+      "falsifiedBy": "the partial scope selecting every package affected by a lockfile change"
+    },
+    {
+      "id": "e11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Replaying the first-round rule on the 192 task changes to code files merged since 2026-12-14 (up to d1460e28c), review ledgers left out, gives a full run for 66; 11 of the 192 touched top-level setup files.",
+      "source": {
+        "command": "python3 .ai-sdlc/artifacts/_evidence/no-automatic-full-local-runs/measure-setup-changes.py",
+        "output": "task changes 192; first round full 66 (path list 40, only an unowned path 26); top-level setup files 11",
+        "ranAt": "2026-12-28T01:16:56Z"
+      }
+    },
+    {
+      "id": "e16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The developer agent is told to run the full suite itself before it returns.",
+      "source": {
+        "file": "ai-sdlc-plugin/agents/developer.md",
+        "line": 138,
+        "quote": "Run the full suite yourself before you return and fix every failure."
+      }
+    },
+    {
+      "id": "e17",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Only the pipeline verify step and the pre-push patch-coverage script acquire a verify slot.",
+      "source": {
+        "command": "grep -rn 'acquireVerifySlot(' pipeline-cli/src scripts | grep -v '\\.test\\.'",
+        "output": "verify-slots.ts:436 (definition); verify-commands.ts:464; scripts/pre-push-patch-coverage.mjs:125",
+        "ranAt": "2026-12-28T01:16:56Z"
+      }
+    },
+    {
+      "id": "e18",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A later round scopes with affectedPackages, which does not read AI_SDLC_VERIFY_FULL.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 455,
+        "quote": "affected = await affectedPackages(runner, opts.cwd, opts.narrowFrom);"
+      }
+    },
+    {
+      "id": "e19",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1817 asks that AI_SDLC_VERIFY_FULL=1 run everything in a later round.",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1817 - later verify rounds use the affected scope when only docs or root scripts changed.md",
+        "line": 39,
+        "quote": "`AI_SDLC_VERIFY_FULL=1` still runs everything in a later round (test)."
+      }
+    },
+    {
+      "id": "e20",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Expanding the verify commands replaces only pnpm test; the commands around it (build, lint, format) are kept.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 353,
+        "quote": "...commands.slice(i + 1),"
+      }
+    },
+    {
+      "id": "e21",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A failure with no attributable failing items is treated as the task's own today.",
+      "source": {
+        "file": "pipeline-cli/src/steps/red-main-check.ts",
+        "line": 274,
+        "quote": "if (!mine || o.failing.timedOut) return null;"
+      }
+    },
+    {
+      "id": "e22",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1817 edits the test scope code.",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1817 - later verify rounds use the affected scope when only docs or root scripts changed.md",
+        "line": 12,
+        "quote": "- pipeline-cli/src/steps/verify-commands.ts"
+      }
+    },
+    {
+      "id": "e23",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1828 edits the main check.",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1828 - a task held for main is released once its own failures pass.md",
+        "line": 13,
+        "quote": "- pipeline-cli/src/steps/red-main-check.ts"
+      }
+    },
+    {
+      "id": "e24",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The release PR runs the pipeline-cli tests on macOS.",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 432,
+        "quote": "- run: pnpm --filter @ai-sdlc/pipeline-cli test"
+      }
+    },
+    {
+      "id": "e25",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The GitHub build-test job runs on Linux.",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 353,
+        "quote": "name: Build & Test (Node ${{ matrix.node-version }})"
+      }
+    },
+    {
+      "id": "e26",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The developer opens a draft PR that is marked ready after reviewers, so the GitHub gate runs after review.",
+      "source": {
+        "file": "ai-sdlc-plugin/agents/developer.md",
+        "line": 31,
+        "quote": "runs `gh pr ready <number>` after reviewers and attestation sign, so CI fires once"
+      }
+    },
+    {
+      "id": "e27",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The rebase-resolver agent is told to run the full pnpm test.",
+      "source": {
+        "file": "ai-sdlc-plugin/agents/rebase-resolver.md",
+        "line": 76,
+        "quote": "**verify** — Run `pnpm build && pnpm test && pnpm lint && pnpm format:check`."
+      }
+    },
+    {
+      "id": "e28",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The ci-conflict-resolver agent is told to run the full pnpm test.",
+      "source": {
+        "file": "ai-sdlc-plugin/agents/ci-conflict-resolver.md",
+        "line": 142,
+        "quote": "Run `pnpm build && pnpm test && pnpm lint && pnpm format:check` in the"
+      }
+    },
+    {
+      "id": "e29",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "CLAUDE.md tells agents to run the full pnpm test before pushing.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 23,
+        "quote": "- Run `pnpm build && pnpm test && pnpm lint && pnpm format:check` before pushing."
+      }
+    },
+    {
+      "id": "e30",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The pre-push hook runs the patch-coverage script, which runs tests.",
+      "source": {
+        "file": ".husky/pre-push",
+        "line": 135,
+        "quote": "timed patch-coverage node scripts/pre-push-patch-coverage.mjs"
+      }
+    },
+    {
+      "id": "e31",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The pre-push governance check runs the gate tests when a gate directory changed.",
+      "source": {
+        "file": "scripts/check-governance-on-push.sh",
+        "line": 98,
+        "quote": "if ! node scripts/run-gate-tests.mjs </dev/null; then"
+      }
+    },
+    {
+      "id": "e32",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The release PR runs the desktop app tests on macOS.",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 539,
+        "quote": "run: pnpm --filter @ai-sdlc/desktop-app test:coverage"
+      }
+    },
+    {
+      "id": "e33",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Test scope narrowing applies only where the repository has the framework's coverage-package script; other projects run the configured commands as given.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 451,
+        "quote": "const hasFrameworkScripts = existsSync(join(opts.cwd, 'scripts/list-coverage-packages.mjs'));"
+      }
+    },
+    {
+      "id": "d7",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The developer agent instructions exist.",
+      "what": "developer agent instructions",
+      "exists": {
+        "path": "ai-sdlc-plugin/agents/developer.md"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Option A loosens a control.",
+      "restsOn": ["e4"],
+      "falsifiedBy": "DEC-0423 not forcing full runs on any path"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Few changes to top-level setup files will fail on GitHub in a test that the partial run skipped.",
+      "restsOn": ["e11", "e5"],
+      "falsifiedBy": "more than one such failure a week from a change to a top-level setup file"
+    }
+  ],
+  "draft": "Should this computer stop starting full test runs by itself?\n\nA full run tests every package. When the pipeline starts one, it takes the whole machine, so no other pipeline test run can start. A partial run tests only what a change affects, and two can run together.\n\n1. Requirement. Full local runs are a safety net for changes that could break any package. DEC-0423, your ruling of 2026-11-22, made local runs partial and kept the net for three cases: shared setup files, files the tool cannot match to a package or a check, and an unreadable record of the last run. GitHub also runs every package's test script, on Linux, on a code PR before it can merge.\n\n2. Problem. The net catches some failures earlier, but each full run blocks the other tasks. The trade-off is an earlier warning for some changes against waiting time for all of them.\n\n3. Evidence. The slot records from 2026-12-27 16:32Z to 2026-12-28 00:41Z hold 17 requests for a full run, with a median wait of 25 minutes. Three gave up after 60 minutes. In 25 waits, a partial run was last held up by a full run; those waits add up to 6.4 hours. Replaying the first-round rule on the 192 task changes to code files merged since 2026-12-14 gives a full run for 66 of them. Only 11 of the 192 touched the repository's top-level setup files. Separately, the developer agents are told to run the full suite themselves before they return, and those runs do not use the slots. The two conflict-fixing agents and CLAUDE.md also tell agents to run it.\n\n4. Options.\nA. No automatic full runs. Pipeline and agent runs are partial in this repository; other projects that use the plugin keep the test runs they have. Build, lint and format still run, and all root checks run when a changed file cannot be matched to a package or a check. If the tool cannot work out what changed, the step stops and is retried. To see whether a failure also exists on main, only the failing test files run there, and a failure that cannot be tied to a file counts as the task's own, as it does today. You can still ask for a full run with AI_SDLC_VERIFY_FULL=1; today that works only in a first round, and AISDLC-1817 is due to extend it to later rounds. Builds: changes to the test scope code and the main check, a partial-run command that agents can use, and new wording in every agent instruction that says to run the full suite, which must leave other projects unchanged. Undo: easy, by restoring the old rule and instructions.\nB. Full runs only for top-level setup files. As A, but a change to the root package.json, lockfile, workspace file, root TypeScript, test or hook settings, or the root check runner still starts a full run. Builds: the same changes, with a short list of files that still force a full run. Undo: easy, by restoring the old list.\nC. Keep the rule and measure again. AISDLC-1817 and AISDLC-1828 land first, then the waits are measured. Builds: nothing new. Undo: nothing to undo.\nD. No local tests at all. In this repository the pipeline and the agents stop running tests on this computer, and every failure first shows on GitHub, after review. Builds: removal of the local test step, of the tests in the pre-push hook and of the agents' instructions to test. Undo: easy, by restoring them.\nWe would reject all of these if a full run could share the machine safely, but AISDLC-1378 was filed because two test runs at once overloaded it.\n\n5. Recommendation: A. The strongest case against it is that a dependency update can break a test that the partial run skips. B would still run everything for changes to top-level setup files, 11 of the 192. A still wins because GitHub runs every package's test script before merge, and one full run can hold up every other task. This loosens a control. One gap grows with every option except C: a failure that happens only on macOS, in a test the partial run skipped, can merge. The release PR tests pipeline-cli and the desktop app on macOS, but nothing on GitHub tests the other packages there. The change needs one new task after your answer, and it must follow AISDLC-1817 and AISDLC-1828 because they edit the same code.\nAssumption: few changes to top-level setup files will fail on GitHub in a test that the partial run skipped. More than one such failure a week would prove this wrong, and B would then be the better choice.\n\n6. Domain review. No other owner; this is your ruling to change.\n",
+  "structure": {
+    "situation": "On 2026-12-27 a task that changed documentation ran the full test suite in its second verify round, and other tasks' pushes waited behind it.",
+    "links": [
+      {
+        "to": "DEC-0423",
+        "type": "shapes",
+        "basis": "quoted",
+        "quote": "DEC-0423, your ruling of 2026-11-22, made local runs partial and kept the net for three cases"
+      },
+      {
+        "to": "DEC-0372",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "today that works only in a first round",
+        "note": "Inferred: DEC-0372 set the narrowing of later rounds, which option A also touches; the draft does not name it."
+      }
+    ],
+    "options": [
+      {
+        "id": "no-automatic-full",
+        "builds": {
+          "text": "changes to the test scope code and the main check, a partial-run command that agents can use, and new wording in every agent instruction that says to run the full suite, which must leave other projects unchanged",
+          "quote": "changes to the test scope code and the main check, a partial-run command that agents can use, and new wording in every agent instruction that says to run the full suite, which must leave other projects unchanged"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Restore the old rule and instructions.",
+          "quote": "Undo: easy, by restoring the old rule and instructions."
+        },
+        "effects": [
+          {
+            "kind": "changes",
+            "target": "DEC-0423",
+            "text": "Inferred from the draft: removes the three forced-full cases that DEC-0423 kept.",
+            "basis": "inferred",
+            "quote": "No automatic full runs."
+          }
+        ]
+      },
+      {
+        "id": "top-level-setup-only",
+        "builds": {
+          "text": "the same changes, with a short list of files that still force a full run",
+          "quote": "the same changes, with a short list of files that still force a full run"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Restore the old list.",
+          "quote": "Undo: easy, by restoring the old list."
+        },
+        "effects": [
+          {
+            "kind": "changes",
+            "target": "DEC-0423",
+            "text": "Inferred: shortens the DEC-0423 list of cases that force a full run.",
+            "basis": "inferred",
+            "quote": "Full runs only for top-level setup files."
+          }
+        ]
+      },
+      {
+        "id": "keep-and-measure",
+        "builds": {
+          "text": "nothing new",
+          "quote": "nothing new"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Nothing to undo.",
+          "quote": "Undo: nothing to undo."
+        },
+        "effects": []
+      },
+      {
+        "id": "no-local-tests",
+        "builds": {
+          "text": "removal of the local test step, of the tests in the pre-push hook and of the agents' instructions to test",
+          "quote": "removal of the local test step, of the tests in the pre-push hook and of the agents' instructions to test"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Restore them.",
+          "quote": "Undo: easy, by restoring them."
+        },
+        "effects": [
+          {
+            "kind": "changes",
+            "target": "DEC-0423",
+            "text": "Inferred: replaces the DEC-0423 local affected run with GitHub-only testing.",
+            "basis": "inferred",
+            "quote": "every failure first shows on GitHub, after review"
+          }
+        ]
+      }
+    ]
+  }
+}
