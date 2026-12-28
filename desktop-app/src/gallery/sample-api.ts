@@ -413,18 +413,32 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     maxBytes: 16384,
     diff: '@@ -1,2 +1,2 @@\n-old line\n+new line\n unchanged',
   }),
-  'rfcs.list': () =>
-    offsetPage([
-      {
-        id: 'RFC-0066',
-        title: 'Local control service and desktop app',
-        lifecycle: 'draft',
-        openQuestions: 2,
-      },
-      { id: 'RFC-0061', title: 'Review verdict gate', lifecycle: 'accepted', openQuestions: 0 },
-      { id: 'RFC-0051', title: 'Autonomous drain', lifecycle: 'accepted', openQuestions: 1 },
-      { id: 'doc-12', title: 'Payments rollout plan', lifecycle: 'no status', openQuestions: 0 },
-    ]),
+  'rfcs.list': () => ({
+    ...offsetPage(
+      [
+        ['RFC-0066', 'Local control service and desktop app', 'draft', 2, 'decide', 1, 3],
+        ['RFC-0061', 'Review verdict gate', 'accepted', 0, 'implemented', 18, 18],
+        ['RFC-0051', 'Autonomous drain', 'accepted', 1, 'building', 3, 4],
+        ['doc-12', 'Payments rollout plan', 'no status', 0, 'no-tasks', 0, 0],
+      ].map(([id, title, lifecycle, openQuestions, stage, landedCount, taskTotal]) => ({
+        id,
+        title,
+        lifecycle,
+        openQuestions,
+        stage,
+        landedCount,
+        taskTotal,
+        next:
+          stage === 'decide'
+            ? { kind: 'answer-question', text: 'Answer OQ-1: Which transport carries events?' }
+            : stage === 'implemented'
+              ? { kind: 'none', text: 'Nothing to do' }
+              : { kind: 'file-tasks', text: 'Link or file the tasks' },
+      })),
+    ),
+    stages: { implemented: 1, close: 0, building: 1, decide: 1, 'no-tasks': 1 },
+    nextPlanId: 'RFC-0066',
+  }),
   'hierarchy.boardItems': (p) => {
     const hoursAgo = (h: number) => new Date(now().getTime() - h * 3600_000).toISOString();
     const board: Record<string, unknown[]> = {

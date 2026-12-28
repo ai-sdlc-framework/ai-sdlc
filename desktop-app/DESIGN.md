@@ -404,6 +404,14 @@ zero.
   `Esc` hint at the top. Esc or the link returns to the previous view with the same item open. One
   step only; a menu entry or a project drops it. Views call `useNavigate()` from `src/nav.tsx`.
 
+### Plan progress
+
+- **Overview (AISDLC-1843):** above the plan list, "n of m plans implemented", one bar split by
+  stage, a legend entry per stage with its count that filters the list, and the next step. Retired
+  plans are not counted. "Built, not closed" is hatched.
+- **Rows:** id, title, a small bar with landed/total tasks (or "no tasks"), and the next step under
+  the title. A bar has its numbers as text and as its accessible name; color is never alone.
+
 ### Plan reader
 
 - **Where (AISDLC-1816):** "Read the full plan" puts the document in the content area in place of

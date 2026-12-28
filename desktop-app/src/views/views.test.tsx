@@ -422,7 +422,7 @@ describe('RfcsView plan detail', () => {
     );
     expect(text(el)).toContain('Select a plan to see its summary, open questions and tasks.');
     expect(text(el)).toContain('Plans 1');
-    expect(text(el)).toContain('RFC-1T11 open question');
+    expect(text(el)).toContain('RFC-1T1');
     await click(el, /RFC-1/);
     expect(el.querySelector('h2:not(:first-child), aside h2')?.textContent).toBe('T1');
     expect(text(el)).toContain('draft  1 of 1 tasks landed');
@@ -625,8 +625,7 @@ describe('RfcsView', () => {
   it('shows the registry with open questions and reads one RFC in ranges', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<RfcsView api={s.api} project={P} />);
-    expect(text(el)).toContain('RFC-1T11 open question');
-    expect(text(el)).toContain('2 open questions');
+    expect(text(el)).toContain('RFC-1T1');
     await click(el, /RFC-1/);
     await click(el, 'Read the full plan');
     expect(text(el)).toContain('first');
