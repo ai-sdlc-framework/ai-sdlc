@@ -4,6 +4,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
+import { moveRow, syncTabStops } from '../keys/panes.js';
+import { shownGraph, type DecisionGraph } from './decision-map-layout.js';
 import { DecisionsView } from './DecisionsView.js';
 import { COALESCE_MS, PAGE_SIZE } from './use-view.js';
 
@@ -180,5 +182,131 @@ describe('the two groups of the Decisions list', () => {
     const el = await mount(s.api);
     await click(el, /Closed/);
     expect(group(el, 'Closed').textContent).toContain('Could not load closed decisions: boom');
+  });
+});
+
+// AISDLC-1829: decisions an automatic alarm opened stand in a group of their own.
+const ALARMS = ['KPI-1', 'LATE-1', 'ROTATE-1', 'HOOK-1'];
+const DESIGN = ['DEC-1', 'DEC-2'];
+
+/** A graph as the service sends it; without `marked`, as one older than contract 1.18.0 does. */
+const graphOf = (marked: boolean): DecisionGraph => ({
+  nodes: [...ALARMS, ...DESIGN].map((id) => ({
+    id,
+    summary: `summary of ${id}`,
+    open: true,
+    needsPerson: false,
+    hasBlock: id === 'DEC-1',
+    settles: 0,
+    affects: 0,
+    options: [],
+    ...(marked && ALARMS.includes(id) ? { alarm: true } : {}),
+  })),
+  links: [],
+  order: [...ALARMS, ...DESIGN],
+  withoutBlock: 5,
+  missingLinks: 0,
+});
+
+async function mountAlarms(graph: DecisionGraph | null, ids = [...ALARMS, ...DESIGN]) {
+  const rowsOf = ids.map((id) => decision(id, 'open'));
+  const s = createStubApi({
+    ...(graph ? { 'decisions.graph': () => graph } : {}),
+    'decisions.list': (p) => {
+      const items = p.state === 'open' ? rowsOf : [];
+      return { items, total: items.length, nextCursor: null, skipped: 0 };
+    },
+    'decisions.researchStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
+    'decisions.evidence': (p) => ({ status: 'no-ledger', decisionId: p.decisionId }),
+    'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
+    'decisions.show': (p) => ({
+      found: true,
+      decision: rowsOf.find((d) => d.metadata.id === p.decisionId),
+      options: [],
+    }),
+  });
+  const el = document.createElement('div');
+  el.setAttribute('data-pane', 'list');
+  document.body.append(el);
+  root = createRoot(el);
+  await act(async () => root!.render(<DecisionsView api={s.api} project={P} />));
+  return { el, s };
+}
+
+const alarmGroup = (el: Element) => el.querySelector('section[aria-label="Alarms"]');
+const alarmRows = (el: Element) => [...(alarmGroup(el)?.querySelectorAll('li') ?? [])];
+const idsIn = (items: Element[]) =>
+  items.map((r) => r.querySelector('button')!.getAttribute('aria-label')!.split(' ')[0]);
+
+describe('the Alarms group of the Decisions list', () => {
+  it('holds the open alarms, which "Open" does not, each with its own count', async () => {
+    const { el, s } = await mountAlarms(graphOf(true));
+    expect(heading(el, 'Open')).toBe('Open 2');
+    expect(idsIn(rows(el, 'Open'))).toEqual(DESIGN);
+    expect(alarmGroup(el)!.querySelector('h3')!.textContent).toContain('Alarms 4');
+    expect(alarmGroup(el)!.textContent).toContain(
+      'Opened automatically and handled by the dispatch session.',
+    );
+    expect(button(el, /Alarms/)!.getAttribute('aria-expanded')).toBe('false');
+    expect(alarmRows(el)).toHaveLength(0);
+    expect(researched(s)).toEqual(DESIGN);
+    // Below "Open" and above "Closed".
+    expect(
+      [...el.querySelectorAll('section[aria-label="Decision list"] > section')].map((x) =>
+        x.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Open decisions', 'Alarms', 'Closed decisions']);
+    await click(el, /Alarms/);
+    expect(idsIn(alarmRows(el))).toEqual(ALARMS);
+  });
+
+  it('gives an alarm row no research badge and no line about links', async () => {
+    const { el, s } = await mountAlarms(graphOf(true));
+    await click(el, /Alarms/);
+    for (const r of alarmRows(el)) {
+      expect(r.textContent).toContain('open');
+      expect(r.textContent).not.toMatch(/research|links/i);
+      expect(r.querySelector('button')!.getAttribute('aria-describedby')).toBeNull();
+    }
+    expect(rows(el, 'Open')[1]!.textContent).toContain('no research');
+    expect(rows(el, 'Open')[1]!.textContent).toContain('No links recorded yet');
+    expect(researched(s)).toEqual(DESIGN);
+  });
+
+  it('opens an alarm with the keyboard and shows its detail', async () => {
+    const { el } = await mountAlarms(graphOf(true));
+    const focused = () => document.activeElement as HTMLButtonElement;
+    syncTabStops();
+    rows(el, 'Open')[1]!.querySelector('button')!.focus();
+    moveRow('next');
+    expect(focused()).toBe(button(el, /Alarms/));
+    // Enter on a focused native button clicks it.
+    expect(focused().tagName).toBe('BUTTON');
+    await act(async () => focused().click());
+    moveRow('next');
+    expect(focused().textContent).toContain('KPI-1');
+    await act(async () => focused().click());
+    expect(el.querySelector('[data-pane="detail"] h2')?.textContent).toBe('summary of KPI-1');
+    expect(focused().getAttribute('aria-current')).toBe('true');
+  });
+
+  it('is absent when there is no alarm', async () => {
+    const { el } = await mountAlarms(graphOf(true), DESIGN);
+    expect(alarmGroup(el)).toBeNull();
+    expect(heading(el, 'Open')).toBe('Open 2');
+  });
+
+  it.each([
+    ['the graph cannot be read', null],
+    ['the service sends no alarm mark', graphOf(false)],
+  ])('keeps every open record in "Open" when %s', async (_, graph) => {
+    const { el } = await mountAlarms(graph);
+    expect(alarmGroup(el)).toBeNull();
+    expect(heading(el, 'Open')).toBe('Open 6');
+    expect(rows(el, 'Open')).toHaveLength(6);
+  });
+
+  it('draws no alarm on the map', () => {
+    expect(shownGraph(graphOf(true), true).nodes.map((n) => n.id)).toEqual(DESIGN);
   });
 });

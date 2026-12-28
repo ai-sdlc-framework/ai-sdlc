@@ -208,6 +208,17 @@ describe('buildDecisionGraph settled decisions and alarms (AISDLC-1803)', () => 
     ]);
   });
 
+  it('marks an open KPI episode as an alarm, also at the operator tier', () => {
+    const g = graph(
+      [
+        dec('DEC-0001', { scope: 'kpi:time-to-land' }),
+        dec('DEC-0002', { scope: 'kpi:time-to-land', tier: 'operator' }),
+      ],
+      {},
+    );
+    expect(g.nodes.map((n) => n.alarm)).toEqual([true, true]);
+  });
+
   it.each(['kpi-alarm:late-pr', 'webhook-health', 'webhook-health:2026', 'session-rotation:x'])(
     'marks a decision of scope %s as an alarm and keeps it in the order',
     (scope) => {

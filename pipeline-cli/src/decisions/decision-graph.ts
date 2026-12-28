@@ -74,7 +74,7 @@ export interface GraphLedger {
 
 /** Whether the scope is one an automatic alarm opens decisions under. */
 const isAlarmScope = (scope: string): boolean =>
-  /^(kpi-alarm:|session-rotation:|webhook-health(:|$))/.test(scope);
+  /^(kpi:|kpi-alarm:|session-rotation:|webhook-health(:|$))/.test(scope);
 
 const needsPerson = (d: Decision, draft: string | undefined): boolean =>
   d.status.escalationTier === 'operator' ||
