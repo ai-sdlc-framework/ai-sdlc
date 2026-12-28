@@ -2,8 +2,8 @@
  * Composite Stage A + Stage B evaluator.
  *
  * RFC-0011 Phase 2b (AISDLC-115.3). `evaluateIssueE2E()` is the
- * end-to-end entry point: it runs Stage A, decides which gates need a
- * Stage B verdict, dispatches Stage B via the injected spawner, merges
+ * end-to-end entry point: it runs Stage A and, only when Stage A admits
+ * (RFC-0011 section 4.4), decides which gates need a Stage B verdict, dispatches Stage B via the injected spawner, merges
  * per-gate verdicts, and produces a `RefinementVerdict` that maps 1:1
  * onto `spec/schemas/refinement-verdict.v1.schema.json`.
  *
@@ -95,7 +95,8 @@ const E2E_EVALUATOR_VERSION = `e2e-${STAGE_B_EVALUATOR_VERSION}`;
  * Run Stage A + Stage B end-to-end. When `opts.stageB` is omitted,
  * returns the Stage A verdict cast to `RefinementVerdict` (no Stage B
  * call). When provided, dispatches Stage B for the chosen gate set and
- * merges per-gate verdicts.
+ * merges per-gate verdicts. A Stage A `needs-clarification` verdict is
+ * returned as-is, with no judgment and no spawner call.
  */
 export async function evaluateIssueE2E(
   input: IssueInput,
@@ -113,13 +114,22 @@ export async function evaluateIssueE2E(
  *     only add a failed gate, never remove one;
  *   - with no spawner, a judged fail fails the gate (any source kind) and a judged pass
  *     only fills a gate that would otherwise be `skip` (backlog items only);
- *   - a gate Stage A failed stays failed at any confidence, and a Stage A pass stays a
- *     pass; the judged result never goes through `chooseWinner`.
+ *   - a Stage A `needs-clarification` verdict ends the evaluation at any confidence, so
+ *     neither the judgment nor the spawner is called and no capability outcome is
+ *     reported; a Stage A pass stays a pass, and the judged result never goes through
+ *     `chooseWinner`.
  */
 export async function evaluateIssueE2EDetailed(
   input: IssueInput,
   opts: EvaluateE2EOpts = {},
 ): Promise<EvaluateE2EDetailed> {
+  const stageA = await evaluateIssue(input, opts);
+  // RFC-0011 section 4.4: a Stage A failure makes no model call. Stage B was never due, so
+  // there is no capability outcome to report either.
+  if (stageA.overallVerdict === 'needs-clarification') {
+    return { verdict: stripDurationMs(stageA), stageBSource: 'none' };
+  }
+
   // Both Stage B judgments name the `dor.stage-b` capability. Collect what they report and
   // record ONE outcome for the invocation, so a pass judgment and a tighten judgment (or a
   // judgment and the subagent path) never report twice.
@@ -138,7 +148,7 @@ export async function evaluateIssueE2EDetailed(
         },
       }
     : opts;
-  const detailed = await evaluateIssueE2EInner(input, collecting);
+  const detailed = await runStageB(input, stageA, collecting);
   const final = mergeStageBReports(collected, opts.stageB !== undefined);
   try {
     if (downstream) {
@@ -175,11 +185,11 @@ function mergeStageBReports(
   return { outcome: 'degraded', reason: collected[0]?.reason ?? 'no-spawner' };
 }
 
-async function evaluateIssueE2EInner(
+async function runStageB(
   input: IssueInput,
+  stageA: StageAVerdict,
   opts: EvaluateE2EOpts,
 ): Promise<EvaluateE2EDetailed> {
-  const stageA = await evaluateIssue(input, opts);
   const version = opts.e2eEvaluatorVersion ?? E2E_EVALUATOR_VERSION;
 
   const judged = opts.judgment
