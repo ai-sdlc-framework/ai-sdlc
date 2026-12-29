@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1840
 title: 'feat(pipeline-cli): a late pull request alarm can be answered without an evidence ledger'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
