@@ -14,6 +14,16 @@ export const PROJECT = 'typing-check';
  */
 const ECHO = `while IFS= read -r line; do printf 'got:%s\\n' "$line"; done`;
 
+/**
+ * No key of an attached terminal is a tmux command: with a prefix, whoever can type in the app could
+ * open a window with a shell, or a command prompt (AISDLC-1900).
+ */
+const NO_KEYS = [
+  ['set-option', '-g', 'prefix', 'None'],
+  ['set-option', '-g', 'prefix2', 'None'],
+  ...['root', 'prefix', 'copy-mode', 'copy-mode-vi'].map((t) => ['unbind-key', '-a', '-T', t]),
+].flatMap((command) => [...command, ';']);
+
 /** Starts the sandbox. `port` 0 picks a free one; `service` adds options of the control service. */
 export async function startSandbox({ port = 0, service: more = {} } = {}) {
   // Short: a socket path has a small limit.
@@ -70,6 +80,8 @@ export async function startSandbox({ port = 0, service: more = {} } = {}) {
   try {
     const made = tmux('new-session', '-d', '-s', SESSION, '-x', '120', '-y', '40', ECHO);
     if (made.status !== 0) throw new Error(`tmux did not start: ${made.error ?? made.stderr}`);
+    const locked = tmux(...NO_KEYS.slice(0, -1));
+    if (locked.status !== 0) throw new Error(`tmux kept its keys: ${locked.stderr}`);
     const { startControlService } = await import('../../control-service/dist/index.js');
     service = await startControlService({
       projectRoot: root,

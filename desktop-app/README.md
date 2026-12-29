@@ -89,24 +89,28 @@ pnpm --filter @ai-sdlc/desktop-app test:e2e
 
 ### An agent as the operator (AISDLC-1856)
 
-Fixed checks find only what somebody thought of. `seeded-app` serves the built app to a normal browser against the seeded project of the layout check, with its own control service, token, tmux socket and `HOME`; `claude`, `gh`, the editors and the terminal launcher are stubs. It prints one JSON line with the address and runs until Ctrl-C.
+Fixed checks find only what somebody thought of. `seeded-app` serves the built app to a normal browser against the seeded project of the layout check, with its own control service, token, tmux socket and `HOME`; `claude`, `gh`, the editors and the terminal launcher are stubs. The session's tmux server has no prefix key and no key bindings, so keys typed in the app's terminal go to the session and open no window or command prompt, and when the session's program ends no shell takes its place (AISDLC-1900). It prints one JSON line with the address and runs until Ctrl-C.
 
 ```sh
 pnpm build
 pnpm --filter @ai-sdlc/desktop-app seeded-app
 ```
 
-Then give an agent `scripts/operator-agent-prompt.md` with that address at its end, and a browser and no other tool, so that it cannot change code. From an empty folder, so that no project instructions load:
+Then give an agent `scripts/operator-agent-prompt.md` with that address at its end.
+
+**This is not a sandbox for the agent.** `--tools ""` removes the built-in tools and `--strict-mcp-config` leaves one MCP server, but that server runs on your machine with your rights. Its tools include `browser_run_code_unsafe`, which runs code in the server's own process, so the agent can reach what you can: your files, your programs and the network. The prompt tells it to change no code and read no source; that is an instruction, not a limit. The seeded app's private service, `HOME` and tmux server limit what the app reaches, not what the agent reaches. Run it only where you would let an agent act as you.
+
+From an empty folder, so that no project instructions load:
 
 ```sh
 cd "$(mktemp -d)"
 { cat <checkout>/desktop-app/scripts/operator-agent-prompt.md; echo "Address: <url>"; } |
   claude -p --model sonnet --output-format json --setting-sources project --strict-mcp-config \
-    --mcp-config '{"mcpServers":{"playwright":{"command":"npx","args":["-y","@playwright/mcp@latest","--headless","--isolated","--browser","webkit","--output-dir","."]}}}' \
+    --mcp-config '{"mcpServers":{"playwright":{"command":"npx","args":["-y","@playwright/mcp@0.0.88","--headless","--isolated","--browser","webkit","--output-dir","."]}}}' \
     --tools "" --allowedTools mcp__playwright > run.json
 ```
 
-The MCP server brings its own WebKit build. Install it once with `npx @playwright/mcp@latest install-browser webkit`; that install can remove the build the checks use, so run `pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit` after it.
+The MCP server brings its own WebKit build. Install it once with `npx @playwright/mcp@0.0.88 install-browser webkit`; that install can remove the build the checks use, so run `pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit` after it.
 
 `run.json` holds the report (`result`), the time (`duration_ms`) and the tokens (`usage`). The agent files nothing: the planner checks the report against open tasks and files the faults. It runs on no schedule.
 
