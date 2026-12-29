@@ -117,6 +117,105 @@ const spawner: ProbeSpawner = {
   },
 };
 
+/** A fixture whose change edits a TypeScript function with a caller, and a schema with a consumer. */
+function makeStructuralRepo(): { repo: string; artifacts: string } {
+  const f = makeRepo();
+  const git = (...a: string[]) => execFileSync('git', a, { cwd: f.repo, stdio: 'ignore' });
+  const put = (rel: string, body: string) => writeFileSync(join(f.repo, rel), body);
+  put('src/greet.ts', 'export function greet(n: string): string {\n  return n;\n}\n');
+  put('src/main.ts', "import { greet } from './greet.js';\nexport const run = () => greet('x');\n");
+  put('src/thing.schema.json', '{ "type": "object" }\n');
+  put('src/load.ts', "export const path = 'thing.schema.json';\n");
+  git('add', '-A');
+  git('commit', '-q', '-m', 'structural base');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  put('src/greet.ts', 'export function greet(n: string): string {\n  return `hi ${n}`;\n}\n');
+  put('src/thing.schema.json', '{ "type": "string" }\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'structural change');
+  return f;
+}
+
+interface MapView {
+  verifications?: Record<string, unknown>;
+  hunks: {
+    file: string;
+    symbols?: string[];
+    structural: {
+      status: string;
+      callers?: string[];
+      coverageLines?: number[];
+      schemaConsumers?: string[];
+    };
+  }[];
+}
+
+const readMap = (prep: Record<string, unknown>): MapView =>
+  JSON.parse(readFileSync(join(prep.runDir as string, 'risk-map.json'), 'utf8')) as MapView;
+
+const hunkOf = (map: MapView, file: string) => map.hunks.find((h) => h.file === file)!;
+
+function writeJson(f: { repo: string }, name: string, value: unknown): string {
+  const path = join(f.repo, name);
+  writeFileSync(path, JSON.stringify(value));
+  return path;
+}
+
+describe('cli-staged-review prepare: stage 0 and 1 facts', () => {
+  it('records the changed symbol and its caller', async () => {
+    const f = makeStructuralRepo();
+    const map = readMap(await run(prepArgs(f)));
+    const hunk = hunkOf(map, 'src/greet.ts');
+    expect(hunk.structural.status).toBe('available');
+    expect(hunk.symbols).toContain('greet');
+    expect(hunk.structural.callers).toContain('src/main.ts#run');
+    expect(map.verifications).toBeUndefined();
+  });
+
+  it('records unavailable and continues when a grammar cannot load', async () => {
+    const f = makeStructuralRepo();
+    const prep = await run(prepArgs(f), {
+      structural: { grammarPaths: { typescript: join(f.repo, 'missing.wasm') } },
+    });
+    expect(prep.ok).toBe(true);
+    expect(hunkOf(readMap(prep), 'src/greet.ts').structural).toEqual({ status: 'unavailable' });
+  });
+
+  it('records unavailable and continues when git fails', async () => {
+    const f = makeStructuralRepo();
+    const prep = await run(prepArgs(f), {
+      structural: { git: () => Promise.reject(new Error('git broke')) },
+    });
+    expect(prep.ok).toBe(true);
+    for (const h of readMap(prep).hunks) {
+      expect(h.structural).toEqual({ status: 'unavailable' });
+    }
+  });
+
+  it('records supplied developer results, coverage lines and schema consumers', async () => {
+    const f = makeStructuralRepo();
+    const results = writeJson(f, 'verifications.json', {
+      verifications: { build: 'passed', test: 'failed', lint: 'bogus' },
+    });
+    const coverage = writeJson(f, 'coverage.json', {
+      patchPct: 50,
+      perFile: [{ file: 'src/greet.ts', uncoveredLines: [2, 900] }],
+    });
+    const map = readMap(
+      await run([...prepArgs(f), '--verifications', results, '--coverage-report', coverage]),
+    );
+    expect(map.verifications).toEqual({
+      build: 'passed',
+      test: 'failed',
+      patchCoveragePercent: 50,
+    });
+    expect(hunkOf(map, 'src/greet.ts').structural.coverageLines).toEqual([2]);
+    expect(hunkOf(map, 'src/thing.schema.json').structural.schemaConsumers).toEqual([
+      'src/load.ts',
+    ]);
+  });
+});
+
 describe('cli-staged-review', () => {
   it('walks prepare, plan, execute, synth-prompt, finalize and status', async () => {
     const f = makeRepo();

@@ -28,6 +28,22 @@ Pass nothing and nothing changes: `buildRiskMap` keeps the default provider, eve
 structural facts are `unavailable` and the hunk ranks as high risk. A `trace` probe with no
 `dependencyQuery` wired is still refused.
 
+## The live run
+
+`cli-staged-review prepare` uses this provider at the worktree's `HEAD`. It also takes:
+
+- `--verifications <file>`: the developer's build, test, lint and format results, recorded as
+  `verifications` in the risk map;
+- `--coverage-report <file>`: the `--json` output of `scripts/check-pr-patch-coverage.mjs`. Each
+  hunk lists the uncovered lines it holds as `coverageLines`, and the patch percentage is
+  recorded in `verifications`.
+
+`/ai-sdlc execute` passes both when the run has them.
+
+A changed schema file (`*.schema.json`, `*.schema.yaml`, or a JSON or YAML file in a `schemas/`
+directory) lists as `schemaConsumers` the tracked files, Markdown excluded, that mention its file
+name. A consumer that reaches the schema only through generated code is not found.
+
 ## Supported languages
 
 | Language | Extensions | Grammar |

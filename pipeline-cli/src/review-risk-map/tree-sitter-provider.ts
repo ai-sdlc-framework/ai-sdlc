@@ -4,7 +4,9 @@
  *
  * For changed files and line ranges at a commit it reports the declarations whose range
  * intersects a changed range, their callers and callees found BY NAME in the tracked files of
- * the same language family, and the test files that reference them.
+ * the same language family, and the test files that reference them. A changed schema file gets
+ * the tracked files that mention its file name. Uncovered lines from a patch-coverage report
+ * are attached to the hunk that holds them.
  *
  * Trust and bounds:
  *   - File content is read from the git object at the commit (`git ls-tree` then
@@ -80,6 +82,8 @@ export interface TreeSitterProviderOptions {
   git?: GitRunner;
   /** Clock in milliseconds, for tests. */
   now?: () => number;
+  /** Lines a patch-coverage report names, per repository-relative file. */
+  coverageLines?: ReadonlyMap<string, readonly number[]>;
 }
 
 export interface LineRange {
@@ -142,6 +146,7 @@ interface Operation {
 const GIT_TIMEOUT_MS = 30_000;
 const TREE_LIST_MAX_BYTES = 64 * 1024 * 1024;
 const GREP_MAX_BYTES = 8 * 1024 * 1024;
+const SCHEMA_PATH_RE = /\.schema\.(?:json|ya?ml)$|(?:^|\/)schemas\/[^/]+\.(?:json|ya?ml)$/i;
 
 /** Keeps only the innermost declarations among those that intersect a change. */
 function innermost<T extends { startLine: number; endLine: number }>(items: T[]): T[] {
@@ -186,6 +191,22 @@ export class TreeSitterStructuralProvider implements StructuralProvider {
   }
 
   async factsFor(hunk: StructuralHunkRef): Promise<HunkStructuralFacts | undefined> {
+    const coverageLines = (this.opts.coverageLines?.get(hunk.file) ?? []).filter(
+      (n) => n >= hunk.startLine && n <= hunk.endLine,
+    );
+    // A schema has no symbols; its structural fact is who reads it.
+    if (SCHEMA_PATH_RE.test(hunk.file)) {
+      const schemaConsumers = await this.schemaConsumers(hunk.file);
+      if (!schemaConsumers) return undefined;
+      return {
+        symbols: [],
+        callers: [],
+        callees: [],
+        referencingTests: schemaConsumers.filter(isTestPath),
+        coverageLines,
+        schemaConsumers,
+      };
+    }
     const [analysis] = await this.analyzeChanges([
       { file: hunk.file, ranges: [{ start: hunk.startLine, end: hunk.endLine }] },
     ]);
@@ -197,9 +218,21 @@ export class TreeSitterStructuralProvider implements StructuralProvider {
       callers: uniq(symbols.flatMap((s) => s.callers)),
       callees: uniq(symbols.flatMap((s) => s.callees)),
       referencingTests: uniq(symbols.flatMap((s) => s.referencingTests)),
-      coverageLines: [],
+      coverageLines,
       schemaConsumers: [],
     };
+  }
+
+  /** Tracked files at the commit that name the schema file, or `undefined` when git fails. */
+  private async schemaConsumers(file: string): Promise<string[] | undefined> {
+    if (!(await this.treeAtCommit())) return undefined;
+    const hits = await this.grep([file.slice(file.lastIndexOf('/') + 1)]);
+    const out = hits?.filter((h) => h !== file && !h.endsWith('.md'));
+    if (out && out.length > this.limits.maxResultsPerSymbol) {
+      this.note(`schemaConsumers-truncated:${file}`);
+      return out.slice(0, this.limits.maxResultsPerSymbol);
+    }
+    return out;
   }
 
   /**
