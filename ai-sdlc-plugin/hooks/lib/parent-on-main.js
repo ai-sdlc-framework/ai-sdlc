@@ -26,6 +26,7 @@
 const { readdirSync, realpathSync, statSync } = require('fs');
 const { basename, dirname, isAbsolute, join, resolve, sep } = require('path');
 const { execFileSync } = require('child_process');
+const { parseToolCall } = require('./tool-call');
 
 /** Runtime directories under the parent that tools legitimately write (never source). */
 const PARENT_WRITE_ALLOWLIST = [
@@ -313,25 +314,23 @@ function evaluateBashCommand(cmd, cwd, git) {
  * @param {{tool_name?: string, tool_input?: object, cwd?: string}} input
  */
 function evaluatePreToolUse(input, { git = defaultGit, fallbackCwd = process.cwd() } = {}) {
-  const tool = input && input.tool_name;
-  const ti = (input && input.tool_input) || {};
-  const cwd = (input && input.cwd) || fallbackCwd;
-  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') {
-    const fp = ti.file_path;
-    if (typeof fp !== 'string' || fp === '') return null;
-    // Compare real paths so a symlink or `..` cannot dodge the guard.
-    const abs = realish(isAbsolute(fp) ? fp : resolve(cwd, fp));
-    const root = findParentRoot(dirname(abs), git) ?? findParentRoot(cwd, git);
-    if (!root) return null;
-    if (isGuardedParentPath(abs, realish(root))) {
-      return `${tool} into the parent checkout (${abs}) is refused: the parent working tree is read-only and stays on main. ${REFUSAL_NEXT}`;
+  const call = parseToolCall(input);
+  const cwd = call.cwd || fallbackCwd;
+  // AISDLC-1916: a patch nobody can read may write anywhere in the checkout.
+  if (call.unreadable && findParentRoot(cwd, git)) return call.refusal;
+  if (call.action === 'write') {
+    for (const fp of call.paths) {
+      // Compare real paths so a symlink or `..` cannot dodge the guard.
+      const abs = realish(isAbsolute(fp) ? fp : resolve(cwd, fp));
+      const root = findParentRoot(dirname(abs), git) ?? findParentRoot(cwd, git);
+      if (root && isGuardedParentPath(abs, realish(root))) {
+        return `${call.tool} into the parent checkout (${abs}) is refused: the parent working tree is read-only and stays on main. ${REFUSAL_NEXT}`;
+      }
     }
     return null;
   }
-  if (tool === 'Bash') {
-    const cmd = ti.command;
-    if (typeof cmd !== 'string') return null;
-    return evaluateBashCommand(cmd, cwd, git);
+  if (call.tool === 'Bash' && typeof call.command === 'string') {
+    return evaluateBashCommand(call.command, cwd, git);
   }
   return null;
 }

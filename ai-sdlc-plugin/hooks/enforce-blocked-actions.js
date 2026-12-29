@@ -91,6 +91,10 @@ const {
   readTaskId,
   minForcePushMode,
 } = require('./lib/trusted-policy');
+const { parseToolCall, inTaskWorktree, codexProjectDir } = require('./lib/tool-call');
+
+// AISDLC-1916: Codex runs a call whose hook breaks unless the hook exits 2.
+let codexCall = false;
 
 // AISDLC-720: untrusted runs fail closed (exit 2 = block) on any internal error.
 function failClosed(why) {
@@ -106,7 +110,7 @@ process.on('uncaughtException', (err) => {
   if (isUntrustedRun(process.env, process.cwd()).untrusted)
     failClosed(String((err && err.message) || err));
   process.stderr.write(String((err && err.stack) || err) + '\n');
-  process.exit(1);
+  process.exit(codexCall ? 2 : 1);
 });
 
 // ── Read stdin (tool input JSON from Claude Code) ────────────────────
@@ -127,14 +131,16 @@ try {
   process.exit(0);
 }
 
-const toolName = input?.tool_name;
-const toolInput = input?.tool_input || {};
-const toolCwd = typeof input?.cwd === 'string' ? input.cwd : null;
+// AISDLC-1916: the guard reads only the adapter shape, for either CLI.
+const call = parseToolCall(input);
+codexCall = call.codex;
+const toolCwd = call.cwd;
 
 // ── Find project root and load agent-role.yaml ───────────────────────
 
 const projectDir =
   process.env.CLAUDE_PROJECT_DIR ||
+  (call.codex ? codexProjectDir(call) : null) ||
   (() => {
     try {
       return execSync('git rev-parse --show-toplevel', { encoding: 'utf-8' }).trim();
@@ -505,12 +511,17 @@ function enforceUntrustedShellWrites(command) {
 
 // ── Dispatch by tool ─────────────────────────────────────────────────
 
-if (toolName === 'Bash' || (!toolName && toolInput.command)) {
-  enforceBash(toolInput.command);
-} else if (toolName === 'Write' || toolName === 'Edit' || toolName === 'MultiEdit') {
-  enforceWriteEdit(toolInput.file_path);
+if (call.refusal && inTaskWorktree(call)) {
+  const reason = call.refusal;
+  deny(reason);
+}
+
+if (call.action === 'run') {
+  enforceBash(call.command);
+} else if (call.action === 'write') {
+  for (const path of call.paths) enforceWriteEdit(path);
 } else {
-  const approval = evaluateApprovalTool(toolName, toolInput);
+  const approval = evaluateApprovalTool(call.tool, call.toolInput);
   if (approval.decision === 'deny') {
     deny(
       `${approval.reason} Next step: submit a comment or a request for changes instead, and continue without the approval.`,

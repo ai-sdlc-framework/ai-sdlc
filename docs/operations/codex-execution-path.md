@@ -3,7 +3,8 @@
 **Status:** The behaviour of the Codex CLI that RFC-0074 rests on was tested on
 2026-12-29 with `codex-cli 0.177.3` (AISDLC-1914). **0.177.3 is the minimum
 version** (RFC-0074 OQ-5); older versions are not supported. The plugin is not
-yet ported: the guard adapter and the generator are later tasks. The
+yet ported: the generator, which registers the hooks for Codex, is a later task.
+The guards already read Codex input (see "Guard adapter" below). The
 `--spawner codex` sections below describe the earlier bridge, which this test
 did not run again. For cross-harness review, see
 [`docs/operations/cross-harness-review.md`](./cross-harness-review.md).
@@ -42,6 +43,18 @@ apply.
 - **The model does not call the tools directly** with `gpt-6-luna`: it runs
   JavaScript in a tool named `exec`, which calls them. Hooks see the inner
   calls, not `exec`.
+
+### Guard adapter
+
+`ai-sdlc-plugin/hooks/lib/tool-call.js` turns the input of either CLI into one
+shape, and the guards read only that. A Codex patch counts as one write for each
+file it touches. In a task worktree, an unknown Codex tool, a patch that cannot
+be read and a call without a role are refused. Codex takes its role from
+`AI_SDLC_ROLE` (for example `developer`), set at launch.
+
+The registration of the hooks for Codex must run them for every tool name,
+`apply_patch` and unknown tools included: a hook that is not started refuses
+nothing.
 
 ### Form of the agents
 

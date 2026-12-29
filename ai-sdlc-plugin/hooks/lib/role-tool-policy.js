@@ -1274,6 +1274,25 @@ function decideForSession(session, getRules, toolName, toolInput, boardDir, extr
   }
 }
 
+/** True when a rule of any hierarchy role could match one of the adapter's calls. */
+function callCouldMatch(rulesByRole, call) {
+  return call.calls.some((c) =>
+    ROLES.some((role) => (rulesByRole[role] || []).some((r) => ruleCouldMatch(r, c.tool, c.input))),
+  );
+}
+
+/**
+ * {@link decideForSession} over the calls of the adapter shape
+ * (`lib/tool-call.js`): the first refusal, or null.
+ */
+function decideForCall(session, getRules, call, boardDir, extra = {}) {
+  for (const c of call.calls) {
+    const message = decideForSession(session, getRules, c.tool, c.input, boardDir, extra);
+    if (message) return message;
+  }
+  return null;
+}
+
 // ── Narration ────────────────────────────────────────────────────────
 
 /** The sentence a rule is narrated and refused with. */
@@ -1348,6 +1367,8 @@ module.exports = {
   firstRefusal,
   defaultRoleBlockedTools,
   decideForSession,
+  callCouldMatch,
+  decideForCall,
   describeRule,
   nextStep,
   MATCHERS,
