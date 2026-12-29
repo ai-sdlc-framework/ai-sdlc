@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   utimesSync,
@@ -630,5 +631,118 @@ describe('the host-wide slot root (AISDLC-1769)', () => {
     a.release();
     b.release();
     rmSync(host, { recursive: true, force: true });
+  });
+});
+
+describe('slots are given in arrival order (AISDLC-1894)', () => {
+  const queued = (root: string) => readdirSync(join(root, 'verify-slots', 'queue'));
+  const deps = { isAlive: alive, startTimeOf: () => null, log: () => {} };
+
+  async function full() {
+    const dir = mkdtempSync(join(tmpdir(), 'verify-queue-'));
+    const a = await acquireVerifySlot(dir, { ...deps, pid: 1 });
+    const b = await acquireVerifySlot(dir, { ...deps, pid: 2 });
+    return { dir, a, b };
+  }
+
+  it('gives the next free slot to the run that arrived first', async () => {
+    const { dir, a, b } = await full();
+    const order: number[] = [];
+    // the later run polls far more often, so without a queue it would win the race
+    const first = acquireVerifySlot(dir, { ...deps, pid: 3, pollMs: 40 }).then(
+      (s) => (order.push(3), s),
+    );
+    const second = acquireVerifySlot(dir, { ...deps, pid: 4, pollMs: 1 }).then(
+      (s) => (order.push(4), s),
+    );
+    a.release();
+    const one = await first;
+    await tick();
+    expect(order).toEqual([3]);
+    b.release();
+    (await second).release();
+    one.release();
+    expect(queued(dir)).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['ended', undefined],
+    ['ended and its pid was reused', 'a later process'],
+  ])('is not blocked by a waiter whose process has %s', async (_name, reused) => {
+    const table: Record<number, string> = { 1: 'a', 2: 'b', 3: 'c', 4: 'd' };
+    const procs = {
+      isAlive: (p: number) => p in table,
+      startTimeOf: (p: number) => table[p] ?? null,
+      log: () => {},
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'verify-queue-'));
+    const a = await acquireVerifySlot(dir, { ...procs, pid: 1 });
+    const b = await acquireVerifySlot(dir, { ...procs, pid: 2 });
+    // never resumes, like a process killed while it waits
+    void acquireVerifySlot(dir, { ...procs, pid: 3, sleep: () => new Promise<void>(() => {}) });
+    if (reused) table[3] = reused;
+    else delete table[3];
+    a.release();
+    const next = await acquireVerifySlot(dir, { ...procs, pid: 4, pollMs: 1 });
+    expect(next.index).toBe(0);
+    expect(queued(dir)).toEqual([]);
+    next.release();
+    b.release();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('leaves no record of a waiter refused at the wait limit', async () => {
+    const { dir } = await full();
+    await expect(acquireVerifySlot(dir, { ...deps, pid: 3, maxWaitMs: 0 })).rejects.toBeInstanceOf(
+      VerifySlotWaitError,
+    );
+    expect(queued(dir)).toEqual([]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('names the queue position in the wait log line', async () => {
+    const { dir, a, b } = await full();
+    const first = acquireVerifySlot(dir, { ...deps, pid: 3, pollMs: 1 });
+    const logs: string[] = [];
+    const second = acquireVerifySlot(dir, {
+      ...deps,
+      pid: 4,
+      pollMs: 1,
+      log: (l) => logs.push(l),
+    });
+    expect(logs[0]).toContain('for a free slot (queue position 2); held by: ');
+    a.release();
+    b.release();
+    (await first).release();
+    (await second).release();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('does not refuse a queued run for a stale holder while a slot is free', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'verify-queue-'));
+    let t = 0;
+    const clock = { ...deps, now: () => t };
+    await acquireVerifySlot(dir, { ...clock, pid: 1 });
+    const b = await acquireVerifySlot(dir, { ...clock, pid: 2 });
+    let resume = () => {};
+    const first = acquireVerifySlot(dir, {
+      ...clock,
+      pid: 3,
+      sleep: () => new Promise<void>((r) => (resume = r)),
+    });
+    t = VERIFY_SLOT_STALE_MS + 1;
+    b.release();
+    const second = await acquireVerifySlot(dir, {
+      ...clock,
+      pid: 4,
+      sleep: async () => {
+        resume();
+        (await first).release();
+      },
+    });
+    expect(second.index).toBe(1);
+    second.release();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

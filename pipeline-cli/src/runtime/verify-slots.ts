@@ -14,6 +14,11 @@
  * whose heartbeat is older than the stale threshold is reported as stale and never killed or
  * reclaimed; a wait that only such a holder blocks cannot succeed, so it is refused at once.
  *
+ * Slots are given in arrival order (AISDLC-1894): a shared acquirer leaves a ticket in
+ * `verify-slots/queue/` and takes a slot only when no live ticket is older than its own. The
+ * ticket is removed once the slot is taken or the wait is refused; a ticket whose process has
+ * ended is removed by the callers behind it. The exclusive marker does not queue.
+ *
  * No caller waits forever (AISDLC-1413): the wait is bounded by `maxWaitMs`, the holder is
  * logged when the wait starts and every `WAIT_LOG_INTERVAL_MS`, and a refusal names the holder.
  * While another slot is held, the run gets a lower vitest worker ceiling so the host is not
@@ -164,6 +169,10 @@ function slotsDir(root: string): string {
 
 function exclusiveDir(root: string): string {
   return join(slotsDir(root), 'exclusive');
+}
+
+function queueDir(root: string): string {
+  return join(slotsDir(root), 'queue');
 }
 
 function defaultAlive(pid: number): boolean {
@@ -355,6 +364,42 @@ export function describeHolder(h: SlotHolder, now: number): string {
 
 type Me = HolderRecord;
 
+/** Keeps the tickets of one process in order when they share a millisecond. */
+let ticketSeq = 0;
+
+/** Join the queue. The name sorts by arrival and carries the pid; the content is its start time. */
+function enqueue(root: string, me: Me, ctx: Ctx): string {
+  mkdirSync(queueDir(root), { recursive: true });
+  const arrived = String(ctx.now()).padStart(15, '0');
+  const seq = String(ticketSeq++).padStart(9, '0');
+  const name = `${arrived}-${seq}-${me.pid}`;
+  writeFileSync(join(queueDir(root), name), me.startTime ?? '');
+  return name;
+}
+
+/** Live tickets older than `ticket`; a ticket whose process has ended is removed. */
+function waitersAhead(root: string, ticket: string, ctx: Ctx): number {
+  let ahead = 0;
+  for (const name of readdirSync(queueDir(root))) {
+    if (name >= ticket) continue;
+    const file = join(queueDir(root), name);
+    const pid = Number(name.slice(name.lastIndexOf('-') + 1));
+    let startTime: string;
+    try {
+      startTime = readFileSync(file, 'utf8');
+    } catch {
+      continue; // left the queue between readdir and read
+    }
+    const current = startTime && ctx.alive(pid) ? ctx.startTimeOf(pid) : null;
+    if (!ctx.alive(pid) || (current !== null && current !== startTime)) {
+      rmSync(file, { force: true });
+    } else {
+      ahead++;
+    }
+  }
+  return ahead;
+}
+
 function take(dir: string, me: Me, ctx: Ctx): boolean {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -387,8 +432,20 @@ function handle(dir: string, me: Me, ctx: Ctx, index: number, workers: number): 
   };
 }
 
+/**
+ * One poll of a wait. `stuckWhen`: `all` refuses once every blocker is stale (any free one ends
+ * the wait), `any` once one is (the caller needs all of them gone), `never` when a slot is free
+ * and only the queue holds the caller back. `note` is added to the log line only.
+ */
+type Wait = (
+  what: string,
+  blockers: SlotHolder[],
+  stuckWhen: 'all' | 'any' | 'never',
+  note?: string,
+) => Promise<void>;
+
 /** Bounded wait with a periodic log naming what blocks it. */
-function waiter(ctx: Ctx, deps: VerifySlotDeps, span: Pick<SpanHandle, 'setDetail'>) {
+function waiter(ctx: Ctx, deps: VerifySlotDeps, span: Pick<SpanHandle, 'setDetail'>): Wait {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const poll = deps.pollMs ?? VERIFY_SLOT_POLL_MS;
   const log = deps.log ?? ((line: string) => console.error(line));
@@ -397,16 +454,13 @@ function waiter(ctx: Ctx, deps: VerifySlotDeps, span: Pick<SpanHandle, 'setDetai
     deps.maxWaitMs ?? (Number.isFinite(envMax) && envMax > 0 ? envMax : VERIFY_SLOT_MAX_WAIT_MS);
   const started = ctx.now();
   let lastLog: number | null = null;
-  /**
-   * `stuckWhen`: `all` refuses once every blocker is stale (any free one ends the wait), `any`
-   * once one is (the caller needs all of them gone).
-   */
-  return async (what: string, blockers: SlotHolder[], stuckWhen: 'all' | 'any') => {
+  return async (what, blockers, stuckWhen, note = '') => {
     span.setDetail(what);
     const t = ctx.now();
     const who = blockers.map((h) => describeHolder(h, t)).join('; ') || 'none';
     const stale = blockers.filter((h) => h.state === 'stale');
-    if (stale.length > 0 && (stuckWhen === 'any' || stale.length === blockers.length)) {
+    const stuck = stuckWhen === 'any' || (stuckWhen === 'all' && stale.length === blockers.length);
+    if (stale.length > 0 && stuck) {
       throw new VerifySlotWaitError(
         `verify slot wait cannot succeed: ${what} is blocked by a stale holder (alive, no heartbeat for over ${formatDuration(ctx.staleMs)}; it is not killed): ${who}. Stop that process or remove its directory to free the slot`,
         blockers,
@@ -422,7 +476,7 @@ function waiter(ctx: Ctx, deps: VerifySlotDeps, span: Pick<SpanHandle, 'setDetai
     if (lastLog === null || t - lastLog >= WAIT_LOG_INTERVAL_MS) {
       lastLog = t;
       log(
-        `[verify-slots] waiting ${formatDuration(elapsed)} (limit ${formatDuration(maxWait)}) for ${what}; held by: ${who}`,
+        `[verify-slots] waiting ${formatDuration(elapsed)} (limit ${formatDuration(maxWait)}) for ${what}${note}; held by: ${who}`,
       );
     }
     await sleep(poll);
@@ -473,33 +527,41 @@ async function acquireShared(
   root: string,
   me: Me,
   ctx: Ctx,
-  wait: (what: string, blockers: SlotHolder[], stuckWhen: 'all' | 'any') => Promise<void>,
+  wait: Wait,
   pid: number,
 ): Promise<VerifySlot> {
-  for (;;) {
-    const excl = inspect(exclusiveDir(root), 'exclusive', ctx);
-    if (blocks(excl)) {
-      await wait('the exclusive full-scope marker', [excl], 'any');
-      continue;
-    }
-    for (let i = 0; i < VERIFY_SLOT_COUNT; i++) {
-      const dir = join(slotsDir(root), `slot-${i}`);
-      if (take(dir, me, ctx)) {
-        const held = slotHolders(root, ctx).filter(blocks).length;
-        return handle(dir, me, ctx, i, held > 1 ? VERIFY_WORKERS_SHARED : VERIFY_WORKERS_ALONE);
+  const ticket = enqueue(root, me, ctx);
+  try {
+    for (;;) {
+      const ahead = waitersAhead(root, ticket, ctx);
+      const position = ` (queue position ${ahead + 1})`;
+      const excl = inspect(exclusiveDir(root), 'exclusive', ctx);
+      if (blocks(excl)) {
+        await wait('the exclusive full-scope marker', [excl], 'any', position);
+        continue;
       }
+      for (let i = 0; ahead === 0 && i < VERIFY_SLOT_COUNT; i++) {
+        const dir = join(slotsDir(root), `slot-${i}`);
+        if (take(dir, me, ctx)) {
+          const held = slotHolders(root, ctx).filter(blocks).length;
+          return handle(dir, me, ctx, i, held > 1 ? VERIFY_WORKERS_SHARED : VERIFY_WORKERS_ALONE);
+        }
+      }
+      const held = slotHolders(root, ctx).filter(blocks);
+      const others = held.filter((h) => h.pid !== pid);
+      await wait(
+        'a free slot',
+        others,
+        held.length < VERIFY_SLOT_COUNT ? 'never' : 'all',
+        position,
+      );
     }
-    const others = slotHolders(root, ctx).filter((h) => blocks(h) && h.pid !== pid);
-    await wait('a free slot', others, 'all');
+  } finally {
+    rmSync(join(queueDir(root), ticket), { force: true });
   }
 }
 
-async function acquireExclusive(
-  root: string,
-  me: Me,
-  ctx: Ctx,
-  wait: (what: string, blockers: SlotHolder[], stuckWhen: 'all' | 'any') => Promise<void>,
-): Promise<VerifySlot> {
+async function acquireExclusive(root: string, me: Me, ctx: Ctx, wait: Wait): Promise<VerifySlot> {
   const dir = exclusiveDir(root);
   // Phase 1: take the marker (atomic mkdir); from here new acquirers wait.
   while (!take(dir, me, ctx)) {
