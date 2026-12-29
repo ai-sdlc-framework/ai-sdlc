@@ -311,7 +311,8 @@ export function removeControlServiceJob(
     removeWindowsJob(deps, home);
     return had;
   }
-  if (existsSync(controlServiceUnitPath(deps.env))) {
+  // A unit file can be here on another platform, in a configuration folder shared with Linux.
+  if (platform === 'linux' && existsSync(controlServiceUnitPath(deps.env))) {
     removeSystemdJob(deps, home);
     return had;
   }

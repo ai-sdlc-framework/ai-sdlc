@@ -84,7 +84,8 @@ const unitName = (env: HierarchyDeps['env']): string => `${controlServiceLabel(e
 
 /**
  * Write, enable and start the unit.
- * @throws when the user manager refuses it; no unit file is left then.
+ * @throws when the user manager refuses it. A first install leaves no unit file then; an upgrade
+ * keeps the earlier unit and tries to start it again.
  */
 export function installSystemdJob(deps: HierarchyDeps, job: SystemdJob): 'installed' | 'unchanged' {
   const name = unitName(deps.env);
@@ -114,6 +115,20 @@ export function installSystemdJob(deps: HierarchyDeps, job: SystemdJob): 'instal
     // Starts a stopped unit, and replaces a running one with what was just written.
     required(deps, job.home, 'restart', name);
   } catch (err) {
+    if (existing !== undefined) {
+      writeFileSync(unit, existing, { mode: 0o600 });
+      const reloaded = systemctl(deps, job.home, 'daemon-reload')?.status === 0;
+      systemctl(deps, job.home, 'enable', name);
+      const restarted = systemctl(deps, job.home, 'restart', name)?.status === 0;
+      // Without the reload the manager may still hold the refused unit.
+      const outcome =
+        reloaded && restarted
+          ? 'the earlier service was started again'
+          : `the earlier service was NOT started again; run \`systemctl --user daemon-reload\`, then \`systemctl --user restart ${name}\``;
+      throw new Error(`the control service upgrade failed; ${outcome}. ${(err as Error).message}`, {
+        cause: err,
+      });
+    }
     systemctl(deps, job.home, 'disable', '--now', name);
     rmSync(unit, { force: true });
     systemctl(deps, job.home, 'daemon-reload');

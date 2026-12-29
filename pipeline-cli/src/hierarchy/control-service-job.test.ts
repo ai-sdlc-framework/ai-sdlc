@@ -10,6 +10,7 @@ import { runHierarchyCli } from '../cli/hierarchy.js';
 import {
   controlConfigDir,
   controlServicePlistPath,
+  controlServiceUnitPath,
   readRegistry,
   readServiceState,
   registerProject,
@@ -238,6 +239,19 @@ describe('service remove and status (AC4)', () => {
     expect(readRegistry(registry())).toEqual([root]);
     expect(calls.some((c) => c[1] === 'bootout')).toBe(true);
     expect(removeControlServiceJob(mkDeps())).toBe(false);
+  });
+
+  it('remove on macOS unloads the launchd job when a Linux unit file is there too', () => {
+    installControlServiceJob(mkDeps(), { platform: 'darwin', resolveMain: found });
+    const unit = controlServiceUnitPath({ HOME: home });
+    mkdirSync(path.dirname(unit), { recursive: true });
+    writeFileSync(unit, '[Unit]\n');
+    calls.length = 0;
+    expect(removeControlServiceJob(mkDeps(), { platform: 'darwin' })).toBe(true);
+    expect(calls.some((c) => c[0] === 'launchctl' && c[1] === 'bootout')).toBe(true);
+    expect(calls.some((c) => c[0] === 'systemctl')).toBe(false);
+    expect(existsSync(plist())).toBe(false);
+    expect(existsSync(unit)).toBe(true);
   });
 
   it('reports not installed, not answering and no projects', async () => {
