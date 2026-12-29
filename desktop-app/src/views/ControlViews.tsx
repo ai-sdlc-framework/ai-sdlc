@@ -373,7 +373,7 @@ function FileDiffView(props: ViewProps & { worktree: string; file: string }) {
   const d = diff.value;
   return (
     <section aria-label={`Diff of ${file}`}>
-      <h3>{d.path}</h3>
+      <h3 className={styles.diffFile}>{d.path}</h3>
       {d.binary && <EmptyState>Binary file.</EmptyState>}
       {d.truncated && <Notice>The diff is cut at {d.maxBytes} bytes.</Notice>}
       {/* Text only: React escapes it; no markup from a diff is ever interpreted. */}

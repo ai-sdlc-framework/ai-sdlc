@@ -385,6 +385,15 @@ jobs:
           command -v tmux || sudo apt-get install -y tmux
           pnpm --filter @ai-sdlc/desktop-app exec playwright install --with-deps webkit
           pnpm --filter @ai-sdlc/desktop-app test:e2e
+      # AISDLC-1854: one screenshot per view and window size from the layout check, also
+      # (and above all) when that check failed.
+      - name: Upload desktop app screenshots
+        if: ${{ !cancelled() && needs.detect.outputs.desktop_app == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-app-screenshots
+          path: desktop-app/e2e-screenshots/
+          if-no-files-found: ignore
       # AISDLC-1068: only the manifest self-consistency check (`--pr`) runs here;
       # the workspace-version comparison is main state and runs in main-health-monitor.yml.
       - run: pnpm test:gates && pnpm rfc:check && pnpm dark-code:check && pnpm parity:check && pnpm knowledge:check
