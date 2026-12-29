@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1877
 title: 'refactor(pipeline-cli): one work-item id parser replaces the hard-coded task id patterns'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
