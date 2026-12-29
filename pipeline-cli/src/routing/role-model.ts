@@ -5,6 +5,7 @@
  * falls back to the built-in default for the role when the table is absent,
  * invalid or has no cell for it. Used by the reviewer harness, the review-plan
  * executor and the hierarchy launch, so changing a role's model is one yaml edit.
+ * `codexModel` is the lookup for a Codex run, which never falls back.
  *
  * @module routing/role-model
  */
@@ -15,7 +16,14 @@ import {
   SECURITY_REVIEWER_ROLE,
   type LaunchProfile,
 } from './default-table.js';
-import { loadRoutingTable, securityFloorIndex, type LoadTableOptions } from './load-table.js';
+import {
+  loadCodexTable,
+  loadRoutingTable,
+  MODEL_ROUTING_PATH,
+  securityFloorIndex,
+  type CodexTableReason,
+  type LoadTableOptions,
+} from './load-table.js';
 import { markerActive, type ModelMarker } from './model-unavailable.js';
 
 /** Fallbacks for roles outside the spawner map, used when the table has no cell. */
@@ -130,6 +138,34 @@ function configuredModel(role: string, opts: RoutedModelOptions): string {
   const model = DEFAULT_ROLE_MODELS[role] ?? EXTRA_ROLE_MODELS[role];
   if (!model) throw new Error(`no model routing cell or default for role "${role}"`);
   return model;
+}
+
+export type CodexModelResult =
+  { ok: true; model: string } | { ok: false; reason: CodexTableReason | 'no-cell'; error: string };
+
+/**
+ * The Codex model for `role` (RFC-0074): the wildcard cell of the `codex:` table
+ * on the base ref. A failure carries no model: no default, no Claude name.
+ */
+export function codexModel(
+  role: string,
+  opts: Pick<RoutedModelOptions, 'workDir' | 'baseRef' | 'readBaseTable'> = {},
+): CodexModelResult {
+  const baseRef = opts.baseRef ?? 'origin/main';
+  const loaded = loadCodexTable({
+    workDir: opts.workDir ?? process.cwd(),
+    baseRef,
+    ...(opts.readBaseTable ? { readBaseTable: opts.readBaseTable } : {}),
+  });
+  const refuse = (reason: CodexTableReason | 'no-cell'): CodexModelResult => ({
+    ok: false,
+    reason,
+    error: `no Codex model for role "${role}": ${reason} (${MODEL_ROUTING_PATH} on ${baseRef})`,
+  });
+  if (!loaded.ok) return refuse(loaded.reason);
+  const { cells } = loaded.table;
+  const cell = Object.hasOwn(cells, role) ? cells[role]?.['*'] : undefined;
+  return cell ? { ok: true, model: cell.model } : refuse('no-cell');
 }
 
 /** Where the reviewer harness choice came from. */

@@ -124,3 +124,37 @@ spec:
       '*': { model: haiku }
     version:
       '*': { model: haiku }
+# Model table for runs in Codex (RFC-0074). One cell for every agent under ai-sdlc-plugin/agents/.
+# A Codex lookup has no default: a broken table stops the run. The security reviewer uses the last
+# model of `strength`. A retired model name is one edit here.
+codex:
+  strength: [gpt-6-luna, gpt-6.2-sol, gpt-6.3-astra]
+  cells:
+    ci-conflict-resolver:
+      '*': { model: gpt-6.2-sol }
+    code-reviewer-codex:
+      '*': { model: gpt-6.2-sol }
+    code-reviewer:
+      '*': { model: gpt-6.2-sol }
+    correctness-reviewer:
+      '*': { model: gpt-6.2-sol }
+    developer:
+      '*': { model: gpt-6.2-sol }
+    rebase-resolver:
+      '*': { model: gpt-6.2-sol }
+    refinement-reviewer:
+      '*': { model: gpt-6.2-sol }
+    review-executor-codex:
+      '*': { model: gpt-6-luna }
+    review-executor:
+      '*': { model: gpt-6-luna }
+    review-planner:
+      '*': { model: gpt-6.3-astra }
+    review-synthesizer:
+      '*': { model: gpt-6.3-astra }
+    security-reviewer:
+      '*': { model: gpt-6.3-astra }
+    test-reviewer-codex:
+      '*': { model: gpt-6.2-sol }
+    test-reviewer:
+      '*': { model: gpt-6.2-sol }

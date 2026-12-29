@@ -9,6 +9,29 @@
     "apiVersion": { "$ref": "common.schema.json#/$defs/apiVersion" },
     "kind": { "type": "string", "const": "ModelRouting" },
     "metadata": { "$ref": "common.schema.json#/$defs/metadata" },
+    "codex": {
+      "type": "object",
+      "description": "Model table for runs in Codex (RFC-0074). Beside `spec`, not inside it, so that a loader that does not know it still accepts the Claude table. The Claude lookup ignores it; a Codex lookup has no default and refuses an absent or broken table.",
+      "required": ["strength", "cells"],
+      "additionalProperties": false,
+      "properties": {
+        "strength": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Codex models ordered weakest to strongest. The security reviewer uses the last one."
+        },
+        "cells": {
+          "type": "object",
+          "description": "Role -> task class (or '*') -> cell.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": { "$ref": "#/$defs/cell" }
+          }
+        }
+      }
+    },
     "spec": {
       "type": "object",
       "required": ["strength", "cells"],

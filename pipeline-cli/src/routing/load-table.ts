@@ -12,6 +12,10 @@
  * built-in default table, so a broken table can never silently change which
  * model runs a role.
  *
+ * The top-level `codex:` table (RFC-0074) has no default: every failure is
+ * reported to the caller. The Claude parse ignores it, so a broken Codex table
+ * never changes the Claude lookup.
+ *
  * @module routing/load-table
  */
 
@@ -64,6 +68,17 @@ function securityCellTooWeak(strength: string[], model: string): boolean {
 
 export type ParseTableResult = { ok: true; table: RoutingTable } | { ok: false; reason: string };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The document without its Codex table, which the Claude lookup never reads. */
+function withoutCodex(doc: unknown): unknown {
+  if (!isRecord(doc)) return doc;
+  const { codex: _codex, ...claude } = doc;
+  return claude;
+}
+
 /** Parse and validate table text. Pure; exported for tests. */
 export function parseRoutingTable(text: string): ParseTableResult {
   let doc: unknown;
@@ -72,7 +87,7 @@ export function parseRoutingTable(text: string): ParseTableResult {
   } catch {
     return { ok: false, reason: 'invalid-yaml' };
   }
-  const result = validateModelRouting(doc);
+  const result = validateModelRouting(withoutCodex(doc));
   if (!result.valid) return { ok: false, reason: 'schema-invalid' };
 
   const spec = (doc as { spec: Record<string, unknown> }).spec;
@@ -115,6 +130,61 @@ export function parseRoutingTable(text: string): ParseTableResult {
   };
 }
 
+/** The Codex model table (RFC-0074). */
+export interface CodexTable {
+  /** Codex models, weakest first. */
+  strength: string[];
+  /** role -> task class (or '*') -> cell. */
+  cells: RoutingTable['cells'];
+}
+
+export type CodexTableReason =
+  | 'no-table'
+  | 'invalid-yaml'
+  | 'schema-invalid'
+  | 'no-codex-table'
+  | 'model-not-in-strength'
+  | 'security-reviewer-not-strongest'
+  | 'security-reviewer-candidates';
+
+export type ParseCodexTableResult =
+  { ok: true; table: CodexTable } | { ok: false; reason: CodexTableReason };
+
+/**
+ * Parse and validate the Codex table in the file text. The whole file must pass
+ * the schema. The security reviewer must use the strongest listed model. Pure.
+ */
+export function parseCodexTable(text: string): ParseCodexTableResult {
+  let doc: unknown;
+  try {
+    doc = yaml.load(text);
+  } catch {
+    return { ok: false, reason: 'invalid-yaml' };
+  }
+  if (!validateModelRouting(doc).valid) return { ok: false, reason: 'schema-invalid' };
+
+  const table = (doc as { codex?: CodexTable }).codex;
+  if (table === undefined) return { ok: false, reason: 'no-codex-table' };
+  const known = new Set(table.strength);
+  const strongest = table.strength[table.strength.length - 1];
+
+  for (const [role, byClass] of Object.entries(table.cells)) {
+    for (const cell of Object.values(byClass)) {
+      const named = [cell.model, cell.previousModel, ...(cell.candidates ?? [])];
+      if (named.some((m) => m !== undefined && !known.has(m))) {
+        return { ok: false, reason: 'model-not-in-strength' };
+      }
+      if (role !== SECURITY_REVIEWER_ROLE) continue;
+      if (cell.model !== strongest) {
+        return { ok: false, reason: 'security-reviewer-not-strongest' };
+      }
+      if (cell.candidates) return { ok: false, reason: 'security-reviewer-candidates' };
+    }
+  }
+
+  return { ok: true, table: { strength: table.strength, cells: table.cells } };
+}
+
 export interface LoadTableOptions {
   workDir: string;
   /** Defaults to `origin/main`. */
@@ -139,4 +209,17 @@ export function loadRoutingTable(opts: LoadTableOptions): LoadTableResult {
   const parsed = parseRoutingTable(raw);
   if (!parsed.ok) return { source: 'default', reason: parsed.reason };
   return { source: 'repo', table: parsed.table };
+}
+
+/** Load the Codex table from the base ref. There is no default to fall back to. */
+export function loadCodexTable(opts: LoadTableOptions): ParseCodexTableResult {
+  const read = opts.readBaseTable ?? readRoutingTableFromBaseRef;
+  let raw: string | null;
+  try {
+    raw = read(opts.workDir, opts.baseRef ?? 'origin/main');
+  } catch {
+    raw = null;
+  }
+  if (raw === null || raw.trim() === '') return { ok: false, reason: 'no-table' };
+  return parseCodexTable(raw);
 }

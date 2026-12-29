@@ -79,6 +79,39 @@ $ ai-sdlc-pipeline resolve-model developer --task-id DEMO-3 --task-class chore -
 
 (That output is from the table above with `candidates` added to the security reviewer. DEMO-3 is explored under the valid table, so the `default` arm here shows the whole table was ignored.)
 
+## The Codex table
+
+A run in Codex ([`RFC-0074`](../../spec/rfcs/RFC-0074-codex-cli-port.md)) cannot use the names `haiku`, `sonnet` and `opus`. The same file holds a second table for it, under the top-level key `codex`, beside `spec`:
+
+```yaml
+codex:
+  strength: [gpt-6-luna, gpt-6.2-sol, gpt-6.3-astra] # weakest first
+  cells:
+    developer:
+      '*': { model: gpt-6.2-sol }
+    security-reviewer:
+      '*': { model: gpt-6.3-astra }
+```
+
+In this repository every agent under `ai-sdlc-plugin/agents/` has a cell, and a test fails when one is missing. The starting values map `haiku` to `gpt-6-luna`, `sonnet` to `gpt-6.2-sol` and `opus` to `gpt-6.3-astra`. When Codex retires a model, edit the name in this table; no release is needed.
+
+The table is optional, and it is read from the base branch only, like the Claude table. It is checked in the same way: every model is in `strength`, and the security reviewer uses the last (strongest) model of `strength` and has no `candidates`.
+
+It differs in one point: there is no default. A Codex lookup (`codexModel` in `pipeline-cli/src/routing/role-model.ts`) returns no model and an error that names the cause:
+
+| Cause                             | Meaning                                                     |
+| --------------------------------- | ----------------------------------------------------------- |
+| `no-table`                        | No `.ai-sdlc/model-routing.yaml` on the base branch         |
+| `invalid-yaml`                    | The file is not valid YAML                                  |
+| `schema-invalid`                  | The file fails the schema                                   |
+| `no-codex-table`                  | The file has no `codex` key                                 |
+| `model-not-in-strength`           | A Codex cell names a model that is not in `codex.strength`  |
+| `security-reviewer-not-strongest` | The security reviewer is not on the strongest listed model  |
+| `security-reviewer-candidates`    | The security reviewer cell has `candidates`                 |
+| `no-cell`                         | The table has no `'*'` cell for the role                    |
+
+A broken `codex` table does not change the Claude lookup.
+
 ## How a model is chosen
 
 `resolveModel` is consulted wherever a model is chosen for a role: the step tools that build developer and reviewer prompts, and the spawner's per-role defaults. The first match wins:

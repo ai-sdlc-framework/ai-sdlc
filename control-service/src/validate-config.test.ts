@@ -117,6 +117,21 @@ describe('validateConfigText', () => {
     });
   });
 
+  it('accepts a routing table without a Codex table and refuses a broken Codex table', () => {
+    const text = current('model-routing.yaml');
+    const claudeOnly = text.slice(0, text.indexOf('\ncodex:') + 1);
+    expect(validateConfigText('model-routing.yaml', claudeOnly)).toEqual({ status: 'valid' });
+    expect(
+      validateConfigText(
+        'model-routing.yaml',
+        `${claudeOnly}codex:\n  strength: [a, b]\n  cells:\n    security-reviewer:\n      '*': { model: a }\n`,
+      ),
+    ).toEqual({
+      status: 'invalid',
+      errors: [{ message: 'the Codex table loader refuses it: security-reviewer-not-strongest' }],
+    });
+  });
+
   it('answers as the patch-coverage loader does', async () => {
     const script = new URL('scripts/check-pr-patch-coverage.mjs', repo).href;
     const { parsePatchCoverageConfig } = (await import(script)) as {
