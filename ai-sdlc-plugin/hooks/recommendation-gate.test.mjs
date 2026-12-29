@@ -183,4 +183,11 @@ describe('recommendation gate', () => {
     assert.equal(lib.readTaskPrefix('/nope'), undefined);
     assert.deepEqual(lib.unrecordedRecommendations('Shall I file AISDLC-3?'), []);
   });
+
+  it('counts an id as a reference only with a known prefix', () => {
+    for (const ref of ['aisdlc-3.1', 'DEC-4', 'GH-5', 'JIRA-PROJ-6', 'LINEAR-ENG-7', '#8']) {
+      assert.equal(lib.namesReference(`see ${ref}`), true, ref);
+    }
+    assert.equal(lib.namesReference('the file is UTF-8 and SHA-256'), false);
+  });
 });

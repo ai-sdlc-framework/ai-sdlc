@@ -12,6 +12,8 @@
 const { appendFileSync, mkdirSync, readFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { RECOMMENDATION_PHRASES } = require('./recommendation-phrases');
+// The hooks' mirror of the one work-item id parser (AISDLC-1877).
+const { WORK_ITEM_ID_SOURCE } = require('../hierarchy/work-item-id.ts');
 
 const PHRASES = RECOMMENDATION_PHRASES.map((re) => new RegExp(re.source, 'i'));
 
@@ -27,13 +29,20 @@ const SEND_BACK_WAYS =
   '--kind asked --ref <key> --summary "<question>" --operator-only <legal|money|credentials|identity|outward-post>`. ' +
   'An explicit no or hold from the operator stands: name the task, decision or ledger entry that records it.';
 
-/** The pattern of a task, decision or pull request reference; `prefix` is the backlog task prefix. */
-function referencePattern(prefix = 'AISDLC') {
-  const safe = String(prefix).replace(/[^A-Za-z0-9]/g, '') || 'AISDLC';
-  return new RegExp(
-    `\\b(?:${safe}|DEC|GH|JIRA-[A-Z][A-Z0-9]*|LINEAR-[A-Z][A-Z0-9]*)-\\d+|(?:^|[\\s(\\[])#\\d+\\b|\\bPR\\s*#?\\d+\\b|/(?:pull|issues)/\\d+\\b`,
-    'i',
-  );
+/** A pull request or issue written as `#12`, `PR 12` or a URL. */
+const NUMBER_REF = /(?:^|[\s([])#\d+\b|\bPR\s*#?\d+\b|\/(?:pull|issues)\/\d+\b/i;
+
+/**
+ * Does the text name a task, decision or pull request? A work-item id counts
+ * only with the backlog task prefix `prefix`, `DEC` or a tracker prefix, so
+ * that "UTF-8" is not a reference.
+ */
+function namesReference(text, prefix = 'AISDLC') {
+  if (NUMBER_REF.test(text)) return true;
+  const own = String(prefix).replace(/[^A-Za-z0-9]/g, '') || 'AISDLC';
+  const accepted = [own.toUpperCase(), 'DEC', 'GH', 'JIRA', 'LINEAR'];
+  const ids = String(text).matchAll(new RegExp(`\\b${WORK_ITEM_ID_SOURCE}`, 'gi'));
+  return [...ids].some(([id]) => accepted.includes(id.split('-')[0].toUpperCase()));
 }
 
 /** The backlog task prefix of the repository, or undefined. */
@@ -89,15 +98,15 @@ function splitBlocks(reply) {
  * reference.
  */
 function unrecordedRecommendations(reply, prefix) {
-  const ref = referencePattern(prefix);
+  const names = (b) => namesReference(b.text, prefix);
   const blocks = splitBlocks(reply);
   const found = [];
   blocks.forEach((block, i) => {
-    if (ref.test(block.text) || !PHRASES.some((re) => re.test(block.text))) return;
+    if (names(block) || !PHRASES.some((re) => re.test(block.text))) return;
     if (INTRO.test(block.text)) {
       const items = [];
       for (let j = i + 1; j < blocks.length && blocks[j].item; j += 1) items.push(blocks[j]);
-      if (items.length > 0 && items.every((b) => ref.test(b.text))) return;
+      if (items.length > 0 && items.every(names)) return;
     }
     found.push(block.text.slice(0, EXCERPT_CHARS));
   });
@@ -184,7 +193,7 @@ function appendSendBackLog(root, record, now = new Date()) {
 }
 
 module.exports = {
-  referencePattern,
+  namesReference,
   readTaskPrefix,
   splitBlocks,
   unrecordedRecommendations,
