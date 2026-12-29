@@ -135,7 +135,7 @@ describe('loadReviewerRegistry', () => {
   });
 
   it.each([
-    ['', 'must be object'],
+    ['', 'parse error'],
     ['{}', "required property 'adopterReviewers'"],
     ['adopterReviewers: nope', 'must be array'],
     ['adopterReviewers: [null]', 'must be object'],
