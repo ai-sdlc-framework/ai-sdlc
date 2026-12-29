@@ -197,6 +197,13 @@ describe('dispatch-manifest.v1.schema.json (Phase 1.5 backward compat)', () => {
     expect(validateManifest(invalid)).toBe(false);
   });
 
+  it('manifest with the run ids of an iterate round validates (AISDLC-1901)', () => {
+    const traceId = 'a'.repeat(32);
+    const m: DispatchManifest = { ...manifestV10, traceId, iterateRunId: traceId };
+    expect(validateManifest(m)).toBe(true);
+    expect(validateManifest({ ...manifestV10, iterateRunId: 'not-a-trace-id' })).toBe(false);
+  });
+
   it('rejects unknown top-level fields (additionalProperties:false)', () => {
     const invalid = { ...manifestV10, rogue: 'extra' };
     expect(validateManifest(invalid)).toBe(false);
@@ -271,6 +278,12 @@ describe('dispatch-verdict.v1.schema.json (Phase 1.5 outcomes + iteration fields
       workerKind: 'claude-p-shell',
     };
     expect(validateVerdict(v)).toBe(true);
+  });
+
+  it('verdict with the runId the board stamps validates (AISDLC-1901)', () => {
+    const v: DispatchVerdict = { ...verdictBase, runId: 'a'.repeat(32) };
+    expect(validateVerdict(v)).toBe(true);
+    expect(validateVerdict({ ...verdictBase, runId: 'not-a-trace-id' })).toBe(false);
   });
 
   it('rejects an unknown outcome string', () => {
