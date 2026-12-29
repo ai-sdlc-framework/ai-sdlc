@@ -7,7 +7,7 @@ created_date: '2026-12-29'
 labels:
   - ci
   - control-service
-priority: medium
+priority: high
 dependencies: []
 references:
   - .github/workflows/service-archive.yml
