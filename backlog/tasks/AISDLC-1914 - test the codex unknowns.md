@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1914
 title: 'test(plugin): the real Codex CLI answers how hooks, tools, agents and the sandbox behave'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
