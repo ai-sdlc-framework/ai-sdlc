@@ -14,6 +14,7 @@ import {
   type Harness,
 } from '../__test-helpers/next-step-fixtures.js';
 import { approvedWithoutReviewers } from './review-finalize.js';
+import { SLOT_PUSH_RETRY } from '../runtime/trusted-push.js';
 import { choreCommitMessage, preSignRebase, sanitizeCiSkipTokens, shipTask } from './ship.js';
 import type { NextStepState } from './types.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -760,6 +761,59 @@ describe('shipTask: approved path', () => {
     const res = await shipTask(h.ctx, state);
     expect(res.action).toBe('done');
     expect(pushes).toBe(2);
+  });
+
+  describe('a refused push (AISDLC-1846)', () => {
+    const REFUSAL =
+      '[patch-coverage] verify slot wait timed out after 30m 0s (limit 30m 0s) waiting for a free slot; held by: x; refusing to run the coverage suite unslotted';
+    const real = { ...SLOT_PUSH_RETRY };
+    let clock = 0;
+    beforeEach(() => {
+      clock = 0;
+      SLOT_PUSH_RETRY.now = () => clock;
+      SLOT_PUSH_RETRY.sleep = async () => {
+        clock += 60 * 60_000;
+      };
+    });
+    afterEach(() => {
+      Object.assign(SLOT_PUSH_RETRY, real);
+    });
+
+    const pushes = (): number => cmds().filter((c) => c.startsWith('git push')).length;
+
+    it('for a slot wait is retried and succeeds in the same round (AC1)', async () => {
+      scriptShip();
+      let n = 0;
+      h.runner.on(/^git push/, () => (n++ < 2 ? fail(REFUSAL, 1) : ok('')));
+      const res = await shipTask(h.ctx, state);
+      expect(res.action).toBe('done');
+      expect(pushes()).toBe(3);
+    });
+
+    it('for a slot wait stops with that cause when the total limit is reached', async () => {
+      scriptShip();
+      h.runner.on(/^git push/, fail(REFUSAL, 1));
+      const res = await shipTask(h.ctx, state);
+      expect(res.action === 'stop' && res.cause).toBe('verify-slot-refused');
+      expect(res.action === 'stop' && res.reason).toContain(
+        'no verify slot after 180m (limit 180m)',
+      );
+      expect(pushes()).toBe(4);
+    });
+
+    it.each([
+      ['[patch-coverage] FAIL: test:coverage failed in pipeline-cli'],
+      [
+        '[patch-coverage] verify-slots module not built or out of date; run `pnpm build` so the coverage run can take a slot; refusing to run the coverage suite unslotted',
+      ],
+    ])('for another reason stops as before: %s (AC2)', async (output) => {
+      scriptShip();
+      h.runner.on(/^git push/, fail(output, 1));
+      const res = await shipTask(h.ctx, state);
+      expect(res.action === 'stop' && res.cause).toBe('push-failed');
+      expect(pushes()).toBe(2);
+      expect(clock).toBe(0);
+    });
   });
 
   it('reuses an already-open PR instead of creating a second one', async () => {

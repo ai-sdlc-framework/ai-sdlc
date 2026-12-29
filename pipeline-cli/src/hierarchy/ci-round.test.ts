@@ -75,6 +75,59 @@ describe('tailLog', () => {
   });
 });
 
+describe('buildCiRoundNote with an unreadable log (AISDLC-1846)', () => {
+  const rollup = (checks: unknown[]) => ok(JSON.stringify({ statusCheckRollup: checks }));
+  const unreadable =
+    (checks: ReturnType<typeof ok>, calls: string[] = []): CommandRunner =>
+    (_f, args) => {
+      calls.push(args.join(' '));
+      if (args[0] === 'pr') return checks;
+      return bad;
+    };
+  const input = { pr: 7, headSha: 'a'.repeat(40) };
+
+  it('names the failed job from the check runs of the pull request (AC5)', () => {
+    const waits: number[] = [];
+    const checks = rollup([
+      { name: 'build', conclusion: 'SUCCESS' },
+      { name: 'Coverage', conclusion: 'FAILURE' },
+      { context: 'ai-sdlc/pr-ready', state: 'FAILURE' },
+    ]);
+    const note = buildCiRoundNote(unreadable(checks), '/x', {
+      ...input,
+      sleep: (ms) => waits.push(ms),
+    });
+    expect(note).toContain('Failed step: Coverage.');
+    expect(note).not.toContain('unknown step');
+    expect(waits).toHaveLength(2);
+  });
+
+  it('reads the log again before the note is written', () => {
+    let reads = 0;
+    const run: CommandRunner = (_f, args) => {
+      if (args[0] === 'run' && args[1] === 'list') return ok('42');
+      if (args.includes('--log-failed')) return ++reads < 2 ? bad : ok('boom');
+      return args.includes('--json') ? ok(JOBS) : bad;
+    };
+    const note = buildCiRoundNote(run, '/x', { ...input, sleep: () => {} });
+    expect(reads).toBe(2);
+    expect(note).toContain('boom');
+  });
+
+  it('keeps the rollup name when nothing else failed, and says unknown when unreadable', () => {
+    const only = rollup([{ context: 'ai-sdlc/pr-ready', state: 'FAILURE' }]);
+    const sleep = (): void => {};
+    expect(buildCiRoundNote(unreadable(only), '/x', { ...input, sleep })).toContain(
+      'Failed step: ai-sdlc/pr-ready.',
+    );
+    for (const answer of [bad, ok('not json'), rollup([])]) {
+      expect(buildCiRoundNote(unreadable(answer), '/x', { ...input, sleep })).toContain(
+        'Failed step: unknown step.',
+      );
+    }
+  });
+});
+
 describe('buildCiRoundNote (AISDLC-1231)', () => {
   it('names the failed step, the head and the log tail', () => {
     const note = buildCiRoundNote(

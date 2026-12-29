@@ -33,6 +33,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { now as clockNow } from '../clock.js';
 import type { ExecOptions, ExecResult, Runner } from './exec.js';
 
 const SCRUBBED_GIT_ENV = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX'] as const;
@@ -156,7 +157,34 @@ export function resolveTrustedPushInputs(
   return inputs;
 }
 
-/** Run a pipeline `git push` through the trusted builder. `pushArgs` starts with `push`. */
+/**
+ * The pre-push hook's refusal of a verify-slot wait (AISDLC-1846): no suite ran, so the push
+ * says nothing about the change. Any other refusal, a missing slots module included, is not one.
+ */
+const SLOT_WAIT_REFUSAL_RE =
+  /\[patch-coverage\] (verify slot wait (timed out|cannot succeed)|no verify slot within the wait)/;
+
+export function isSlotWaitRefusal(result: ExecResult): boolean {
+  return result.code !== 0 && SLOT_WAIT_REFUSAL_RE.test(`${result.stdout}\n${result.stderr}`);
+}
+
+/**
+ * How a slot-refused push is tried again. `limitMs` bounds the time from the first attempt;
+ * `pauseMs` keeps a refusal that returns at once (a stale holder) from spinning. Mutable so
+ * tests can stand in for the clock wait.
+ */
+export const SLOT_PUSH_RETRY = {
+  limitMs: 3 * 60 * 60_000,
+  pauseMs: 60_000,
+  sleep: (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms)),
+  now: (): number => clockNow().getTime(),
+};
+
+/**
+ * Run a pipeline `git push` through the trusted builder. `pushArgs` starts with `push`. A push
+ * the hook refused only for a slot wait is tried again here, up to `SLOT_PUSH_RETRY.limitMs`;
+ * the returned stderr says so when the limit is reached.
+ */
 export async function runTrustedPush(
   runner: Runner,
   where: { mainCheckout: string; worktree: string },
@@ -166,9 +194,23 @@ export async function runTrustedPush(
   const inputs = resolveTrustedPushInputs(where.mainCheckout, where.worktree);
   if (inputs.refusal) return { code: 1, stdout: '', stderr: inputs.refusal };
   const built = buildTrustedPush(inputs, pushArgs);
-  return runner('git', built.args, {
-    ...opts,
-    cwd: where.worktree,
-    env: { ...opts.env, ...built.env },
-  });
+  const startedAt = SLOT_PUSH_RETRY.now();
+  for (;;) {
+    const result = await runner('git', built.args, {
+      ...opts,
+      cwd: where.worktree,
+      env: { ...opts.env, ...built.env },
+    });
+    if (!isSlotWaitRefusal(result)) return result;
+    const elapsed = SLOT_PUSH_RETRY.now() - startedAt;
+    if (elapsed >= SLOT_PUSH_RETRY.limitMs) {
+      const minutes = Math.round(elapsed / 60_000);
+      const limit = Math.round(SLOT_PUSH_RETRY.limitMs / 60_000);
+      return {
+        ...result,
+        stderr: `${result.stderr}\n${result.stdout}\npush gave up: no verify slot after ${minutes}m (limit ${limit}m)`,
+      };
+    }
+    await SLOT_PUSH_RETRY.sleep(SLOT_PUSH_RETRY.pauseMs);
+  }
 }
