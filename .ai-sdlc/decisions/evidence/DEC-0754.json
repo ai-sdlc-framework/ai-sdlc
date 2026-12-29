@@ -1,0 +1,498 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0012-q5-q8",
+  "draftSha256": "c49af428d8d7a17ee6d0593852ce4aa8f1f63a4483859679e09307fedcb0ee74",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:22:14Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0012 is marked Implemented",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md",
+        "line": 4,
+        "quote": "status: Implemented"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Section 15 lists remaining open questions",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md",
+        "line": 865,
+        "quote": "Remaining open questions for implementation:"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The RFC was created 2026-04-30",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md",
+        "line": 7,
+        "quote": "created: 2026-04-30"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "AISDLC-1763 reports the reader does not see Q5 to Q8",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1763 - orientation shows open rfc questions that have no decision record.md",
+        "line": 29,
+        "quote": "bullets, which the reader does not see"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The decision catalog has no record for RFC-0012 Q5 to Q8",
+      "status": "checked",
+      "source": {
+        "command": "grep -cE 'RFC-0012.{0,40}(Q[5-8]|OQ-[5-8])' .ai-sdlc/_decisions/events.jsonl",
+        "output": "0",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The installed claude CLI has --agent and no --subagent",
+      "status": "checked",
+      "source": {
+        "command": "claude --help | grep -E '^ +--(agent|subagent) '",
+        "output": "--agent <agent>                       Agent for the current session. Overrides",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The spawner header records --agent as the Q5 answer",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/runtime/shell-claude-p-spawner.ts",
+        "line": 9,
+        "quote": "## Q5 resolution (RFC §15)"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The shipped spawner passes --agent with the agent type",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/runtime/shell-claude-p-spawner.ts",
+        "line": 237,
+        "quote": "'--agent',"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The execute CLI takes five spawner kinds via --spawner",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/execute.ts",
+        "line": 124,
+        "quote": "export type SpawnerKind = 'mock' | 'api-key' | 'claude' | 'codex' | 'copilot';"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The API-key spawner takes a key as a constructor option",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/runtime/claude-code-sdk-spawner.ts",
+        "line": 112,
+        "quote": "this.apiKey = options.apiKey ?? process.env.ANTHROPIC_API_KEY;"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "No source line pairs a tenant setting with spawner choice",
+      "status": "checked",
+      "source": {
+        "command": "git grep -niE 'tenant.{0,40}spawner.{0,20}(config|setting)|tenants?\\.spawner|spawner.{0,10}byTenant' -- pipeline-cli/src orchestrator/src ai-sdlc-plugin/hooks .ai-sdlc",
+        "output": "(no output)",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The full pipeline test runs on the mock spawner",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/execute-pipeline.test.ts",
+        "line": 2,
+        "quote": "Integration test — full Step 0-13 pipeline against MockSpawner + FakeRunner."
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The spawner tests use a fake child process",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/runtime/shell-claude-p-spawner.test.ts",
+        "line": 5,
+        "quote": "the constructor) so the suite never touches a real `claude` binary."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "No live-claude test switch or test budget name exists",
+      "status": "checked",
+      "source": {
+        "command": "git grep -niE 'CLAUDE_LIVE|LIVE_CLAUDE|AI_SDLC_LIVE_CLAUDE|claude (live )?test budget' -- . ':!.ai-sdlc'",
+        "output": "(no output)",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The manifest pins pipeline-cli under runtimeDependencies",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/plugin.json",
+        "line": 245,
+        "quote": "\"@ai-sdlc/pipeline-cli\": \"0.58.0\","
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The session start hook runs install-runtime-deps.sh",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/session-start.js",
+        "line": 189,
+        "quote": "const installScript = join(pluginRoot, 'scripts', 'install-runtime-deps.sh');"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The script installs inside the plugin folder",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/scripts/install-runtime-deps.sh",
+        "line": 345,
+        "quote": "--prefix \"$PLUGIN_DIR\" \\"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "No peerDependencies entry for pipeline-cli",
+      "status": "checked",
+      "source": {
+        "command": "git grep -A6 peerDependencies -- '*package.json' '*plugin.json' | grep -c '@ai-sdlc/pipeline-cli'",
+        "output": "0",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "The AISDLC-1871 credential and cap are for the operator",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1871 - run agent evals nightly and report-only on agent-shaping pull requests.md",
+        "line": 17,
+        "quote": "operator must choose the model credential and spend cap for evals in CI (class c)"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The repository also runs claude -p through the staged review probe spawner",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/review-staged/probe-spawner.ts",
+        "line": 232,
+        "quote": "Runs a probe through `claude -p`."
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "The RFC has an operator owner who is the author",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md",
+        "line": 28,
+        "quote": "- [x] Operator owner — Dominique Legault (2026-04-30)"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The claude -p spawner exists",
+      "status": "checked",
+      "what": "shipped spawner",
+      "exists": {
+        "path": "pipeline-cli/src/runtime/shell-claude-p-spawner.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The mock spawner exists",
+      "status": "checked",
+      "what": "mock spawner",
+      "exists": {
+        "path": "pipeline-cli/src/runtime/subagent-spawner.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The plugin manifest exists",
+      "status": "checked",
+      "what": "plugin manifest",
+      "exists": {
+        "path": "ai-sdlc-plugin/plugin.json"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "The install script exists",
+      "status": "checked",
+      "what": "install script",
+      "exists": {
+        "path": "ai-sdlc-plugin/scripts/install-runtime-deps.sh"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Nobody needs a spawner chosen per tenant before a hosted product has its own RFC",
+      "status": "checked",
+      "restsOn": ["f10", "f11"],
+      "falsifiedBy": "An adopter asks to run two tenants with different accounts from one pipeline"
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "An environment variable also chooses the spawner",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/orchestrator/loop.ts",
+        "line": 154,
+        "quote": "export const ORCHESTRATOR_SPAWNER_ENV = 'AI_SDLC_ORCHESTRATOR_SPAWNER';"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "Some paths detect the spawner automatically",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 60,
+        "quote": "const spawner = await defaultSpawner({ env: () => undefined });"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "The command line reads the API key from the environment only",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/execute.ts",
+        "line": 229,
+        "quote": "const apiKey = process.env.ANTHROPIC_API_KEY;"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "Section 8.2 is the ShellClaudePSpawner sample section",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md",
+        "line": 582,
+        "quote": "### 8.2 Implementations"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "The RFC sample still shows --subagent",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md",
+        "line": 599,
+        "quote": "'--subagent', opts.type,  // hint to load the right system prompt"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "The staged review probe spawner passes --print",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/review-staged/probe-spawner.ts",
+        "line": 267,
+        "quote": "'--print',"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "The staged review probe spawner does not pass --agent",
+      "status": "checked",
+      "source": {
+        "command": "grep -c -- \"'--agent'\" pipeline-cli/src/review-staged/probe-spawner.ts",
+        "output": "0",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "claude --help lists --agent with an empty environment and HOME, so no credential is needed",
+      "status": "checked",
+      "source": {
+        "command": "env -i PATH=\"$PATH\" HOME=\"$(mktemp -d)\" claude --help | grep -E '^ +--(agent|subagent) '",
+        "output": "--agent <agent>                       Agent for the current session. Overrides",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "Newest orchestrator event files, which show no recent unattended orchestrator run",
+      "status": "checked",
+      "source": {
+        "command": "ls .ai-sdlc/artifacts/_orchestrator | tail -3",
+        "output": "events-2026-11-25.jsonl\nevents-2026-11-26.jsonl\nevents-2026-11-27.jsonl",
+        "ranAt": "2026-12-29T06:22:14Z"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Nobody relies on unattended runs of the claude -p spawner today",
+      "status": "checked",
+      "restsOn": ["f20", "f30", "f31", "f32"],
+      "falsifiedBy": "An adopter reports running it on a schedule"
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "Backlog tasks run their developer and reviewers through the Agent tool, not a spawner",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/execute.md",
+        "line": 76,
+        "quote": "For EVERY entry of `reviewers`, spawn an `Agent`"
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "Hierarchy sessions are interactive claude",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/spawn.ts",
+        "line": 5,
+        "quote": "The session is the interactive `claude` (never `claude -p`)"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "The staged review probe spawner uses permission mode dontAsk, not the bypass mode",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/review-staged/probe-spawner.ts",
+        "line": 278,
+        "quote": "'dontAsk',"
+      }
+    },
+    {
+      "id": "f34",
+      "kind": "fact",
+      "claim": "The claude -p spawner defaults to bypassPermissions",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/runtime/shell-claude-p-spawner.ts",
+        "line": 182,
+        "quote": "this.permissionMode = options.permissionMode ?? 'bypassPermissions';"
+      }
+    }
+  ],
+  "draft": "1. Requirement. RFC-0012 describes how the pipeline runs with a person present and without one. It is marked Implemented, but section 15 still lists four questions, Q5 to Q8, under \"Remaining open questions for implementation\". No decision record covers them, and AISDLC-1763 reports that the question reader does not see them. The RFC author wrote them on 2026-04-30 as notes for the build. Deleting them without an answer would lose the reasons, so they need a short answer or new work.\n2. Problem. Should the four questions be closed as the shipped code answers them, or does one of them still need something built? The trade-off is a finished RFC against building for tenants and test runs that nobody uses today.\n3. Evidence, one line per question.\nQ5, how `claude -p` picks the agent: the flag `--subagent` does not exist. The shipped spawner passes `--agent` with the agent name, and its header comment records this as the answer to Q5.\nQ6, a different spawner per tenant: the caller chooses the spawner per run, with the `--spawner` flag (mock, api-key, claude, codex or copilot), an environment variable or automatic detection. The API-key spawner also takes a key as a constructor option, so code that builds it can pass one key per tenant; the command line cannot. No code reads a tenant setting to choose a spawner.\nQ7, testing without using the subscription: the full pipeline test runs on the mock spawner, and the tests of the `claude -p` spawner use a fake child process, so they never start the real program. No live test of that spawner and no test budget exist in the repository.\nQ8, how the command line tool is installed: the plugin manifest lists `@ai-sdlc/pipeline-cli` with a fixed version under `runtimeDependencies`. The session start hook runs `install-runtime-deps.sh`, which installs it inside the plugin folder. It is neither a global install nor a peer dependency.\n4. Options.\na: Close all four as built. Q5 and Q8 get the shipped answer. Q6: the per-run choice and the key option are the mechanism, and nothing is built for tenants now. Q7: mock and fake process tests are the rule, with no live test and no budget. It builds nothing; only the RFC text changes, including the sample in section 8.2 that still shows `--subagent`. It is easy to undo, because a new RFC can reopen tenant selection or live tests.\nb: Close Q5, Q7 and Q8, and build a tenant setting that chooses the spawner. It builds a configuration field and its reader. It is hard to undo once a project uses the field, and no tenant exists to test it.\nc: Close Q5, Q6 and Q8, and add a live `claude -p` test with a budget. It builds a test job that needs a model credential. It is easy to undo by removing the job, but it spends money, and the credential and the cap are for the operator to choose, as they already are for AISDLC-1871.\nd: Delete the four questions without an answer. It builds nothing and is easy to undo from the git history, but a reader of the RFC no longer learns the answers.\nWhat would make us reject all of these: a hosted product with real tenants being planned now. That needs its own RFC and not a line in this one.\n5. Recommendation: option a. The strongest case against it is Q7: a fake process cannot notice when a new version of the Claude program renames a flag or changes its output. The staged review runs the same program through its own spawner, which would show a change to print mode or its JSON output, but not to `--agent` or to the permission mode. Option a survives because no regular run of this spawner is known here: the session hierarchy, which does the daily work, starts interactive sessions and does not use this spawner for backlog tasks. A paid test would guard a path that is not in regular use. If it comes into regular use, the first step is a check of the program's help text, which needs no credential and shows a renamed flag, though not a changed output. Trace: the spawner, the mock spawner, the plugin manifest and the install script all exist, and the answer writes only the RFC text. Silent failure: this spawner could break on a new Claude version while every test passes, and it would show only when someone next runs it.\nAssumptions, two. First, nobody needs a spawner chosen per tenant before a hosted product has its own RFC. It is false if an adopter asks to run two tenants with different accounts from one pipeline. Second, nobody relies on unattended runs of the `claude -p` spawner today. It is false if an adopter reports running it on a schedule.\n6. Domain review. None is needed: the RFC is internal architecture and its engineering and operator owner is the operator, who can override this record.\n",
+  "structure": {
+    "situation": "You open an RFC that is marked as built and find four questions at the end that still look open, so you cannot tell whether work is missing.",
+    "links": [],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "Nothing; the RFC text changes.",
+          "quote": "It builds nothing; only the RFC text changes"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "A new RFC can reopen either point.",
+          "quote": "It is easy to undo, because a new RFC can reopen tenant selection or live tests."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A configuration field and its reader.",
+          "quote": "It builds a configuration field and its reader."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Projects would depend on the field.",
+          "quote": "It is hard to undo once a project uses the field"
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A test job that needs a model credential.",
+          "quote": "It builds a test job that needs a model credential."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the job.",
+          "quote": "It is easy to undo by removing the job"
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing and is easy to undo from the git history"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Restore the text from git.",
+          "quote": "easy to undo from the git history"
+        },
+        "effects": []
+      }
+    ]
+  }
+}
