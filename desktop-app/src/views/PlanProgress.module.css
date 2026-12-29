@@ -1,0 +1,184 @@
+.overview {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  margin-block: var(--space-2);
+}
+
+.figure {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+}
+
+.percent {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.stageBar,
+.bar,
+.largeBar {
+  display: block;
+  width: 100%;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.stageBar {
+  margin-block: var(--space-2);
+}
+
+.stageBar > rect {
+  stroke: var(--color-surface);
+  stroke-width: var(--border-width);
+}
+
+.bar {
+  height: var(--space-1);
+}
+
+.largeBar {
+  max-width: var(--size-dialog);
+  margin-block: var(--space-2);
+}
+
+.track {
+  fill: var(--color-border);
+}
+
+.implemented {
+  fill: var(--status-done-solid);
+}
+
+.building {
+  fill: var(--status-running-solid);
+}
+
+.decide {
+  fill: var(--status-waiting-solid);
+}
+
+.no-tasks {
+  fill: var(--color-border-strong);
+}
+
+/* "Built, not closed" is hatched, so it differs from "Implemented" without colour. */
+.hatchGround {
+  fill: var(--status-done-bg);
+}
+
+.hatchLine {
+  stroke: var(--status-done-solid);
+  stroke-width: var(--focus-ring-width);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.entry,
+.next {
+  border: var(--border-width) solid transparent;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0) var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+}
+
+.entry[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-surface-selected);
+}
+
+.dot {
+  width: var(--size-dot);
+  height: var(--size-dot);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.next {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  margin-block-start: var(--space-2);
+  padding: var(--space-2) var(--space-0) var(--space-0);
+  border-top-color: var(--color-border);
+  white-space: nowrap;
+}
+
+.nextText,
+.title,
+.step {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A plan row: id, title, bar and count, with the next step under the title. */
+.planRow {
+  display: grid;
+  grid-template-columns:
+    calc(var(--space-7) + var(--space-5)) minmax(0, 1fr)
+    var(--space-7) var(--space-7);
+  column-gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-1) var(--space-0);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.count {
+  grid-column: 4;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.step {
+  grid-column: 2 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.failed {
+  color: var(--status-failed-fg);
+}
+
+.waiting {
+  color: var(--status-waiting-fg);
+}
+
+.nextBox {
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  margin-block: var(--space-2);
+}

@@ -55,7 +55,7 @@ describe('status color is spent only on known states', () => {
     expect(statusOf('draft')).toBeNull();
   });
 
-  it('renders an RFC with an unknown lifecycle neutral and Implemented as done', async () => {
+  it('lists the plans without a stage badge and without the template', async () => {
     const s = createStubApi({
       'rfcs.list': () => ({
         items: [
@@ -73,7 +73,8 @@ describe('status color is spent only on known states', () => {
     const badges = [...el.querySelectorAll('[data-status]')].map((b) =>
       b.getAttribute('data-status'),
     );
-    expect(badges).toEqual(['done', 'neutral']);
+    // The list rows carry no stage badge; the next step line replaced it (AISDLC-1843).
+    expect(badges).toEqual([]);
     expect(text(el)).not.toContain('RFC-NNNN');
   });
 });

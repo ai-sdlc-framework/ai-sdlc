@@ -11,6 +11,8 @@ import {
   type Status,
 } from '../design/index.js';
 import styles from './Board.module.css';
+import progress from './PlanProgress.module.css';
+import { nextTone, PlanOverview, TaskBar, type StageKey, type Stages } from './PlanProgress.js';
 import { useNavigate } from '../nav.js';
 import { PlanReader } from './PlanReader.js';
 import {
@@ -119,6 +121,13 @@ function PlanDetail({
           </>
         )}
       </p>
+      <TaskBar landed={d.landedCount} total={d.taskTotal} stage={d.stage} large />
+      {d.next && (
+        <div className={progress.nextBox}>
+          <strong>Next step</strong>
+          <p className={nextTone(d.next)}>{d.next.text}</p>
+        </div>
+      )}
       {d.summary && <p>{d.summary}</p>}
       {d.goal !== undefined && <p>{goalLine(d.goal)}</p>}
       {(!isDoc(d.id) || d.questions.length > 0) && <h3>Open questions</h3>}
@@ -181,7 +190,12 @@ function PlanDetail({
 export function RfcsView({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['board']);
   const [open, setOpen] = useState<string | null>(focusId ?? null);
-  const [retired, setRetired] = useState(0);
+  const [summary, setSummary] = useState<{
+    retired: number;
+    stages?: Stages;
+    nextPlanId?: string | null;
+  }>({ retired: 0 });
+  const [filter, setFilter] = useState<StageKey | null>(null);
   const [reading, setReading] = useState<{ id: string; title: string } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   /** Where the list was when the reader opened. */
@@ -208,7 +222,7 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
     async () => {
       const r = await api.call('rfcs.list', { limit: PLAN_LIMIT }, project);
       const items = r.items.filter((x) => !isTemplate(x.id, x.title));
-      setRetired(r.retired ?? 0);
+      setSummary({ retired: r.retired ?? 0, stages: r.stages, nextPlanId: r.nextPlanId });
       return { items, next: null, total: r.total - (r.items.length - items.length) };
     },
     [api, project],
@@ -218,6 +232,11 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
     <PagedBody paged={paged} what="RFCs" empty="There are no RFCs." hideFigure>
       {(items) => {
         const current = items.find((r) => r.id === open);
+        const { retired, stages, nextPlanId } = summary;
+        const shown = filter ? items.filter((r) => r.stage === filter) : items;
+        const next = nextPlanId
+          ? { id: nextPlanId, step: items.find((r) => r.id === nextPlanId)?.next }
+          : null;
         return (
           <>
             {reading && (
@@ -248,25 +267,46 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
                       listed last.
                     </p>
                   )}
+                  {stages && (
+                    <PlanOverview
+                      stages={stages}
+                      filter={filter}
+                      onFilter={setFilter}
+                      next={next}
+                      onOpen={setOpen}
+                    />
+                  )}
+                  {filter && shown.length === 0 && <p role="status">No plan is in this stage.</p>}
                   <List aria-label="RFCs">
-                    {items.map((r) => (
+                    {shown.map((r) => (
                       <ListRow key={r.id} selected={open === r.id}>
                         <button
                           type="button"
                           data-nav
-                          className={styles.rowButton}
+                          className={progress.planRow}
                           aria-pressed={open === r.id}
                           onClick={() => setOpen(r.id)}
                         >
                           <RowId>{r.id}</RowId>
-                          <span className={styles.title}>{r.title}</span>
-                          {r.openQuestions > 0 ? (
-                            <StateBadge word="open">
-                              {r.openQuestions} open{' '}
-                              {r.openQuestions === 1 ? 'question' : 'questions'}
-                            </StateBadge>
-                          ) : (
-                            <StateBadge word={r.lifecycle} />
+                          <span className={progress.title}>{r.title}</span>
+                          {r.taskTotal !== undefined && r.taskTotal > 0 && (
+                            <>
+                              <TaskBar
+                                landed={r.landedCount ?? 0}
+                                total={r.taskTotal}
+                                stage={r.stage}
+                              />
+                              {/* The bar's name says the same numbers. */}
+                              <span className={progress.count} aria-hidden="true">
+                                {r.landedCount ?? 0}/{r.taskTotal}
+                              </span>
+                            </>
+                          )}
+                          {r.taskTotal === 0 && <span className={progress.count}>no tasks</span>}
+                          {r.next && (
+                            <span className={`${progress.step} ${nextTone(r.next) ?? ''}`}>
+                              {r.next.text}
+                            </span>
                           )}
                         </button>
                       </ListRow>
