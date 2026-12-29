@@ -81,6 +81,16 @@ export const LEDGER_KINDS = [
 ] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
+/** The reasons only the operator can answer an ask (AISDLC-1798). */
+export const OPERATOR_ONLY_REASONS = [
+  'legal',
+  'money',
+  'credentials',
+  'identity',
+  'outward-post',
+] as const;
+export type OperatorOnlyReason = (typeof OPERATOR_ONLY_REASONS)[number];
+
 /** One line of the append-only outward-action ledger. */
 export interface LedgerEntry {
   at: string;
@@ -94,6 +104,8 @@ export interface LedgerEntry {
    */
   ref?: string;
   summary?: string;
+  /** `asked` only: why only the operator can answer. Absent on entries written before AISDLC-1798. */
+  operatorOnly?: OperatorOnlyReason;
 }
 
 /** How many ledger lines the generated block renders. */
@@ -263,10 +275,23 @@ function unfiledState(ledgerFile: string | undefined): Pick<HandoffState, 'unfil
 /** A task or decision id, which `settled` must name to close a proposed task. */
 const OUTCOME_ID_RE = new RegExp(`\\b${WORK_ITEM_ID_SOURCE}\\b`, 'i');
 
+/** The validated `--operator-only` value of an ask; anything else is refused with the other ways. */
+function operatorOnlyReason(value: string | undefined): OperatorOnlyReason {
+  const found = OPERATOR_ONLY_REASONS.find((r) => r === value);
+  if (found) return found;
+  throw new Error(
+    `--kind asked needs --operator-only <${OPERATOR_ONLY_REASONS.join('|')}>. ` +
+      'If none applies, do not ask: (1) class (a): do it or file it now; ' +
+      '(2) class (b): open a decision that takes the recommended option when its timebox lapses ' +
+      '(cli-decisions add --timebox PT10H --autonomous-fallback <id>); ' +
+      '(3) only for what the operator alone can do: record the ask with --operator-only.',
+  );
+}
+
 /** Append one outward action to the role's ledger. Refuses an unknown kind. */
 export function noteLedger(
   opts: HandoffOptions,
-  entry: { kind: string; url?: string; ref?: string; summary?: string },
+  entry: { kind: string; url?: string; ref?: string; summary?: string; operatorOnly?: string },
 ): { file: string; entry: LedgerEntry } {
   if (!(LEDGER_KINDS as readonly string[]).includes(entry.kind)) {
     throw new Error(`invalid --kind '${entry.kind}'; allowed: ${LEDGER_KINDS.join(', ')}`);
@@ -281,6 +306,7 @@ export function noteLedger(
     if (['asked', 'task-proposed'].includes(entry.kind) && !entry.summary?.trim())
       throw new Error(`--summary is required for --kind ${entry.kind}`);
   } else if (!url.trim()) throw new Error('--url is required');
+  const operatorOnly = entry.kind === 'asked' ? operatorOnlyReason(entry.operatorOnly) : undefined;
   const at = (opts.now ?? clock)();
   const file = ledgerPath(opts, at);
   if (
@@ -296,6 +322,7 @@ export function noteLedger(
     url: askKind ? '' : url,
     ...(askKind ? { ref } : {}),
     ...(entry.summary ? { summary: entry.summary } : {}),
+    ...(operatorOnly ? { operatorOnly } : {}),
   };
   mkdirSync(path.dirname(file), { recursive: true });
   appendFileSync(file, JSON.stringify(line) + '\n', 'utf-8');
@@ -321,7 +348,11 @@ function nextAction(role: HierarchyRole, name: string, state: HandoffState): str
 }
 
 function askLine(e: LedgerEntry): string {
-  return `- ${e.at} ${e.ref}${e.summary ? ` (${e.summary})` : ''}`;
+  return `- ${e.at} ${e.ref}${e.summary ? ` (${e.summary})` : ''}${reasonTag(e)}`;
+}
+
+function reasonTag(e: LedgerEntry): string {
+  return e.operatorOnly ? ` [operator-only: ${e.operatorOnly}]` : '';
 }
 
 /**
@@ -362,7 +393,8 @@ function historyLines(state: HandoffState): string[] {
     '## Outward actions',
     ...(state.ledger?.length
       ? state.ledger.map(
-          (e) => `- ${e.at} ${e.kind} ${e.url || e.ref || ''}${e.summary ? ` (${e.summary})` : ''}`,
+          (e) =>
+            `- ${e.at} ${e.kind} ${e.url || e.ref || ''}${e.summary ? ` (${e.summary})` : ''}${reasonTag(e)}`,
         )
       : ['- (none)']),
     ...(state.transcript === undefined ? [] : ['', '## Transcript', state.transcript]),

@@ -395,7 +395,8 @@ Options for handoff:
   --no-archive             write (planner): do not roll older notes blocks into <basename>_archive.md
   note                     append one outward action to the role's ledger (AISDLC-1049):
                            --kind filed|commented|opened|closed|sent --url <url> [--summary <text>]
-                           --kind asked --ref <key> --summary <text>   (a pending ask)
+                           --kind asked --ref <key> --summary <text> --operator-only <reason>
+                           (a pending ask; reason: legal|money|credentials|identity|outward-post)
                            --kind task-proposed --ref <key> --summary <title>   (planner only;
                            orient lists it until settled, naming the task id, or dropped)
                            --kind settled --ref <key>                  (closes it: answered)
@@ -2713,6 +2714,7 @@ export async function runHierarchyCli(
               url: flags.url ?? '',
               ...(flags.ref && flags.ref !== 'true' ? { ref: flags.ref } : {}),
               ...(flags.summary && flags.summary !== 'true' ? { summary: flags.summary } : {}),
+              ...(flags['operator-only'] ? { operatorOnly: flags['operator-only'] } : {}),
             });
             deps.log(JSON.stringify({ ok: true, file: r.file, entry: r.entry }));
           } catch (e) {

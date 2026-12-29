@@ -84,8 +84,12 @@ describe('pending asks (AISDLC-1163)', () => {
     expect(section(writeHandoff(opts).content)).toBe('- (none)');
     expect(() => noteLedger(opts, { kind: 'asked', summary: 's' })).toThrow(/--ref/);
     expect(() => noteLedger(opts, { kind: 'settled' })).toThrow(/--ref/);
-    expect(() => noteLedger(opts, { kind: 'asked', ref: 'r' })).toThrow(/--summary/);
-    expect(noteLedger(opts, { kind: 'asked', ref: 'r', summary: 's' }).entry).toMatchObject({
+    expect(() => noteLedger(opts, { kind: 'asked', operatorOnly: 'money', ref: 'r' })).toThrow(
+      /--summary/,
+    );
+    expect(
+      noteLedger(opts, { kind: 'asked', operatorOnly: 'money', ref: 'r', summary: 's' }).entry,
+    ).toMatchObject({
       kind: 'asked',
       ref: 'r',
       url: '',
@@ -93,15 +97,15 @@ describe('pending asks (AISDLC-1163)', () => {
   });
 
   it('drops an ask once settled', () => {
-    noteLedger(opts, { kind: 'asked', ref: 'DEC-1', summary: 'ok?' });
+    noteLedger(opts, { kind: 'asked', operatorOnly: 'money', ref: 'DEC-1', summary: 'ok?' });
     expect(section(writeHandoff(opts).content)).toContain('DEC-1 (ok?)');
     noteLedger(opts, { kind: 'settled', ref: 'DEC-1' });
     expect(section(writeHandoff(opts).content)).toBe('- (none)');
   });
 
   it('keeps two asks on different refs and settles only the named one', () => {
-    noteLedger(opts, { kind: 'asked', ref: 'a', summary: 'first' });
-    noteLedger(opts, { kind: 'asked', ref: 'b', summary: 'second' });
+    noteLedger(opts, { kind: 'asked', operatorOnly: 'money', ref: 'a', summary: 'first' });
+    noteLedger(opts, { kind: 'asked', operatorOnly: 'money', ref: 'b', summary: 'second' });
     noteLedger(opts, { kind: 'settled', ref: 'a' });
     const s = section(writeHandoff(opts).content);
     expect(s).toContain('b (second)');
@@ -109,7 +113,7 @@ describe('pending asks (AISDLC-1163)', () => {
   });
 
   it('lists an ask older than the 20-entry render window', () => {
-    noteLedger(opts, { kind: 'asked', ref: 'old', summary: 'still open' });
+    noteLedger(opts, { kind: 'asked', operatorOnly: 'money', ref: 'old', summary: 'still open' });
     for (let i = 0; i < 25; i++) noteLedger(opts, { kind: 'commented', url: `https://x/${i}` });
     const { content } = writeHandoff(opts);
     expect(section(content)).toContain('old (still open)');
@@ -123,7 +127,7 @@ describe('default read view (AISDLC-1535)', () => {
   const daysAgo = (d: number): HandoffOptions => ({ ...opts, now: () => new Date(T0 - d * DAY) });
   const today = () => daysAgo(0);
   const ask = (d: number, ref: string, summary: string) =>
-    noteLedger(daysAgo(d), { kind: 'asked', ref, summary });
+    noteLedger(daysAgo(d), { kind: 'asked', operatorOnly: 'money', ref, summary });
   const brief = () => briefHandoffView(today(), readHandoff(today()));
   const block = (view: string) =>
     view.slice(view.indexOf(HANDOFF_BEGIN), view.indexOf(HANDOFF_END) + HANDOFF_END.length);
@@ -134,7 +138,9 @@ describe('default read view (AISDLC-1535)', () => {
     ask(2, 'DEC-1', 'first wording');
     ask(1, 'DEC-1', 'second wording');
     const view = brief();
-    expect(asks(view)).toEqual(['- 2026-12-06T12:00:00.000Z DEC-1 (second wording)']);
+    expect(asks(view)).toEqual([
+      '- 2026-12-06T12:00:00.000Z DEC-1 (second wording) [operator-only: money]',
+    ]);
     const written = readHandoff(today()).content;
     expect(written).toContain('first wording');
     expect(written).toContain('## Outward actions');
@@ -148,8 +154,8 @@ describe('default read view (AISDLC-1535)', () => {
     ask(1, 'again', 'asked again');
     const view = brief();
     expect(asks(view)).toEqual([
-      '- 2026-11-30T12:00:00.000Z edge (exactly seven days)',
-      '- 2026-12-06T12:00:00.000Z again (asked again)',
+      '- 2026-11-30T12:00:00.000Z edge (exactly seven days) [operator-only: money]',
+      '- 2026-12-06T12:00:00.000Z again (asked again) [operator-only: money]',
       '- 2 older asks (handoff read --full lists them)',
     ]);
     const full = readHandoff(today()).content;
@@ -170,7 +176,7 @@ describe('default read view (AISDLC-1535)', () => {
     expect(entry).toMatchObject({ kind: 'dropped', ref: 'k', url: '', summary: 'moot' });
     expect(asks(brief())).toEqual(['- (none)']);
     ask(0, 'k', 'three');
-    expect(asks(brief())).toEqual(['- 2026-12-07T12:00:00.000Z k (three)']);
+    expect(asks(brief())).toEqual(['- 2026-12-07T12:00:00.000Z k (three) [operator-only: money]']);
   });
 
   it('keeps the prose and the file path, and falls back when there is no block', () => {
