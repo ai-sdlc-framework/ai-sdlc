@@ -8,9 +8,8 @@ created: 2026-10-18
 updated: 2026-10-20
 requires: []
 assumes: [RFC-0012, RFC-0050, RFC-0051, RFC-0052, RFC-0054]
-requiresDocs: []
-deferredDocs: true
-deferredDocsDeadline: 2026-12-31
+requiresDocs:
+  - concept
 targetSpecVersion: v1alpha1
 ---
 

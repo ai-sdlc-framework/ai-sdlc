@@ -1,8 +1,8 @@
 ---
 id: RFC-0072
 title: Run history, one permanent record per agent run with a readable transcript
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-28
 updated: 2026-12-29
@@ -12,12 +12,14 @@ assumes: [RFC-0050, RFC-0051, RFC-0059, RFC-0066, RFC-0071]
 runtimeEvidence: []
 requiresDocs:
   - operator-runbook
+deferredDocs: true
+deferredDocsDeadline: 2027-03-31
 ---
 
 # RFC-0072: Run history, one permanent record per agent run with a readable transcript
 
-**Status:** Ready for Review (v0.3, 2026-12-29). All five Open Questions answered by the planner (DEC-0738 to DEC-0742).
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator (v0.4, 2026-12-29). All five Open Questions answered by the planner (DEC-0738 to DEC-0742).
+**Lifecycle:** Signed Off
 **Author:** Dominique Legault
 **Created:** 2026-12-28
 **Updated:** 2026-12-29
@@ -317,8 +319,8 @@ DEC-0579, AISDLC-1694, AISDLC-1695, AISDLC-1695.1, AISDLC-1815.
 
 ## Sign-Off
 
-- [ ] Engineering (Dominique Legault)
-- [ ] Operator (Dominique Legault)
+- [x] Engineering (Dominique Legault), 2026-12-29 (on the operator's instruction of 2026-12-28, repeated on 2026-12-29; answers marked provisional stay provisional)
+- [x] Operator (Dominique Legault), 2026-12-29 (on the operator's instruction of 2026-12-28, repeated on 2026-12-29; answers marked provisional stay provisional)
 
 ## Revision History
 
@@ -327,3 +329,4 @@ DEC-0579, AISDLC-1694, AISDLC-1695, AISDLC-1695.1, AISDLC-1815.
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-27. |
 | 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |
 | 0.3 | 2026-12-29 | Draft to Ready for Review. |
+| 0.4 | 2026-12-29 | Signed off by Engineering and Operator. The runbook is deferred to 2027-03-31. |

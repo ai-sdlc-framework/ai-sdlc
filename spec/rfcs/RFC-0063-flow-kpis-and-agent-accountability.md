@@ -1,25 +1,26 @@
 ---
 id: RFC-0063
 title: Flow KPIs with accountable owners instead of hard workflow limits
-status: Signed Off
-lifecycle: Signed Off
+status: Implemented
+lifecycle: Implemented
 author: 'Dominique Legault'
 created: 2026-12-04
-updated: 2026-12-07
+updated: 2026-12-29
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0033, RFC-0049, RFC-0050, RFC-0051, RFC-0054, RFC-0058]
 runtimeEvidence: []
-requiresDocs: []
+requiresDocs:
+  - concept
 ---
 
 # RFC-0063: Flow KPIs with accountable owners instead of hard workflow limits
 
-**Status:** Signed Off, Engineering + Operator (v0.2, 2026-12-07): all six Open Questions resolved by operator walkthrough through the decision rubric; each resolution is under its question.
-**Lifecycle:** Signed Off (Engineering + Operator, 2026-12-07; Product and Design pending)
+**Status:** Implemented (2026-12-29; signed off v0.2, 2026-12-07): all six Open Questions resolved by operator walkthrough through the decision rubric; each resolution is under its question.
+**Lifecycle:** Implemented; signed off (Engineering + Operator, 2026-12-07; Product and Design pending)
 **Author:** Dominique Legault
 **Created:** 2026-12-04
-**Updated:** 2026-12-07
+**Updated:** 2026-12-29
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's direction of 2026-12-04, given in the planner session after
@@ -351,3 +352,5 @@ for PRs piling up or landing slowly; falsified if the operator meant landings pe
 - 2026-12-07: v0.2, all six Open Questions resolved by operator walkthrough through the
   decision rubric (Ready for Review), then Signed Off (Engineering + Operator) the same day
   on the operator's instruction to file and dispatch the phase tasks.
+- 2026-12-29: Implemented. All four phases are built and run on the dispatch tick (AISDLC-1531 to
+  AISDLC-1534). The one time-to-land episode so far, DEC-0702, has no recorded acknowledgement.
