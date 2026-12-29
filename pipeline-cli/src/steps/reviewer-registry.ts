@@ -112,11 +112,15 @@ function checkoutReader(workDir: string): Reader {
   };
 }
 
-/** The normalised repository-relative path, or `null` when it leaves the repository. */
+/**
+ * The normalised repository-relative path, or `null` when it leaves the repository or ends in
+ * `/`: git would list a directory's children for such a path.
+ */
 function repositoryPath(raw: string): string | null {
   if (raw.includes('\\') || raw.includes('\0') || /^([A-Za-z]:|\/)/.test(raw)) return null;
   const path = posix.normalize(raw);
   const first = path.split('/')[0];
+  if (path.endsWith('/')) return null;
   return first === '..' || first === '.' || first.toLowerCase() === '.git' ? null : path;
 }
 
@@ -197,7 +201,7 @@ export function loadReviewerRegistry(opts: LoadReviewerRegistryOpts): ReviewerRe
     if (typeof agentDefinition !== 'string' || agentDefinition === '') continue;
     const path = repositoryPath(agentDefinition);
     if (path === null) {
-      errors.push(`agentDefinition '${agentDefinition}' is not a path inside the repository`);
+      errors.push(`agentDefinition '${agentDefinition}' is not a file path inside the repository`);
       continue;
     }
     const definition = read(path);

@@ -193,11 +193,21 @@ describe('loadReviewerRegistry', () => {
     expect(await faults()).toContain("'.claude/agents' is not a");
   });
 
+  it.each(['.claude/agents/', `${DEFINITION}/`])(
+    'refuses the path %s with a trailing slash under both readers',
+    async (path) => {
+      config(entry('doc-reviewer', path));
+      const out = await faults();
+      const message = `'${path}' is not a file path inside the repository`;
+      expect(out.split(message)).toHaveLength(3);
+    },
+  );
+
   it.each(['../outside.md', '/etc/hosts', 'a/../../outside.md', '.git/config', '.'])(
     'refuses the path %s',
     async (path) => {
       config(entry('doc-reviewer', `'${path}'`));
-      expect(await faults()).toContain('is not a path inside the repository');
+      expect(await faults()).toContain('is not a file path inside the repository');
     },
   );
 
