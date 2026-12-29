@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1838.1
 title: 'fix(hierarchy): hierarchy status is measured at high load and its remaining gaps are closed'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
