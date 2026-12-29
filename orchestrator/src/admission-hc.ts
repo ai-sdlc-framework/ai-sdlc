@@ -42,7 +42,7 @@ export interface AdmissionHumanCurveResult {
   hcExplicit: number;
   /** Signed consensus signal in [-1, 1]. */
   hcConsensus: number;
-  /** Signed meeting-decision signal in [-1, 1] (0 = neutral when absent). */
+  /** Linked-decision signal: 1 when a decision record is linked, else 0 (neutral). */
   hcDecision: number;
   /**
    * Signed design-authority signal in [-1, 1].
@@ -120,16 +120,15 @@ export function deriveHcConsensus(
   return base * 2 - 1;
 }
 
+/** A GitHub body links a decision with a closing word; a bare mention does not. */
+const DECISION_LINK = /\b(?:closes|implements|resolves)\s+ADR-\d+\b/i;
+
 /**
- * HC_decision — meeting-decision signal in [-1, 1].
- *
- * AdmissionInput has no dedicated meeting-decision field. We return
- * neutral (0) by default. Callers that later add a GitHub-comment
- * parser for `/decide approve` / `/decide reject` can plumb it through
- * via an optional AdmissionInput field without breaking this shape.
+ * HC_decision — 1 when the item links a recorded decision, else 0 (neutral).
+ * `linkedDecision`, when set by a tracker adapter, wins over the body.
  */
-export function deriveHcDecision(_input: AdmissionInput): number {
-  return 0;
+export function deriveHcDecision(input: Pick<AdmissionInput, 'body' | 'linkedDecision'>): number {
+  return (input.linkedDecision ?? DECISION_LINK.test(input.body ?? '')) ? 1 : 0;
 }
 
 export function deriveHcDesign(signal: DesignAuthoritySignal | undefined): number {

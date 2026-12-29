@@ -11,7 +11,7 @@ import {
   parseBodyReferences,
   type BacklogTaskSnapshot,
 } from './backlog-adapter.js';
-import { deriveHcExplicit } from './admission-hc.js';
+import { deriveHcDecision, deriveHcExplicit } from './admission-hc.js';
 
 const FIXTURE = `---
 id: AISDLC-42
@@ -752,5 +752,45 @@ describe('priority field reaches the HC rule (DEC-0682)', () => {
     const { input } = mapBacklogTaskToAdmissionInput(snapWith({ labels: [], priority: 'P1' }));
     expect(input.backlogContext?.priority).toBeUndefined();
     expect(deriveHcExplicit(input)).toBe(0.5);
+  });
+});
+
+describe('linked decision record (RFC-0040 §4.3)', () => {
+  const existing = 'backlog/decisions/decision-001 - Use one queue.md';
+  const missing = 'backlog/decisions/decision-999.md';
+  const task = (references: string[], body = '') =>
+    [
+      '---',
+      'id: AISDLC-7',
+      'title: t',
+      ...(references.length > 0 ? ['references:', ...references.map((r) => `  - '${r}'`)] : []),
+      '---',
+      '',
+      body,
+    ].join('\n');
+
+  it.each([
+    ['frontmatter reference to an existing file', task([existing]), 1],
+    ['body reference to an existing file', task([], `## References\n\n- \`${existing}\`\n`), 1],
+    ['reference to a missing file', task([missing]), 0],
+    ['no reference', task([]), 0],
+    ['ADR wording in the description', task([], '## Description\n\nImplements ADR-012\n'), 0],
+  ])('%s', (_name, content, expected) => {
+    const tmp = mkdtempSync(join(tmpdir(), 'backlog-decision-'));
+    try {
+      mkdirSync(join(tmp, 'backlog', 'tasks'), { recursive: true });
+      mkdirSync(join(tmp, 'backlog', 'decisions'));
+      writeFileSync(join(tmp, existing), '# decision');
+      writeFileSync(join(tmp, 'backlog', 'tasks', 'aisdlc-7 - t.md'), content);
+      const snap = loadBacklogTaskFromRoot(tmp, 'AISDLC-7')!;
+      expect(deriveHcDecision(mapBacklogTaskToAdmissionInput(snap).input)).toBe(expected);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('links nothing for a snapshot without a source path', () => {
+    const snap = parseBacklogTask(task([existing]));
+    expect(mapBacklogTaskToAdmissionInput(snap).input.linkedDecision).toBe(false);
   });
 });

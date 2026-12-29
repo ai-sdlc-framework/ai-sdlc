@@ -10,6 +10,7 @@
 import {
   computeDefectRiskFactor,
   computeDesignAuthorityWeight,
+  deriveHcDecision,
   hasRecognisedPriority,
   mapIssueToPriorityInput,
   type AdmissionInput,
@@ -109,11 +110,12 @@ function explainHumanCurve(input: AdmissionInput): Explanation {
   const sources = [
     hasRecognisedPriority(input) && 'priority',
     input.reactionCount > 0 && 'reactions',
+    deriveHcDecision(input) !== 0 && 'linked decision',
     computeDesignAuthorityWeight(input.designAuthoritySignal) !== 0 && 'design authority',
   ].filter(Boolean);
   return sources.length > 0
-    ? real(`derived from ${sources.join(', ')}; meeting decisions are not read at admission`)
-    : fallback('no recognised priority, reactions or design-authority signal');
+    ? real(`derived from ${sources.join(', ')}`)
+    : fallback('no recognised priority, reactions, linked decision or design-authority signal');
 }
 
 function recommend(d: Record<Dimension, DimensionDiagnostic>, priorityMissing: boolean): string {

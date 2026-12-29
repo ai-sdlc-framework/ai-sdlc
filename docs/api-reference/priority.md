@@ -216,6 +216,18 @@ covers GitHub and Backlog.md and ignores case. There is nothing to configure.
 - The task priority field counts only when no label above is present.
 - An item with neither scores 0.
 
+### Linked decision in the admission score
+
+The decision part of `HC` is 1 when the item carries out a recorded decision,
+and 0 (neutral) otherwise. There is nothing to configure.
+
+- **Backlog.md:** the task's `references` field or `## References` section names a
+  `backlog/decisions/decision-*.md` file that exists. In the section, put a path
+  that contains spaces in backticks.
+- **GitHub:** the issue body says `Closes`, `Implements` or `Resolves` followed by
+  `ADR-<number>`, in any letter case. A bare mention such as `ADR-012` does not
+  count.
+
 ### Reading a score that rests on defaults
 
 `cli-admit` puts a `diagnostics` block next to every score. For each dimension it
