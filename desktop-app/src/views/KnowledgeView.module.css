@@ -460,6 +460,10 @@
 .note {
   margin: var(--space-3) 0 0;
 }
+/* The label keeps its width; the text beside it wraps. */
+.note strong {
+  flex: none;
+}
 .meter {
   display: inline-block;
   vertical-align: middle;

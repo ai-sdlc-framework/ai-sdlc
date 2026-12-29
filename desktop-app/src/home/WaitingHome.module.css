@@ -1,0 +1,5 @@
+/* A title with no place to break wraps inside its row. */
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

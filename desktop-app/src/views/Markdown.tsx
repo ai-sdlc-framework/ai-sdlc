@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { headingId, parseMarkdown, type Block } from './markdown-parse.js';
+import { cx } from '../design/components/cx.js';
 import styles from './Markdown.module.css';
 
 /**
@@ -128,10 +129,19 @@ function block(b: Block, key: string, opts: Options, id?: string): ReactNode {
   }
 }
 
-export function Markdown({ text, headingBase = 2, idPrefix }: { text: string } & Partial<Options>) {
+export function Markdown({
+  text,
+  headingBase = 2,
+  idPrefix,
+  wide,
+}: {
+  text: string;
+  /** Fill the width of the pane instead of stopping at the reading measure. */
+  wide?: boolean;
+} & Partial<Options>) {
   const parsed = useMemo(() => parseMarkdown(text), [text]);
   return (
-    <div className={styles.markdown} data-testid="markdown">
+    <div className={cx(styles.markdown, wide && styles.wide)} data-testid="markdown">
       {parsed.map((b, i) =>
         block(
           b,

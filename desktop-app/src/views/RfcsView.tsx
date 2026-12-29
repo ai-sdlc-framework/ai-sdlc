@@ -55,24 +55,28 @@ export function stageWord(lifecycle: string): string {
 
 type BoardItem = CallResponse<'hierarchy.boardItems'>['items'][number];
 
-/** The chip of a task: landed, running, held with its reason, waits on, or queued. */
+/** The chip of a task: landed, running, failed, held with its reason, waits on, or queued. */
 export function taskChip(
   task: { id: string; landed: boolean },
   board: BoardItem | undefined,
 ): { status: Status; text: string } {
   if (task.landed) return { status: 'done', text: 'landed' };
   if (board?.state === 'inflight') return { status: 'running', text: 'running' };
+  if (board?.state === 'failed') return { status: 'failed', text: 'failed' };
   if (board?.held) return { status: 'held', text: `held: ${board.heldReason ?? 'not claimable'}` };
   if (board?.waitsOn?.length)
     return { status: 'waiting', text: `waits on ${board.waitsOn.join(', ')}` };
   return { status: 'waiting', text: 'queued' };
 }
 
-/** The queued and in-flight board items by task id; a board that cannot be read joins nothing. */
+/**
+ * The queued, failed and in-flight board items by task id; a later state wins, so a failed run
+ * beats a queued item and a new run beats both. A board that cannot be read joins nothing.
+ */
 async function boardById(api: ViewProps['api'], project: string) {
   const byId = new Map<string, BoardItem>();
   try {
-    for (const state of ['queued', 'inflight'] as const) {
+    for (const state of ['queued', 'failed', 'inflight'] as const) {
       const r = await api.call('hierarchy.boardItems', { state, limit: PAGE_SIZE }, project);
       for (const i of r.items) byId.set(i.taskId, i);
     }

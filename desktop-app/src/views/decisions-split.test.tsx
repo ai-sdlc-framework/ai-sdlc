@@ -179,9 +179,8 @@ describe('list and detail splitter', () => {
 describe('detail text width', () => {
   it('lets the body and the rationale field fill the pane', async () => {
     const el = await view();
-    const body = el.querySelector('[aria-label="Body of DEC-1"]')!;
-    expect(body.classList).toContain('full');
-    expect(body.classList).not.toContain('document');
+    const body = el.querySelector('[aria-label="Body of DEC-1"] [data-testid="markdown"]')!;
+    expect(body.classList).toContain('wide');
     const field = el.querySelector('input[aria-label="Add a note (optional)"]')!;
     expect(field.classList).toContain('rationale');
   });
