@@ -12,6 +12,7 @@ import {
   formatOrientation,
   ORIENT_BUDGET_CHARS,
   prNeedsAction,
+  roleWarningLine,
   type OrientInput,
 } from './orient.js';
 import type { StatusResult } from './status.js';
@@ -324,5 +325,72 @@ describe('orient --role planner', () => {
     expect(await runHierarchyCli(['orient', '--role', 'planner'], deps)).toBe(0);
     expect(out.join('\n')).toContain('roster:');
     expect(await runHierarchyCli(['orient', '--role', 'executor'], deps)).toBe(2);
+  });
+});
+
+describe('planner role warning (AISDLC-1773)', () => {
+  async function orientAs(envRole: string | undefined, rosterRole: string | null) {
+    const boardDir = mkdtempSync(path.join(os.tmpdir(), 'orient-role-'));
+    dirs.push(boardDir);
+    const out: string[] = [];
+    const code = await runHierarchyCli(
+      ['orient', '--role', 'planner'],
+      {
+        boardDir,
+        cwd: boardDir,
+        env: envRole === undefined ? {} : { AI_SDLC_HIERARCHY_ROLE: envRole },
+        resolveRoot: (c: string) => c,
+        run: () => ({ status: 1, stdout: '', stderr: '' }),
+        registryDir: path.join(boardDir, 'sessions'),
+        resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 4 }),
+        loadPolicy: () => ({ forcePushMode: 'lease' as const, operational: [] }),
+        now: () => new Date('2026-01-01T00:00:00.000Z'),
+        log: (l: string) => out.push(l),
+      },
+      {
+        identity: {
+          readSessions: () =>
+            rosterRole === null
+              ? []
+              : [{ name: 'p-x', role: rosterRole, pid: 100, status: 'running' }],
+          parentPid: () => null,
+          comm: () => 'claude',
+          startPid: 100,
+        },
+      },
+    );
+    return { code, lines: out.filter((l) => l.startsWith('no planner role: ')), first: out[0] };
+  }
+
+  const NOT_SET = 'AI_SDLC_HIERARCHY_ROLE is not set';
+  const NO_ENTRY = 'the roster has no planner entry for this session';
+
+  it.each([
+    ['a missing variable', undefined, 'planner', [NOT_SET], [NO_ENTRY]],
+    ['another role', 'executor', 'planner', ["is 'executor', not 'planner'"], [NO_ENTRY]],
+    ['a missing roster entry', 'planner', null, [NO_ENTRY], ['AI_SDLC_HIERARCHY_ROLE']],
+    ['a roster entry of another role', 'planner', 'executor', [NO_ENTRY], [NOT_SET]],
+    ['both missing', undefined, null, [NOT_SET, NO_ENTRY], []],
+  ])('prints one line for %s, exit code 0', async (_n, env, roster, present, absent) => {
+    const { code, lines, first } = await orientAs(env, roster);
+    expect(code).toBe(0);
+    expect(lines).toHaveLength(1);
+    expect(first).toBe(lines[0]);
+    for (const p of present) expect(lines[0]).toContain(p);
+    for (const a of absent) expect(lines[0]).not.toContain(a);
+    expect(lines[0]).toContain('cli-hierarchy up');
+  });
+
+  it('prints no line in a normal planner session', async () => {
+    const { code, lines } = await orientAs('planner', 'planner');
+    expect(code).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  it('keeps the line past the budget and on one line', () => {
+    const roleWarning = roleWarningLine('x\ny'.repeat(100), null)!;
+    expect(roleWarning).not.toContain('\n');
+    expect(roleWarning.length).toBeLessThan(300);
+    expect(formatOrientation(input({ roleWarning }), 50)[0]).toBe(roleWarning);
   });
 });

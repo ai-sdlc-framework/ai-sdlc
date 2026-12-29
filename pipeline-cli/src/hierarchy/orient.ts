@@ -65,6 +65,8 @@ export interface OrientInput {
   failures?: FailedTaskErrors[];
   /** Unread planner-tier notices, oldest first (AISDLC-1753). */
   notices?: Array<{ at: string; text: string }>;
+  /** The line of {@link roleWarningLine}; absent or null for a normal planner session. */
+  roleWarning?: string | null;
 }
 
 interface Section {
@@ -82,6 +84,26 @@ export function prNeedsAction(r: PrRow): boolean {
 function clip(text: string, max: number): string {
   const one = text.replace(/\s+/g, ' ').trim();
   return one.length > max ? `${one.slice(0, max - 3)}...` : one;
+}
+
+/**
+ * The line for a session that runs the planner command without being the planner (AISDLC-1773), or
+ * null. `envRole` is `AI_SDLC_HIERARCHY_ROLE`; `rosterRole` is the role of the roster entry this
+ * session resolves to, or null when it has none. It informs only: a session without the role is
+ * allowed.
+ */
+export function roleWarningLine(
+  envRole: string | undefined,
+  rosterRole: string | null,
+): string | null {
+  const causes: string[] = [];
+  if (!envRole) causes.push('AI_SDLC_HIERARCHY_ROLE is not set');
+  else if (envRole !== 'planner') {
+    causes.push(`AI_SDLC_HIERARCHY_ROLE is '${clip(envRole, 40)}', not 'planner'`);
+  }
+  if (rosterRole !== 'planner') causes.push('the roster has no planner entry for this session');
+  if (causes.length === 0) return null;
+  return `no planner role: ${causes.join('; ')}; planner role rules or automatic answers may not apply (start the planner with \`cli-hierarchy up\`)`;
 }
 
 function truncationNote(sec: Section, omitted: number): string {
@@ -152,6 +174,7 @@ export function healthLines(s: StatusResult): string[] {
 export function orientSections(input: OrientInput): { held: string[]; sections: Section[] } {
   const { status: s } = input;
   const held = [
+    ...(input.roleWarning ? [input.roleWarning] : []),
     ...(s.routedToPlanner ?? []).map(
       (r) =>
         `held for planner: PR #${r.pr} waiting ${formatWait(r.waitMs)} (${clip(r.reason, 200)})`,
@@ -261,8 +284,8 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
 }
 
 /**
- * The printed lines. Held-for-planner lines and unread notices come first and always print; the sections after
- * them print in priority order until the budget is used, the first one that does not fit is cut
+ * The printed lines. The role warning, held-for-planner lines and unread notices come first and always
+ * print; the sections after them print in priority order until the budget is used, the first one that does not fit is cut
  * and later ones are omitted, each named in a closing note.
  */
 export function formatOrientation(
