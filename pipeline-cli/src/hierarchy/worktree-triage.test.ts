@@ -102,6 +102,7 @@ describe('residue classification', () => {
     ['.ai-sdlc/artifacts/a/b', 'runtime'],
     ['.ai-sdlc/transcripts/t.jsonl', 'runtime'],
     ['.active-task', 'runtime'],
+    ['.ai-sdlc/context-index.db.tmp-4242', 'runtime'],
     ['app/node_modules', 'dependency'],
     ['node_modules/pkg/index.js', 'dependency'],
     ['pkg/dist/index.js', 'build'],

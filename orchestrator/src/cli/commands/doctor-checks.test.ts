@@ -1362,7 +1362,7 @@ describe('checkRuntimeGitignore', () => {
     expect(r.title).toContain('.ai-sdlc/dispatch/');
     expect(r.title).toContain('.ai-sdlc/transcripts/');
     expect(r.title).not.toContain('.ai-sdlc/state.db,');
-    expect(r.anonymizableEvidence).toEqual({ gitignorePresent: true, missingCount: 17 });
+    expect(r.anonymizableEvidence).toEqual({ gitignorePresent: true, missingCount: 18 });
   });
 
   it('fails without the artifacts/_dor and artifacts/_capabilities entries, passes once fix adds them (AISDLC-1366)', () => {
