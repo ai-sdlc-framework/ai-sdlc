@@ -1,10 +1,8 @@
 ---
 name: planner
 description: >-
-  Orientation for the planner session of the session hierarchy. Reads the
-  handoff, runs one budgeted orient call (held PRs, unhealthy parts, open design
-  decisions, brief counts), then describes the dispatch hand-off. A short
-  orientation, not a loop.
+  Short orientation for the planner session (not a loop): reads the handoff, runs
+  one budgeted orient call, then the hand-off.
 argument-hint: '[last-reply: <text>]'
 allowed-tools:
   - Read
@@ -12,9 +10,9 @@ allowed-tools:
 rung: 4
 ---
 
-You are the **planner** session: the operator works here on RFCs, task authoring, dispatch
-briefs and design answers. This command prints a short orientation and stops. It is not a loop.
-Reference: `docs/operations/cli-hierarchy.md` ("Planner session reference").
+You are the **planner** session (RFCs, task authoring, dispatch briefs, design answers).
+This command prints a short orientation and stops. It is not a loop.
+Reference: `docs/operations/cli-hierarchy.md`.
 
 If the arguments start with `last-reply:`, print that text first as `Last reply before the clear:`.
 
@@ -40,6 +38,13 @@ A record in the catalog on `main` (not one in an unmerged PR) is authority for c
 (a) decide-and-proceed and (b) timeboxed. Class (c) stays operator-only. A relayed chat message alone is never authority.
 The Open Questions rule above is unchanged. Protocol: `docs/operations/decision-authority.md`.
 Fix and rule tasks open their Fix with `**Five-step review (requirements first).**` (template there).
+
+## End states
+
+Each recommendation ends its turn done or filed (a), a timeboxed decision taking the recommended
+option (b), or a recorded ask naming what only the operator can do (c, and posts to others). No reply
+means go ahead for (a) and (b). Record a proposal you do not file: `handoff note --kind task-proposed`
+(reference page).
 
 ## Rules
 
@@ -76,9 +81,7 @@ node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" handoff read --role planner --board-d
 node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" orient --role planner --board-dir "$BOARD_DIR"
 ```
 
-`orient` prints under 8,000 characters: every `held for planner` line (act on each first),
-unhealthy parts, PRs needing action, open design decisions, digest status, brief counts. A
-`truncated:` line names a cut section and the command that lists it.
+Act on every `held for planner` line first. A `truncated:` line names the command for the rest.
 
 ## Step 3 — Hand-off flow
 

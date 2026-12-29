@@ -28,6 +28,7 @@ import {
   readPrToMerge,
   readQueueToClaim,
   readStagedTrial,
+  readUnfiledTasks,
   readVerdictToDispatch,
   readWorktreeToRemoval,
   STAGED_TRIAL_STALL_RUNS,
@@ -55,6 +56,7 @@ export type LimitRule =
   | { kind: 'raised' }
   | { kind: 'run-count' }
   | { kind: 'research' }
+  | { kind: 'proposal' }
   | { kind: 'person' };
 
 export interface HandoffRow {
@@ -76,6 +78,8 @@ export const MACHINE_LIMIT_SECONDS = (MISSED_TICKS * HOST_TICK_INTERVAL_MS) / 10
 export const PERSON_LIMIT_SECONDS = 60 * 60;
 /** An open planner-tier decision with no research started, in seconds (30 minutes, AISDLC-1754). */
 export const RESEARCH_LIMIT_SECONDS = 30 * 60;
+/** A proposed task neither filed nor dropped (3 days, AISDLC-1774). */
+export const PROPOSAL_LIMIT_SECONDS = 3 * 24 * 60 * 60;
 
 export const HANDOFF_ROWS: readonly HandoffRow[] = [
   {
@@ -248,6 +252,17 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     repairId: null,
     read: readStagedTrial,
   },
+  {
+    id: 'unfiled-task',
+    // The report prints the name, so it carries the instruction.
+    name: 'Unfiled task: file, timebox or drop it now, do not ask again (no reply means go ahead for classes a and b)',
+    marker: 'planner ledger: task-proposed not settled or dropped',
+    owner: 'planner',
+    limit: { kind: 'proposal' },
+    outcome: 'report',
+    repairId: null,
+    read: readUnfiledTasks,
+  },
 ];
 
 export interface ResolvedLimit {
@@ -303,6 +318,8 @@ export function resolveLimit(row: HandoffRow, ctx: WatchdogContext): ResolvedLim
         seconds: 0,
         source: 'code constants (HOST_WARNING_THRESHOLDS): a warning is the gap',
       };
+    case 'proposal':
+      return { seconds: PROPOSAL_LIMIT_SECONDS, source: 'code constant (PROPOSAL_LIMIT_SECONDS)' };
     case 'run-count':
       return {
         seconds: 0,

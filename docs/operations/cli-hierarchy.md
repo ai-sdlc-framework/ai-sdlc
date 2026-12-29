@@ -1540,6 +1540,8 @@ cli-hierarchy handoff read  --role <planner|operator-dispatch|executor> [--name 
 cli-hierarchy handoff note  --role <r> --kind filed|commented|opened|closed|sent --url <url> [--summary <text>] --board-dir <dir>
 cli-hierarchy handoff note  --role <r> --kind asked --ref <key> --summary <text>   # pending ask
 cli-hierarchy handoff note  --role <r> --kind settled --ref <key>                   # answered
+cli-hierarchy handoff note  --role planner --kind task-proposed --ref <key> --summary <title>  # proposed task
+cli-hierarchy handoff note  --role planner --kind settled --ref <key> --summary <task id>      # it was filed
 cli-hierarchy handoff note  --role <r> --kind dropped --ref <key> [--summary <why>] # closed unanswered
 ```
 
@@ -1620,6 +1622,16 @@ and `read --full` prints them. The ledger is append-only: `write` never rewrites
 `dropped` (AISDLC-1535) to close one that will not be answered, with the reason in `--summary`. `write` adds `## Pending asks` to the generated block, listing
 every `asked` entry with no later `settled` or `dropped` entry for the same ref (`at`, ref, summary), folded over the whole
 ledger file, not the 20-entry window; `(none)` when empty. A rotated session sees open asks in its first `handoff read`.
+
+**Unfiled tasks (AISDLC-1774).** `--kind task-proposed` records a task the planner proposed and has
+not filed (`--ref <key>`, `--summary <title>`, planner only). `--kind settled` closes it and must
+name the task or decision id in `--summary`; `--kind dropped` closes it unfiled. The ledger keeps it
+across `write`, a clear and a new day. The generated block lists open ones under `## Unfiled tasks`
+(`read` prints a count, `read --full` every one), `orient` lists the oldest 10 with their age, and the
+`unfiled-task` watchdog row reports one older than 3 days, then again at most once a day. Every
+recommendation ends its turn done or filed (class a), as a timeboxed decision that takes the
+recommended option (class b), or as a recorded ask naming what only the operator can do (class c, and
+posts to other people). No reply means go ahead for (a) and (b); an explicit no or hold stands.
 
 **Resume contract.** After any `/clear`, the first thing a loop body does is
 `handoff read --role <r>`; the file and the board are all a fresh context needs. The resume
@@ -2188,7 +2200,7 @@ cli-hierarchy watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch
 
 `--board-dir` is required and must be absolute: a missing or relative value exits 2 and the command never resolves a board from the working directory. A run writes `<board>/watchdog-report.json` (the latest report, replaced atomically) and appends one line to `<board>/watchdog.jsonl`; it changes nothing else on the board.
 
-**The hand-off table** is `pipeline-cli/src/hierarchy/handoff-table.ts`, in code. Each row has an id, a marker reader, an owner, a limit, an outcome (`repair`, `report` or `escalation`) and a repair id (unused until the repair tasks of the RFC land). The rows: `brief-to-queue`, `queue-to-claim`, `claim-to-verdict`, `verdict-to-dispatch`, `failed-verdict`, `pr-to-merge`, `pr-held-for-planner`, `merge-to-landed`, `control-line`, `escalation-to-answer`, `decision-at-operator`, `decision-to-research`, `worktree-to-removal`, `component-liveness`, `disk-growth`, `host-warning` and `staged-trial`.
+**The hand-off table** is `pipeline-cli/src/hierarchy/handoff-table.ts`, in code. Each row has an id, a marker reader, an owner, a limit, an outcome (`repair`, `report` or `escalation`) and a repair id (unused until the repair tasks of the RFC land). The rows: `brief-to-queue`, `queue-to-claim`, `claim-to-verdict`, `verdict-to-dispatch`, `failed-verdict`, `pr-to-merge`, `pr-held-for-planner`, `merge-to-landed`, `control-line`, `escalation-to-answer`, `decision-at-operator`, `decision-to-research`, `worktree-to-removal`, `component-liveness`, `disk-growth`, `host-warning`, `staged-trial` and `unfiled-task`.
 
 #### Decisions waiting for research (AISDLC-1754)
 

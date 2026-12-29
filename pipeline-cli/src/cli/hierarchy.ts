@@ -396,6 +396,8 @@ Options for handoff:
   note                     append one outward action to the role's ledger (AISDLC-1049):
                            --kind filed|commented|opened|closed|sent --url <url> [--summary <text>]
                            --kind asked --ref <key> --summary <text>   (a pending ask)
+                           --kind task-proposed --ref <key> --summary <title>   (planner only;
+                           orient lists it until settled, naming the task id, or dropped)
                            --kind settled --ref <key>                  (closes it: answered)
                            --kind dropped --ref <key> [--summary <why>] (closes it: not answered)
   --full                   read: print the whole file. Default: the block without outward actions
@@ -1349,6 +1351,7 @@ export async function runHierarchyCli(
         const { listOpenProposalRequests } = await import('../decisions/proposal-request.js');
         const { failedTaskErrors } = await import('../telemetry/task-errors.js');
         const { unreadTierNotices } = await import('../decisions/tier-notices.js');
+        const { readOpenProposals } = await import('../hierarchy/handoff.js');
 
         if (flags.role !== 'planner') {
           process.stderr.write(`cli-hierarchy orient: use 'orient --role planner'\n`);
@@ -1383,6 +1386,11 @@ export async function runHierarchyCli(
           decisions,
           digestLine,
           briefs: briefStatus(deps.boardDir),
+          unfiled: readOpenProposals(deps.boardDir, deps.now()).map((p) => ({
+            ref: p.ref!,
+            title: p.summary ?? '',
+            ageMs: deps.now().getTime() - Date.parse(p.at),
+          })),
           notices: unreadTierNotices(deps.boardDir, 'design'),
           research: listOpenResearchRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
           proposals: listOpenProposalRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
