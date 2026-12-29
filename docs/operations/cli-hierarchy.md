@@ -1233,7 +1233,7 @@ Prints `{"count": <n>, "opened": <bool>, "file": <path>}`; `file` appears once t
 
 ### `close-escalation-files`
 
-Marks old `CANARY-*` files (24 hours or older) and duplicate files of one task in `escalations/` answered, with the reason in the `.answered` marker (AISDLC-1711). The newest unanswered file of a real task stays open, `TICK-*` files are left to the tick, and nothing is deleted. It prints `{"dryRun": <bool>, "closed": [{"file", "reason"}]}`; `--dry-run` writes nothing.
+Marks old `CANARY-*` files (24 hours or older) and duplicate files of one task in `escalations/` answered, with the reason in the `.answered` marker (AISDLC-1711). The newest unanswered file of a real task stays open, `TICK-*` files are left to the tick, and nothing is deleted. An `UNKNOWN` file holding an unclassified message from the planner (`planner` or a `planner` entry of the roster) is closed even when it is the newest (AISDLC-1831). It prints `{"dryRun": <bool>, "closed": [{"file", "reason"}]}`; `--dry-run` writes nothing.
 
 ```
 cli-hierarchy close-escalation-files --dry-run
@@ -1402,7 +1402,7 @@ loop as code. The dispatch model (`sonnet`) is prompted only for a KPI breach ep
   directory or the temp directory, the loop guard).
 - **Escalation file.** A tick `escalations` entry, a tick that returns no result, or an unclassified message is written
   with [`escalation-file`](#escalation-file) (failure record, log tail, PR check summary, the RFC-0056 OQ-5 shape) and announced to the
-  planner by one `$.session.send`. The dispatch model is not prompted. Tick `reports` and a changed `blockers` list
+  planner by one `$.session.send`. The dispatch model is not prompted. An unclassified message from the planner writes no file (AISDLC-1831): the planner gets a "not acted on" reply naming the accepted shapes, and the file is written only when that reply fails. Tick `reports` and a changed `blockers` list
   are sent to the planner the same way.
 - **KPI episode wake (AISDLC-1533).** The tick result carries `kpiWakes`. The decision function `kpiWakePrompts`
   (`hooks/hierarchy/dispatch.ts`) returns one prompt per wake and nothing else: an episode that opened, one that

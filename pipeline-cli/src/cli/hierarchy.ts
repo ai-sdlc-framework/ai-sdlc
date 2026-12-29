@@ -216,7 +216,7 @@ Commands:
   tick       One wake-up of the dispatch loop (ingest, verdict watch, playbook, reports)
   tick-failure  Record a failed tick in the one open record (tick-failure --cause <json>); the dispatch module calls it
   close-tick-files  Mark old unanswered TICK-* escalation files answered when the latest tick succeeded
-  close-escalation-files  Mark old CANARY-* and duplicate escalation files of one task answered (--dry-run lists only)
+  close-escalation-files  Mark old CANARY-*, duplicate and planner-sent UNKNOWN escalation files answered (--dry-run lists only)
   escalation-file  Write a board file for the planner: failure record, log tail, PR check summary
   route-decision  Record that a decision was routed to a tier
   demo       Regenerate the terminal demo clip from a scenario: demo [run|cut|render]

@@ -222,9 +222,25 @@ export interface CloseEscalationResult {
 }
 
 /**
+ * The default planner name and every planner entry of the roster; an unreadable roster adds none. Read as
+ * plain JSON: `roster.js` loads `@ai-sdlc/reference`, which the CLI entry must not load up front.
+ */
+function plannerNames(boardDir: string): Set<string> {
+  const sessions = readJson(path.join(boardDir, 'hierarchy.json'))?.sessions;
+  const names = new Set(['planner']);
+  for (const s of Array.isArray(sessions) ? sessions : []) {
+    if (s?.role === 'planner' && typeof s.name === 'string') names.add(s.name);
+  }
+  return names;
+}
+
+/**
  * Mark old `CANARY-*` files and duplicate files of one task answered, with the reason in the `.answered`
  * marker (AISDLC-1711). The newest unanswered file of a real task stays open. Nothing is deleted; `TICK-*`
  * files are left to the tick.
+ *
+ * AISDLC-1831: an `UNKNOWN` file holding an unclassified message from the planner is closed even when it is
+ * the newest, because it asks the planner to answer itself.
  */
 export function closeEscalationFiles(
   boardDir: string,
@@ -240,17 +256,24 @@ export function closeEscalationFiles(
     return { dryRun, closed: [] };
   }
   const present = new Set(names);
+  const planners = plannerNames(boardDir);
+  const closed: CloseEscalationResult['closed'] = [];
   const byTask = new Map<string, { file: string; at: number }[]>();
   for (const file of names) {
     const m = /^(.+)-(\d+)\.json$/.exec(file);
     if (!m || file.startsWith('.') || file.startsWith('TICK-')) continue;
     if (present.has(`${file.slice(0, -'.json'.length)}.answered`)) continue;
-    if (readJson(path.join(dir, file))?.answeredAt) continue;
+    const body = readJson(path.join(dir, file));
+    if (body?.answeredAt) continue;
+    const sender = UNCLASSIFIED_RE.exec(String(body?.message))?.[1];
+    if (m[1] === 'UNKNOWN' && sender !== undefined && planners.has(sender)) {
+      closed.push({ file, reason: `unclassified message from the planner (${sender})` });
+      continue;
+    }
     const files = byTask.get(m[1]!) ?? [];
     files.push({ file, at: Number(m[2]) });
     byTask.set(m[1]!, files);
   }
-  const closed: CloseEscalationResult['closed'] = [];
   for (const [taskId, files] of byTask) {
     files.sort((a, b) => b.at - a.at);
     const newest = files[0]!;
