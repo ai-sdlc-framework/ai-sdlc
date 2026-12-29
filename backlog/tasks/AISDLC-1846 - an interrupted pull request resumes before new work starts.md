@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1846
 title: 'fix(pipeline-cli): an interrupted pull request resumes before new work starts'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
