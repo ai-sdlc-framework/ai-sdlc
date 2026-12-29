@@ -522,3 +522,58 @@ describe('stale-base Backlog Drift (AISDLC-1140)', () => {
     expect(drift(['backlog/tasks/aisdlc-11320 - z.md']).state).toBe('behind-or-dirty');
   });
 });
+
+describe('cancelled row with an unexpanded matrix name (AISDLC-1895)', () => {
+  const GATE = 'AI-SDLC PR Ready Gate';
+  // PR #4396, head 95510d115: two gate runs four seconds apart, the first cancelled.
+  const CANCELLED = 52479321617;
+  const SURVIVOR = 52479330134;
+  const UNEXPANDED = 'Build & Test (Node ${{ matrix.node-version }})';
+  const row = (
+    name: string,
+    conclusion: PrCheck['conclusion'],
+    runId: number,
+    workflowName = GATE,
+  ): PrCheck => ({ name, conclusion, runId, workflowName });
+  const cancelled = [
+    row(UNEXPANDED, 'cancelled', CANCELLED),
+    row('ai-sdlc/pr-ready', 'failure', CANCELLED),
+  ];
+  const job = row('Build & Test (Node 22)', 'success', SURVIVOR);
+  const passed = [job, row('ai-sdlc/pr-ready', 'success', SURVIVOR)];
+  const stateOf = (checks: PrCheck[]) =>
+    classifyPr({ ...base, mergeStateStatus: 'CLEAN', autoMergeArmed: true, checks }).state;
+
+  it('is armed-clean once the replacing run has passed', () => {
+    expect(stateOf([...cancelled, ...passed])).toBe('armed-clean');
+  });
+
+  it('is a real failure when the replacing rollup failed', () => {
+    expect(stateOf([...cancelled, job, row('ai-sdlc/pr-ready', 'failure', SURVIVOR)])).toBe(
+      'real-failure',
+    );
+  });
+
+  it('is pending while the replacing run has no finished rollup', () => {
+    expect(stateOf([...cancelled, job])).toBe('pending');
+    expect(stateOf([...cancelled, job, row('ai-sdlc/pr-ready', 'pending', SURVIVOR)])).toBe(
+      'pending',
+    );
+  });
+
+  it('is unchanged without a replacing run, or when the replacing run was cancelled', () => {
+    const lone = row(UNEXPANDED, 'cancelled', CANCELLED);
+    expect(stateOf([lone])).toBe('cancelled-or-infra');
+    expect(stateOf(cancelled)).toBe('real-failure');
+    const both = [...cancelled, row('Lint', 'cancelled', SURVIVOR), passed[1]!];
+    expect(stateOf(both)).toBe('cancelled-or-infra');
+  });
+
+  it('never drops a row of another workflow or one without a run id', () => {
+    const other = row(UNEXPANDED, 'cancelled', CANCELLED, 'Other');
+    const status: PrCheck = { name: UNEXPANDED, conclusion: 'cancelled' };
+    const out = dropSupersededCancelled([other, status, ...passed]);
+    expect(out).toContainEqual(other);
+    expect(out).toContainEqual(status);
+  });
+});
