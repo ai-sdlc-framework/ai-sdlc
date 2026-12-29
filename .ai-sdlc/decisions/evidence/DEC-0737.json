@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0070-data-room-trunk",
+  "draftSha256": "40de032d010529104ce4f83b91a2ec45bcf07d558813d00946de69ffc7a4e6a9",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T05:36:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The data room is an optional raw root that the module only reads.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.ts",
+        "line": 5,
+        "quote": "from a document are captured as protected entries in the protected root with a citation."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0070 drops the memory trunk once the data-room entries filed under it have a new home.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 199,
+        "quote": "4. The `memory` trunk is dropped once the data-room entries filed under it have a new home; memory"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0070 OQ-3 text lists a new home for data-room entries as undefined.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 311,
+        "quote": "the upgrade listing and a new home for data-room entries (undefined, implementation plan, both before `memory` is dropped)"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "DEC-0634 is the record of RFC-0070 OQ-3.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0634"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The RFC-0070 seed is systems, products and process, with people, customers and person kept.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 177,
+        "quote": "`constraint`, `procedure`; the four relations; plus `people`, `customers` and `person`, whose place in the default"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "AISDLC-1887 keeps people, customers and person in the seed.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1887 - neutral default vocabulary and no memory trunk.md",
+        "line": 36,
+        "quote": "`people`, `customers`, `person` stay as today, because DEC-0582 does not settle them."
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1887 is blocked on the choice of the data-room trunk.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1887 - neutral default vocabulary and no memory trunk.md",
+        "line": 17,
+        "quote": "reason: 'planner to choose the trunk for data-room entries, which RFC-0070 leaves undefined'"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The data-room document view files entries under memory.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.ts",
+        "line": 72,
+        "quote": "trunk: 'memory',"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "captureFact accepts a trunk and defaults it to memory.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.ts",
+        "line": 115,
+        "quote": "trunk: input.trunk ?? 'memory',"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "cli-context capture has no --trunk option.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-context.mjs capture --help",
+        "output": "Options: --project-dir, --help, --value [required], --source-doc [required], --observed. No --trunk.",
+        "ranAt": "2026-12-29T05:34:32Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "ingest-sections uses process when no trunk is given.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-sections.ts",
+        "line": 76,
+        "quote": "const trunk = opts.trunk ?? 'process';"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Indexed data-room documents carry the data-room: source prefix.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.ts",
+        "line": 78,
+        "quote": "source: `${DATA_ROOM_SOURCE_PREFIX}${rel}`,"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Captured facts carry the data-room: source prefix.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.ts",
+        "line": 121,
+        "quote": "source: `${DATA_ROOM_SOURCE_PREFIX}${input.sourceDoc}`,"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "No YAML file under .ai-sdlc sets dataRoomRoot.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn dataRoomRoot .ai-sdlc --include='*.yaml' --include='*.yml'; echo exit $?",
+        "output": "exit 1",
+        "ranAt": "2026-12-29T05:34:32Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "cli-context list filters by trunk, type, status and authority, not by source.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/context.ts",
+        "line": 379,
+        "quote": "is(f.authority, e.fields.authority),"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "cli-context list reads the tracked root by default, so protected data-room entries need --scope protected.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/context.ts",
+        "line": 1448,
+        "quote": "describe: 'Store root to list',"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "ingest-memory selects protected entries by the memory trunk to supersede notes that are gone.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-memory.ts",
+        "line": 188,
+        "quote": "for (const prior of store.list({ scope: 'protected', trunk: MEMORY_TRUNK })) {"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "In that sweep data-room entries are skipped by source prefix, so moving new ones off memory does not break it.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-memory.ts",
+        "line": 191,
+        "quote": "if (String(prior.fields.source ?? '').startsWith(DATA_ROOM_SOURCE_PREFIX)) continue;"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "The dream re-ingest hook runs only when the protected memory trunk holds any entry, data-room ones included.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-memory.ts",
+        "line": 267,
+        "quote": "if (store.list({ scope: 'protected', trunk: MEMORY_TRUNK }).length === 0) return;"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "This repository ontology.yaml already omits the memory trunk.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/knowledge/ontology.yaml",
+        "line": 2,
+        "quote": "trunks: [systems, products, customers, decisions, people, process]"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "In a store with this repository ontology, capture reports applied and writes under memory without validating the trunk.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-context.mjs capture probe-1 --project-dir <scratch copy of ontology.yaml> --value \"Payment term 30 days\" --source-doc msa-signed.md",
+        "output": "applied: captured <scratch>/.ai-sdlc/knowledge-protected/memory/probe-1.md (exit 0)",
+        "ranAt": "2026-12-29T05:34:32Z"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "validate then rejects that captured entry, so the default capture already fails validation here.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-context.mjs validate --project-dir <same scratch project>",
+        "output": "error: .ai-sdlc/knowledge-protected/memory/probe-1.md: unknown trunk 'memory' (allowed: systems, products, customers, decisions, people, process); exit 1",
+        "ranAt": "2026-12-29T05:34:32Z"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "validate covers the protected root as well as the tracked one.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/store.ts",
+        "line": 47,
+        "quote": "for (const kind of ['tracked', 'protected'] as const) {"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "RFC-0070 says the generated and data-room ingest sources stay.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 188,
+        "quote": "`ingest-memory` stop writing entries; their logic moves into the read adapters. `generated`"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "There is no data-room entry in the cli-context ingest source list.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-sources.ts",
+        "line": 30,
+        "quote": "export const INGEST_SOURCES = ["
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "AISDLC-1887 requires listing entries that would fail, before the upgrade takes effect.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1887 - neutral default vocabulary and no memory trunk.md",
+        "line": 37,
+        "quote": "Before the upgrade takes effect, `cli-context check` lists entries whose trunk or type would fail"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "AISDLC-1887 says to move data-room entries to the chosen home.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1887 - neutral default vocabulary and no memory trunk.md",
+        "line": 38,
+        "quote": "Move data-room entries to the home chosen by the planner, then drop the `memory` trunk."
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "RFC-0070 says nothing is deleted without the adopter running the command.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 202,
+        "quote": "prints the command that removes them; nothing is deleted without the adopter running it."
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "An existing test expects the captured file under the memory trunk and must change with the default.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.test.ts",
+        "line": 120,
+        "quote": "'.ai-sdlc/knowledge-protected/memory/fact-1.md'"
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "The context-capture command writes through cli-context create with a chosen trunk, not through capture.",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/context-capture.md",
+        "line": 51,
+        "quote": "node \"$PIPELINE_CLI_BIN/cli-context.mjs\" create <<"
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "Changing an entry trunk is a repoint, which moves the file.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/knowledge-store.ts",
+        "line": 834,
+        "quote": "return reject('repoint changes only trunk, type or relations');"
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "process is a required trunk in the coverage score, so data-room facts filed there would count toward it.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/human.ts",
+        "line": 160,
+        "quote": "export const REQUIRED_TRUNKS = ['systems', 'decisions', 'process'];"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "RFC-0070 product sign-off by Alexander Kline is pending on OQ-3.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 354,
+        "quote": "| Product | Alexander Kline | pending (OQ-3) | |"
+      }
+    },
+    {
+      "id": "f34",
+      "kind": "fact",
+      "claim": "The OQ-3 pilot check falsifier is stated as the first 50 captures mostly needing a new trunk.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 312,
+        "quote": "Falsified if a pilot's first 50 captures mostly need a new one."
+      }
+    },
+    {
+      "id": "f35",
+      "kind": "fact",
+      "claim": "Neither the store write path nor capture validates the trunk, so capture does not check that it is declared.",
+      "status": "checked",
+      "source": {
+        "command": "grep -c validateEntryFields pipeline-cli/src/knowledge/knowledge-store.ts pipeline-cli/src/knowledge/data-room.ts",
+        "output": "pipeline-cli/src/knowledge/knowledge-store.ts:0\npipeline-cli/src/knowledge/data-room.ts:0",
+        "ranAt": "2026-12-29T05:36:00Z"
+      }
+    },
+    {
+      "id": "f36",
+      "kind": "fact",
+      "claim": "The command AISDLC-1887 specifies for a failing entry declares the term.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1887 - neutral default vocabulary and no memory trunk.md",
+        "line": 37,
+        "quote": "lists entries whose trunk or type would fail and prints the command that declares the term."
+      }
+    },
+    {
+      "id": "f37",
+      "kind": "fact",
+      "claim": "vocab merge, which re-points entries, requires the source trunk to be declared.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ontology.ts",
+        "line": 246,
+        "quote": "if (!o[kind].includes(from)) throw new Error(`unknown ${kind} '${from}'`);"
+      }
+    },
+    {
+      "id": "f38",
+      "kind": "fact",
+      "claim": "cli-context list --json output includes entry fields, so it can be filtered by source outside the CLI.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/context.ts",
+        "line": 357,
+        "quote": "fields: e.fields,"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "data-room.ts exists.",
+      "status": "checked",
+      "what": "Both default trunk sites are here.",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/data-room.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The capture command exists.",
+      "status": "checked",
+      "what": "The --trunk option is added here.",
+      "exists": {
+        "path": "pipeline-cli/src/cli/context.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The upgrade listing and the move are part of AISDLC-1887, not yet built.",
+      "status": "checked",
+      "what": "Legacy entries are listed by this task.",
+      "prerequisite": "AISDLC-1887"
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "AISDLC-1886, which retires memory copying, comes before AISDLC-1887.",
+      "status": "checked",
+      "what": "1887 depends on it.",
+      "prerequisite": "AISDLC-1886"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Most data-room captures will either fit process or be given a trunk by the caller.",
+      "status": "checked",
+      "restsOn": ["f9", "f10", "f5"],
+      "falsifiedBy": "A pilot's first 50 data-room captures mostly need another trunk and did not name it."
+    }
+  ],
+  "structure": {
+    "situation": "You capture a payment term from a signed contract in the data room, and the store no longer has a memory trunk to file it under.",
+    "links": [
+      {
+        "to": "DEC-0634",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "its OQ-3 (DEC-0634) lists that home as undefined"
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "A changed default in two places, one command option and one check.",
+          "quote": "It builds one changed default in two places, one command option and one check."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Change the default; entries already filed stay where they are.",
+          "quote": "It is easy to undo: change the default, and the source prefix still marks every entry, though entries already filed stay where they are."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "The option and a refusal.",
+          "quote": "It builds the option and a refusal."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Add a default.",
+          "quote": "It is easy to undo by adding a default"
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "One more seed trunk.",
+          "quote": "It builds one more seed trunk."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Adopter stores would hold entries under it.",
+          "quote": "It is hard to undo once adopter stores hold entries under it"
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Drop the trunk later.",
+          "quote": "It is easy to undo, but it goes against RFC-0070"
+        },
+        "effects": []
+      }
+    ]
+  },
+  "draft": "1. Requirement. A data room is a folder of business documents such as contracts and plans that the knowledge store reads but never changes. Facts taken from it are filed under the memory trunk (a trunk is a top-level folder of the store). RFC-0070 drops the memory trunk once data-room entries have a new home, and its OQ-3 (DEC-0634) lists that home as undefined. Without a home, AISDLC-1887 cannot be built. Deleting the requirement means keeping the memory trunk, which RFC-0070 already decided against.\n2. Problem. Under which trunk do data-room facts go when the seed has systems, products and process, with people and customers kept as today? The trade-off is a correct place for each fact against a capture that works without extra input.\n3. Evidence. pipeline-cli/src/knowledge/data-room.ts files both the document view and captured facts under memory by default. captureFact already accepts a trunk, but the command cli-context capture has no option to pass one. pipeline-cli/src/knowledge/ingest-sections.ts already uses process when no trunk is given. Every data-room entry carries a source that starts with data-room:, so its origin does not depend on the trunk. This repository's ontology.yaml already has no memory trunk, so a capture with the default is written and then rejected by validate. Capture does not check that a trunk is declared. No file in this repository's .ai-sdlc folder sets dataRoomRoot in YAML.\n4. Options.\na: Default to process, and add a --trunk option to cli-context capture that refuses an undeclared trunk. It builds one changed default in two places, one command option and one check. It is easy to undo: change the default, and the source prefix still marks every entry, though entries already filed stay where they are.\nb: Make --trunk required and refuse a capture without it. It builds the option and a refusal. It is easy to undo by adding a default, but it breaks existing capture calls, and the document view has nobody to ask.\nc: Add a data-room trunk to the seed. It builds one more seed trunk. It is hard to undo once adopter stores hold entries under it, and it names where a fact came from, not what it is about.\nd: Keep the memory trunk for data-room entries only. It builds nothing. It is easy to undo, but it goes against RFC-0070, which drops that trunk.\nWhat would make us reject all of these: a decision that data-room documents do not belong in the store at all. RFC-0070 says the data-room source stays.\n5. Recommendation: option a. The strongest case against it is that a contract about a product is not a process fact, so the default will be wrong for some facts. It survives because --trunk places those facts, the source prefix keeps the origin, and the existing ingest makes the same choice. It changes data-room.ts and the capture command, and both exist. Entries already filed under memory are listed by the upgrade check of AISDLC-1887 with the command that fixes each one, and nothing moves until the adopter runs it; the task text \"move data-room entries\" is changed to say so. Silent failure: many facts pile up under process; filtering the JSON of cli-context list by source prefix shows it.\nAssumption: most captures will either fit process or be given a trunk by the caller. It is false if a pilot's first 50 data-room captures mostly need another trunk and did not name it.\n6. Domain review. Provisional until Alexander Kline (Product Authority) confirms, as DEC-0634 already is.\n"
+}

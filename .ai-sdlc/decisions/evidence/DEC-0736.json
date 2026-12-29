@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0033-research-record-rule",
+  "draftSha256": "821ee1cb50ca1f1f50305d53dbcde8c1e5696461732c445ae965298fc956fbf2",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T05:35:41Z",
+  "entries": [
+    {
+      "id": "section",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 section 6.5 lists dated records of research-type decisions.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 241,
+        "quote": "dated records of research-type decisions, quoted"
+      }
+    },
+    {
+      "id": "reader",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A tax or audit reader needs dated evidence of what was uncertain.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 282,
+        "quote": "a tax or audit reader needs dated evidence of what was uncertain"
+      }
+    },
+    {
+      "id": "undefined",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 section 9.1 names the filter for research-type decisions as undefined.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 284,
+        "quote": "a filter for research-type decisions (undefined)"
+      }
+    },
+    {
+      "id": "d610",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0610: the report lists and quotes dated records and a person writes the claim; provisional until Alexander Kline confirms; tax filing stays with the operator.",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-24T22-55-02.997Z__DEC-0610__operator-answered__4bb9850a1e8a.json",
+        "line": 1,
+        "quote": "No model writes the research section."
+      }
+    },
+    {
+      "id": "rtype",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The phrase \"DEC-0610 says research-type decisions\" is how AISDLC-1862 puts it; the DEC-0610 events do not contain the phrase (it is in RFC-0033 and the DEC-0610 ledger).",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1862 - the governance report lists dated decision records for research claims.md",
+        "line": 23,
+        "quote": "DEC-0610 says research-type decisions, and no rule or field marks a decision record as research-type."
+      }
+    },
+    {
+      "id": "blocked",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1862 is blocked until the planner states the rule.",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1862 - the governance report lists dated decision records for research claims.md",
+        "line": 23,
+        "quote": "The planner states the rule before dispatch."
+      }
+    },
+    {
+      "id": "kline",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Alexander Kline is Product Authority.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 286,
+        "quote": "**Provisional:** until Alexander Kline (Product Authority) confirms."
+      }
+    },
+    {
+      "id": "counts",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Before leaving out superseded records: 505 answered, 178 with a ledger, 105 of those rfc-open-question.",
+      "source": {
+        "command": "python3 /private/tmp/claude-501/s/514182673743/scratchpad/v.py (decision events joined to evidence/ files)",
+        "output": "all 505 178 rfc-open-question 105, ad-hoc 33, subagent-escalation 28, framework-calibration 9, emergent-finding 3",
+        "ranAt": "2026-12-29T05:33:38Z"
+      }
+    },
+    {
+      "id": "live",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "501 answered decisions were not superseded; 175 of them have a ledger; 102 of those are rfc-open-question. No answered record is withdrawn.",
+      "source": {
+        "command": "python3 /private/tmp/claude-501/s/514182673743/scratchpad/v.py (decision events joined to evidence/ files)",
+        "output": "live 501 175 rfc-open-question 102; gone among answered: DEC-0091, DEC-0478, DEC-0480, DEC-0481 superseded",
+        "ranAt": "2026-12-29T05:33:38Z"
+      }
+    },
+    {
+      "id": "others",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The other ledger records include 11 kpi-alarm records, 28 subagent escalations and 8 rfc-scoped records from other sources.",
+      "source": {
+        "command": "python3 /private/tmp/claude-501/s/514182673743/scratchpad/v.py (decision events joined to evidence/ files)",
+        "output": "non-rfc-open-question ledger scopes: task 19, kpi-alarm 11, dependency-limit 10, capability 9, rfc 8, workspace 5",
+        "ranAt": "2026-12-29T05:33:38Z"
+      }
+    },
+    {
+      "id": "allq4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Every one of the 505 answers is dated in 2026 Q4, so a Q4 period test alone keeps them all.",
+      "source": {
+        "command": "python3 /private/tmp/claude-501/s/514182673743/scratchpad/v.py (decision events joined to evidence/ files)",
+        "output": "2026-10-11T02:28:02.835Z .. 2026-12-29T05:03:58.041Z Q4 505",
+        "ranAt": "2026-12-29T05:33:38Z"
+      }
+    },
+    {
+      "id": "multi",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Six records have more than one operator-answered event, so \"answered date\" has more than one candidate.",
+      "source": {
+        "command": "python3 /private/tmp/claude-501/s/514182673743/scratchpad/v.py (decision events joined to evidence/ files)",
+        "output": "DEC-0268 DEC-0269 DEC-0291 DEC-0294 DEC-0391 DEC-0732",
+        "ranAt": "2026-12-29T05:33:38Z"
+      }
+    },
+    {
+      "id": "summary",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The summary field does not always state a question: 49 of the 105 rfc-open-question records with a ledger have no question mark, and samples state the answer (DEC-0478, DEC-0483).",
+      "source": {
+        "command": "python3 /private/tmp/claude-501/s/514182673743/scratchpad/v.py (decision events joined to evidence/ files)",
+        "output": "rfc-oq ledger no ? 49; DEC-0478 \"RFC-0066 OQ-1: the desktop app has no native shell in the first version; ...\"",
+        "ranAt": "2026-12-29T05:33:38Z"
+      }
+    },
+    {
+      "id": "noise",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Some rfc-open-question records are not technical uncertainty; DEC-0662 calls itself a bikeshed.",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-25T20-20-35.912Z__DEC-0662__decision-opened__f4539a963bbf.json",
+        "line": 1,
+        "quote": "Bikeshed."
+      }
+    },
+    {
+      "id": "a650",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0650 is a late pull request alarm with scope kpi-alarm:late-pr and source ad-hoc.",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-25T04-18-04.731Z__DEC-0650__decision-opened__d354ef4151cf.json",
+        "line": 1,
+        "quote": "\"scope\":\"kpi-alarm:late-pr\""
+      }
+    },
+    {
+      "id": "a650l",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "DEC-0650 has a stored ledger.",
+      "what": "DEC-0650 ledger",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0650.json"
+      }
+    },
+    {
+      "id": "nofield",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The decision schema has no field that marks a record as research-type.",
+      "source": {
+        "command": "grep -niE 'research' spec/schemas/decision.v1.schema.json",
+        "output": "only: lines on research attaching options/recommendation, and the event type \"research-recommendation\"",
+        "ranAt": "2026-12-29T05:33:38Z"
+      }
+    },
+    {
+      "id": "source",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "source is a field of the decision record with rfc-open-question among its values.",
+      "source": {
+        "file": "spec/schemas/decision.v1.schema.json",
+        "line": 32,
+        "quote": "\"rfc-open-question\","
+      }
+    },
+    {
+      "id": "events",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The filter reads the decision event log, which exists.",
+      "what": "decision event log",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events"
+      }
+    },
+    {
+      "id": "ledgers",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The filter reads the evidence folder, which exists. Having a ledger is a file test, not a record field.",
+      "what": "evidence folder",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence"
+      }
+    },
+    {
+      "id": "gen",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The section needs the report command, which is filed and not yet done.",
+      "what": "report generator (AISDLC-1862 depends on it)",
+      "prerequisite": "AISDLC-1860"
+    },
+    {
+      "id": "sample",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "RFC open questions with a ledger are a fair sample of real technical uncertainty.",
+      "restsOn": ["counts", "noise", "others"],
+      "falsifiedBy": "A tax adviser finds few usable entries in one quarter."
+    },
+    {
+      "id": "onefn",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The rule can be one filter function that changes no record, so it is easy to undo.",
+      "restsOn": ["source", "nofield"],
+      "falsifiedBy": "Implementing AISDLC-1862 needs a new field or a record edit."
+    },
+    {
+      "id": "chose",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0610 chose the list of dated decision records.",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-24T22-55-02.997Z__DEC-0610__operator-answered__4bb9850a1e8a.json",
+        "line": 1,
+        "quote": "The report lists and quotes dated decision records with their ids"
+      }
+    },
+    {
+      "id": "wait",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1862 depends on AISDLC-1860.",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1862 - the governance report lists dated decision records for research claims.md",
+        "line": 14,
+        "quote": "- AISDLC-1860"
+      }
+    },
+    {
+      "id": "k508",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0508 is an rfc-open-question record about key handling.",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-14T16-03-50.074Z__DEC-0508__decision-opened__1d18a44bc9b0.json",
+        "line": 1,
+        "quote": "generates the Tauri updater key"
+      }
+    },
+    {
+      "id": "k508l",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "DEC-0508 has a stored ledger, so rule a lists it.",
+      "what": "DEC-0508 ledger",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0508.json"
+      }
+    }
+  ],
+  "structure": {
+    "situation": "You ask for the quarterly governance report and its research section must list the dated questions your team had to work out, without late pull request alarms in between.",
+    "links": [
+      {
+        "to": "DEC-0610",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "DEC-0610 chose this list."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One filter over existing records and ledger files.",
+          "quote": "It builds one filter over records and ledger files that exist."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Change one function; no record changes.",
+          "quote": "It is easy to undo: the filter is one function and no record changes."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "The same filter without the source test.",
+          "quote": "It builds the same filter without the source test."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Change one function.",
+          "quote": "It is easy to undo in the same way"
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A schema field, a command option and a backfill.",
+          "quote": "It builds a schema field, a command option and a backfill of old records."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Records would carry the field.",
+          "quote": "It is hard to undo once records carry the field."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing beyond the period test.",
+          "quote": "It builds nothing beyond the period test"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Add a filter later.",
+          "quote": "it is easy to undo, but a reader must sort 501 records by hand"
+        },
+        "effects": []
+      }
+    ]
+  },
+  "draft": "1. Requirement. The governance report has a research section that lists dated decision records, so a tax or audit reader can see what was uncertain and when (RFC-0033 section 6.5, DEC-0610). DEC-0610 chose this list. RFC-0033 section 6.5 calls its contents \"research-type decisions\", and section 9.1 names the filter for them as undefined. Without a rule, AISDLC-1862 cannot be built (it also waits for AISDLC-1860, the report itself). Deleting the filter means listing every answered decision, including alarms about late pull requests.\n2. Problem. Which decision records count as research, and which text is quoted? The trade-off is completeness against noise: a wide rule fills the list with operations records, a narrow one misses real technical questions.\n3. Evidence. On 2026-12-28 the catalog holds 501 answered decisions that were not superseded later. 175 of them have a stored evidence ledger in .ai-sdlc/decisions/evidence. 102 of those 175 were opened from an RFC open question (source rfc-open-question). The rest include late pull request alarms such as DEC-0650, which has a ledger and the scope kpi-alarm:late-pr. No field marks a record as research-type.\n4. Options.\na: A record counts when its source is rfc-open-question, it is answered, and it has a stored evidence ledger. The quote is the summary field, copied as recorded; it names the question, and in some records it already states the answer. It builds one filter over records and ledger files that exist. It is easy to undo: the filter is one function and no record changes.\nb: Every answered record with an evidence ledger counts. It builds the same filter without the source test. It is easy to undo in the same way, but it lists alarms and process failures as research.\nc: A new research field that a person sets on each record. It builds a schema field, a command option and a backfill of old records. It is hard to undo once records carry the field.\nd: No filter: list every answered record. It builds nothing beyond the period test, and it is easy to undo, but a reader must sort 501 records by hand.\nWhat would make us reject all of these: a tax adviser asking for a different kind of evidence, such as experiment logs. That is a new section, not a different filter.\n5. Recommendation: option a. The strongest case against it is that real technical uncertainty also appears in escalations from build work, which this rule leaves out. It survives because a person writes the claim and can cite any other record by id, while a list with alarms in it loses the reader's trust. A record is in the period when the date of its first answer is in the period; a later correction does not move it. Withdrawn and superseded records are left out. It reads the decision event log and the evidence folder, and both exist. Some listed records will be about policy and not technology, such as DEC-0508 on key handling; the person who writes the claim leaves those out. Silent failure: a project that never records RFC questions gets an empty section, so the section prints the rule and the count of answered records it left out.\nAssumption: RFC open questions with a ledger are a fair sample of real technical uncertainty. It is false if a tax adviser finds few usable entries in one quarter.\n6. Domain review. Provisional until Alexander Kline (Product Authority) confirms, as DEC-0610 already is. Filing any tax claim stays with the operator.\n"
+}
