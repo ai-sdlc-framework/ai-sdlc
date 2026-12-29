@@ -1,8 +1,8 @@
 ---
 id: RFC-0029
 title: Product Pillar — Architectural Vision (Design Principles, Framework Positions, Strategic Direction)
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Alexander Kline
 created: 2026-05-04
 updated: 2026-12-28
@@ -23,8 +23,8 @@ requiresDocs: []
 # RFC-0029: Product Pillar — Architectural Vision
 
 **Document type:** Standing reference (non-normative)
-**Status:** Ready for Review v1 — Standing reference document. Cited by future Product-Authority RFC reviews rather than re-derived per RFC.
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator, v1 — Standing reference document. Cited by future Product-Authority RFC reviews rather than re-derived per RFC.
+**Lifecycle:** Signed Off
 **Author:** Alexander Kline (Head of Product Strategy / Product Authority; PPA v1.0/v1.1 author + RFC-0009 v3.2 author)
 **Audience:** Dom Legault (CTO / Engineering Authority) + Morgan Hirtle (Chief of Design / Design Authority)
 **Requires:** RFC-0005 (PPA), RFC-0008 (PPA Triad Integration), RFC-0009 (Tessellated DIDs)
@@ -38,7 +38,7 @@ requiresDocs: []
 | Person | Role | Status | Date |
 |--------|------|--------|------|
 | Alexander Kline | Head of Product Strategy / Product Authority | ✅ Authored + endorsed v1 | 2026-05-04 |
-| Dominique Legault | CTO / Engineering Authority | ⏸ Pending | — |
+| Dominique Legault | CTO / Engineering Authority | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
 | Morgan Hirtle | Chief of Design / Design Authority | ⏸ Pending | — |
 
 ## Revision History

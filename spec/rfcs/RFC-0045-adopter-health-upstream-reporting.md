@@ -1,8 +1,8 @@
 ---
 id: RFC-0045
 title: Adopter Health Reporting — Upstream Feedback Loop for Config-Audit Findings
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Dominique Legault
 created: 2026-09-05
 updated: 2026-12-28
@@ -17,7 +17,7 @@ requiresDocs: []
 
 # RFC-0045: Adopter Health Reporting — Upstream Feedback Loop for Config-Audit Findings
 
-**Status:** Ready for Review — problem framing + design sketch + Open Questions for operator walkthrough. **OQ-3 (transport) + OQ-4 (anti-DoS/dedup) resolved 2026-09-05 via full decision-rubric** (dedup'd, label-quarantined, opt-in issue-per-repo, tokenless-URL default; endpoint deferred behind a ≥N-adopter escalation trigger). **OQ-2, OQ-5 and OQ-6 answered 2026-12-24** (DEC-0620 to DEC-0622, provisional). **OQ-1 (consent) answered 2026-12-24 by the operator** (DEC-0619, provisional): the adopter approves every report. This RFC defines the OPTIONAL upstream-reporting layer on top of the local `ai-sdlc doctor` command (AISDLC-578). Per the 2026-09-05 operator decision, the doctor command ships FIRST as a purely local audit; this RFC governs the separate, consent-gated channel that carries doctor findings back to the ai-sdlc project so maintainers gain visibility into how the framework is configured and used across adopters. Nothing here authorizes automatic phone-home — the shipped baseline (RFC-0025) is manual, anonymized, and opt-in, and this RFC's default MUST NOT be more aggressive than that without an explicit resolved Open Question.
+**Status:** Signed Off, Engineering + Operator — problem framing + design sketch + Open Questions for operator walkthrough. **OQ-3 (transport) + OQ-4 (anti-DoS/dedup) resolved 2026-09-05 via full decision-rubric** (dedup'd, label-quarantined, opt-in issue-per-repo, tokenless-URL default; endpoint deferred behind a ≥N-adopter escalation trigger). **OQ-2, OQ-5 and OQ-6 answered 2026-12-24** (DEC-0620 to DEC-0622, provisional). **OQ-1 (consent) answered 2026-12-24 by the operator** (DEC-0619, provisional): the adopter approves every report. This RFC defines the OPTIONAL upstream-reporting layer on top of the local `ai-sdlc doctor` command (AISDLC-578). Per the 2026-09-05 operator decision, the doctor command ships FIRST as a purely local audit; this RFC governs the separate, consent-gated channel that carries doctor findings back to the ai-sdlc project so maintainers gain visibility into how the framework is configured and used across adopters. Nothing here authorizes automatic phone-home — the shipped baseline (RFC-0025) is manual, anonymized, and opt-in, and this RFC's default MUST NOT be more aggressive than that without an explicit resolved Open Question.
 
 ## Summary
 
@@ -155,9 +155,9 @@ Sign-off is per-pillar and operator-driven; do not pre-fill. Owners sign after t
 
 | Pillar | Owner | Status |
 | --- | --- | --- |
-| Engineering | Dominique Legault | ⏸ Pending |
+| Engineering | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional), 2026-12-28 |
 | Product | Alexander Kline | ✅ Signed 2026-11-24 (approved in direction, one push-back, three conditions) |
-| Operator | Dominique Legault | ⏸ Pending |
+| Operator | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional), 2026-12-28 |
 
 ### Product review (2026-11-24)
 

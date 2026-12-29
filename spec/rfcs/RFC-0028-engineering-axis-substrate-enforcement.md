@@ -1,11 +1,11 @@
 ---
 id: RFC-0028
 title: Engineering-Axis Substrate Enforcement for Multi-Soul Platforms
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Alexander Kline
 created: 2026-05-04
-updated: 2026-05-27
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires:
   - RFC-0008
@@ -17,10 +17,10 @@ requiresDocs: []
 # RFC-0028: Engineering-Axis Substrate Enforcement for Multi-Soul Platforms
 
 **Document type:** Normative
-**Status:** Ready for Review v0.2 — operator OQ walkthrough complete 2026-05-27 with full rigor rubric (problem statement → industry research → 3-4 options with tradeoffs → recommendation + counter-argument per OQ). All 4 §7 OQs resolved. Refinements: (OQ-7.1) field-level `identityClass` with canonical taxonomy (compliance locks / regime / director / `complianceFloor: inherit` = `core`; operational cadence / scoring weights / similarity thresholds / quota quantities = `evolving`; default `core` for novel fields) — harmonizes with already-shipped `'core' | 'evolving'` discriminant in `layer1-deterministic.ts`; (OQ-7.2) canonical pairing of structural (CI authoring-time) + statistical (runtime) drift detection with explicit composition rules (structural BLOCKS PR via `Decision: substrate-structural-drift-detected`; statistical SURFACES via `Decision: soul-statistical-drift-detected` per RFC-0035 G0 non-blocking) + cold-start calibration window (structural alone defends pre-baseline); (OQ-7.3) normative preservation of centroid slot via §3.2 named-consumer rule (no special slot carved out); (OQ-7.4) light cross-refs in RFC-0009 §3 AND §7.2 pointing at RFC-0028 (preserves "RFCs shouldn't accumulate" principle while solving discoverability gap). Implementation broken into 5 phase tasks: AISDLC-452..456.
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator, v0.2 — operator OQ walkthrough complete 2026-05-27 with full rigor rubric (problem statement → industry research → 3-4 options with tradeoffs → recommendation + counter-argument per OQ). All 4 §7 OQs resolved. Refinements: (OQ-7.1) field-level `identityClass` with canonical taxonomy (compliance locks / regime / director / `complianceFloor: inherit` = `core`; operational cadence / scoring weights / similarity thresholds / quota quantities = `evolving`; default `core` for novel fields) — harmonizes with already-shipped `'core' | 'evolving'` discriminant in `layer1-deterministic.ts`; (OQ-7.2) canonical pairing of structural (CI authoring-time) + statistical (runtime) drift detection with explicit composition rules (structural BLOCKS PR via `Decision: substrate-structural-drift-detected`; statistical SURFACES via `Decision: soul-statistical-drift-detected` per RFC-0035 G0 non-blocking) + cold-start calibration window (structural alone defends pre-baseline); (OQ-7.3) normative preservation of centroid slot via §3.2 named-consumer rule (no special slot carved out); (OQ-7.4) light cross-refs in RFC-0009 §3 AND §7.2 pointing at RFC-0028 (preserves "RFCs shouldn't accumulate" principle while solving discoverability gap). Implementation broken into 5 phase tasks: AISDLC-452..456.
+**Lifecycle:** Signed Off
 **Created:** 2026-05-04
-**Updated:** 2026-05-27
+**Updated:** 2026-12-28
 **Authors:** Alexander Kline (Head of Product Strategy / Product Authority; RFC-0009 v3.2 author + PPA v1.0/v1.1 author)
 **OQ walkthrough:** Dominique Legault (Operator), 2026-05-27 — full-rubric resolution of all 4 §7 OQs.
 **Requires:** RFC-0008 (PPA Triad Integration), RFC-0009 (Tessellated Design Intent Documents), RFC-0035 (Decision Catalog — G0 non-blocking routing for drift Decisions)

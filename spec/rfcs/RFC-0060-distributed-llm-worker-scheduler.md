@@ -1,8 +1,8 @@
 ---
 id: RFC-0060
 title: Open source seams for scheduling LLM workers across machines
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-10-28
 updated: 2026-12-28
@@ -14,8 +14,8 @@ requiresDocs: []
 
 # RFC-0060: Open source seams for scheduling LLM workers across machines
 
-**Status:** Ready for Review. All ten Open Questions answered 2026-12-24: OQ-1 to OQ-9 by the planner (DEC-0623 to DEC-0631), OQ-10 by the operator (DEC-0581).
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator. All ten Open Questions answered 2026-12-24: OQ-1 to OQ-9 by the planner (DEC-0623 to DEC-0631), OQ-10 by the operator (DEC-0581).
+**Lifecycle:** Signed Off
 **Author:** Dominique Legault
 **Created:** 2026-10-28
 **Updated:** 2026-12-28
@@ -321,12 +321,12 @@ Requirement: software must not start spending money because the subscription run
 
 ## Sign-Off
 
-All ten OQs are answered, several provisionally. The lifecycle stays Draft and no sign-off is added here. Product confirms the final text before its sign-off covers more than direction.
+All ten OQs are answered, several provisionally. Engineering and Operator signed on 2026-12-28. Product confirms the final text before its sign-off covers more than direction.
 
 | Role | Owner | Status | Date |
 |---|---|---|---|
-| Engineering | Dominique Legault | pending | |
-| Operator | Dominique Legault | pending | |
+| Engineering | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
+| Operator | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
 | Product | Alexander Kline | ✅ Signed (approved in direction, one push-back, three conditions) | 2026-11-24 |
 | Design | | pending | |
 

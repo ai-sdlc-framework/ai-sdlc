@@ -1,11 +1,11 @@
 ---
 id: RFC-0065
 title: Native tracker-issue execution on the dispatch board
-status: Ready for Review
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0003, RFC-0011, RFC-0041, RFC-0048, RFC-0051, RFC-0060]
@@ -19,11 +19,11 @@ deferredDocsDeadline: 2027-03-31
 
 # RFC-0065: Native tracker-issue execution on the dispatch board
 
-**Status:** Ready for Review, signed by Engineering + Operator + Security (v0.2, 2026-12-13): the operator answered all nine Open Questions on 2026-12-13 (DEC-0495 to DEC-0503), each on a question with a passing evidence ledger. OQ-1: a tracker item is written `source:key` and its board id is `SOURCE-KEY`. OQ-2: a new narrow contract in `pipeline-cli` wraps the reference adapters. OQ-3: the contract and the GitHub Issues, Jira and Linear adapters are open source. OQ-4: one redacted snapshot file per item lands on `main`. OQ-5: a list of permitted tracker accounts per source, read from `main`. OQ-6: whether an agent may merge tracker work is set per source in repository configuration, default never (the planner had recommended never for every source). OQ-7: landed means the snapshot file is on `main`; write-back is comments only. OQ-8: an "Acceptance criteria" checklist is required; dependencies come from the brief. OQ-9: items reach the board by brief, scheduler hook or direct `execute`; the token is an environment variable. The resolutions of OQ-1, OQ-3, OQ-7 and OQ-8 are provisional until the Product owner reviews them.
-**Lifecycle:** Ready for Review (signed by Engineering + Operator + Security, 2026-12-13; Product pending; the move to Signed Off follows in its own PR, since the lifecycle moves one step at a time)
+**Status:** Signed Off, Engineering + Operator + Security (v0.2, 2026-12-13): the operator answered all nine Open Questions on 2026-12-13 (DEC-0495 to DEC-0503), each on a question with a passing evidence ledger. OQ-1: a tracker item is written `source:key` and its board id is `SOURCE-KEY`. OQ-2: a new narrow contract in `pipeline-cli` wraps the reference adapters. OQ-3: the contract and the GitHub Issues, Jira and Linear adapters are open source. OQ-4: one redacted snapshot file per item lands on `main`. OQ-5: a list of permitted tracker accounts per source, read from `main`. OQ-6: whether an agent may merge tracker work is set per source in repository configuration, default never (the planner had recommended never for every source). OQ-7: landed means the snapshot file is on `main`; write-back is comments only. OQ-8: an "Acceptance criteria" checklist is required; dependencies come from the brief. OQ-9: items reach the board by brief, scheduler hook or direct `execute`; the token is an environment variable. The resolutions of OQ-1, OQ-3, OQ-7 and OQ-8 are provisional until the Product owner reviews them.
+**Lifecycle:** Signed Off (Engineering + Operator + Security, 2026-12-13; lifecycle moved 2026-12-28; Product pending)
 **Author:** Dominique Legault
 **Created:** 2026-12-12
-**Updated:** 2026-12-13
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's go of 2026-12-12, given in the planner session. The request

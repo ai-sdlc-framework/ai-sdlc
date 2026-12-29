@@ -1,8 +1,8 @@
 ---
 id: RFC-0037
 title: Adopter Project Context Inheritance
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Alexander Kline
 created: 2026-05-19
 updated: 2026-12-28
@@ -13,8 +13,8 @@ requiresDocs: []
 
 # RFC-0037: Adopter Project Context Inheritance
 
-**Status:** Ready for Review
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator
+**Lifecycle:** Signed Off
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
 **Updated:** 2026-12-28
@@ -24,7 +24,8 @@ requiresDocs: []
 
 ## Sign-Off
 
-- [ ] Engineering owner — Dominique Legault
+- [x] Engineering owner — Dominique Legault (2026-12-28)
+- [x] Operator owner — Dominique Legault (2026-12-28)
 - [ ] Product owner — Alexander Kline
 
 ## 1. Summary
