@@ -11,7 +11,8 @@
  * Skip: AI_SDLC_SKIP_PATCH_COVERAGE_GATE=1 (or AI_SDLC_BYPASS_ALL_GATES=1).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isInstrumentableFile, listChangedFiles } from './check-pr-patch-coverage.mjs';
@@ -146,82 +147,66 @@ async function takeSlot({ loadSlots, slotDeps, now, sleep, waitMs }) {
   }
 }
 
-/** Coverage files may be at most this old, relative to the record's finishedAt (AISDLC-1187). */
-export const COVERAGE_WINDOW_MS = 30 * 60 * 1000;
-/** Clock slack allowed for a coverage file written just after the record's timestamp. */
-const COVERAGE_SLACK_MS = 60 * 1000;
+/** The pass record's threshold input, relative to the repository root. */
+const THRESHOLD_FILE = '.ai-sdlc/patch-coverage.yaml';
 
 /**
- * Why a machine-verify record cannot stand in for the coverage run, or null when it can
- * (AISDLC-1187, DEC-0371). `facts` = { tree, baseSha, dirty, records, coverageMtimeMs }.
- * Every condition fails closed: the hook then runs exactly as before.
+ * What a passing gate run is bound to (AISDLC-1845): the HEAD tree, the merge base with
+ * origin/main and the threshold file. `dir` holds the records inside the git common dir, so
+ * no branch content can supply one. null (dirty worktree, any failure) means: run the gate
+ * and record nothing.
  */
-export function reuseMismatch(facts, packages) {
-  if (!facts) return 'no reuse facts';
-  const { tree, baseSha, dirty, records = [], coverageMtimeMs = {} } = facts;
-  if (!tree) return 'tree unknown';
-  const matching = records
-    .filter((r) => r && r.treeSha === tree)
-    .sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)));
-  const rec = matching[0];
-  if (!rec) return 'no verify record for this tree';
-  if (rec.ok !== true) return 'verify record is not ok';
-  if (rec.clean !== true) return 'verify run was not clean';
-  if (!rec.baseSha || rec.baseSha !== baseSha) return 'origin/main moved since the verify run';
-  if (dirty) return 'worktree is dirty';
-  const finished = Date.parse(rec.finishedAt);
-  if (Number.isNaN(finished)) return 'verify record has no finish time';
-  for (const pkg of packages) {
-    const m = coverageMtimeMs[pkg];
-    if (m == null) return `no coverage file for ${pkg}`;
-    if (m > finished + COVERAGE_SLACK_MS || m < finished - COVERAGE_WINDOW_MS) {
-      return `coverage file for ${pkg} is outside the verify window`;
-    }
-  }
-  return null;
-}
-
-function gitOut(args, env) {
+export function gateFacts(env = sessionScrubbedEnv(), root = ROOT) {
   try {
-    return execFileSync('git', args, { cwd: ROOT, encoding: 'utf-8', env }).trim();
-  } catch {
-    return '';
-  }
-}
-
-/** Read the live facts `reuseMismatch` needs. Never throws. */
-export function gatherReuseFacts(packages, env = sessionScrubbedEnv()) {
-  try {
-    const common = gitOut(['rev-parse', '--path-format=absolute', '--git-common-dir'], env);
-    const roots = new Set([ROOT]);
-    if (common) roots.add(dirname(common));
-    const records = [];
-    for (const root of roots) {
-      const dir = join(root, '.ai-sdlc', 'artifacts', 'verify-runs');
-      if (!existsSync(dir)) continue;
-      for (const f of readdirSync(dir)) {
-        if (!f.endsWith('.json')) continue;
-        try {
-          records.push(JSON.parse(readFileSync(join(dir, f), 'utf-8')));
-        } catch {
-          // unreadable record: ignored
-        }
-      }
-    }
-    const coverageMtimeMs = {};
-    for (const pkg of packages) {
-      const f = join(ROOT, pkg, 'coverage', 'coverage-final.json');
-      coverageMtimeMs[pkg] = existsSync(f) ? statSync(f).mtimeMs : null;
-    }
+    const git = (...args) =>
+      execFileSync('git', args, { cwd: root, encoding: 'utf-8', env }).trim();
+    if (git('status', '--porcelain') !== '') return null;
     return {
-      tree: gitOut(['rev-parse', 'HEAD^{tree}'], env),
-      baseSha: gitOut(['rev-parse', 'origin/main'], env),
-      dirty: gitOut(['status', '--porcelain'], env) !== '',
-      records,
-      coverageMtimeMs,
+      tree: git('rev-parse', 'HEAD^{tree}'),
+      mergeBase: git('merge-base', 'origin/main', 'HEAD'),
+      thresholds: createHash('sha256')
+        .update(readFileSync(join(root, THRESHOLD_FILE)))
+        .digest('hex'),
+      dir: join(
+        git('rev-parse', '--path-format=absolute', '--git-common-dir'),
+        'ai-sdlc',
+        'patch-gate',
+      ),
     };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Why no record stands for this run, or null when one does. `scope` = { packages, full }:
+ * the packages under coverage, and whether they must run whole. Fails closed.
+ */
+export function passMismatch(facts, scope) {
+  if (!facts) return 'worktree is dirty or its state is unknown';
+  let rec;
+  try {
+    rec = JSON.parse(readFileSync(join(facts.dir, `${facts.tree}.json`), 'utf-8'));
+  } catch {
+    return 'no readable pass record for this tree';
+  }
+  if (rec?.tree !== facts.tree) return 'tree differs';
+  if (rec.mergeBase !== facts.mergeBase) return 'merge base differs';
+  if (rec.thresholds !== facts.thresholds) return 'threshold file differs';
+  if (String(rec.packages) !== String(scope.packages)) return 'covered packages differ';
+  if (scope.full && rec.full !== true) return 'full scope asked, the recorded run was narrower';
+  return null;
+}
+
+/** Record a passing run. Best effort: a failed write only costs a repeated run. */
+export function writePass(facts, { packages, full }) {
+  if (!facts) return;
+  const { dir, ...key } = facts;
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `${key.tree}.json`), JSON.stringify({ ...key, packages, full }));
+  } catch {
+    // the next push runs the gate
   }
 }
 
@@ -268,7 +253,7 @@ export function coverageArgs(pkg, related) {
 }
 
 export async function main({
-  reuseFacts = gatherReuseFacts,
+  facts = gateFacts,
   run = spawnSync,
   changed = listChangedFiles,
   log = console.log,
@@ -301,12 +286,14 @@ export async function main({
     log('[patch-coverage] no instrumentable code changed vs origin/main; skipping coverage run');
     return 0;
   }
-  const mismatch = reuseMismatch(reuseFacts(packages, baseEnv), packages);
+  const full = process.env.AI_SDLC_VERIFY_FULL === '1';
+  const before = facts(baseEnv);
+  const mismatch = passMismatch(before, { packages, full });
   if (mismatch === null) {
-    log('[patch-coverage] matching machine-verify record (DEC-0371); skipping test:coverage');
-    return runCoverage({ run, packages: [], env: baseEnv, base, head, log });
+    log('[patch-coverage] this tree already passed the gate (AISDLC-1845); no test run');
+    return 0;
   }
-  log(`[patch-coverage] no verify reuse: ${mismatch}`);
+  log(`[patch-coverage] running the gate: ${mismatch}`);
   const taken = await takeSlot({ loadSlots, slotDeps, now, sleep, waitMs });
   if (taken.refused) {
     log(`[patch-coverage] ${taken.refused}; refusing to run the coverage suite unslotted`);
@@ -327,7 +314,21 @@ export async function main({
   const handlers = ['SIGINT', 'SIGTERM'].map((sig) => [sig, onSignal(sig)]);
   for (const [sig, h] of handlers) process.on(sig, h);
   try {
-    return runCoverage({ run, packages, env, base, head, log, related, beat: slot.heartbeat });
+    const code = runCoverage({
+      run,
+      packages,
+      env,
+      base,
+      head,
+      log,
+      related,
+      beat: slot.heartbeat,
+    });
+    // recorded only when nothing moved during the run
+    if (code === 0 && before && facts(baseEnv)?.tree === before.tree) {
+      writePass(before, { packages, full: Object.keys(related).length === 0 });
+    }
+    return code;
   } finally {
     release();
     for (const [sig, h] of handlers) process.off(sig, h);

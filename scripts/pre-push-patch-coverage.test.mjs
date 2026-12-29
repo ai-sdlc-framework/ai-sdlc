@@ -21,8 +21,9 @@ import {
   gitSafeEnv,
   sessionScrubbedEnv,
   GIT_REPO_ENV_VARS,
-  reuseMismatch,
-  COVERAGE_WINDOW_MS,
+  gateFacts,
+  passMismatch,
+  writePass,
   SLOT_WAIT_MS,
 } from './pre-push-patch-coverage.mjs';
 import { formatLineRanges } from './check-pr-patch-coverage.mjs';
@@ -84,7 +85,7 @@ describe('main', () => {
     const calls = [];
     const code = await main({
       loadSlots: freeSlots,
-      reuseFacts: () => null,
+      facts: () => null,
       run: (...a) => (calls.push(a), ok),
       changed: () => ['docs/a.md', 'pipeline-cli/src/a.test.ts'],
       log: (m) => logs.push(m),
@@ -97,7 +98,7 @@ describe('main', () => {
     const calls = [];
     const code = await main({
       loadSlots: freeSlots,
-      reuseFacts: () => null,
+      facts: () => null,
       run: (cmd, args) => (calls.push([cmd, ...args]), ok),
       changed: () => ['pipeline-cli/src/a.ts'],
       log: () => {},
@@ -112,7 +113,7 @@ describe('main', () => {
     assert.equal(
       await main({
         loadSlots: freeSlots,
-        reuseFacts: () => null,
+        facts: () => null,
         run: () => ({ status: 1 }),
         changed: () => ['pipeline-cli/src/a.ts'],
         log: () => {},
@@ -123,7 +124,7 @@ describe('main', () => {
     assert.equal(
       await main({
         loadSlots: freeSlots,
-        reuseFacts: () => null,
+        facts: () => null,
         run: () => ({ status: n++ === 0 ? 0 : 1 }),
         changed: () => ['pipeline-cli/src/a.ts'],
         log: () => {},
@@ -137,7 +138,7 @@ describe('main', () => {
       assert.equal(
         await main({
           loadSlots: freeSlots,
-          reuseFacts: () => null,
+          facts: () => null,
           run: () => assert.fail('no run'),
           log: () => {},
         }),
@@ -155,7 +156,7 @@ describe('main', () => {
     try {
       await main({
         loadSlots: freeSlots,
-        reuseFacts: () => null,
+        facts: () => null,
         run: (_cmd, _args, opts) => (envs.push(opts.env), ok),
         changed: () => ['pipeline-cli/src/a.ts'],
         log: () => {},
@@ -191,7 +192,7 @@ describe('main verify slot (AISDLC-1186)', () => {
     const events = [];
     const envs = [];
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: fakeSlots(events),
       run: (_c, _a, o) => (events.push('run'), envs.push(o.env), ok),
       changed,
@@ -204,7 +205,7 @@ describe('main verify slot (AISDLC-1186)', () => {
   it('releases after a failing package', async () => {
     const events = [];
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: fakeSlots(events),
       run: () => ({ status: 1 }),
       changed,
@@ -217,7 +218,7 @@ describe('main verify slot (AISDLC-1186)', () => {
     const events = [];
     let n = 0;
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: fakeSlots(events),
       run: () => ({ status: n++ === 0 ? 0 : 1 }),
       changed,
@@ -236,7 +237,7 @@ describe('main verify slot (AISDLC-1186)', () => {
       process.exit = (c) => events.push(`exit:${c}`);
       try {
         await main({
-          reuseFacts: () => null,
+          facts: () => null,
           loadSlots: fakeSlots(events),
           run: () => {
             process.emit(sig);
@@ -292,7 +293,7 @@ export async function acquireVerifySlot(root) {
       );
       let heldDuringRun;
       const code = await hook.main({
-        reuseFacts: () => null,
+        facts: () => null,
         changed: () => ['pipeline-cli/src/a.ts'],
         run: () => ((heldDuringRun ??= [...slots.taken]), ok),
         log: () => {},
@@ -308,7 +309,7 @@ export async function acquireVerifySlot(root) {
     const logs = [];
     let ran = 0;
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: async () => ({ acquireVerifySlot: async () => assert.fail('not taken') }),
       run: () => (ran++, ok),
       changed,
@@ -322,7 +323,7 @@ export async function acquireVerifySlot(root) {
     const logs = [];
     let ran = 0;
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: async () => {
         throw new Error('nope');
       },
@@ -337,7 +338,7 @@ export async function acquireVerifySlot(root) {
   it('refuses when acquiring throws for another reason', async () => {
     let ran = 0;
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: async () => ({
         verifySlotsRoot: () => '/host',
         acquireVerifySlot: async () => {
@@ -359,7 +360,7 @@ export async function acquireVerifySlot(root) {
     let seenMax;
     const logs = [];
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: async () => ({
         verifySlotsRoot: () => '/host',
         acquireVerifySlot: async (_d, deps) => {
@@ -388,7 +389,7 @@ export async function acquireVerifySlot(root) {
     const logs = [];
     let ran = 0;
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: async () => ({
         verifySlotsRoot: () => '/host',
         acquireVerifySlot: async () => {
@@ -412,7 +413,7 @@ export async function acquireVerifySlot(root) {
     let seenNow;
     try {
       const code = await main({
-        reuseFacts: () => null,
+        facts: () => null,
         loadSlots: async () => ({
           verifySlotsRoot: () => '/host',
           acquireVerifySlot: async (_d, deps) => {
@@ -437,7 +438,7 @@ export async function acquireVerifySlot(root) {
     let t = 0;
     let ran = 0;
     const code = await main({
-      reuseFacts: () => null,
+      facts: () => null,
       loadSlots: async () => ({
         verifySlotsRoot: () => '/host',
         acquireVerifySlot: async (_d, deps) => {
@@ -484,7 +485,7 @@ describe('gitSafeEnv', () => {
     try {
       await main({
         loadSlots: freeSlots,
-        reuseFacts: () => null,
+        facts: () => null,
         run: (_c, _a, opts) => (envs.push(opts.env), { status: 0 }),
         changed: () => ['pipeline-cli/src/a.ts'],
         log: () => {},
@@ -615,96 +616,109 @@ describe('formatLineRanges', () => {
   });
 });
 
-describe('verify-record reuse (AISDLC-1187, DEC-0371)', () => {
-  const ok = { status: 0 };
-  const finished = Date.parse('2026-11-04T12:00:00.000Z');
-  const goodFacts = () => ({
-    tree: 'T',
-    baseSha: 'B',
-    dirty: false,
-    records: [
-      {
-        ok: true,
-        clean: true,
-        treeSha: 'T',
-        baseSha: 'B',
-        finishedAt: new Date(finished).toISOString(),
-      },
-    ],
-    coverageMtimeMs: { 'pipeline-cli': finished - 1000 },
-  });
-  const pk = ['pipeline-cli'];
-  const run = async (reuseFacts, status = 0) => {
+describe('pass record (AISDLC-1845)', () => {
+  const scope = { packages: ['pipeline-cli'], full: false };
+  const withDir = async (fn) => {
+    const dir = mkdtempSync(join(tmpdir(), 'patch-gate-'));
+    try {
+      await fn({ tree: 'T', mergeBase: 'B', thresholds: 'H', dir: join(dir, 'patch-gate') });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const push = async (facts, status = 0) => {
     const calls = [];
+    let slots = 0;
     const code = await main({
-      loadSlots: freeSlots,
-      reuseFacts,
-      run: (cmd, args) => (calls.push([cmd, ...args]), { status: calls.length === 1 ? status : 0 }),
+      loadSlots: async () => {
+        slots += 1;
+        return freeSlots();
+      },
+      facts: () => facts,
+      run: (cmd) => (calls.push(cmd), { status }),
       changed: () => ['pipeline-cli/src/a.ts'],
       log: () => {},
     });
-    return { code, calls };
+    return { code, calls: calls.length, slots };
   };
 
-  it('on an exact match runs no test:coverage and the gate once', async () => {
-    const { code, calls } = await run(goodFacts);
-    assert.equal(code, 0);
-    assert.equal(calls.length, 1);
-    assert.match(calls[0][1], /check-pr-patch-coverage\.mjs$/);
-  });
-  it('a failing recomputed gate fails the push', async () => {
-    const { code, calls } = await run(goodFacts, 1);
-    assert.equal(code, 1);
-    assert.equal(calls.length, 1);
-  });
+  it('a passing push is recorded and the next one runs nothing and takes no slot', () =>
+    withDir(async (facts) => {
+      assert.deepEqual(await push(facts), { code: 0, calls: 2, slots: 1 });
+      assert.deepEqual(await push(facts), { code: 0, calls: 0, slots: 0 });
+    }));
 
-  const cases = {
-    'tree differs': (f) => ((f.tree = 'X'), f),
-    'record not ok': (f) => ((f.records[0].ok = false), f),
-    'record not clean': (f) => ((f.records[0].clean = false), f),
-    'base sha moved': (f) => ((f.baseSha = 'B2'), f),
-    'record has no base sha': (f) => (delete f.records[0].baseSha, f),
-    'worktree dirty now': (f) => ((f.dirty = true), f),
-    'coverage file missing': (f) => ((f.coverageMtimeMs['pipeline-cli'] = null), f),
-    'coverage file too old': (f) => (
-      (f.coverageMtimeMs['pipeline-cli'] = finished - COVERAGE_WINDOW_MS - 1),
-      f
-    ),
-    'coverage file after the run': (f) => (
-      (f.coverageMtimeMs['pipeline-cli'] = finished + 3600e3),
-      f
-    ),
-    'bad finish time': (f) => ((f.records[0].finishedAt = 'nope'), f),
-    'unknown tree': (f) => ((f.tree = ''), f),
+  it('a failing run is not recorded', () =>
+    withDir(async (facts) => {
+      assert.equal((await push(facts, 1)).code, 1);
+      assert.equal((await push(facts)).calls, 2);
+    }));
+
+  const changes = {
+    'the tree': { tree: 'T2' },
+    'the merge base': { mergeBase: 'B2' },
+    'the threshold file': { thresholds: 'H2' },
   };
-  for (const [name, mutate] of Object.entries(cases)) {
-    it(`runs as today when ${name}`, async () => {
-      const { calls } = await run(() => mutate(goodFacts()));
-      assert.equal(calls.length, 2);
-      assert.deepEqual(calls[0].slice(0, 4), [
-        'pnpm',
-        '--filter',
-        './pipeline-cli',
-        'test:coverage',
-      ]);
-    });
+  for (const [name, change] of Object.entries(changes)) {
+    it(`runs the gate when ${name} changed`, () =>
+      withDir(async (facts) => {
+        writePass(facts, scope);
+        assert.equal((await push({ ...facts, ...change })).calls, 2);
+      }));
   }
-  it('runs as today with no record or no facts', () => {
-    assert.ok(reuseMismatch({ ...goodFacts(), records: [] }, pk));
-    assert.ok(reuseMismatch(null, pk));
-    assert.equal(reuseMismatch(goodFacts(), pk), null);
-  });
-  it('picks the latest record for the tree', () => {
-    const f = goodFacts();
-    f.records.push({ ...f.records[0], ok: false, finishedAt: '2026-11-04T12:30:00.000Z' });
-    assert.ok(reuseMismatch(f, pk));
-  });
-  it('gatherReuseFacts never throws and reports live git facts', async () => {
-    const { gatherReuseFacts } = await import('./pre-push-patch-coverage.mjs');
-    const f = gatherReuseFacts(['pipeline-cli']);
-    assert.ok(f.tree);
-    assert.ok(Array.isArray(f.records));
-    assert.ok('pipeline-cli' in f.coverageMtimeMs);
+
+  it('runs the gate when the scope changed', () =>
+    withDir(async (facts) => {
+      writePass(facts, { packages: ['orchestrator'], full: false });
+      assert.equal((await push(facts)).calls, 2);
+      writePass(facts, scope);
+      assert.match(passMismatch(facts, { ...scope, full: true }), /narrower/);
+      writePass(facts, { ...scope, full: true });
+      assert.equal(passMismatch(facts, { ...scope, full: true }), null);
+    }));
+
+  it('runs the gate on a missing or unreadable record', () =>
+    withDir(async (facts) => {
+      assert.ok(passMismatch(facts, scope));
+      assert.ok(passMismatch(null, scope));
+      mkdirSync(facts.dir, { recursive: true });
+      writeFileSync(join(facts.dir, 'T.json'), '{ not json');
+      assert.equal((await push(facts)).calls, 2);
+    }));
+
+  it('an unwritable record directory does not fail the push', () =>
+    withDir(async (facts) => {
+      writeFileSync(facts.dir, 'a file');
+      assert.equal((await push(facts)).code, 0);
+    }));
+
+  it('gateFacts keeps records in the git dir, ignores one in the branch and a dirty tree', () => {
+    const root = mkdtempSync(join(tmpdir(), 'patch-gate-repo-'));
+    const env = gitSafeEnv();
+    const git = (...a) => execFileSync('git', a, { cwd: root, env, encoding: 'utf-8' }).trim();
+    try {
+      git('init', '-q');
+      git('config', 'user.email', 't@example.invalid');
+      git('config', 'user.name', 't');
+      git('config', 'commit.gpgsign', 'false');
+      mkdirSync(join(root, '.ai-sdlc', 'patch-gate'), { recursive: true });
+      writeFileSync(join(root, '.ai-sdlc', 'patch-coverage.yaml'), 'target: 90\ntolerance: 1\n');
+      git('add', '-A');
+      git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'init');
+      git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      const facts = gateFacts(env, root);
+      assert.equal(facts.tree, git('rev-parse', 'HEAD^{tree}'));
+      assert.ok(facts.dir.endsWith(join('.git', 'ai-sdlc', 'patch-gate')));
+      // a record committed to the branch is not where the gate looks
+      const planted = join(root, '.ai-sdlc', 'patch-gate', `${facts.tree}.json`);
+      writeFileSync(planted, JSON.stringify({ ...facts, ...scope }));
+      assert.equal(gateFacts(env, root), null);
+      git('add', '-A');
+      git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'plant');
+      assert.ok(passMismatch(gateFacts(env, root), scope));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
@@ -714,7 +728,7 @@ describe('pre-push narrows to related files (AISDLC-1377, DEC-0423)', () => {
     const calls = [];
     const code = await main({
       loadSlots: freeSlots,
-      reuseFacts: () => null,
+      facts: () => null,
       run: (cmd, args) => (calls.push([cmd, ...args]), ok),
       changed: () => ['pipeline-cli/src/steps/verify-commands.ts'],
       log: () => {},
@@ -757,7 +771,7 @@ describe('pre-push narrows to related files (AISDLC-1377, DEC-0423)', () => {
   it('still fails when the gate finds an uncovered changed line', async () => {
     const code = await main({
       loadSlots: freeSlots,
-      reuseFacts: () => null,
+      facts: () => null,
       run: (cmd, args) => (/check-pr-patch-coverage/.test(args[0] ?? '') ? { status: 1 } : ok),
       changed: () => ['pipeline-cli/src/a.ts'],
       log: () => {},
