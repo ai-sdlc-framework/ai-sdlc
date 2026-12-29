@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1830.1
 title: 'fix(pipeline-cli): a verify command cut off by its timeout is not recorded as passed'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
