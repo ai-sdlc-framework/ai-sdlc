@@ -16,6 +16,26 @@ This document defines terms used throughout the AI-SDLC Framework specification.
 
 A protocol for inter-agent communication, task delegation, and capability discovery, originally developed by Google and governed under the Linux Foundation's AAIF. AI-SDLC agents publish A2A-compatible [Agent Cards](#agent-card) for discovery. See [agents.md](agents.md#agent-discovery).
 
+### accessibilityFloor {#accessibility-floor}
+
+The minimum accessibility conformance any surface in a soul may ship at, declared on the Design Intent Document's `triad.design`. Inherited platform to soul to journey and tighten-only: a child may raise a value and MUST NOT lower it (`AccessibilityFloorInheritanceViolation`). Variants inherit the soul floor. See [RFC-0027 §5.1.1](rfcs/RFC-0027-design-coherence-drift-detection.md).
+
+### authoredAgainst {#authored-against}
+
+The design system token and component catalog versions the Design Authority last reviewed a design vertex against. It records a review; the version pin stays in the DesignSystemBinding. See [RFC-0027 §5.1.3](rfcs/RFC-0027-design-coherence-drift-detection.md).
+
+### componentPolicy {#component-policy}
+
+How strictly a soul's surfaces must stay inside the DesignSystemBinding component catalog: `catalog-only`, `catalog-preferred` or `unrestricted`, with dated, decision-backed exceptions. See [RFC-0027 §5.1.2](rfcs/RFC-0027-design-coherence-drift-detection.md).
+
+### principles (design vertex) {#design-vertex-principles}
+
+Structured interaction principles on `triad.design`, each verified `deterministic`, `rendered` or by `judgment`. They describe behaviour confirmable on a surface, unlike `soulPurpose.designPrinciples`, which describe identity. See [RFC-0027 §5.1.5](rfcs/RFC-0027-design-coherence-drift-detection.md).
+
+### voiceRef {#voice-ref}
+
+A pointer to where a soul's voice is defined (`brandIdentity` or `inherit`). It adds no voice fields. See [RFC-0027 §5.1.4](rfcs/RFC-0027-design-coherence-drift-detection.md).
+
 ### Adapter {#adapter}
 
 A standalone module implementing one or more [interface contracts](#interface-contract) for a specific tool. For example, a Linear adapter implements the [IssueTracker](#interface-contract) interface. Adapters are registered via `metadata.yaml` and discovered from a registry, local directory, or git reference. See [adapters.md](adapters.md).

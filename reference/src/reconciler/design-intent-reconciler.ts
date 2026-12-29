@@ -81,6 +81,11 @@ export interface DesignIntentSnapshot {
    * existing IDs do not re-emit `DesignChangePlanned`).
    */
   plannedChangeIds?: string[];
+  /**
+   * Set once the RFC-0027 `triad.design` fields are walked. A snapshot
+   * without it predates them, so they are seeded without events (§6.6).
+   */
+  designVertexSeeded?: boolean;
 }
 
 // ── Dependencies ─────────────────────────────────────────────────────
@@ -134,6 +139,9 @@ export function computeNextReviewDueMs(
 }
 
 // ── Field flattening ─────────────────────────────────────────────────
+
+/** Path prefix of the RFC-0027 design vertex identity fields. */
+const DESIGN_VERTEX_PREFIX = 'spec.triad.design.';
 
 type FieldEntry = { path: string; identityClass: IdentityClass; valueHash: string };
 
@@ -259,6 +267,32 @@ export function flattenIdentityFields(
       identityClass: target.identityClass ?? 'evolving',
       valueHash: hash(JSON.stringify(target)),
     });
+  }
+
+  // Design vertex (RFC-0027 §6.6). `imperatives` and `overrides` are not walked.
+  const design = spec.triad?.design;
+  if (design) {
+    const fields = [
+      ['accessibilityFloor', design.accessibilityFloor, 'core'],
+      ['componentPolicy', design.componentPolicy, 'evolving'],
+      ['authoredAgainst', design.authoredAgainst, 'evolving'],
+      ['voiceRef', design.voiceRef, 'core'],
+    ] as const;
+    for (const [name, value, defaultClass] of fields) {
+      if (!value) continue;
+      entries.push({
+        path: `${DESIGN_VERTEX_PREFIX}${name}`,
+        identityClass: value.identityClass ?? defaultClass,
+        valueHash: hash(JSON.stringify(value)),
+      });
+    }
+    for (const p of design.principles ?? []) {
+      entries.push({
+        path: `${DESIGN_VERTEX_PREFIX}principles[${p.id}]`,
+        identityClass: p.identityClass ?? 'evolving',
+        valueHash: hash(JSON.stringify(p)),
+      });
+    }
   }
 
   return entries;
@@ -435,6 +469,7 @@ export function createDesignIntentReconciler(
       if (previous) {
         for (const [path, curr] of Object.entries(currentFieldMap)) {
           const prev = previous.fields[path];
+          if (!previous.designVertexSeeded && path.startsWith(DESIGN_VERTEX_PREFIX)) continue;
           if (!prev || prev.valueHash !== curr.valueHash) {
             if (curr.identityClass === 'core') {
               coreChanged = true;
@@ -527,6 +562,7 @@ export function createDesignIntentReconciler(
         fields: currentFieldMap,
         lastReviewed,
         plannedChangeIds: currentPlanned.map((c) => c.id),
+        designVertexSeeded: true,
       });
 
       return { type: 'success' };

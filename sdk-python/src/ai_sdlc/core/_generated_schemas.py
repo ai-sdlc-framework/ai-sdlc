@@ -1746,12 +1746,89 @@ design_intent_document_schema: dict[str, Any] = {'$defs': {'antiPattern': {'addi
                      'properties': {'design': {'additionalProperties': False,
                                                'description': 'Design vertex — accountable for identity expression at '
                                                               "this DID's scope.",
-                                               'properties': {'authority': {'description': 'Principal accountable for '
+                                               'properties': {'accessibilityFloor': {'additionalProperties': False,
+                                                                                     'description': 'Minimum '
+                                                                                                    'accessibility '
+                                                                                                    'conformance any '
+                                                                                                    'surface at this '
+                                                                                                    'scope may ship at '
+                                                                                                    '(RFC-0027 '
+                                                                                                    '§5.1.1). '
+                                                                                                    'Tighten-only from '
+                                                                                                    'platform to soul '
+                                                                                                    'to journey; '
+                                                                                                    'variants inherit. '
+                                                                                                    'identityClass '
+                                                                                                    'default: core.',
+                                                                                     'properties': {'conformanceTarget': {'const': 100,
+                                                                                                                          'type': 'number'},
+                                                                                                    'identityClass': {'$ref': '#/$defs/identityClass'},
+                                                                                                    'minTargetSizePx': {'minimum': 0,
+                                                                                                                        'type': 'number'},
+                                                                                                    'reducedMotion': {'enum': ['required',
+                                                                                                                               'recommended'],
+                                                                                                                      'type': 'string'},
+                                                                                                    'wcagLevel': {'enum': ['A',
+                                                                                                                           'AA',
+                                                                                                                           'AAA'],
+                                                                                                                  'type': 'string'},
+                                                                                                    'wcagVersion': {'enum': ['2.0',
+                                                                                                                             '2.1',
+                                                                                                                             '2.2'],
+                                                                                                                    'type': 'string'}},
+                                                                                     'required': ['wcagLevel',
+                                                                                                  'wcagVersion'],
+                                                                                     'type': 'object'},
+                                                              'authoredAgainst': {'additionalProperties': False,
+                                                                                  'description': 'DSB token and '
+                                                                                                 'catalog versions the '
+                                                                                                 'Design Authority '
+                                                                                                 'last reviewed this '
+                                                                                                 'vertex against '
+                                                                                                 '(RFC-0027 §5.1.3). '
+                                                                                                 'The version pin '
+                                                                                                 'stays in the DSB. '
+                                                                                                 'identityClass '
+                                                                                                 'default: evolving.',
+                                                                                  'properties': {'catalogVersion': {'type': 'string'},
+                                                                                                 'identityClass': {'$ref': '#/$defs/identityClass'},
+                                                                                                 'tokenVersion': {'type': 'string'}},
+                                                                                  'required': ['tokenVersion'],
+                                                                                  'type': 'object'},
+                                                              'authority': {'description': 'Principal accountable for '
                                                                                            'the design vertex at this '
                                                                                            "DID's scope. Defaults to "
                                                                                            '${operator} on init for '
                                                                                            'single-product DIDs.',
                                                                             'type': 'string'},
+                                                              'componentPolicy': {'additionalProperties': False,
+                                                                                  'description': 'How strictly '
+                                                                                                 'surfaces stay inside '
+                                                                                                 'the DSB component '
+                                                                                                 'catalog, resolved '
+                                                                                                 'through '
+                                                                                                 'designSystemRef '
+                                                                                                 '(RFC-0027 §5.1.2). '
+                                                                                                 'identityClass '
+                                                                                                 'default: evolving.',
+                                                                                  'properties': {'exceptions': {'items': {'additionalProperties': False,
+                                                                                                                          'properties': {'component': {'type': 'string'},
+                                                                                                                                         'decisionRef': {'pattern': '^DEC-[0-9]{4,}$',
+                                                                                                                                                         'type': 'string'},
+                                                                                                                                         'expires': {'format': 'date',
+                                                                                                                                                     'type': 'string'}},
+                                                                                                                          'required': ['component',
+                                                                                                                                       'decisionRef',
+                                                                                                                                       'expires'],
+                                                                                                                          'type': 'object'},
+                                                                                                                'type': 'array'},
+                                                                                                 'identityClass': {'$ref': '#/$defs/identityClass'},
+                                                                                                 'mode': {'enum': ['catalog-only',
+                                                                                                                   'catalog-preferred',
+                                                                                                                   'unrestricted'],
+                                                                                                          'type': 'string'}},
+                                                                                  'required': ['mode'],
+                                                                                  'type': 'object'},
                                                               'imperatives': {'description': 'Soul-specific design '
                                                                                              'imperatives (voice '
                                                                                              'register, visual '
@@ -1772,7 +1849,42 @@ design_intent_document_schema: dict[str, Any] = {'$defs': {'antiPattern': {'addi
                                                                                            "parent Tessellated DID's "
                                                                                            'design vertex '
                                                                                            'declarations.',
-                                                                            'type': 'object'}},
+                                                                            'type': 'object'},
+                                                              'principles': {'description': 'Structured interaction '
+                                                                                            'principles (RFC-0027 '
+                                                                                            '§5.1.5). identityClass '
+                                                                                            'default: evolving.',
+                                                                             'items': {'additionalProperties': False,
+                                                                                       'allOf': [{'if': {'properties': {'verification': {'enum': ['deterministic',
+                                                                                                                                                  'rendered']}}},
+                                                                                                  'then': {'required': ['ruleRef']}}],
+                                                                                       'properties': {'designPrincipleRef': {'type': 'string'},
+                                                                                                      'id': {'pattern': '^[a-z][a-z0-9-]*$',
+                                                                                                             'type': 'string'},
+                                                                                                      'identityClass': {'$ref': '#/$defs/identityClass'},
+                                                                                                      'ruleRef': {'type': 'string'},
+                                                                                                      'statement': {'type': 'string'},
+                                                                                                      'verification': {'enum': ['deterministic',
+                                                                                                                                'rendered',
+                                                                                                                                'judgment'],
+                                                                                                                       'type': 'string'}},
+                                                                                       'required': ['id',
+                                                                                                    'statement',
+                                                                                                    'verification'],
+                                                                                       'type': 'object'},
+                                                                             'type': 'array'},
+                                                              'voiceRef': {'additionalProperties': False,
+                                                                           'description': 'Pointer to where this '
+                                                                                          "scope's voice is defined "
+                                                                                          '(RFC-0027 §5.1.4). Adds no '
+                                                                                          'voice fields. identityClass '
+                                                                                          'default: core.',
+                                                                           'properties': {'identityClass': {'$ref': '#/$defs/identityClass'},
+                                                                                          'source': {'enum': ['brandIdentity',
+                                                                                                              'inherit'],
+                                                                                                     'type': 'string'}},
+                                                                           'required': ['source'],
+                                                                           'type': 'object'}},
                                                'required': ['authority'],
                                                'type': 'object'},
                                     'engineering': {'additionalProperties': False,
