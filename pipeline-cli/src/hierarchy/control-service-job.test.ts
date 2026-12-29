@@ -95,15 +95,6 @@ describe('service install (AC3)', () => {
     expect(calls.every((c) => c[1] === 'print')).toBe(true);
   });
 
-  it('prints the schedule command and writes no job without launchd', () => {
-    expect(installControlServiceJob(mkDeps(), { platform: 'linux', resolveMain: found })).toBe(
-      'printed',
-    );
-    expect(logs.join('\n')).toContain('/pkgs/control-service/dist/main.js --registry');
-    expect(existsSync(plist())).toBe(false);
-    expect(calls).toEqual([]);
-  });
-
   it('throws when launchctl refuses the job', () => {
     const deps = mkDeps();
     deps.run = () => ({ status: 5, stdout: '', stderr: 'boom' }) as never;

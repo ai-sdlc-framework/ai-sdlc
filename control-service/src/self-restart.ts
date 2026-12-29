@@ -2,7 +2,7 @@
  * Under the launchd job, the service ends once its own build has been replaced, and launchd (the
  * job keeps it alive) starts the new one (AISDLC-1768). Without the job nothing would start it
  * again, so it keeps running and `service status` says a newer build is waiting. The Windows job
- * starts it again too (AISDLC-1849).
+ * (AISDLC-1849) and the systemd user unit on Linux (AISDLC-1850) start it again too.
  */
 
 import { CONTROL_SERVICE_LABEL } from '@ai-sdlc/pipeline-cli/control-registry';
@@ -25,7 +25,7 @@ export interface NewBuildOptions {
 /** Returns the function that ends the watch. */
 export function exitOnNewBuild(opts: NewBuildOptions): () => void {
   // launchd names the job a process runs under in XPC_SERVICE_NAME; the Windows task's command
-  // line sets AI_SDLC_SERVICE_JOB.
+  // line and the Linux unit set AI_SDLC_SERVICE_JOB.
   const env = opts.env ?? process.env;
   if (![env.XPC_SERVICE_NAME, env.AI_SDLC_SERVICE_JOB].includes(CONTROL_SERVICE_LABEL)) {
     return () => undefined;

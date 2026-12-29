@@ -23,6 +23,7 @@ on:
       - pipeline-cli/src/hierarchy/control-service-job.ts
       - pipeline-cli/src/hierarchy/service-release.ts
       - pipeline-cli/src/hierarchy/control-service-windows.ts
+      - pipeline-cli/src/hierarchy/control-service-systemd.ts
       - pipeline-cli/src/hierarchy/control-registry.ts
       - control-service/src/**
       - desktop-app/src-tauri/src/lib.rs
@@ -113,6 +114,13 @@ jobs:
           set -euo pipefail
           ROOT="$(echo "$PWD"/unpacked/ai-sdlc-service_*)"
           "$ROOT/node/bin/node" artifact/service-archive-job-check.mjs artifact/ai-sdlc-service_*.tar.gz
+      # AISDLC-1850: needs the runner's own home folder, which the user manager reads units from.
+      - name: Install, restart, log in again and remove as a systemd user unit
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          ROOT="$(echo "$PWD"/unpacked/ai-sdlc-service_*)"
+          "$ROOT/node/bin/node" artifact/service-archive-linux-check.mjs artifact/ai-sdlc-service_*.tar.gz
       # AISDLC-1849: the check removes Node, pnpm and the checkout from the path itself.
       - name: Unpack, start, install, restart, upgrade and remove as a Windows task
         if: runner.os == 'Windows'

@@ -18,7 +18,7 @@ tar -xzf "ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
 "./ai-sdlc-service_${VERSION}_$PLATFORM/ai-sdlc-service" install
 ```
 
-`install` copies the service to `~/.local/share/ai-sdlc/service/<version>`, so the download can be deleted, starts it as a launchd job and registers the project when it has a `.ai-sdlc/` folder. Check it with `ai-sdlc-service status` (`job: installed`, `service: answering`); `ai-sdlc-service remove` removes the job. On Linux there is no launchd: `install` prints the command to run under your own supervisor.
+`install` copies the service to `~/.local/share/ai-sdlc/service/<version>`, so the download can be deleted, starts it as a job (launchd on macOS, a systemd user unit on Linux) and registers the project when it has a `.ai-sdlc/` folder. Check it with `ai-sdlc-service status` (`job: installed`, `service: answering`); `ai-sdlc-service remove` removes the job. On Linux the service starts at each login and needs no root; `remove` stops it and deletes the unit. Without a systemd user manager `install` installs nothing and prints the command to run under your own supervisor.
 
 On Windows, in PowerShell, **inside the project you want to see**:
 

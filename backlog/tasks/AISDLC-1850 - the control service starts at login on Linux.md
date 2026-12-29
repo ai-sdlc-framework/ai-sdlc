@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1850
 title: 'feat(control-service): the control service starts at login on Linux'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
