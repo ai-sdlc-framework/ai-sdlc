@@ -23,6 +23,7 @@ import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'n
 import os from 'node:os';
 import path from 'node:path';
 import { isTraceId, repoIdFor, safeLabel, traceFields } from '@ai-sdlc/reference/log';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 export type SpanKind = 'command' | 'gate' | 'wait';
 
@@ -72,7 +73,7 @@ export const LONG_RUNNING = new Set([
 ]);
 
 const KINDS = new Set<SpanKind>(['command', 'gate', 'wait']);
-const TASK_ID = /^[A-Za-z]+-\d+(\.\d+)*$/;
+const TASK_ID = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`, 'i');
 const PROJECT = /^[A-Za-z0-9._~:/%-]{1,250}#[0-9a-f]{40,64}$/;
 /** Commands that only read what they would otherwise write to: they record nothing. */
 export const READ_ONLY_COMMANDS = new Set(['cli-logs']);

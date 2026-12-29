@@ -25,6 +25,7 @@ import type { Ports } from './executor.ts';
 import { dropHeldBlockers, flushNotices, postNotice } from './notices.ts';
 import { tierNotices } from './tier-notices.ts';
 import type { RecordSend } from './notices.ts';
+import { WORK_ITEM_ID_SOURCE } from './work-item-id.ts';
 
 export { readBinDir, resolveBoardDir };
 
@@ -54,7 +55,7 @@ const NODE = 'node';
 const HIERARCHY_BIN = 'pipeline-cli/bin/cli-hierarchy.mjs';
 const CI_BIN = 'pipeline-cli/bin/cli-ci.mjs';
 const DISPATCH_BIN = 'pipeline-cli/bin/cli-dispatch.mjs';
-const TASK_ID = /\b[A-Z][A-Z0-9]*-\d+(?:\.\d+)*\b/;
+const TASK_ID = new RegExp(`\\b${WORK_ITEM_ID_SOURCE}\\b`);
 const PLANNER_ADDRESSED = /^(?:to\s+planner|planner)\s*[:,-]\s*/i;
 
 export const BOARD_KEY = 'dispatch-board';
@@ -1001,8 +1002,9 @@ export function parseReenter(
 }
 
 /** AISDLC-1382: an executor's status line, `<TASK-ID> <outcome>, PR <n>, decisions <ids>`. */
-const EXECUTOR_STATUS =
-  /^([A-Z][A-Z0-9]*-\d+(?:\.\d+)*)\s+(?:success|failed|failure|parked|blocked|aborted|timeout|iterate-needed)\b/;
+const EXECUTOR_STATUS = new RegExp(
+  `^(${WORK_ITEM_ID_SOURCE})\\s+(?:success|failed|failure|parked|blocked|aborted|timeout|iterate-needed)\\b`,
+);
 
 /**
  * Classify a message by its text. The sender is recorded for the pane; only a `reenter` request also needs it,

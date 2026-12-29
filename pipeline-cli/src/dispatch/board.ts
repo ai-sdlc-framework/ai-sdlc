@@ -62,6 +62,7 @@ import {
 } from './types.js';
 import { mintTraceId } from '@ai-sdlc/reference/log';
 import { DEFAULT_BOARD_DIR, repoRootOfBoard } from './board-dir.js';
+import { BOARD_ID_SOURCE } from './work-item-id.js';
 
 export { DEFAULT_BOARD_DIR, repoRootOfBoard };
 
@@ -89,7 +90,7 @@ const RESUME_SIGNAL_SUFFIX = '.resume.json';
 const COMPLETED_SUFFIX = '.completed.json';
 
 /** Shape of a task id the board accepts when building paths. */
-export const TASK_ID_RE = /^[A-Z][A-Z0-9-]*-[0-9]+(\.[0-9]+)*$/;
+export const TASK_ID_RE = new RegExp(`^${BOARD_ID_SOURCE}$`);
 
 /** Default heartbeat-stale threshold in milliseconds (RFC-0041 OQ-3 — 30 min). */
 export const DEFAULT_HEARTBEAT_STALE_MS = 30 * 60 * 1000;

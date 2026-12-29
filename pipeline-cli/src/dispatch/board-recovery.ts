@@ -30,6 +30,7 @@ import type { CommandRunner } from '../hierarchy/types.js';
 import { boardStateOf, writeManifest, writeVerdict } from './board.js';
 import { DEFAULT_VERIFY_COMMANDS } from './enqueue.js';
 import type { DispatchManifest, DispatchVerdict } from './types.js';
+import { WORK_ITEM_ID_SOURCE } from './work-item-id.js';
 
 /** Backups kept per repository. */
 export const BACKUPS_KEPT = 7;
@@ -76,11 +77,11 @@ export interface RebuildPlan {
   counts: { done: number; failed: number; queued: number };
 }
 
-const TASK_ID_IN_TITLE = /\b([A-Z][A-Z0-9]*-\d+(?:\.\d+)*)\b/;
+const TASK_ID_IN_TITLE = new RegExp(`\\b(${WORK_ITEM_ID_SOURCE})\\b`);
 
 /** The task id a PR title names (`... (AISDLC-123)`), or undefined. */
 export function taskIdFromTitle(title: string): string | undefined {
-  const tail = title.match(/\(([A-Z][A-Z0-9]*-\d+(?:\.\d+)*)\)\s*$/);
+  const tail = title.match(new RegExp(`\\((${WORK_ITEM_ID_SOURCE})\\)\\s*$`));
   return (tail ?? title.match(TASK_ID_IN_TITLE))?.[1];
 }
 
@@ -146,7 +147,7 @@ export function backlogTaskIds(dir: string): string[] {
   if (!existsSync(dir)) return [];
   const ids: string[] = [];
   for (const f of readdirSync(dir)) {
-    const m = f.match(/^([A-Za-z][A-Za-z0-9]*-\d+(?:\.\d+)*)\b/);
+    const m = f.match(new RegExp(`^(${WORK_ITEM_ID_SOURCE})\\b`, 'i'));
     if (m && f.endsWith('.md')) ids.push(m[1]!.toUpperCase());
   }
   return ids;

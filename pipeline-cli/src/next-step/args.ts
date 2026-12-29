@@ -7,6 +7,8 @@
  * @module next-step/args
  */
 
+import { parseWorkItemRef } from '../dispatch/work-item-id.js';
+
 export type ExecuteArg =
   | { ok: true; form: 'backlog-task'; taskId: string }
   | { ok: true; form: 'gh-issue'; issueNumber: number }
@@ -32,7 +34,7 @@ export function parseExecuteArg(raw: string): ExecuteArg {
   const explicit = /^gh:(\d+)$/.exec(arg);
   if (explicit) {
     issue = explicit[1];
-  } else if (/^[A-Za-z][A-Za-z0-9]*-\d+(\.\d+)*$/.test(arg)) {
+  } else if (isBacklogTask(arg)) {
     return { ok: true, form: 'backlog-task', taskId: arg };
   } else {
     const bare = /^#?(\d+)$/.exec(arg);
@@ -49,6 +51,11 @@ export function parseExecuteArg(raw: string): ExecuteArg {
     return { ok: false, reason: `GitHub issue numbers must be positive (got '${arg}').` };
   }
   return { ok: true, form: 'gh-issue', issueNumber };
+}
+
+function isBacklogTask(arg: string): boolean {
+  const parsed = parseWorkItemRef(arg);
+  return parsed.ok && parsed.ref.source === 'backlog';
 }
 
 export interface CcrProbeInput {

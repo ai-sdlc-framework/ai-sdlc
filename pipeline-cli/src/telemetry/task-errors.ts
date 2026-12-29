@@ -12,13 +12,14 @@ import path from 'node:path';
 import { repoIdFor } from '@ai-sdlc/reference/log';
 
 import { LEVEL_RANK, loadSources, selectTimeline, type TimelineRecord } from './timeline.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 /** Characters of one quoted line. */
 export const QUOTE_CHARS = 160;
 /** How far before a failure its records are looked for. */
 const WINDOW_MS = 24 * 3_600_000;
 const TAIL_BYTES = 8 * 1024 * 1024;
-const TASK_ID = /^[A-Za-z]+-\d+(\.\d+)*$/;
+const TASK_ID = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`, 'i');
 
 export interface TaskErrorOptions {
   boardDir: string;

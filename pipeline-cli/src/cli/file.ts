@@ -72,6 +72,7 @@ import { writeAdoptDraft } from './file-adopt.js';
 import { formatWritten, realExec, type ExecResult } from './decisions-ledger.js';
 import { filingOverlapWarnings, openTaskFacts } from '../dispatch/file-overlap.js';
 import { buildCommitMessage, loadCommitSettings } from '../steps/commit-message.js';
+import { WORK_ITEM_ID_SOURCE, WORK_ITEM_SLUG_SOURCE } from '../dispatch/work-item-id.js';
 
 export const EVENT_LOG_REL = '.ai-sdlc/_decisions/events.jsonl';
 export const EVENTS_DIR_REL = '.ai-sdlc/_decisions/events';
@@ -172,9 +173,11 @@ function assertWindowsName(path: string): void {
 }
 
 export function taskIdOf(file: string): string {
-  const m = basename(file).match(/^([a-z]+-\d+(?:\.\d+)*)\s/i);
+  const m = basename(file).match(new RegExp(`^(${WORK_ITEM_ID_SOURCE})\\s`, 'i'));
   if (m) return m[1].toUpperCase();
-  const fm = readFileSync(file, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
+  const fm = readFileSync(file, 'utf8').match(
+    new RegExp(`^id:\\s*['"]?(${WORK_ITEM_ID_SOURCE})['"]?\\s*$`, 'im'),
+  );
   if (fm) return fm[1].toUpperCase();
   throw new FileRefusal(`cannot derive a task id from ${file}`);
 }
@@ -528,7 +531,7 @@ function findOnMain(
     const path = line.trim();
     if (!path) continue;
     const name = basename(path).toLowerCase();
-    const m = name.match(/^([a-z]+-\d+(?:\.\d+)*)\s/);
+    const m = name.match(new RegExp(`^(${WORK_ITEM_SLUG_SOURCE})\\s`));
     if (name === wantName || (m !== null && wantIds.has(m[1]))) return path;
   }
   return null;
@@ -605,7 +608,9 @@ export function validateTaskFile(
   }
   if (!existsSync(abs)) throw new FileRefusal(`task file not found: ${abs}`);
   const id = taskIdOf(abs);
-  const fm = readFileSync(abs, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
+  const fm = readFileSync(abs, 'utf8').match(
+    new RegExp(`^id:\\s*['"]?(${WORK_ITEM_ID_SOURCE})['"]?\\s*$`, 'im'),
+  );
   if (update) {
     // AISDLC-921: --update edits a task already on main, in place, through the same checks.
     const existing = findOnMain(deps, repo, rel, id, fm ? [fm[1]] : []);
@@ -647,7 +652,9 @@ function onlyOnFilingBranch(deps: FileDeps, repo: string, taskPath: string): boo
   const abs = resolveSource(repo, taskPath);
   if (!existsSync(abs)) return false;
   const id = taskIdOf(abs);
-  const fm = readFileSync(abs, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
+  const fm = readFileSync(abs, 'utf8').match(
+    new RegExp(`^id:\\s*['"]?(${WORK_ITEM_ID_SOURCE})['"]?\\s*$`, 'im'),
+  );
   const rel = `backlog/tasks/${basename(abs)}`;
   if (findOnMain(deps, repo, rel, id, fm ? [fm[1]] : []) !== null) return false;
   const ref = `refs/remotes/origin/ai-sdlc/file-${id.toLowerCase()}`;

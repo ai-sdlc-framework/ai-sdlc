@@ -14,6 +14,7 @@ import { parseBrief } from './brief-format.js';
 import { briefToEnqueueEntries } from './dispatch-loop.js';
 import { FILE_BRANCH_PREFIX, isBatchFilingBranch } from './filing-branches.js';
 import type { CommandRunner } from './types.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 /** What the enqueue needs from the repository; injected so tests need no git. */
 export interface FilingEnqueueDeps {
@@ -43,7 +44,7 @@ function logBlockedOnce(boardDir: string, taskId: string, line: string, deps: Fi
 export function filedTaskIdFrom(headBranch: string | undefined): string | undefined {
   if (!headBranch?.startsWith(FILE_BRANCH_PREFIX)) return undefined;
   const id = headBranch.slice(FILE_BRANCH_PREFIX.length).toUpperCase();
-  return /^[A-Z][A-Z0-9]*-\d+(?:\.\d+)*$/.test(id) ? id : undefined;
+  return new RegExp(`^${WORK_ITEM_ID_SOURCE}$`).test(id) ? id : undefined;
 }
 
 /**

@@ -7,6 +7,7 @@
  */
 
 import type { HierarchyRole } from './types.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 /** Hard cap on concurrent executors. */
 export const MAX_EXECUTORS = 5;
@@ -14,14 +15,15 @@ export const MAX_EXECUTORS = 5;
 /** Greek letters used to name executors, in order. */
 export const GREEK_LETTERS = ['alpha', 'beta', 'gamma', 'delta', 'epsilon'] as const;
 
-const TASK_ID_PATTERN = /^[A-Z][A-Z0-9]+-[0-9]+(\.[0-9]+)*$/;
+const TASK_ID_PATTERN = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`);
 const SESSION_NAME_PATTERN = /^[a-z][a-z0-9-]{0,47}$/;
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:\-[\]]{0,63}$/;
 const PERMISSION_MODE_PATTERN = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 
 /** True when `id` is a well-formed backlog task id (for example `AISDLC-1.2`). */
 export function isValidTaskId(id: string): boolean {
-  return TASK_ID_PATTERN.test(id);
+  // A brief needs a prefix of two or more characters.
+  return TASK_ID_PATTERN.test(id) && !/^[A-Z]-/.test(id);
 }
 
 const SPAWN_NAME_PATTERN = /^ai-sdlc-executor-[a-z0-9-]+$/;

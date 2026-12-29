@@ -13,6 +13,7 @@ import { lstatSync, type Stats, openSync, closeSync, readSync, readdirSync } fro
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { repoIdFor } from './repo-id.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 export interface FrameworkContext {
   /** Repository (or worktree) root that contains `.ai-sdlc/`. */
@@ -28,9 +29,9 @@ export interface FrameworkContext {
 const MAX_WALK_DEPTH = 64;
 const MAX_REPO_NAME = 200;
 const SENTINEL_MAX_BYTES = 256;
-const TASK_ID_FULL = /^[A-Za-z][A-Za-z0-9]*-\d+(?:\.\d+)*$/;
-const TASK_ID_IN_TEXT = /[A-Za-z][A-Za-z0-9]*-\d+(?:\.\d+)*/g;
-const TASK_FILE_ID = /^([A-Za-z][A-Za-z0-9]*-\d+(?:\.\d+)*) - /;
+const TASK_ID_FULL = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`, 'i');
+const TASK_ID_IN_TEXT = new RegExp(WORK_ITEM_ID_SOURCE, 'gi');
+const TASK_FILE_ID = new RegExp(`^(${WORK_ITEM_ID_SOURCE}) - `, 'i');
 const WORKTREE_SEGMENT = /(?:^|[\\/])\.worktrees[\\/]([^\\/]+)/;
 
 function lstatOrUndefined(path: string): Stats | undefined {

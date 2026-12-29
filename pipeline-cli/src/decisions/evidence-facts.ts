@@ -16,6 +16,7 @@ import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import { BOARD_SUBDIRS } from '../dispatch/types.js';
 import type { CommandRunner } from '../hierarchy/types.js';
 import { projectDecision } from './projection.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 export const FACT_ITEM_KINDS = ['pr', 'task', 'dec', 'file', 'board', 'run'] as const;
 
@@ -49,7 +50,7 @@ const GH_TIMEOUT_MS = 30_000;
 const PR_FIELDS = 'number,title,state,isDraft,createdAt,closedAt,mergedAt';
 const RUN_FIELDS =
   'databaseId,workflowName,displayTitle,headBranch,status,conclusion,createdAt,updatedAt';
-const TASK_ID = /^[A-Z][A-Z0-9]*-\d+(\.\d+)*$/;
+const TASK_ID = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`);
 
 const oneLine = (text: unknown): string => String(text).replace(/\s+/g, ' ').trim();
 

@@ -24,6 +24,7 @@ import { TASK_ID_RE } from './board.js';
 import { listLanding } from '../hierarchy/reconcile.js';
 import { isFilingBranch } from '../hierarchy/filing-branches.js';
 import { UNLAND_LOG } from './unland.js';
+import { BOARD_ID_SOURCE } from './work-item-id.js';
 
 const VERDICT_SUFFIX = '.verdict.json';
 const MANIFEST_SUFFIX = '.manifest.json';
@@ -338,7 +339,7 @@ export function completedTaskIdsOnMain(workDir: string): ReadonlyMap<string, str
   const sha = head.stdout.trim().slice(0, 12);
   const ids = new Map<string, string>();
   for (const line of ls.stdout.split('\n')) {
-    const m = /^backlog\/completed\/([A-Za-z][A-Za-z0-9-]*-[0-9]+(?:\.[0-9]+)*)\b/.exec(line);
+    const m = new RegExp(`^backlog/completed/(${BOARD_ID_SOURCE})\\b`, 'i').exec(line);
     if (m?.[1]) ids.set(m[1].toUpperCase(), sha);
   }
   return ids;

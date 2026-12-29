@@ -20,6 +20,7 @@ import { redactText, resolveLogDir, sanitizeAttrs } from '@ai-sdlc/reference/log
 import { redactArgv } from '../hierarchy/gh-calls.js';
 import { DESKTOP_LOG_FILE, desktopLogDir, parseDesktopLog } from './desktop-log.js';
 import { sanitizeSpan, spanKey, timingsFiles } from './timings.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 export type TimelineLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 export const LEVEL_RANK: Record<TimelineLevel, number> = {
@@ -100,7 +101,7 @@ export interface Timeline {
   noProject: number;
 }
 
-const TASK_ID = /^[A-Za-z]+-\d+(\.\d+)*$/;
+const TASK_ID = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`, 'i');
 const TRACE_ID = /^[0-9a-f]{32}$/;
 const PROJECT = /^[A-Za-z0-9._~:/%-]{1,250}#[0-9a-f]{40,64}$/;
 const COMPONENT_NAME = /^[a-z][a-z-]{0,39}$/;

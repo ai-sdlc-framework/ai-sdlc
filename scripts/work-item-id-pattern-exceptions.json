@@ -1,0 +1,80 @@
+{
+  "pipeline-cli/src/backlog/followup-rule.ts": [
+    "return new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(prefix)}-\\\\d+(?:\\\\.\\\\d+)*(?![A-Za-z0-9])`, 'i');"
+  ],
+  "pipeline-cli/src/cli/backlog-verify.ts": [
+    "const m = filename.match(/^([a-z0-9]+-[0-9]+(?:\\.[0-9]+)?)\\s+-\\s+/i);"
+  ],
+  "pipeline-cli/src/cli/complete-task.ts": [
+    "export const TASK_ID_RE = /^[a-z]+-[0-9]+(?:\\.[0-9]+)?$/i;"
+  ],
+  "pipeline-cli/src/cli/dor-check.ts": [
+    "const match = name.match(/^(aisdlc-\\d+(?:\\.\\d+)*)\\s/i);"
+  ],
+  "pipeline-cli/src/cli/pr.ts": [
+    "const isTaskBranch = /^ai-sdlc\\/aisdlc-\\d/i.test(branch);",
+    "const taskId = opts.task ?? /aisdlc-\\d+(?:\\.\\d+)*/i.exec(branch)?.[0];"
+  ],
+  "pipeline-cli/src/cli/rework-pr.ts": [
+    "const taskIdMatch = branch.match(/aisdlc-(\\d+(?:\\.\\d+)*)/i);"
+  ],
+  "pipeline-cli/src/hierarchy/lease-policy.ts": [
+    "return /^[A-Za-z][A-Za-z0-9]*(-[A-Za-z][A-Za-z0-9]*)*-\\d+(\\.\\d+)*$/.test(first)"
+  ],
+  "pipeline-cli/src/knowledge/eval/quarantine.ts": [
+    "[/\\b(?:AISDLC|DEC|RFC)-\\d+(?:\\.\\d+)*\\b/g, '<id>'],"
+  ],
+  "pipeline-cli/src/kpi/late-pr-events.ts": [
+    "/^ai-sdlc\\/(aisdlc-\\d+(?:\\.\\d+)*)(?:-|$)/i.exec(branch)?.[1]?.toUpperCase();"
+  ],
+  "pipeline-cli/src/kpi/pr-throughput.ts": [
+    "if (/^ai-sdlc\\/aisdlc-\\d/i.test(headRefName)) return 'task';"
+  ],
+  "pipeline-cli/src/orchestrator/filters/blast-radius-overlap.ts": [
+    "const m = branch.match(/^ai-sdlc\\/(aisdlc-\\d+(?:\\.\\d+)*)/i);"
+  ],
+  "pipeline-cli/src/orchestrator/task-from-file.ts": [
+    "const TASK_FILENAME_RE = /^(aisdlc-\\d+(?:\\.\\d+)*)\\s+-\\s+([^\\n]+)\\.md$/i;"
+  ],
+  "pipeline-cli/src/steps/00-5-sync-parent.ts": [
+    "const match = relativePath.match(/^backlog\\/(?:tasks|completed)\\/([a-z0-9][a-z0-9._]*-\\d+)\\b/i);"
+  ],
+  "pipeline-cli/src/telemetry/timeline.ts": [
+    "const LOG_DAY_FILE = /^([a-z][a-z-]*)-(\\d{4}-\\d{2}-\\d{2})\\.jsonl$/;"
+  ],
+  "pipeline-cli/src/usage/replay-corpus.ts": [
+    "export const TASK_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*-\\d+(?:\\.\\d+)*$/;"
+  ],
+  "pipeline-cli/src/worktrees/index.ts": [
+    "const m = `${branch ?? ''} ${path.basename(dir)}`.match(/aisdlc-\\d+(?:\\.\\d+)*/i);"
+  ],
+  "ai-sdlc-plugin/hooks/lib/parent-on-main.js": [
+    "const id = /^ai-sdlc\\/(aisdlc-\\d+(?:\\.\\d+)*)/.exec(branch);"
+  ],
+  "ai-sdlc-plugin/hooks/lib/role-tool-policy.js": [
+    "const TASK_ID_PATTERN = /^[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-\\d+(?:\\.\\d+)*$/;",
+    "const SUB_TASK_ID_PATTERN = /^[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-\\d+(?:\\.\\d+)+$/;",
+    "const id = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*-\\d+(?:\\.\\d+)*)/i.exec(name)?.[1];"
+  ],
+  "ai-sdlc-plugin/hooks/lib/trusted-policy.js": [
+    "return /^[A-Za-z][A-Za-z0-9]*(-[A-Za-z][A-Za-z0-9]*)*-\\d+(\\.\\d+)*$/.test(first)"
+  ],
+  "ai-sdlc-plugin/mcp-server/src/tools/task-create.ts": [
+    "const ID_PATTERN = /^[A-Z][A-Z0-9]*-\\d+(\\.\\d+)*$/;",
+    "const idMatch = /^([A-Z][A-Z0-9]*)-(\\d+)/.exec(id);"
+  ],
+  "orchestrator/src/backlog-adapter.ts": ["if (/^aisdlc-\\d+$/i.test(r)) return false;"],
+  "dogfood/src/dispatch-execute-arg.ts": [
+    "if (/^[A-Za-z][A-Za-z0-9]*-\\d+(?:\\.\\d+)*$/.test(arg)) {"
+  ],
+  "scripts/check-pr-governance.mjs": [
+    "for (const m of String(t ?? '').matchAll(/\\(([A-Z][A-Z0-9]*-\\d+(?:\\.\\d+)*)\\)/g)) ids.add(m[1]);",
+    "const branchId = /aisdlc-(\\d+(?:\\.\\d+)*)/i.exec(branch ?? '');",
+    "added.map((f) => /\\/(aisdlc-\\d+(?:\\.\\d+)*) - /i.exec(f)?.[1]?.toUpperCase()).filter(Boolean),"
+  ],
+  "scripts/issue-link-decision.mjs": [
+    "/(closes|fixes|resolves|references)\\s+(([a-zA-Z0-9_.-]+\\/[a-zA-Z0-9_.-]+)?#[0-9]+|AISDLC-[0-9]+(\\.[0-9]+)?)/i;",
+    "const TITLE_TASK_ID = /\\(([A-Za-z][A-Za-z0-9]*-\\d+(?:\\.\\d+)*)\\)/g;"
+  ],
+  "scripts/security-findings-to-tasks.mjs": ["const m = f.match(/^aisdlc-(\\d+)/i);"]
+}

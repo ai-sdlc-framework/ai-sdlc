@@ -55,6 +55,7 @@ import { LANDING_NAMES as names } from '../hierarchy/landing-names.js';
 import { now } from '../clock.js';
 import { localDiffChangedFiles } from './local-pr-diff.js';
 import type { Runner } from '../runtime/exec.js';
+import { assertBacklogPrefix } from '../dispatch/work-item-id.js';
 
 // ── Governance policy types (mirrors ai-sdlc-plugin/hooks/lib/governance-resolver.js) ──
 
@@ -192,6 +193,7 @@ export async function readTaskPrefix(
 ): Promise<string> {
   const text = await readFileFromMain(repoSlug, ref, 'backlog/config.yml', runner, cwd);
   const m = text ? /^task_prefix:\s*['"]?([A-Za-z][A-Za-z0-9]*)['"]?\s*$/m.exec(text) : null;
+  assertBacklogPrefix(m?.[1]);
   return m?.[1] ?? 'AISDLC';
 }
 

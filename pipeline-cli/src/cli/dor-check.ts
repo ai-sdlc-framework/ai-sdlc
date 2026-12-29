@@ -26,6 +26,7 @@ import { formatOqEntryLines } from '../dor/upstream-oq-gate.js';
 import { loadDorConfig } from '../dor/dor-config.js';
 import { checkSecurityFindingCompletion } from '../dor/security-finding-dismissal.js';
 import { routeDecisionPointForTaskFile } from '../dor/decision-point.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 function extractTaskIdFromFile(taskFile: string): string | null {
   // Backlog convention: `aisdlc-<n> - <slug>.md`. Pull the ID from the basename.
@@ -35,7 +36,7 @@ function extractTaskIdFromFile(taskFile: string): string | null {
   // Fallback: read frontmatter `id:` field
   if (existsSync(taskFile)) {
     const text = readFileSync(taskFile, 'utf8');
-    const fmMatch = text.match(/^id:\s*['"]?([A-Z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
+    const fmMatch = text.match(new RegExp(`^id:\\s*['"]?(${WORK_ITEM_ID_SOURCE})['"]?\\s*$`, 'm'));
     if (fmMatch) return fmMatch[1].toUpperCase();
   }
   return null;

@@ -58,6 +58,7 @@ import { LEAVES_FILE, RECORD_FILE, VerdictRecordSchema } from '../attestation/ve
 import { isReviewAuthorityHold } from '../governance/rfc-review-authorities.js';
 import { localDiffChangedFiles } from '../governance/local-pr-diff.js';
 import type { CommandRunner } from './types.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 /** Task set: one action per classifier state (RFC-0054 ownership table). */
 export const TASK_ACTIONS: Record<PrState, string> = {
@@ -250,7 +251,7 @@ export const DEPS_BRANCH_PREFIX = 'dependabot/';
 /** AISDLC-1548 (DEC-0475): `release.yml` envelope PR branches, ahead of the generic `ai-sdlc/` task rule. */
 export const ENVELOPE_BRANCH_RE = /^ai-sdlc\/mcp-envelope-\d+\.\d+\.\d+/;
 export { DOCS_BRANCH_PREFIXES };
-const TASK_ID_IN_TEXT = /\b[A-Z][A-Z0-9]*-\d+(?:\.\d+)*\b/;
+const TASK_ID_IN_TEXT = new RegExp(`\\b${WORK_ITEM_ID_SOURCE}\\b`);
 const RELEASE_RE = /^chore: release\b|^release-please--/i;
 
 /** AISDLC-1529: every check passed (and there is at least one). */
@@ -273,7 +274,7 @@ export function detectKind(f: { title?: string; headBranch?: string; taskId?: st
 
 /** Task id from a branch or title, when one is named. */
 export function taskIdFrom(branch?: string, title?: string): string {
-  const fromBranch = /^ai-sdlc\/([a-z][a-z0-9]*-\d+(?:\.\d+)*)/i.exec(branch ?? '');
+  const fromBranch = new RegExp(`^ai-sdlc/(${WORK_ITEM_ID_SOURCE})`, 'i').exec(branch ?? '');
   if (fromBranch?.[1]) return fromBranch[1].toUpperCase();
   return TASK_ID_IN_TEXT.exec(title ?? '')?.[0] ?? '';
 }

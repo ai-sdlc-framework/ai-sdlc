@@ -9,6 +9,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, sep } from 'node:path';
 import { repoIdFor } from './repo-id.js';
+import { WORK_ITEM_ROOT_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 export interface CodexAttribution {
   scope: 'framework' | 'other';
@@ -18,7 +19,7 @@ export interface CodexAttribution {
   taskId?: string;
 }
 
-const TASK_ID_RE = /\b([a-z][a-z0-9]*-\d+)\b/i;
+const TASK_ID_RE = new RegExp(`\\b(${WORK_ITEM_ROOT_ID_SOURCE})\\b`, 'i');
 
 /** Nearest ancestor of `cwd` (inclusive) that contains `.ai-sdlc/`. */
 function findFrameworkRoot(cwd: string): string | undefined {
