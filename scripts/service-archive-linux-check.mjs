@@ -103,7 +103,9 @@ try {
   await answering(installed);
   if (mainPid() === old) throw new Error('the same process survived the session');
   expect(sh('systemctl', ['--user', 'is-enabled', name]).stdout, 'enabled');
-  expect(sh('loginctl', ['show-user', String(uid), '-p', 'Linger']).stdout, 'Linger=no');
+  const marker = `/var/lib/systemd/linger/${os.userInfo().username}`;
+  console.log(`lingering: ${existsSync(marker) ? 'on' : 'off'} (${marker})`);
+  if (existsSync(marker)) throw new Error('lingering is on');
 
   console.log('== remove');
   const last = mainPid();
