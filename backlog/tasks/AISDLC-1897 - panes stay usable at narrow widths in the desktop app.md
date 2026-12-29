@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1897
 title: 'fix(desktop-app): panes stay usable at narrow widths'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
