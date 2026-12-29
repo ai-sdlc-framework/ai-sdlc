@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1774
 title: 'feat(pipeline-cli): a proposed task is recorded with its date and listed until it is filed or dropped'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
