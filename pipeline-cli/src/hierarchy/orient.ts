@@ -39,6 +39,17 @@ export interface OrientProposal {
   requestedAt: string;
 }
 
+/** One proposed task that is neither filed nor dropped (AISDLC-1774). */
+export interface OrientUnfiled {
+  ref: string;
+  title: string;
+  ageMs: number;
+}
+
+/** Proposed tasks the orientation names; the rest are counted. */
+export const ORIENT_UNFILED_SHOWN = 10;
+const UNFILED_LIST_COMMAND = 'cli-hierarchy handoff read --role planner --full';
+
 /** One open research request (AISDLC-1662). */
 export interface OrientResearch {
   decisionId: string;
@@ -61,6 +72,8 @@ export interface OrientInput {
   research?: OrientResearch[];
   /** Free-text answers waiting for a proposal, oldest first. */
   proposals?: OrientProposal[];
+  /** Proposed tasks not yet filed or dropped, oldest first (AISDLC-1774). */
+  unfiled?: OrientUnfiled[];
   /** Failed tasks on the board with their last errors (AISDLC-1695). */
   failures?: FailedTaskErrors[];
   /** Unread planner-tier notices, oldest first (AISDLC-1753). */
@@ -114,6 +127,11 @@ function truncationNote(sec: Section, omitted: number): string {
 function formatWait(ms: number): string {
   const min = Math.max(0, Math.floor(ms / 60_000));
   return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${min % 60}m`;
+}
+
+function formatAge(ms: number): string {
+  const hours = Math.max(0, Math.floor(ms / 3_600_000));
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
 function countBy<T>(items: readonly T[], key: (t: T) => string): string {
@@ -231,6 +249,21 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
           ...proposals.map((p) => `  ${p.decisionId} since ${p.requestedAt}`),
         ];
 
+  const unfiled = input.unfiled ?? [];
+  const unfiledRest = unfiled.length - ORIENT_UNFILED_SHOWN;
+  const unfiledLines =
+    unfiled.length === 0
+      ? []
+      : [
+          `unfiled tasks: ${unfiled.length} open; file, timebox or drop each`,
+          ...unfiled
+            .slice(0, ORIENT_UNFILED_SHOWN)
+            .map((u) => `  ${clip(u.ref, 60)} age ${formatAge(u.ageMs)}: ${clip(u.title, 100)}`),
+          ...(unfiledRest > 0
+            ? [`  and ${unfiledRest} more: run \`${UNFILED_LIST_COMMAND}\``]
+            : []),
+        ];
+
   const outstanding = input.briefs.filter(
     (b) => b.error || b.total === 0 || b.done < b.total,
   ).length;
@@ -269,6 +302,9 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
         more: 'cli-decisions list --route design',
         lines: decisionLines,
       },
+      ...(unfiledLines.length > 0
+        ? [{ name: 'unfiled tasks', more: UNFILED_LIST_COMMAND, lines: unfiledLines }]
+        : []),
       ...(input.digestLine
         ? [
             {

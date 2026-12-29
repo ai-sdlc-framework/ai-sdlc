@@ -30,6 +30,9 @@ import type { ReportRow, WatchdogReport } from './watchdog.js';
 export const NOTICE_FILE = 'watchdog-notices.json';
 /** A gap that stays open is reported again this often (RFC-0064 OQ-4). */
 export const REPORT_REPEAT_SECONDS = 60 * 60;
+/** An unfiled task is reported again only this often (AISDLC-1774). */
+export const UNFILED_REPEAT_SECONDS = 24 * 60 * 60;
+const UNFILED_ROW = 'unfiled-task';
 /** A report names at most this many gaps; the rest are counted and listed by `status`. */
 export const MAX_NAMED_ITEMS = 10;
 const MAX_DETAIL_CHARS = 160;
@@ -245,9 +248,16 @@ export function deliverReports(
       .filter((id) => !hasReceipt(boardDir, id) && isUndelivered(boardDir, id)),
   );
   const isNew = (key: string): boolean => !next[key];
-  // A host warning the planner was sent is not sent again, by a repeat or with other gaps.
+  // A host warning the planner was sent is not sent again, by a repeat or with other gaps; an
+  // unfiled task is sent again only after a day.
+  const repeatAfter = (rowId: string): number =>
+    rowId === HOST_WARNING_ROW ? Infinity : rowId === UNFILED_ROW ? UNFILED_REPEAT_SECONDS : 0;
   const due = open.filter(
-    (g) => g.row.id !== HOST_WARNING_ROW || isNew(g.key) || waiting.has(next[g.key]!.messageId),
+    (g) =>
+      isNew(g.key) ||
+      waiting.has(next[g.key]!.messageId) ||
+      repeatAfter(g.row.id) === 0 ||
+      (repeatAfter(g.row.id) !== Infinity && ageOf(next[g.key]!) >= repeatAfter(g.row.id)),
   );
   const all =
     waiting.size > 1 ||

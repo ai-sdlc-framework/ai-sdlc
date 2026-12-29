@@ -31,6 +31,7 @@ import path from 'node:path';
 import { now as clock } from '../clock.js';
 import { listBoard, readInflightManifest, type BoardEntry } from '../dispatch/board.js';
 import { listRulings, type BoardRuling } from '../dispatch/ruling.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 import { listDecisions } from '../decisions/projection.js';
 import { listInflight } from './inflight.js';
 import { readRoster } from './roster.js';
@@ -60,6 +61,8 @@ export interface HandoffState {
   ledger?: LedgerEntry[];
   /** Asks with no later `settled` or `dropped` entry for the same ref, oldest first, from the whole ledger (AISDLC-1163). */
   pendingAsks?: LedgerEntry[];
+  /** Planner only: proposed tasks not yet filed or dropped, oldest first (AISDLC-1774). */
+  unfiled?: LedgerEntry[];
   /** Body of the `## Transcript` section: paths plus the pre-clear digest (AISDLC-1132). */
   transcript?: string;
 }
@@ -74,6 +77,7 @@ export const LEDGER_KINDS = [
   'asked',
   'settled',
   'dropped',
+  'task-proposed',
 ] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
@@ -82,11 +86,11 @@ export interface LedgerEntry {
   at: string;
   role: string;
   kind: LedgerKind;
-  /** Link of an outward action; empty for `asked` / `settled` / `dropped`, which carry `ref`. */
+  /** Link of an outward action; empty for the kinds that carry `ref`. */
   url: string;
   /**
-   * Free key of an ask (a draft path, `DEC-NNNN`). `settled` (answered) and `dropped` (no longer
-   * wanted) close the `asked` entries with the same ref.
+   * Free key of an ask or a proposed task (a draft path, `DEC-NNNN`). `settled` (answered or filed)
+   * and `dropped` (no longer wanted) close the `asked` and `task-proposed` entries with the same ref.
    */
   ref?: string;
   summary?: string;
@@ -190,6 +194,7 @@ export function collectHandoffState(
     rulings: listRulings(boardDir),
     ledger: ledgerFile ? readLedger(ledgerFile, LEDGER_RENDER_LIMIT) : [],
     pendingAsks: ledgerFile ? pendingAsks(readLedger(ledgerFile, Infinity)) : [],
+    ...unfiledState(ledgerFile),
     ...(transcript === undefined ? {} : { transcript }),
   };
 }
@@ -227,6 +232,37 @@ export function pendingAsks(newestFirst: LedgerEntry[]): LedgerEntry[] {
   return open.reverse();
 }
 
+/**
+ * `task-proposed` entries with no later `settled` or `dropped` for the same ref (AISDLC-1774). One
+ * entry per ref, with the date it was first proposed and the newest title. Takes newest-first
+ * entries; returns oldest first.
+ */
+export function openProposals(newestFirst: LedgerEntry[]): LedgerEntry[] {
+  const open = new Map<string, LedgerEntry>();
+  for (const e of [...newestFirst].reverse()) {
+    if (!e.ref) continue;
+    if (e.kind === 'settled' || e.kind === 'dropped') open.delete(e.ref);
+    else if (e.kind === 'task-proposed') {
+      open.set(e.ref, { ...e, at: open.get(e.ref)?.at ?? e.at });
+    }
+  }
+  return [...open.values()];
+}
+
+/** The planner's open proposed tasks, oldest first. */
+export function readOpenProposals(boardDir: string, now: Date = clock()): LedgerEntry[] {
+  return openProposals(readLedger(ledgerPath({ role: 'planner', boardDir }, now), Infinity));
+}
+
+/** The `unfiled` state field, only when something is open. */
+function unfiledState(ledgerFile: string | undefined): Pick<HandoffState, 'unfiled'> {
+  const open = ledgerFile ? openProposals(readLedger(ledgerFile, Infinity)) : [];
+  return open.length ? { unfiled: open } : {};
+}
+
+/** A task or decision id, which `settled` must name to close a proposed task. */
+const OUTCOME_ID_RE = new RegExp(`\\b${WORK_ITEM_ID_SOURCE}\\b`, 'i');
+
 /** Append one outward action to the role's ledger. Refuses an unknown kind. */
 export function noteLedger(
   opts: HandoffOptions,
@@ -235,16 +271,24 @@ export function noteLedger(
   if (!(LEDGER_KINDS as readonly string[]).includes(entry.kind)) {
     throw new Error(`invalid --kind '${entry.kind}'; allowed: ${LEDGER_KINDS.join(', ')}`);
   }
-  const askKind = ['asked', 'settled', 'dropped'].includes(entry.kind);
+  const askKind = ['asked', 'settled', 'dropped', 'task-proposed'].includes(entry.kind);
+  if (entry.kind === 'task-proposed' && opts.role !== 'planner')
+    throw new Error('--kind task-proposed is recorded by --role planner only');
   const url = entry.url ?? '';
   const ref = entry.ref ?? '';
   if (askKind) {
     if (!ref.trim()) throw new Error(`--ref is required for --kind ${entry.kind}`);
-    if (entry.kind === 'asked' && !entry.summary?.trim())
-      throw new Error('--summary is required for --kind asked');
+    if (['asked', 'task-proposed'].includes(entry.kind) && !entry.summary?.trim())
+      throw new Error(`--summary is required for --kind ${entry.kind}`);
   } else if (!url.trim()) throw new Error('--url is required');
   const at = (opts.now ?? clock)();
   const file = ledgerPath(opts, at);
+  if (
+    entry.kind === 'settled' &&
+    !OUTCOME_ID_RE.test(entry.summary ?? '') &&
+    openProposals(readLedger(file, Infinity)).some((p) => p.ref === ref)
+  )
+    throw new Error(`'${ref}' is a proposed task: --summary must name the task or decision id`);
   const line: LedgerEntry = {
     at: at.toISOString(),
     role: opts.role,
@@ -296,6 +340,18 @@ function briefAskLines(oldestFirst: LedgerEntry[], now: Date): string[] {
   return [
     ...recent.map(askLine),
     ...(older ? [`- ${older} older asks (handoff read --full lists them)`] : []),
+  ];
+}
+
+/** Open proposed tasks: all of them in the file, a count in the default `read` view. */
+function unfiledLines(state: HandoffState, brief: boolean): string[] {
+  if (!state.unfiled?.length) return [];
+  return [
+    '',
+    '## Unfiled tasks',
+    ...(brief
+      ? [`- ${state.unfiled.length} open (orient lists the oldest; handoff read --full all)`]
+      : state.unfiled.map(askLine)),
   ];
 }
 
@@ -386,6 +442,7 @@ export function renderHandoff(
         ? briefAskLines(state.pendingAsks, briefAt)
         : state.pendingAsks.map(askLine)
       : ['- (none)']),
+    ...unfiledLines(state, briefAt !== undefined),
     ...(briefAt ? [] : historyLines(state)),
     HANDOFF_END,
   ];

@@ -41,6 +41,18 @@ A record in the catalog on `main` (not one in an unmerged PR) is authority for c
 The Open Questions rule above is unchanged. Protocol: `docs/operations/decision-authority.md`.
 Fix and rule tasks open their Fix with `**Five-step review (requirements first).**` (template there).
 
+## Every recommendation ends its turn in one of three states
+
+- Class (a): done or filed.
+- Class (b): a decision with a timebox that takes the recommended option when it ends.
+- Class (c), and any post to other people: a recorded ask that names what only the operator can do.
+
+No reply means go ahead for classes (a) and (b); it is never a reason to leave an item waiting. An
+explicit no or hold from the operator stands. A task you propose and do not file in the same turn is
+recorded: `cli-hierarchy handoff note --role planner --kind task-proposed --ref <key> --summary <title>`,
+then closed with `--kind settled --ref <key> --summary <task or DEC id>` or `--kind dropped --ref <key>`.
+`orient` lists open ones as unfiled tasks; the watchdog reports one older than 3 days once a day.
+
 ## Rules
 
 - **Own roster only.** Address roster names or the `from` address of a message you received; deliver with `SendMessage`.
@@ -77,7 +89,7 @@ node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" orient --role planner --board-dir "$B
 ```
 
 `orient` prints under 8,000 characters: every `held for planner` line (act on each first),
-unhealthy parts, PRs needing action, open design decisions, digest status, brief counts. A
+unhealthy parts, PRs needing action, open design decisions, unfiled tasks, digest status, brief counts. A
 `truncated:` line names a cut section and the command that lists it.
 
 ## Step 3 — Hand-off flow

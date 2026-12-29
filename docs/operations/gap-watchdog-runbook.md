@@ -23,7 +23,7 @@ To check it:
 
 ## 2. The hand-off table
 
-Seventeen rows. The outcome says what the watchdog does with a gap in the row.
+Eighteen rows. The outcome says what the watchdog does with a gap in the row.
 
 | Row | Outcome | Limit | Where the limit comes from |
 | --- | --- | --- | --- |
@@ -44,6 +44,7 @@ Seventeen rows. The outcome says what the watchdog does with a gap in the row.
 | `disk-growth` | report | 0 s | a crossed size in `disk-report.json` is the gap |
 | `host-warning` | report, once | 0 s | an open warning of the control service ([warnings and thresholds](cli-hierarchy.md#host-warnings-aisdlc-1739)) |
 | `staged-trial` | report | 0 s | 10 staged runs in a row without a finalized verdict ([staged review trial](cli-hierarchy.md)) |
+| `unfiled-task` | report, at most once a day | 3 days | `PROPOSAL_LIMIT_SECONDS`; a task the planner proposed and neither filed nor dropped |
 
 A row with a limit keeps it where it is read today. The rows with no limit before the watchdog (`brief-to-queue`, `claim-to-verdict`, `verdict-to-dispatch`, `failed-verdict`, `control-line`, `escalation-to-answer`) and `decision-to-research` can be overridden in seconds in `.ai-sdlc/pr-lifecycle.yaml`:
 

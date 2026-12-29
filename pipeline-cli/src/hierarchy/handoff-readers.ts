@@ -11,6 +11,7 @@ import { describeMetric, isCrossed, readDiskReport } from './disk-report.js';
 import path from 'node:path';
 
 import { budgetStatus } from './budget.js';
+import { readOpenProposals } from './handoff.js';
 import { parseBrief } from './brief-format.js';
 import { readLoopState } from './dispatch-loop.js';
 import {
@@ -771,6 +772,15 @@ function serviceVersionGap(ctx: WatchdogContext, configDir: string): PendingItem
         (last?.status === 'failed' ? '; the last automatic build failed' : ''),
     },
   ];
+}
+
+/** AISDLC-1774: each proposed task that is neither filed nor dropped. */
+export function readUnfiledTasks(ctx: WatchdogContext): PendingItem[] {
+  return readOpenProposals(ctx.boardDir, ctx.now).map((p) => ({
+    id: p.ref!,
+    since: p.at,
+    detail: p.summary ?? '',
+  }));
 }
 
 /** AISDLC-1739: each warning about the host the control service holds open. */
