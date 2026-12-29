@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1854
 title: 'test(desktop-app): every view is checked in a browser for content outside its box'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
