@@ -236,7 +236,7 @@ export {
   type AdmissionComposite,
   type AdmissionCompositeOptions,
 } from './admission-composite.js';
-export { hasRecognisedPriority } from './admission-hc.js';
+export { deriveHcDecision, hasRecognisedPriority } from './admission-hc.js';
 export {
   resolveAffectedSouls,
   applyCrossSoulRule,

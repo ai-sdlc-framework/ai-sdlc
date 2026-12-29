@@ -52,6 +52,11 @@ export interface AdmissionInput {
   workItemId?: string;
   /** GitHub author_association — determines trust-based signal boosting. */
   authorAssociation?: AuthorAssociation;
+  /**
+   * Whether the item carries out a recorded decision. The Backlog adapter sets
+   * it from the task references; when absent, the body is read instead.
+   */
+  linkedDecision?: boolean;
   /** GitHub login of the issue author (used by C5 principal match). */
   authorLogin?: string;
   /** GitHub logins of anyone who commented on the issue (C5 principal match). */

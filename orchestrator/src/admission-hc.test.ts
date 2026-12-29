@@ -283,3 +283,30 @@ describe('HC_override bypass preserved (AC #4)', () => {
     expect(result).toEqual(baseline);
   });
 });
+
+describe('deriveHcDecision linked decision (RFC-0040 §4.3)', () => {
+  it.each([
+    ['Implements ADR-012', 1],
+    ['closes adr-7', 1],
+    ['This RESOLVES ADR-3.', 1],
+    ['See ADR-012', 0],
+    ['ADR-012', 0],
+    ['Implements the plan', 0],
+    ['', 0],
+  ])('body %j → %s', (body, expected) => {
+    expect(deriveHcDecision(baseInput({ body }))).toBe(expected);
+  });
+
+  it('takes the adapter flag over the body', () => {
+    expect(deriveHcDecision(baseInput({ linkedDecision: true }))).toBe(1);
+    expect(deriveHcDecision(baseInput({ body: 'Implements ADR-012', linkedDecision: false }))).toBe(
+      0,
+    );
+  });
+
+  it('adds the decision weight to hcRaw', () => {
+    const without = computeAdmissionHumanCurve(baseInput());
+    const linked = computeAdmissionHumanCurve(baseInput({ body: 'Implements ADR-012' }));
+    expect(linked.hcRaw - without.hcRaw).toBeCloseTo(HC_WEIGHTS.decision);
+  });
+});

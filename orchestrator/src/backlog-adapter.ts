@@ -18,7 +18,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type { PriorityInput, QualityFlag } from '@ai-sdlc/reference';
 import { normalizeBacklogPriority, type AdmissionInput } from './admission-score.js';
@@ -154,6 +154,23 @@ export function parseBodyReferences(body: string): string[] {
     if (pathToken) out.push(pathToken);
   }
   return out;
+}
+
+/** A decision record path, wherever it sits inside a reference. */
+const DECISION_FILE = /backlog\/decisions\/decision-[^/`]*?\.md/;
+
+/**
+ * True when a reference names a decision file that exists. Paths resolve from
+ * the project root of the task file (`<root>/backlog/<dir>/<task>.md`), so a
+ * snapshot without `sourcePath` links nothing.
+ */
+function linksDecision(snap: BacklogTaskSnapshot): boolean {
+  if (!snap.sourcePath) return false;
+  const root = join(dirname(snap.sourcePath), '..', '..');
+  return [...snap.references, ...snap.bodyReferences].some((ref) => {
+    const path = DECISION_FILE.exec(ref)?.[0];
+    return path !== undefined && existsSync(join(root, path));
+  });
 }
 
 // ── Snapshot shape ──────────────────────────────────────────────────
@@ -543,6 +560,7 @@ export function mapBacklogTaskToAdmissionInput(
     createdAt: normaliseIsoDate(snap.createdDate),
     authorAssociation,
     authorLogin: snap.createdBy,
+    linkedDecision: linksDecision(snap),
     backlogContext: {
       priority: normalizeBacklogPriority(snap.priority),
       priorityField: snap.priority ?? undefined,
