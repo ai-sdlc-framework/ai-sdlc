@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1773
 title: 'feat(pipeline-cli): planner orientation says when the session has no hierarchy role'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
