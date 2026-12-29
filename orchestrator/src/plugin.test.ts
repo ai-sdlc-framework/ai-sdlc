@@ -191,10 +191,48 @@ describe('Orchestrator plugins', () => {
 });
 
 /**
+ * The published shapes of `AfterRunEvent` and `PipelineResult` (DEC-0679),
+ * checked by `tsc` in `pnpm build`. Added fields pass. A removed, renamed or
+ * retyped field does not: edit these literals only with a breaking change.
+ */
+type PublishedPipelineResult = {
+  prUrl: string;
+  filesChanged: string[];
+  promotionEligible: boolean;
+};
+
+type PublishedAfterRunEvent = {
+  runId: string;
+  issueId: string;
+  issueNumber?: number;
+  result: PublishedPipelineResult;
+  durationMs: number;
+};
+
+// The key check is needed because a type that lost an optional field is still
+// assignable to the published one. On failure the compiler error names the key.
+type Keeps<Actual, Published> = [Exclude<keyof Published, keyof Actual>] extends [never]
+  ? Actual extends Published
+    ? true
+    : 'a published field was retyped'
+  : Exclude<keyof Published, keyof Actual>;
+
+/**
  * Type-level tests — verify the plugin interfaces compile correctly
  * with representative values and have expected shapes.
  */
 describe('Plugin type shapes', () => {
+  it('AfterRunEvent and PipelineResult keep every published field', () => {
+    const afterRunEvent: Keeps<AfterRunEvent, PublishedAfterRunEvent> = true;
+    const pipelineResult: Keeps<PipelineResult, PublishedPipelineResult> = true;
+    expect([afterRunEvent, pipelineResult]).toEqual([true, true]);
+  });
+
+  it('plugin.ts exports types only', async () => {
+    // Loading it also gives coverage an entry for a file with no executable lines.
+    expect(Object.keys(await import('./plugin.js'))).toEqual([]);
+  });
+
   it('PluginContext requires only log, all others optional', () => {
     const log = {
       stage: () => {},

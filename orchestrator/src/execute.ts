@@ -165,6 +165,10 @@ import { WorktreePoolManager, readParallelismMode, type ParallelismMode } from '
 
 // ── Types ────────────────────────────────────────────────────────────
 
+/**
+ * Published shape: changes are additive only (DEC-0679). Removing, renaming or
+ * retyping a field is committed as a breaking change. `plugin.test.ts` pins it.
+ */
 export interface PipelineResult {
   prUrl: string;
   filesChanged: string[];

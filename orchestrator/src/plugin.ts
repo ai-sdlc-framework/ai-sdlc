@@ -28,6 +28,10 @@ export interface BeforeRunEvent {
   startedAt: string;
 }
 
+/**
+ * Published shape: changes are additive only (DEC-0679). Removing, renaming or
+ * retyping a field is committed as a breaking change. `plugin.test.ts` pins it.
+ */
 export interface AfterRunEvent {
   runId: string;
   issueId: string;
