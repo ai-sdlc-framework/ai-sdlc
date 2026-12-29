@@ -265,3 +265,65 @@ describe('helpers', () => {
     expect(taskIsDone(path.join(dir, 'nope'), 'AISDLC-7')).toBe(false);
   });
 });
+
+describe('closeSupersededPr says which refusals can be kept (AISDLC-1833)', () => {
+  const file = 'docs/x.md';
+  const task: Scenario = {
+    branch: 'ai-sdlc/aisdlc-7-thing',
+    files: [file],
+    merged: [{ number: 40, title: 'feat: thing (AISDLC-7)' }],
+  };
+
+  it('marks an answer read in full as final', () => {
+    expect(go({ cross: true }).result).toMatchObject({ final: true });
+    expect(go({ branch: 'feat/hand-made' }).result).toMatchObject({ final: true });
+    expect(go({ files: [] }).result).toMatchObject({ final: true });
+    expect(go({ files: [file], headSha: { [file]: SHA_B } }).result).toMatchObject({
+      final: true,
+    });
+    expect(go({ ...task, merged: [] }).result).toMatchObject({
+      reason: 'no landed PR carries the same id',
+      final: true,
+    });
+    expect(go({ ...task, branch: 'ai-sdlc/aisdlc-8-thing' }).result).toMatchObject({
+      reason: 'task AISDLC-8 is not Done',
+      final: true,
+    });
+  });
+
+  it('does not mark a failed comment, close or read as final', () => {
+    expect(go({ commentFails: true }).result).not.toHaveProperty('final');
+    expect(go({ landed: { [file]: null }, files: [file] }).result).not.toHaveProperty('final');
+    const failOn = (prefix: string, s: Scenario = {}) => {
+      const base = runnerFor(s).run;
+      return closeSupersededPr(
+        (f, a, o) =>
+          a.join(' ').startsWith(prefix)
+            ? { status: 1, stdout: '', stderr: 'down' }
+            : base(f, a, o),
+        { cwd: dir, boardDir: dir, pr: 5, now: () => new Date('2026-10-21T00:00:00.000Z') },
+      );
+    };
+    expect(failOn('pr view')).not.toHaveProperty('final');
+    expect(failOn('pr close')).not.toHaveProperty('final');
+    expect(failOn('api')).not.toHaveProperty('final');
+    mkdirSync(path.join(dir, 'backlog', 'completed'), { recursive: true });
+    writeFileSync(path.join(dir, 'backlog', 'completed', 'aisdlc-7 - thing.md'), '');
+    expect(failOn('pr list', task)).not.toHaveProperty('final');
+  });
+
+  it('does not keep "not Done" when origin/main has the task or cannot be read', () => {
+    const run = (lsTree: { status: number; stdout: string; stderr: string }) => {
+      const base = runnerFor({ ...task, branch: 'ai-sdlc/aisdlc-8-thing' }).run;
+      return closeSupersededPr((f, a, o) => (a[0] === 'ls-tree' ? lsTree : base(f, a, o)), {
+        cwd: dir,
+        boardDir: dir,
+        pr: 5,
+        now: () => new Date('2026-10-21T00:00:00.000Z'),
+      });
+    };
+    const lagging = 'backlog/completed/aisdlc-8 - thing.md\n';
+    expect(run({ status: 0, stdout: lagging, stderr: '' })).not.toHaveProperty('final');
+    expect(run({ status: 1, stdout: '', stderr: 'x' })).not.toHaveProperty('final');
+  });
+});

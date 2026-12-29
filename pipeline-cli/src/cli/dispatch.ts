@@ -441,7 +441,7 @@ export async function runDispatchCli(
       // AISDLC-1453: the pass's own re-entries run in this process (see `reconcilerRunner`).
       const execute = commandExecutor(reconcilerRunner(systemRun(), cliBin, deps), cwd, cliBin);
       // DEC-0266: the reconciler's only close goes through the `close-superseded` subcommand.
-      const closeSuperseded = (pr: number): number | undefined => {
+      const closeSuperseded = (pr: number): number | 'not-superseded' | undefined => {
         const r = systemRun()(
           'node',
           [
@@ -453,11 +453,13 @@ export async function runDispatchCli(
           ],
           { cwd },
         );
-        if (r.status !== 0) return undefined;
-        const by = (
-          JSON.parse(r.stdout.trim().split('\n').pop() ?? '{}') as { supersededBy?: number }
-        ).supersededBy;
-        return typeof by === 'number' ? by : undefined;
+        if (r.status !== 0 && r.status !== 3) return undefined;
+        const answer = JSON.parse(r.stdout.trim().split('\n').pop() || '{}') as {
+          supersededBy?: number;
+          final?: boolean;
+        };
+        if (r.status === 3) return answer.final === true ? 'not-superseded' : undefined;
+        return typeof answer.supersededBy === 'number' ? answer.supersededBy : undefined;
       };
       // AISDLC-1679: main is fetched once per pass, and only when a routed PR needs comparing.
       let fetchedMain: { sha: string | undefined } | undefined;
@@ -512,6 +514,7 @@ export async function runDispatchCli(
           maxSameHeadActions,
           maxCiRounds,
           closeSuperseded,
+          mainSha,
           checkOnMain: checkRoutedOnMain,
           stuckAfterMinutes: resolveStuckAfterMinutes(boardDir),
           notifyPlanner,
@@ -673,7 +676,7 @@ export async function runDispatchCli(
         process.stderr.write('cli-dispatch close-superseded: <pr> must be a number\n');
         return 2;
       }
-      const r = closeSupersededPr(createSystemRunner(), {
+      const r = closeSupersededPr(deps.ghRun ?? createSystemRunner(), {
         cwd: deps.cwd ?? process.cwd(),
         boardDir,
         pr,
@@ -681,6 +684,8 @@ export async function runDispatchCli(
       });
       if (!r.closed) {
         process.stderr.write(`cli-dispatch close-superseded: not closed: ${r.reason}\n`);
+        // AISDLC-1833: tells the reconciler the answer can be kept.
+        if (r.final) out({ notClosed: pr, final: true });
         return 3;
       }
       out({ closed: pr, supersededBy: r.supersededBy });

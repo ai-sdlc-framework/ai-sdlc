@@ -3896,6 +3896,11 @@ attributed, refuse the close with that reason. The comment and the
 id-based search remains only as a pre-check for `ai-sdlc/<task-id>-*` branches, restricted to
 that branch's own task id.
 
+**An unchanged PR is asked about once (AISDLC-1833).** The reconciler keeps a refusal that was
+read in full, for one PR head and one main commit, in `landing/<pr>/superseded-check.json`, and
+starts no `close-superseded` until either moves. A failed read, comment or close is not kept, and
+nothing is kept while main cannot be read.
+
 **A routed PR already on main (AISDLC-1679).** A PR that stays routed to the planner (for example
 a hand-made branch, which is never closed) is compared with main in the same way, read-only. When
 every changed file is identical on main through one merged PR, its landing record gets `onMain`,
