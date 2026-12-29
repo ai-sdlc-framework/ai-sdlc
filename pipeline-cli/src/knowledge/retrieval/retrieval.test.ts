@@ -301,7 +301,14 @@ describe('session ledger', () => {
 
   it('counts query attempts per outcome, legacy rows as hits', () => {
     root = mkdtempSync(join(tmpdir(), 'ledger-outcome-'));
-    const hit = (id: string) => ({ id, contentHash: 'h', score: 1, citations: [], tokens: 1 });
+    const hit = (id: string) => ({
+      id,
+      contentHash: 'h',
+      score: 1,
+      citations: [],
+      tokens: 1,
+      layer: 'knowledge',
+    });
     const t = (s: string) => new Date(`2026-12-01T00:00:0${s}Z`);
     recordLoaded(root, 'c1', [hit('a'), hit('b')], { now: t('1') });
     recordLoaded(root, 'c1', [], { now: t('2'), query: 'q' });
