@@ -16,6 +16,7 @@
 .short {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .grid {
@@ -128,6 +129,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .num {

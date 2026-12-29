@@ -8,6 +8,10 @@
   overflow-wrap: anywhere;
 }
 
+.diffFile {
+  overflow-wrap: anywhere;
+}
+
 /* The diff grows with its text; the page scrolls, not the block. The second class outranks the
    height cap of CodeBlock whatever order the two stylesheets load in. */
 pre.diff {

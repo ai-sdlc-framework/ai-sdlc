@@ -77,6 +77,8 @@ export async function startSandbox({ port = 0 } = {}) {
       port,
       tokenFile: join(config, 'ai-sdlc', 'control-service.token'),
       home,
+      // Absent until a check writes it; then the service serves those projects too.
+      registryFile: join(config, 'projects.json'),
       operator: 'operator:typing-check',
     });
   } catch (e) {

@@ -65,6 +65,7 @@
 
 .group {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   margin-block: var(--space-2);
 }

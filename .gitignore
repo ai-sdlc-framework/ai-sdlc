@@ -197,3 +197,6 @@ ai-sdlc-plugin/.stale-runtime-cache.json
 
 # Static design gallery export (desktop-app, AISDLC-1600)
 desktop-app/dist-gallery/
+
+# Screenshots of the desktop app layout check (AISDLC-1854)
+desktop-app/e2e-screenshots/

@@ -77,6 +77,8 @@ A development build is unsigned; signing is AISDLC-1573. The terminal, writes, a
 
 `test:e2e` runs the built page in WebKit against a throwaway control service and a real tmux session on a private socket: a click, then typing, in the pane. The Tauri core is stood in for, so it covers nothing native: no window activation, no click on an inactive window, no throttling of a hidden window.
 
+It also checks the layout of every view (`e2e/layout.e2e.test.ts`): each menu entry, and one item of it, at 1200x800, 1440x900 and 1920x1080. A screenshot per stop is written to `e2e-screenshots/` and uploaded from CI. A new view needs an entry in `DETAILS`; a fault that stays needs an entry in `EXCEPTIONS` with its view, element and reason.
+
 ```sh
 pnpm build
 pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit   # once
