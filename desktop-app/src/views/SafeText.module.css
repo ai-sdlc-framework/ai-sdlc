@@ -16,8 +16,3 @@
 .short {
   overflow-wrap: anywhere;
 }
-
-.full {
-  display: block;
-  width: 100%;
-}

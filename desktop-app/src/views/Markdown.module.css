@@ -3,6 +3,10 @@
   overflow-wrap: anywhere;
 }
 
+.wide {
+  max-width: 100%;
+}
+
 .markdown p {
   margin: var(--space-1) 0;
 }

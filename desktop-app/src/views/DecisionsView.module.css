@@ -185,6 +185,7 @@
 
 .title {
   margin-block: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .sub {

@@ -14,7 +14,7 @@ import {
   useSplitWidth,
 } from '../design/index.js';
 import type { CallResponse } from '@ai-sdlc/control-contract';
-import { ageOf } from '../age.js';
+import { ageOf, agoOf } from '../age.js';
 import { AnswerForm, type Research as ResearchStatus } from './AnswerForm.js';
 import { callWrite } from './write.js';
 import { NOTICE_TEXT, type PlannerNotice } from './planner-notice.js';
@@ -80,7 +80,7 @@ function rowAge(d: Item): string | null {
   if (!isClosed(d)) return ageOf(openedAt(d));
   const age = ageOf(str(rec(d.metadata).updated));
   if (!age) return null;
-  return age === 'now' ? 'changed just now' : `changed ${age} ago`;
+  return `changed ${agoOf(age)}`;
 }
 
 /**
@@ -131,7 +131,7 @@ export function closedText(decision: { metadata?: unknown; status?: unknown }): 
   const age = ageOf(
     str(rec(decision.status).answeredAt) ?? str(rec(decision.metadata).updated) ?? undefined,
   );
-  return `Closed${age ? ` ${age} ago` : ''}. The record and its reason stay in the catalog.`;
+  return `Closed${age ? ` ${agoOf(age)}` : ''}. The record and its reason stay in the catalog.`;
 }
 
 /** A claim's source as `file:line` plus its quote; any other shape as `key: value` pairs. */
@@ -240,7 +240,7 @@ function Banner({ id, ev }: { id: string; ev: Ev }) {
       <StatusBadge status="done">passed</StatusBadge>
       <span data-testid={`evidence-result-${id}`}>
         Ledger passed: {total} of {total} claims checked against their sources.
-        {v.researchedBy ? ` Researched by ${v.researchedBy}${age ? `, ${age} ago` : ''}.` : ''}
+        {v.researchedBy ? ` Researched by ${v.researchedBy}${age ? `, ${agoOf(age)}` : ''}.` : ''}
       </span>
     </p>
   );
@@ -373,10 +373,10 @@ function About({ id, ev, open }: { id: string; ev: Ev; open: boolean }) {
   );
 }
 
-/** `3 minutes ago`, or an empty string when the time cannot be read. */
+/** ` 3m ago` or ` just now`, or an empty string when the time cannot be read. */
 function since(iso: string): string {
   const age = ageOf(iso);
-  return age ? ` ${age} ago` : '';
+  return age ? ` ${agoOf(age)}` : '';
 }
 
 type Requested = (notice: PlannerNotice | null) => void;
@@ -551,13 +551,19 @@ function DecisionDetail({
             </div>
             <h2 className={styles.title}>{str(spec.summary) ?? '(no summary)'}</h2>
             <p className={styles.sub} aria-label={`Summary of ${id}`}>
-              <span data-testid={`tier-${id}`}>Routed to {tier ?? 'not routed'}</span>
+              <span data-testid={`tier-${id}`}>{tier ? `Routed to ${tier}` : 'Not routed'}</span>
               <span data-testid={`age-${id}`}>
-                {opened ? `Opened ${opened}${age ? ` (${age} ago)` : ''}` : 'Opening not recorded'}
+                {opened
+                  ? `Opened ${opened}${age ? ` (${agoOf(age)})` : ''}`
+                  : 'Opening not recorded'}
               </span>
               {source && <span data-testid={`source-${id}`}>From {source}</span>}
             </p>
-            {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} wide />}
+            {str(spec.body) && (
+              <section aria-label={`Body of ${id}`}>
+                <Markdown text={str(spec.body)!} wide />
+              </section>
+            )}
             {structure && <Situation id={id} text={structure.situation} />}
             {ev.kind === 'ready' && !structure && <p className={styles.hint}>{NO_STRUCTURE}</p>}
             <About id={id} ev={ev} open={status.lifecycle === 'open'} />

@@ -17,6 +17,9 @@ export function ageOf(
   return `${Math.floor(h / 24)}d`;
 }
 
+/** An age of `ageOf` as a moment in the past: "just now" or "5m ago". */
+export const agoOf = (age: string): string => (age === 'now' ? 'just now' : `${age} ago`);
+
 /** Sorts oldest first; an entry without a date goes last. */
 export const byOldest = (a: string | undefined, b: string | undefined): number => {
   const ta = a ? Date.parse(a) : NaN;

@@ -10,6 +10,7 @@ import {
 } from '../design/index.js';
 import { ageOf } from '../age.js';
 import type { WaitingItem, WaitingKind } from './waiting.js';
+import styles from './WaitingHome.module.css';
 
 const STATUS = {
   warning: 'failed',
@@ -57,7 +58,7 @@ export function WaitingHome(props: {
           <ListRow key={i.key}>
             <StatusBadge status={STATUS[i.kind]}>{WORD[i.kind]}</StatusBadge>
             <RowId>{i.id}</RowId>
-            <span>{i.title}</span>
+            <span className={styles.title}>{i.title}</span>
             <RowMeta>{i.project}</RowMeta>
             {age && <RowMeta>{age}</RowMeta>}
             {/* A warning is about the computer: there is no item to open. */}

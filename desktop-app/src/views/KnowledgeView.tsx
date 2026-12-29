@@ -461,6 +461,8 @@ function EmptyStore({ trunks }: { trunks: string[] }) {
   );
 }
 
+const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
 function GraphBar(props: {
   center: string;
   graph: CallResponse<'knowledge.graph'>;
@@ -474,7 +476,7 @@ function GraphBar(props: {
         <span className={styles.muted}>Around</span>
         <span className={styles.mono}>{props.center}</span>
         <span className={styles.muted}>
-          {g.nodes.length} entries · {g.edges.length} links
+          {counted(g.nodes.length, 'entry', 'entries')} · {counted(g.edges.length, 'link', 'links')}
           {g.beyond > 0 && ` · ${g.beyond} more beyond depth ${depth}`}
         </span>
         <span className={styles.spacer} />
@@ -498,7 +500,7 @@ function GraphBar(props: {
           This graph was cut:{' '}
           {[
             g.nodesLimited &&
-              `it holds at most ${g.nodes.length} entries; ${g.hidden} more within depth ${g.depth} are hidden. Open an entry near the edge to see them`,
+              `it holds at most ${counted(g.nodes.length, 'entry', 'entries')}; ${g.hidden} more within depth ${g.depth} are hidden. Open an entry near the edge to see them`,
             g.depthLimited && `it stops at depth ${g.depth}`,
           ]
             .filter(Boolean)
@@ -571,7 +573,7 @@ export function KnowledgeView({ api, project, focusId }: ViewProps) {
     <div className={styles.grid}>
       <section className={styles.tree} aria-label="Knowledge tree">
         <div className={styles.treeHead}>
-          <span>{tree.kind === 'ready' ? `${tree.value.all} entries` : ''}</span>
+          <span>{tree.kind === 'ready' ? counted(tree.value.all, 'entry', 'entries') : ''}</span>
         </div>
         <SearchBar onSearch={(d) => setText(d.trim() === '' ? null : d.trim())} />
         <div className={styles.treeBody} ref={treeBody}>
