@@ -216,6 +216,22 @@ covers GitHub and Backlog.md and ignores case. There is nothing to configure.
 - The task priority field counts only when no label above is present.
 - An item with neither scores 0.
 
+### Reading a score that rests on defaults
+
+`cli-admit` puts a `diagnostics` block next to every score. For each dimension it
+gives the value, `isDefault` and the reason.
+
+- `marketForce`, `entropyTax` and `calibration` are not scored at admission, so
+  they are always defaults. At most four dimensions have real input.
+- A default is an assumption, not a measurement. When most dimensions are
+  defaults, the composite says little about the item, and a small difference
+  between two composites is not a ranking.
+- Compare two items only on the dimensions where neither is a default.
+- With `priorityWarning` set, add a priority label or field before you rely on
+  the order.
+- `admit --report-batch <file>` reads Backlog task ids, one per line. A
+  dimension at default for every item cannot tell those items apart.
+
 See [Design Intent & Soul Alignment](design-intent) for the full API
 surface (admission enrichment, three-layer scorer, feedback flywheel,
 drift monitor, pattern-test CLI).

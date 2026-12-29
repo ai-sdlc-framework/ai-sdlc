@@ -13,6 +13,11 @@
  * Backlog usage:
  *   admit --tracker backlog --task-id AISDLC-42 [--config-root /repo]
  *   admit --tracker backlog --task-file /path/to/aisdlc-42.md
+ *   admit --report-batch /path/to/task-ids.txt [--config-root /repo]
+ *
+ * Every single-item verdict carries a `diagnostics` block that says which
+ * dimensions rest on defaults. `--report-batch` reads Backlog task ids, one
+ * per line, and prints that count across the list.
  *
  * Optional RFC-0008 flags (stateless by default):
  *   --enrich-from-state              Load .ai-sdlc/ config + state store,
@@ -45,7 +50,9 @@ import {
   type AdmissionInput,
   type AdmissionThresholds,
   type BacklogAdmissionMapping,
+  type BacklogTaskSnapshot,
   type EnrichmentContext,
+  type IssueAdmissionResult,
 } from '@ai-sdlc/orchestrator';
 import type {
   AutonomyPolicy,
@@ -54,6 +61,7 @@ import type {
   PriorityInput,
 } from '@ai-sdlc/reference';
 import { assertSafeReadPath, UnsafePathError } from './safe-path.js';
+import { diagnoseAdmission, formatBatchReport, type BatchItem } from './admit-diagnostics.js';
 
 // ── Arg parsing ──────────────────────────────────────────────────────
 
@@ -90,6 +98,7 @@ interface AdmitArgs {
   autonomyPolicyRef?: string;
   didRef?: string;
   maintainers?: string[];
+  reportBatch?: string;
 }
 
 function parseArgs(argv: string[]): AdmitArgs {
@@ -112,17 +121,22 @@ function parseArgs(argv: string[]): AdmitArgs {
   const didRef = getArg(argv, '--did-ref');
   const maintainersStr = getArg(argv, '--maintainers');
   const enrichFromState = hasFlag(argv, '--enrich-from-state');
+  const reportBatch = getArg(argv, '--report-batch');
+  if (hasFlag(argv, '--report-batch') && (!reportBatch || trackerArg === 'github')) {
+    console.error('Usage: admit --report-batch <file> [--config-root <path>] (Backlog tracker)');
+    process.exit(1);
+  }
 
   // Tracker auto-detection
   let tracker: Tracker = trackerArg;
   if (tracker === 'auto') {
-    if (taskId || taskFile) tracker = 'backlog';
+    if (taskId || taskFile || reportBatch) tracker = 'backlog';
     else tracker = 'github';
   }
 
   // Validation per tracker
   if (tracker === 'backlog') {
-    if (!taskId && !taskFile) {
+    if (!taskId && !taskFile && !reportBatch) {
       console.error('Usage: admit --tracker backlog --task-id <id> [--config-root <path>]');
       console.error('       admit --tracker backlog --task-file <path>');
       process.exit(1);
@@ -189,6 +203,7 @@ function parseArgs(argv: string[]): AdmitArgs {
     autonomyPolicyRef,
     didRef,
     maintainers,
+    reportBatch,
   };
 }
 
@@ -273,6 +288,14 @@ function loadBacklogMapping(args: AdmitArgs, configRoot: string): BacklogAdmissi
     console.error('Backlog mode requires --task-id or --task-file');
     process.exit(1);
   }
+  return mapSnapshot(snapshot, args, configRoot);
+}
+
+function mapSnapshot(
+  snapshot: BacklogTaskSnapshot,
+  args: AdmitArgs,
+  configRoot: string,
+): BacklogAdmissionMapping {
   const soulTracks = loadSoulTracks(configRoot);
   // Explicit --maintainers flag wins; otherwise auto-load from
   // .ai-sdlc/maintainers.yaml so OWNER detection works without the
@@ -321,11 +344,13 @@ async function main(): Promise<void> {
   const { configRoot, source: configSource } = resolveConfigRoot(args, cwd);
 
   // Build admission input + optional priority overrides per tracker
-  let admissionInput: AdmissionInput;
+  let admissionInput: AdmissionInput | undefined;
   let priorityOverrides: Partial<PriorityInput> | undefined;
   let backlogMapping: BacklogAdmissionMapping | undefined;
 
-  if (args.tracker === 'backlog') {
+  if (args.reportBatch) {
+    // Each listed task is loaded and mapped in the batch loop below.
+  } else if (args.tracker === 'backlog') {
     backlogMapping = loadBacklogMapping(args, configRoot);
     admissionInput = backlogMapping.input;
     priorityOverrides = backlogMapping.priorityInputOverrides;
@@ -339,7 +364,9 @@ async function main(): Promise<void> {
     minimumConfidence: 0.2,
   };
 
-  let enrichedInput = admissionInput;
+  // Set when --enrich-from-state and the config loaded.
+  let enrichment: EnrichmentContext | undefined;
+  let stateStore: StateStore | undefined;
   let resolvedDsbName: string | undefined;
   let resolvedDidName: string | undefined;
   let resolvedAutonomyPolicyName: string | undefined;
@@ -371,26 +398,18 @@ async function main(): Promise<void> {
       resolvedAutonomyPolicyName = autonomyPolicy?.metadata.name;
 
       const stateDbPath = join(configRoot, '.ai-sdlc', 'state.db');
-      let stateStore: StateStore | undefined;
       try {
         stateStore = StateStore.open(stateDbPath);
       } catch {
         // State DB may not exist yet — enrichment degrades gracefully.
       }
 
-      // codeArea: explicit --code-area flag wins over the backlog-derived
-      // value so operators can override without editing the task file.
-      const resolvedCodeArea = args.codeArea ?? backlogMapping?.codeArea;
-      const ctx: EnrichmentContext = {
+      enrichment = {
         ...(stateStore ? { stateStore } : {}),
         ...(dsb ? { designSystemBinding: dsb } : {}),
         ...(did ? { designIntentDocument: did } : {}),
         ...(autonomyPolicy ? { autonomyPolicy } : {}),
-        ...(resolvedCodeArea ? { codeArea: resolvedCodeArea } : {}),
       };
-
-      enrichedInput = enrichAdmissionInput(admissionInput, ctx);
-      stateStore?.close();
     }
   } catch (err) {
     // Surface the actual error message — the previous catch swallowed it
@@ -422,9 +441,69 @@ async function main(): Promise<void> {
     }),
   );
 
-  const result = scoreIssueForAdmission(enrichedInput, thresholds, undefined, {
-    ...(priorityOverrides ? { priorityInputOverrides: priorityOverrides } : {}),
-  });
+  const score = (
+    input: AdmissionInput,
+    mapping: BacklogAdmissionMapping | undefined,
+    overrides: Partial<PriorityInput> | undefined,
+  ): IssueAdmissionResult & { diagnostics: ReturnType<typeof diagnoseAdmission> } => {
+    let enriched = input;
+    if (enrichment) {
+      // codeArea: explicit --code-area flag wins over the backlog-derived
+      // value so operators can override without editing the task file.
+      const codeArea = args.codeArea ?? mapping?.codeArea;
+      try {
+        enriched = enrichAdmissionInput(input, {
+          ...enrichment,
+          ...(codeArea ? { codeArea } : {}),
+        });
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        console.error(`Warning: could not enrich from state — ${detail}`);
+      }
+    }
+    const result = scoreIssueForAdmission(enriched, thresholds, undefined, {
+      ...(overrides ? { priorityInputOverrides: overrides } : {}),
+    });
+    return { ...result, diagnostics: diagnoseAdmission(enriched, overrides, result) };
+  };
+
+  if (args.reportBatch) {
+    const listPath = assertSafeReadPath(args.reportBatch, configRoot);
+    const ids = readFileSync(listPath, 'utf-8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const items: BatchItem[] = [];
+    const skipped: string[] = [];
+    for (const id of ids) {
+      try {
+        const snapshot = loadBacklogTaskFromRoot(configRoot, id);
+        if (!snapshot) {
+          skipped.push(id);
+          continue;
+        }
+        const mapping = mapSnapshot(snapshot, args, configRoot);
+        const result = score(mapping.input, mapping, mapping.priorityInputOverrides);
+        items.push({ composite: result.score.composite, diagnostics: result.diagnostics });
+      } catch (err) {
+        console.error(`WARN: ${id} — ${err instanceof Error ? err.message : String(err)}`);
+        skipped.push(id);
+      }
+    }
+    stateStore?.close();
+    if (items.length === 0) {
+      console.error(
+        `No task in ${args.reportBatch} could be loaded. Skipped: ${skipped.join(', ') || 'none listed'}`,
+      );
+      process.exit(1);
+      return;
+    }
+    console.log(formatBatchReport(items, skipped));
+    return;
+  }
+
+  const result = score(admissionInput!, backlogMapping, priorityOverrides);
+  stateStore?.close();
 
   // Attach quality flags from the Backlog mapping so renderers can
   // surface them without reaching back into the snapshot.

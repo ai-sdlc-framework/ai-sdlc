@@ -126,7 +126,9 @@ const mocks = vi.hoisted(() => ({
   loadMaintainers: vi.fn(() => [] as string[]),
 }));
 
-vi.mock('@ai-sdlc/orchestrator', () => ({
+vi.mock('@ai-sdlc/orchestrator', async (importOriginal) => ({
+  // The diagnostics helpers are pure; use the real ones.
+  ...(await importOriginal<typeof import('@ai-sdlc/orchestrator')>()),
   DEFAULT_CONFIG_DIR_NAME: '.ai-sdlc',
   loadConfigAsync: mocks.loadConfigAsync,
   resolveRepoRoot: mocks.resolveRepoRoot,

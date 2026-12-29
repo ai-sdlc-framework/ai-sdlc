@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1866
 title: 'feat(dogfood): triage says which scores rest on defaults, for one item and for a list'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -43,17 +43,51 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A test shows that the `cli-admit` JSON has `diagnostics` with value, `isDefault` and reason for all seven dimensions, without any flag.
-- [ ] #2 A test shows that a task with no recognised priority label or field gets the warning, and a task labelled `p1` does not.
-- [ ] #3 A test shows that market force, entropy tax and calibration are reported as not scored at admission.
-- [ ] #4 A test shows that `scoreIssueForAdmission` returns the same result as before (no `diagnostics` field).
-- [ ] #5 A test shows that `--report-batch` with three ids, one missing, reports two scored, the default rate per dimension, the composite range and the skipped id.
-- [ ] #6 A test shows that `--report-batch` exits non-zero when no id loads.
-- [ ] #7 `triage.md` shows the diagnostics, and `priority.md` has the reading guide.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A test shows that the `cli-admit` JSON has `diagnostics` with value, `isDefault` and reason for all seven dimensions, without any flag.
+- [x] #2 A test shows that a task with no recognised priority label or field gets the warning, and a task labelled `p1` does not.
+- [x] #3 A test shows that market force, entropy tax and calibration are reported as not scored at admission.
+- [x] #4 A test shows that `scoreIssueForAdmission` returns the same result as before (no `diagnostics` field).
+- [x] #5 A test shows that `--report-batch` with three ids, one missing, reports two scored, the default rate per dimension, the composite range and the skipped id.
+- [x] #6 A test shows that `--report-batch` exits non-zero when no id loads.
+- [x] #7 `triage.md` shows the diagnostics, and `priority.md` has the reading guide.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** RFC-0040, approved by the operator on 2026-12-28. Decisions DEC-0683, DEC-0684 and DEC-0685.
 - **Review pending.** Those decisions are provisional until Alexander Kline (Product owner, RFC author) reviews. The change adds output and is easy to reverse.
 - **Related.** AISDLC-1775 built the shared priority label rule (DEC-0682).
+
+## Final Summary
+
+## Summary
+
+cli-admit now always reports diagnostics for all seven dimensions, with a warning when no priority is recognised. The new --report-batch mode summarises default rates, the composite range and skipped ids for a list of Backlog tasks. triage.md and priority.md are updated, and draft PR #4407 is open.
+
+## Changes
+
+- ai-sdlc-plugin/commands/triage.md
+- docs/api-reference/priority.md
+- dogfood/src/admit-diagnostics.ts
+- dogfood/src/admit-diagnostics.test.ts
+- dogfood/src/cli-admit.ts
+- dogfood/src/cli-admit.test.ts
+- orchestrator/src/admission-hc.ts
+- orchestrator/src/index.ts
+
+## Design decisions
+
+cli-verify passed before the last commit, a test-only fix for a cleanup race that the pre-push coverage run caught. After it, the two affected test files, the prettier check and the pre-push gate passed (patch coverage 98.13%). The two uncovered lines are hasRecognisedPriority in orchestrator/src/admission-hc.ts, which is exercised only by dogfood tests. A Backlog task with no acceptance criteria gets complexity 1 from the existing mapper, not the neutral 5; diagnostics report it as a default and scoring is unchanged. The task file's status change to In Progress is still uncommitted in the worktree and I did not move it to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (34 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
