@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1855
 title: 'feat(pipeline-cli): a reviewer looks at screenshots of the desktop app before a change to it lands'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
