@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1900
 title: 'fix(desktop-app): the operator agent run states its real limits and pins its browser server'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
