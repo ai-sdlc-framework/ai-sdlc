@@ -1338,7 +1338,9 @@ export async function runHierarchyCli(
       }
       case 'orient': {
         const { listLanding } = await import('../hierarchy/reconcile.js');
-        const { formatOrientation } = await import('../hierarchy/orient.js');
+        const { formatOrientation, roleWarningLine } = await import('../hierarchy/orient.js');
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
         const { rowFromRecord } = await import('../hierarchy/pr-rows.js');
         const { digestReviewLine } = await import('../decisions/digest-delivery.js');
         const { briefStatus } = await import('../hierarchy/brief-status.js');
@@ -1371,7 +1373,11 @@ export async function runHierarchyCli(
               }))
           : [];
         const digestLine = isDecisionCatalogEnabled() ? digestReviewLine(deps.cwd) : null;
+        const caller = resolveCaller(
+          extras.identity ?? createSystemIdentity(deps.boardDir, extras.processLookup),
+        );
         for (const line of formatOrientation({
+          roleWarning: roleWarningLine(deps.env.AI_SDLC_HIERARCHY_ROLE, caller?.role ?? null),
           status,
           prs,
           decisions,
