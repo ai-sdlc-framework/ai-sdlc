@@ -2224,7 +2224,17 @@ describe('handoff and send subcommands (AISDLC-766, AISDLC-1036)', () => {
     vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     expect(
       await runHierarchyCli(
-        [...base, '--kind', 'asked', '--ref', 'DEC-9', '--summary', 'q'],
+        [
+          ...base,
+          '--kind',
+          'asked',
+          '--operator-only',
+          'money',
+          '--ref',
+          'DEC-9',
+          '--summary',
+          'q',
+        ],
         overrides(),
       ),
     ).toBe(0);
@@ -2233,6 +2243,15 @@ describe('handoff and send subcommands (AISDLC-766, AISDLC-1036)', () => {
     ).toBe(0);
     expect(await runHierarchyCli([...base, '--kind', 'asked', '--summary', 'q'], overrides())).toBe(
       2,
+    );
+    expect(
+      await runHierarchyCli(
+        [...base, '--kind', 'asked', '--ref', 'DEC-10', '--summary', 'q'],
+        overrides(),
+      ),
+    ).toBe(2);
+    expect(String(vi.mocked(process.stderr.write).mock.calls.at(-1)?.[0])).toContain(
+      '--operator-only <legal|money|credentials|identity|outward-post>',
     );
   });
 
@@ -2246,7 +2265,9 @@ describe('handoff and send subcommands (AISDLC-766, AISDLC-1036)', () => {
       expect(await runHierarchyCli(['handoff', 'read', ...base, ...args], overrides())).toBe(0);
       return logs.at(-1) as string;
     };
-    expect(await note('--kind', 'asked', '--ref', 'DEC-9', '--summary', 'q')).toBe(0);
+    expect(
+      await note('--kind', 'asked', '--operator-only', 'money', '--ref', 'DEC-9', '--summary', 'q'),
+    ).toBe(0);
     expect(await note('--kind', 'filed', '--url', 'https://x/1')).toBe(0);
     const brief = await read();
     expect(brief).toContain('DEC-9 (q)');

@@ -17,6 +17,8 @@ import {
   boundedHandoffView,
   findHandoffMarkers,
   handoffMarkerProblems,
+  noteLedger,
+  OPERATOR_ONLY_REASONS,
   RESUME_COMMANDS,
   readHandoff,
   writeHandoff,
@@ -376,5 +378,45 @@ describe('handoff archive of older notes (AISDLC-933)', () => {
     expect(existsSync(archive)).toBe(false);
     expect(before).toContain('loose prose');
     removeFixtureDir(dir);
+  });
+});
+
+describe('reason on an ask (AISDLC-1798)', () => {
+  const opts = () => ({ role: 'planner' as const, boardDir: board, now: NOW });
+  const ask = (operatorOnly?: string) =>
+    noteLedger(opts(), { kind: 'asked', ref: 'draft.md', summary: 'send it?', operatorOnly });
+
+  it('refuses an ask without a valid reason and names the three ways', () => {
+    for (const bad of [undefined, '', 'true', 'design']) {
+      expect(() => ask(bad)).toThrow(/--operator-only <legal\|money\|credentials/);
+      expect(() => ask(bad)).toThrow(/class \(a\).*class \(b\).*operator alone/s);
+    }
+    expect(existsSync(path.join(repo, '.claude', 'memory'))).toBe(false);
+  });
+
+  it('records each reason and shows it with the ask', () => {
+    for (const reason of OPERATOR_ONLY_REASONS) {
+      expect(ask(reason).entry.operatorOnly).toBe(reason);
+    }
+    const { content } = writeHandoff(opts());
+    expect(content).toContain('draft.md (send it?) [operator-only: outward-post]');
+    expect(content).toContain('asked draft.md (send it?) [operator-only: legal]');
+  });
+
+  it('loads and prints an entry written before the reason existed', () => {
+    const dir = path.join(repo, '.claude', 'memory');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, 'handoff_ledger_planner.jsonl'),
+      JSON.stringify({
+        at: '2026-10-09T11:00:00.000Z',
+        role: 'planner',
+        kind: 'asked',
+        url: '',
+        ref: 'DEC-1',
+        summary: 'old ask',
+      }) + '\n',
+    );
+    expect(writeHandoff(opts()).content).toContain('2026-10-09T11:00:00.000Z DEC-1 (old ask)');
   });
 });

@@ -51,6 +51,21 @@ Checks 2 and 3 deny only when their judgment is in `enforce`; both are in `shado
 
 **Kill switch:** `AI_SDLC_QUESTION_GATE=off` allows every question and logs nothing.
 
+### Asks written as text (AISDLC-1798)
+
+The question gate sees only `AskUserQuestion`. Two further checks cover an ask written in a reply or
+in the ledger; no reply does not mean no.
+
+- **Reason on an ask.** `cli-hierarchy handoff note --kind asked` needs
+  `--operator-only <legal|money|credentials|identity|outward-post>`. Class (a) items are done or
+  filed and class (b) items become a timeboxed decision, so neither is recorded as an ask.
+- **End of turn.** A `Stop` hook in the planner session sends a reply back once when it recommends an
+  action or asks for a go, names no task, decision or pull request for it and follows no ledger entry
+  of the same turn.
+
+Neither check widens what a session may decide. Details: [`cli-hierarchy.md`](cli-hierarchy.md), section
+`handoff`.
+
 ### The evidence ledger (AISDLC-1451, DEC-0442)
 
 Unchecked facts and unverified dependencies were the two largest causes of reversed decisions (about 10 and 11 of about 37 in the AISDLC-1404 review). So every fact, assumption and dependency path a decision rests on is checked before the question is asked or answered, by an agent that is not its author:
