@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1853
 title: 'fix(desktop-app): Plans task rows stay in their box, the split is draggable and the reader uses the width'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
