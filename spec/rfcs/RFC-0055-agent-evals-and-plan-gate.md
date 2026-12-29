@@ -1,11 +1,11 @@
 ---
 id: RFC-0055
 title: Continuous Agent Evals and the Committed Plan Gate
-status: Under Review
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-10-16
-updated: 2026-11-01
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0041, RFC-0042, RFC-0048, RFC-0049, RFC-0050, RFC-0051, RFC-0052, RFC-0053]
@@ -14,11 +14,11 @@ requiresDocs: []
 
 # RFC-0055: Continuous Agent Evals and the Committed Plan Gate
 
-**Status:** Under Review
-**Lifecycle:** Ready for Review (v0.2, 2026-11-01: all 8 Open Questions resolved with the operator through the full rubric; own `cli-evals` runner reusing the RFC-0050 replay plumbing, layered golden plus mined corpus with quarantine, Sonnet reviewer as plan-acceptance rung 3 with the planner only on a second reject, evals gate promoted by a recorded bar on golden-case flips for agent-shaping PRs only, plan committed at `.ai-sdlc/plans/` with a PR-body summary, `planGate` report then enforce by decision, incident proposals in the operator digest, reviewers see a labelled plan plus computed drift)
+**Status:** Signed Off, Engineering + Operator
+**Lifecycle:** Signed Off (v0.2, 2026-11-01: all 8 Open Questions resolved with the operator through the full rubric; own `cli-evals` runner reusing the RFC-0050 replay plumbing, layered golden plus mined corpus with quarantine, Sonnet reviewer as plan-acceptance rung 3 with the planner only on a second reject, evals gate promoted by a recorded bar on golden-case flips for agent-shaping PRs only, plan committed at `.ai-sdlc/plans/` with a PR-body summary, `planGate` report then enforce by decision, incident proposals in the operator digest, reviewers see a labelled plan plus computed drift)
 **Author:** Dominique Legault (drafted by the planner session on the operator's 2026-10-16 mandate)
 **Created:** 2026-10-16
-**Updated:** 2026-11-01
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 > This RFC presents options and a recommendation; it resolves nothing. Every
@@ -614,8 +614,8 @@ the plan the spec.**
 
 | Role | Owner | Status | Date |
 |---|---|---|---|
-| Engineering | Dominique Legault | pending | |
-| Operator | Dominique Legault | pending | |
+| Engineering | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
+| Operator | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
 | Product | Alexander Kline | ✅ Signed (approved with one push-back and two conditions) | 2026-11-24 |
 | Design | | not applicable | |
 

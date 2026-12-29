@@ -1,8 +1,8 @@
 ---
 id: RFC-0070
 title: One home per fact; the knowledge store is the business ontology and every other context layer is read where it lives
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-15
 updated: 2026-12-28
@@ -13,13 +13,14 @@ runtimeEvidence: []
 requiresDocs:
   - concept
   - operator-runbook
-deferredDocs: false
+deferredDocs: true
+deferredDocsDeadline: 2027-03-31
 ---
 
 # RFC-0070: One home per fact; the knowledge store is the business ontology and every other context layer is read where it lives
 
-**Status:** Ready for Review (2026-12-15). Amends RFC-0053. OQ-1 to OQ-3 and OQ-5 answered 2026-12-24 (DEC-0632 to DEC-0635); OQ-4, personal data, answered 2026-12-24 by the operator (class c, DEC-0582), provisional until a privacy lawyer reviews it.
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator (2026-12-28). Amends RFC-0053. OQ-1 to OQ-3 and OQ-5 answered 2026-12-24 (DEC-0632 to DEC-0635); OQ-4, personal data, answered 2026-12-24 by the operator (class c, DEC-0582), provisional until a privacy lawyer reviews it.
+**Lifecycle:** Signed Off
 **Author:** Dominique Legault
 **Created:** 2026-12-15
 **Updated:** 2026-12-28
@@ -341,6 +342,16 @@ Requirement: copies must not return after they are deleted. The source check alo
 **Counter-argument:** reworded copies are the ones that contradict each other, and rule ids would stop them. Ids mean rewriting every layer, and today's text patterns are not accurate enough to block on.
 **Depends on:** `pnpm knowledge:check` (exists, checks only protected scope today); the homes table, source check and report (undefined, implementation plan). An entry may cite a decision as `proof`; only `source` counts.
 **Check:** tools, not people, create most copies. Falsified if a sample of new entries finds reworded rules with an unrelated `source`.
+
+## Sign-Off
+
+OQ-4 (personal data) stays provisional until a privacy lawyer reviews it; no personal-data work starts before that. The concept doc and operator runbook are deferred to 2027-03-31.
+
+| Role | Owner | Status | Date |
+|---|---|---|---|
+| Engineering | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
+| Operator | Dominique Legault | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
+| Product | Alexander Kline | pending (OQ-3) | |
 
 ## References
 

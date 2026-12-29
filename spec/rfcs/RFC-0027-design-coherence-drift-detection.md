@@ -1,8 +1,8 @@
 ---
 id: RFC-0027
 title: Design Coherence Drift Detection
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Morgan Hirtle
 created: 2026-05-04
 updated: 2026-12-28
@@ -22,8 +22,8 @@ requiresDocs: []
 # RFC-0027: Design Coherence Drift Detection
 
 **Document type:** Normative
-**Status:** Ready for Review v0.3. All ten Open Questions answered 2026-12-24 (DEC-0595 to DEC-0604), each provisional until the domain owner named in it confirms (§10). Responds to Design Authority sign-off condition C3 on RFC-0009 (design vertex underspecification). Meets four of C3's five items; the fifth (voice register structure) is re-scoped by the Design Authority's RFC-0017 OQ-5 ruling and stays open (§5.1.6). Two parts in one RFC: (A) structured enrichment of the design vertex, and (B) a design coherence drift rule that measures implemented design against that vertex. Part B needs Part A to measure against, which is why they are proposed together. Part A is written so it can be signed off on its own if Part B's open questions take longer (§9).
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator, v0.3. All ten Open Questions answered 2026-12-24 (DEC-0595 to DEC-0604), each provisional until the domain owner named in it confirms (§10). Responds to Design Authority sign-off condition C3 on RFC-0009 (design vertex underspecification). Meets four of C3's five items; the fifth (voice register structure) is re-scoped by the Design Authority's RFC-0017 OQ-5 ruling and stays open (§5.1.6). Two parts in one RFC: (A) structured enrichment of the design vertex, and (B) a design coherence drift rule that measures implemented design against that vertex. Part B needs Part A to measure against, which is why they are proposed together. Part A is written so it can be signed off on its own if Part B's open questions take longer (§9).
+**Lifecycle:** Signed Off
 **Created:** 2026-05-04 (reserved)
 **Updated:** 2026-12-28
 **Authors:** Morgan Hirtle (Design Authority)
@@ -41,7 +41,7 @@ requiresDocs: []
 | Person | Role | Status | Date |
 |--------|------|--------|------|
 | Morgan Hirtle | Chief of Design / Design Authority | ✍️ Authored v0.2. ✅ Conditional sign-off on v0.2: Part A (design vertex enrichment) and the C3 record in §5.1.6 are ratified; Part A may be ratified and implemented ahead of Part B. Conditions for full sign-off: (1) the §11 practitioner validation pass is completed on the reference implementation; (2) no change to the boundary of the `judgment` class, and no automated aesthetic or imperative scoring, without Design Authority review; (3) no material change to accessibility floor inheritance or the blocking rule before the validation pass without Design Authority review. | 2026-10-22 |
-| Dominique Legault | CTO / Engineering Authority + AI-SDLC Operator | [PENDING — Engineering Authority] | |
+| Dominique Legault | CTO / Engineering Authority + AI-SDLC Operator | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
 | Alexander Kline | Head of Product Strategy / Product Authority | ✅ Signed (approved in direction with one push-back and three conditions; see Product review below) | 2026-11-24 |
 
 ### Product review (2026-11-24)

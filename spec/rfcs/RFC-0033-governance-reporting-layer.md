@@ -1,8 +1,8 @@
 ---
 id: RFC-0033
 title: Governance Reporting Layer (Periodic Synthesis of the Admission Chain)
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Alexander Kline
 created: 2026-05-04
 updated: 2026-12-28
@@ -22,8 +22,8 @@ requiresDocs: []
 # RFC-0033: Governance Reporting Layer
 
 **Document type:** Normative (draft)
-**Status:** Ready for Review v2. All five Open Questions answered 2026-12-24 (DEC-0610 to DEC-0614), provisional until Product confirms (§9). Defines a `GovernanceReport` resource that aggregates telemetry from across the admission chain into periodic auditable summaries.
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator, v2. All five Open Questions answered 2026-12-24 (DEC-0610 to DEC-0614), provisional until Product confirms (§9). Defines a `GovernanceReport` resource that aggregates telemetry from across the admission chain into periodic auditable summaries.
+**Lifecycle:** Signed Off
 **Authors:** Alexander Kline (Head of Product Strategy / Product Authority; PPA v1.0/v1.1 author)
 **Requires:** RFC-0005 (PPA), RFC-0008 (PPA Triad Integration), RFC-0011 (DoR Gate), RFC-0014 (Dependency Graph Composition), RFC-0015 (Autonomous Pipeline Orchestrator), RFC-0022 (Compliance Posture + Audit Surface), RFC-0029 (Product Pillar Architectural Vision — Principle 5 governance by composition), RFC-0030 (Signal Ingestion Pipeline)
 
@@ -36,7 +36,7 @@ requiresDocs: []
 | Person | Role | Status | Date |
 |--------|------|--------|------|
 | Alexander Kline | Head of Product Strategy / Product Authority | ✍️ Authored v1 | 2026-05-04 |
-| Dominique Legault | CTO / Engineering Authority | ⏸ Pending | — |
+| Dominique Legault | CTO / Engineering Authority | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
 | Morgan Hirtle | Chief of Design / Design Authority | ⏸ Pending | — |
 
 ## Revision History

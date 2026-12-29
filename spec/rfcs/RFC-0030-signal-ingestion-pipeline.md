@@ -1,11 +1,11 @@
 ---
 id: RFC-0030
 title: Signal Ingestion Pipeline (Demand Sources → D1)
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Alexander Kline
 created: 2026-05-04
-updated: 2026-05-26
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires:
   - RFC-0005
@@ -23,9 +23,9 @@ requiresDocs: []
 # RFC-0030: Signal Ingestion Pipeline (Demand Sources → D1)
 
 **Document type:** Normative
-**Status:** Ready for Review v0.3 — operator OQ re-walkthrough complete 2026-05-26 with **full rigor rubric** (problem statement → industry research → 3-4 options → recommendation + counter-argument per OQ) after 2026-05-16 first-pass was flagged as too shallow. Refinements over v0.2: (OQ-13.1) env-var-only adapter scope for v1 + dual Decision routing (`adapter-credential-not-configured` vs `adapter-credential-rejected`); (OQ-13.2) per-org `acceptedLanguages` config + explicit `franc` library for language detection + documented BM25 quality degradation for multi-language; (OQ-13.3) **specified per-stage residency enforcement points** (fetchSignals, clustering, storage, unified-report) + multi-posture UNION composition forward-compat; (OQ-13.4) per-operator rate limit (default 10/day) + optional `evidenceUrl` field + manual-share quality metric (`Decision: manual-signal-share-elevated` when >30% sustained); (OQ-13.5) z-score flooding detection on 7d rolling baseline + quarantine state + operator one-click unquarantine (logs `signal-flooding-false-positive` for v2 reputation-weighting calibration). Operator-impacting events (unsupported language, residency violation, attestation gap, flooding) **route through [RFC-0035 G0 non-blocking pipeline contract](RFC-0035-decision-catalog-operator-routing.md)** — pipeline never halts. §11 config schema updated to reflect refinements. Original phase tasks AISDLC-343..348 shipped (in `backlog/completed/`); follow-up refinement tasks AISDLC-430..434 land on top of shipped substrate.
-**Lifecycle:** Ready for Review
-**Updated:** 2026-05-26
+**Status:** Signed Off, Engineering + Operator, v0.3 — operator OQ re-walkthrough complete 2026-05-26 with **full rigor rubric** (problem statement → industry research → 3-4 options → recommendation + counter-argument per OQ) after 2026-05-16 first-pass was flagged as too shallow. Refinements over v0.2: (OQ-13.1) env-var-only adapter scope for v1 + dual Decision routing (`adapter-credential-not-configured` vs `adapter-credential-rejected`); (OQ-13.2) per-org `acceptedLanguages` config + explicit `franc` library for language detection + documented BM25 quality degradation for multi-language; (OQ-13.3) **specified per-stage residency enforcement points** (fetchSignals, clustering, storage, unified-report) + multi-posture UNION composition forward-compat; (OQ-13.4) per-operator rate limit (default 10/day) + optional `evidenceUrl` field + manual-share quality metric (`Decision: manual-signal-share-elevated` when >30% sustained); (OQ-13.5) z-score flooding detection on 7d rolling baseline + quarantine state + operator one-click unquarantine (logs `signal-flooding-false-positive` for v2 reputation-weighting calibration). Operator-impacting events (unsupported language, residency violation, attestation gap, flooding) **route through [RFC-0035 G0 non-blocking pipeline contract](RFC-0035-decision-catalog-operator-routing.md)** — pipeline never halts. §11 config schema updated to reflect refinements. Original phase tasks AISDLC-343..348 shipped (in `backlog/completed/`); follow-up refinement tasks AISDLC-430..434 land on top of shipped substrate.
+**Lifecycle:** Signed Off
+**Updated:** 2026-12-28
 **Authors:** Alexander Kline (Head of Product Strategy / Product Authority; PPA v1.0/v1.1 author)
 **Requires:** RFC-0005 (PPA), RFC-0008 (PPA Triad Integration), RFC-0011 (DoR Gate), RFC-0019 (Embedding Provider Adapter — clustering option), RFC-0022 (Compliance Posture — data residency per OQ-13.3), RFC-0024 (Emergent Capture — catalog substrate), RFC-0025 (Framework Quality Monitoring — over-blocking audit), RFC-0029 (Product Pillar Architectural Vision — Principle 4 "The Soul Holds"), RFC-0035 (Decision Catalog — G0 non-blocking routing)
 

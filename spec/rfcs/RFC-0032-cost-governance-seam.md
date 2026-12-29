@@ -1,8 +1,8 @@
 ---
 id: RFC-0032
 title: Cost-Governance Seam (Continuous ER Cost Pressure + Burst Spend Mechanism)
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: Alexander Kline
 created: 2026-05-04
 updated: 2026-12-28
@@ -22,8 +22,8 @@ requiresDocs: []
 > **The burst-spend mechanism is dropped (DEC-0605, operator, 2026-12-23).** The sections that describe `BurstSpendRequest`, dual approval and the executive tiebreak (2.3, 2.4, 6 and the parts that refer to them) are kept as history and are not to be built. `ER_cost_effort` is not affected. Provisional until Alexander Kline (Product, RFC author) reviews.
 
 **Document type:** Normative (draft)
-**Status:** Ready for Review v1 — Initial proposal. Resolves the placement-divergence between RFC-0009 §7.4 OQ-12 (HC_cost as HC channel) and the PPA-side position (cost-pressure as Execution-axis property). Adds continuous `ER_cost_effort` modifier alongside the categorical ER6 gate; specifies a burst-spend mechanism with dual-approval and executive-tiebreak escalation.
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator, v1 — Initial proposal. Resolves the placement-divergence between RFC-0009 §7.4 OQ-12 (HC_cost as HC channel) and the PPA-side position (cost-pressure as Execution-axis property). Adds continuous `ER_cost_effort` modifier alongside the categorical ER6 gate; specifies a burst-spend mechanism with dual-approval and executive-tiebreak escalation.
+**Lifecycle:** Signed Off
 **Authors:** Alexander Kline (Head of Product Strategy / Product Authority; PPA v1.0/v1.1 author)
 **Requires:** RFC-0004 (Cost Governance + Attribution), RFC-0005 (PPA), RFC-0008 (PPA Triad Integration; ER6 + HC), RFC-0009 (Tessellated DIDs; §7.4 HC_cost OQ-12 resolution), RFC-0010 (Parallel Execution; SubscriptionLedger + tenantQuotaShare), RFC-0029 (Product Pillar Architectural Vision — Principle 1 three-axis basis; Principle 6 executive layer)
 
@@ -36,7 +36,7 @@ requiresDocs: []
 | Person | Role | Status | Date |
 |--------|------|--------|------|
 | Alexander Kline | Head of Product Strategy / Product Authority | ✍️ Authored v1 | 2026-05-04 |
-| Dominique Legault | CTO / Engineering Authority | ⏸ Pending | — |
+| Dominique Legault | CTO / Engineering Authority | ✅ Signed (on the operator's instruction of 2026-12-28; answers marked provisional stay provisional) | 2026-12-28 |
 | Morgan Hirtle | Chief of Design / Design Authority | ⏸ Pending | — |
 
 ## Revision History
