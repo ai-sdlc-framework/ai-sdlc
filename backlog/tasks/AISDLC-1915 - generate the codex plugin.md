@@ -12,6 +12,7 @@ priority: high
 dependencies:
   - AISDLC-1914
   - AISDLC-1917
+  - AISDLC-1965
 assumes: [RFC-0074]
 references:
   - spec/rfcs/RFC-0074-codex-cli-port.md
