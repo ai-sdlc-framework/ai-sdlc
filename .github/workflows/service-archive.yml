@@ -46,7 +46,8 @@ jobs:
           - { platform: macos-x64, os: macos-15-intel }
           # The oldest glibc a runner offers, so the native modules load on more machines.
           - { platform: linux-x64, os: ubuntu-22.04 }
-          - { platform: windows-x64, os: windows-latest }
+          # windows-latest has a Visual Studio that node-gyp does not know yet.
+          - { platform: windows-x64, os: windows-2022 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,7 +92,7 @@ jobs:
           - { platform: macos-arm64, os: macos-latest }
           - { platform: macos-x64, os: macos-15-intel }
           - { platform: linux-x64, os: ubuntu-22.04 }
-          - { platform: windows-x64, os: windows-latest }
+          - { platform: windows-x64, os: windows-2022 }
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -130,7 +131,7 @@ jobs:
   windows-tests:
     name: Windows tests
     if: github.workflow == 'Service archive'
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
