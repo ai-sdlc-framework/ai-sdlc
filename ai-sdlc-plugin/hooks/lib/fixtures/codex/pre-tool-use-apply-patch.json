@@ -1,0 +1,15 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000001",
+  "turn_id": "00000000-0000-0000-0000-000000000002",
+  "transcript_path": "/codex-home/sessions/YYYY/MM/DD/rollout-00000000-0000-0000-0000-000000000001.jsonl",
+  "cwd": "/repo",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6-luna",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: new.txt\n+added\n*** Update File: a.txt\n@@\n-hello\n+world\n*** Update File: m.txt\n*** Move to: moved.txt\n@@\n-mv\n+moved\n*** Delete File: d.txt\n*** End Patch\n"
+  },
+  "tool_use_id": "exec-00000000-0000-0000-0000-000000000003",
+  "tool_target_is_remote": false
+}

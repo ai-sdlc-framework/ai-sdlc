@@ -1,0 +1,14 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000001",
+  "turn_id": "00000000-0000-0000-0000-000000000002",
+  "transcript_path": "/codex-home/sessions/YYYY/MM/DD/rollout-00000000-0000-0000-0000-000000000001.jsonl",
+  "cwd": "/repo",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-6-luna",
+  "permission_mode": "default",
+  "tool_name": "mcp__probe__probe_echo",
+  "tool_input": {
+    "text": "hi"
+  },
+  "tool_use_id": "exec-00000000-0000-0000-0000-000000000003"
+}

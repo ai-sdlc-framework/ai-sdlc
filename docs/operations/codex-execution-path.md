@@ -1,19 +1,69 @@
 # Codex CLI Execution Path
 
-**Status:** Operational. AISDLC-202.1 (design map), AISDLC-202.2
-(`CodexHarnessAdapter` + `--spawner codex`), AISDLC-202.3 (attestation harness
-context), AISDLC-247 (Codex reviewer agents), and AISDLC-202.4 (pilot
-validation) have all shipped. Codex CLI is now a supported harness option for
-cross-harness review. For the full operator-facing procedure, see
+**Status:** The behaviour of the Codex CLI that RFC-0074 rests on was tested on
+2026-12-29 with `codex-cli 0.177.3` (AISDLC-1914). **0.177.3 is the minimum
+version** (RFC-0074 OQ-5); older versions are not supported. The plugin is not
+yet ported: the guard adapter and the generator are later tasks. The
+`--spawner codex` sections below describe the earlier bridge, which this test
+did not run again. For cross-harness review, see
 [`docs/operations/cross-harness-review.md`](./cross-harness-review.md).
 
-**Applies to:** RFC-0012 Step 0-13 execution from Codex CLI.
+**Applies to:** RFC-0012 Step 0-13 execution from Codex CLI, and RFC-0074.
 
-**Observed Codex CLI surface:** `codex-cli 0.128.0` exposes interactive
-sessions, `codex exec`, `codex review`, MCP management, plugin management,
-and Codex-as-MCP-server. In this host, Codex also exposes conversation-level
-subagents through `spawn_agent`, but that is a Codex host tool, not a
-TypeScript API that `@ai-sdlc/pipeline-cli` can call directly today.
+## Tested behaviour of the Codex CLI
+
+A hook can deny a shell call and a patch, so the stop rule of RFC-0074 does not
+apply.
+
+| Question | Answer | Version | Command | Observed output |
+|---|---|---|---|---|
+| (a) Do plugin hooks fire after trust? | Yes, under `codex exec` and in the interactive CLI. Untrusted hooks do not run. User and project hooks were not needed as a fallback and were not tested here. | 0.177.3 | `codex`, then "Trust all and continue"; `codex exec -s workspace-write "run the probe"` | `hook: PreToolUse` / `hook: PreToolUse Completed`; before trust the hook log stayed empty |
+| (b) Tool names and input | Shell: `Bash`, `{"command": "..."}`. Patch: `apply_patch`, `{"command": "*** Begin Patch ..."}`, one call for all files. MCP: `mcp__<server>__<tool>`, the arguments as they are. | 0.177.3 | `codex exec -s workspace-write "run the probe"` | The files in `ai-sdlc-plugin/hooks/lib/fixtures/codex/` |
+| (c) What denies a call, and does it stop a patch? | `permissionDecision: "deny"`, `{"decision": "block"}` and exit code 2 each stop a shell call, a patch and an MCP call. Exit code 1, output that is not JSON and a timeout do **not** stop the call. | 0.177.3 | `codex exec -s workspace-write "run the probe"`, one run for each output; `codex` for the interactive deny | `hook: PreToolUse Blocked`, `Command blocked by PreToolUse hook: PROBE-DENY-JSON`, no file written. Exit 1, bad output, timeout: `hook: PreToolUse Failed`, file written |
+| (d) Are agents and skills of a plugin registered? | Skills yes, agents no. **Form of the agents: pipeline prompts.** See below. | 0.177.3 | `codex exec "x"` with the request captured; `plugin/read` on `codex app-server` | Skill listed as `probe:probe-skill`; neither the Markdown nor the TOML agent of the plugin appears; `PluginDetail` has `skills`, `hooks`, `mcpServers` and no agents field |
+| (e) Which variables give a plugin its own folder? | Hooks only: `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT`, `PLUGIN_DATA`, `CLAUDE_PLUGIN_DATA`. MCP servers and shell calls get none, and `${CLAUDE_PLUGIN_ROOT}` in MCP `args` is not expanded. An MCP server with `"cwd": "."` starts in the plugin folder. | 0.177.3 | `codex exec -s workspace-write "run the probe"` with a hook, three MCP servers and `env` | The hook environment holds the four names; the server with `${CLAUDE_PLUGIN_ROOT}` never started; a shell saw it as `unset`; the server with `./mcp.py` ran |
+| (f) Can a workspace-write run in a linked worktree write to `.git`? | No. It can when both the shared `.git` and `.git/worktrees/<name>` are passed with `--add-dir`. The shared `.git` alone is not enough. | 0.177.3 | `codex exec -s workspace-write "run"` in a linked worktree, then with `--add-dir <repo>/.git --add-dir <repo>/.git/worktrees/<name>` | `fatal: Unable to create '.../.git/worktrees/wt/index.lock': Operation not permitted`; with both folders `add=0`, `commit=0` |
+| (g) Does `hooks/list` show plugin hooks with `enabled` and `trustStatus`? | Yes, with `source: "plugin"`, `pluginId` and `currentHash`. `trustStatus` is `untrusted`, `trusted` or `modified`. | 0.177.3 | `hooks/list` with `{"cwds": ["<repo>"]}` on `codex app-server` | `"source": "plugin", "enabled": true, "trustStatus": "untrusted"` |
+
+### Facts that the guards must handle
+
+- **A changed plugin is not guarded.** Trust covers the hook definition and the
+  plugin content. Changing only `.mcp.json` turned every hook to `modified`.
+  `codex exec` then printed `hook: PreToolUse Failed`, did not run the hook and
+  ran the call. A plugin update therefore needs a new trust step, and only
+  `hooks/list` shows the state before a run.
+- **A broken hook lets the call pass.** A guard must answer with a deny or exit
+  code 2 on its own errors, and stay inside its timeout.
+- **Input to a running shell is not hooked.** `PreToolUse` fired for the command
+  `sh`, but not for the `write_stdin` call that then wrote a file through it.
+  A guard that reads commands cannot see these.
+- **`apply_patch` typed as a shell command** fires `PreToolUse` twice: as `Bash`
+  with the whole command, and as `apply_patch` with the patch.
+- **The model does not call the tools directly** with `gpt-6-luna`: it runs
+  JavaScript in a tool named `exec`, which calls them. Hooks see the inner
+  calls, not `exec`.
+
+### Form of the agents
+
+The agents reach Codex as **prompts the pipeline passes in**, not as TOML files.
+A plugin cannot register an agent (row (d)). An agent file in
+`$CODEX_HOME/agents/` is registered, and adds `agent_type` to `spawn_agent`,
+but RFC-0074 OQ-2 starts one `codex exec` for each agent instead of using
+`spawn_agent`, and `codex exec --help` lists no option that selects an agent
+file.
+
+### How this was tested
+
+A temporary `HOME` and `CODEX_HOME`, a scratch repository and a throwaway plugin
+with one hook for each event, installed from a local marketplace with
+`codex plugin add`. No sign-in file was copied and no paid plan was used: a
+custom model provider (`wire_api = "responses"`, `requires_openai_auth = false`)
+pointed at a local server that returned scripted tool calls, so no model ran.
+The configured model name, `gpt-6-luna`, selects the tool set that Codex offers.
+The hooks were trusted through the review screen of Codex itself;
+`--dangerously-bypass-hook-trust` was not used. The sandbox runs set
+`exclude_slash_tmp` and `exclude_tmpdir_env_var`, because the scratch repository
+was under `/tmp`. Hooks inside subagents were not tested.
 
 ## Positioning
 
@@ -168,7 +218,7 @@ programmatic `--spawner codex` dispatch.
 
    **Pilot procedure:**
 
-   a. Ensure `codex` CLI 0.128.0+ is on your PATH and authenticated.
+   a. Ensure `codex` CLI 0.177.3+ is on your PATH and authenticated.
    b. Set the env var as shown above — point it at the canonical bridge.
    c. Run `ai-sdlc-pipeline execute <task-id> --run --spawner codex`.
    d. The bridge invokes `codex exec -s workspace-write --skip-git-repo-check
@@ -176,10 +226,9 @@ programmatic `--spawner codex` dispatch.
       --skip-git-repo-check --color never` for reviewer dispatch. The developer
       agent needs write access to the task worktree; reviewers remain read-only.
       The composed prompt is sent on stdin with `-` as the prompt argument.
-      DO NOT add `--quiet` or `--model o4-mini` — those flags fail on codex
-      0.128.0 with ChatGPT-account auth (verified empirically in AISDLC-249/247
-      smoke testing: `--quiet` → "unexpected argument", `--model o4-mini` →
-      HTTP 400).
+      DO NOT add `--quiet` or `--model o4-mini`: both failed with
+      ChatGPT-account auth when tested in AISDLC-249/247 on an earlier version
+      ("unexpected argument" and HTTP 400).
    e. Per-field overrides: add safe model/provider options such as
       `"extraArgs": ["--model", "gpt-5.4"]` in the request envelope if your
       Codex auth supports them. The canonical bridge strips config, sandbox,
