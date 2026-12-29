@@ -91,7 +91,8 @@ export function PlanOverview({
         aria-label={STAGES.map(([key, word]) => `${stages[key]} ${word}`).join(', ')}
       >
         <defs>
-          <pattern id={hatch} className={styles.hatch} patternUnits="userSpaceOnUse">
+          {/* A pattern takes its tile size from attributes only; CSS leaves it 0 by 0. */}
+          <pattern id={hatch} width="8" height="8" patternUnits="userSpaceOnUse">
             <rect className={styles.hatchGround} width="100%" height="100%" />
             <path className={styles.hatchLine} d="M-2 2 L2 -2 M0 6 L6 0 M4 8 L8 4" />
           </pattern>

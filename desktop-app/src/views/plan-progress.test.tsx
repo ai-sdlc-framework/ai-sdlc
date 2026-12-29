@@ -106,6 +106,16 @@ describe('the progress of plans (AISDLC-1843)', () => {
     expect(box.textContent).not.toMatch(/retired|superseded/i);
   });
 
+  it('gives the hatch of "Built, not closed" a tile size, so it paints', async () => {
+    const box = overview(await mount(service().api));
+    const pattern = box.querySelector('pattern')!;
+    expect(pattern.getAttribute('width')).toBe('8');
+    expect(pattern.getAttribute('height')).toBe('8');
+    expect(box.querySelector('rect[data-stage="close"]')!.getAttribute('fill')).toBe(
+      `url(#${pattern.id})`,
+    );
+  });
+
   it('filters the list from the legend and clears on the second click', async () => {
     const el = await mount(service().api);
     const entry = button(el, /Needs a decision/);

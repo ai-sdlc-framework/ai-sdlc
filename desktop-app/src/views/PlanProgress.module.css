@@ -68,11 +68,6 @@
 }
 
 /* "Built, not closed" is hatched, so it differs from "Implemented" without colour. */
-.hatch {
-  width: var(--size-dot);
-  height: var(--size-dot);
-}
-
 .hatchGround {
   fill: var(--status-done-bg);
 }
