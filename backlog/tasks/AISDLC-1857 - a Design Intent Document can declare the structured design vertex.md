@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1857
 title: 'feat(reference): a Design Intent Document can declare the structured design vertex'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
