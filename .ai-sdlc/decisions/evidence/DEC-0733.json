@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "PR #4365 (\"fix(pipeline-cli): hierarchy status does less work and reads in parallel (AISDLC-1838)\") is not merged: it is open, created on 2026-12-29 03:29:46 UTC.",
+      "source": {
+        "command": "gh pr view 4365 --json number,title,state,isDraft,createdAt,closedAt,mergedAt",
+        "output": "{\"closedAt\":null,\"createdAt\":\"2026-12-29T03:29:46Z\",\"isDraft\":false,\"mergedAt\":null,\"number\":4365,\"state\":\"OPEN\",\"title\":\"fix(pipeline-cli): hierarchy status does less work and reads in parallel (AISDLC-1838)\"}",
+        "ranAt": "2026-12-29T04:51:13.709Z"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "At 2026-12-29 04:51:13 UTC, AISDLC-1838 sits on the dispatch board in failed (AISDLC-1838.manifest.json, AISDLC-1838.verdict.json).",
+      "source": {
+        "command": "ls .ai-sdlc/dispatch/*/AISDLC-1838.*",
+        "output": "[{\"folder\":\"failed\",\"files\":[\"AISDLC-1838.manifest.json\",\"AISDLC-1838.verdict.json\"]}]",
+        "ranAt": "2026-12-29T04:51:13.711Z"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/hierarchy/gh-read-cache.ts line 42 reads \"export const GH_READ_TTL_MS = 5 * 60_000;\".",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/gh-read-cache.ts",
+        "line": 42,
+        "quote": "export const GH_READ_TTL_MS = 5 * 60_000;"
+      }
+    },
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "AC 2 asks for the median to drop by half or more and is unchecked; AC 3 asks for a test of unchanged values and is unchecked",
+      "status": "checked",
+      "source": {
+        "command": "grep -hE '#[23] ' .worktrees/aisdlc-1838/backlog/completed/*1838*",
+        "output": "- [ ] #2 In that comparison the median of at least five runs drops by half or more.\n- [ ] #3 A test shows that `status --json` gives the same values as before for every field that a caller reads.",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The real need: status ran past the 30 second host limit and the board pane showed old data",
+      "status": "checked",
+      "source": {
+        "command": "grep -h '30 second host limit' .worktrees/aisdlc-1838/backlog/completed/*1838*",
+        "output": "**Problem.** Under load `cli-hierarchy status --json` runs past the 30 second host limit. Dispatch then reports it as unusable and the board pane shows old data. Tasks keep running.",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The task saw 33.3 s at load 76",
+      "status": "checked",
+      "source": {
+        "command": "grep -h '33.3 s' .worktrees/aisdlc-1838/backlog/completed/*1838*",
+        "output": "**Evidence.** On 2026-12-28 dispatch reported the timeout twice in a row. A run by hand at 13:32Z took 33.3 s, with 4.5 s of processor time, at load 76 on 12 cores. An earlier run that day took 26.1 s at load 87.\n**Where the time went.** One CPU profile of the 33.3 s run. The figures are wall time under load, they overlap, and they come from a single run.",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "PR: median 6.53 s before, 3.85 s after over 7 pairs, loads 15.9-29.8; load 76-87 not matched",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4365 --json body --jq .body | sed -n '/## Before and after/,/One CPU profile/p'",
+        "output": "## Before and after\n\nSame board (a copy taken just before the runs, restored before each run), `status --json`, about 1,970 task files, `gh-calls.jsonl` 49 to 51 MB, 5 executors. Before is `8dd696ec0`. Runs are paired and alternate in order. Wall seconds, load average on 12 cores:\n\n| pair | before | load | after | load |\n| --- | --- | --- | --- | --- |\n| 1 | 6.53 | 24.8 | 3.85 | 22.4 |\n| 2 | 5.55 | 19.6 | 2.54 | 19.7 |\n| 3 | 8.08 | 18.3 | 4.79 | 17.6 |\n| 4 | 6.39 | 16.2 | 3.04 | 15.9 |\n| 5 | 6.63 | 18.8 | 6.65 | 19.7 |\n| 6 | 7.37 | 19.2 | 4.97 | 18.8 |\n| 7 | 5.30 | 29.8 | 2.69 | 23.5 |\n| **median** | **6.53** | | **3.85** | |\n\nEarlier sets on intermediate builds, at load 25 to 70, varied from 12% to 46%. The load on this machine is much lower than the 76 to 87 in the task, and the spread between runs is large.\n\nOne CPU profile of each (one run each, so indicative only; parts overlap; the load differs, about 20 to 35 before and 25 after):",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The task file records that loads 76-87 were not reproduced, earlier builds ranged 12% to 46% at load 25-70, AC 2 is NOT MET and AC 3 is not claimed",
+      "status": "checked",
+      "source": {
+        "command": "grep -hE '^AC [23]' .worktrees/aisdlc-1838/backlog/completed/*1838*",
+        "output": "AC 2 NOT MET. Over 7 alternating before/after pairs (49-51 MB call log, 5 executors, load 16-30) the median went from 6.53 s to 3.85 s. Earlier sets on intermediate builds ranged from 12% to 46% at load 25-70. The task's load of 76-87 was not reproduced. In the faster runs the held-PR `gh` read finishes last (2-4 s under load). Serving it from gh-read-cache would likely close the gap, but the held list could then be stale, which conflicts with AC 3, so it needs a decision.\nAC 3 is not claimed. Tests cover the per-hour call counts, quota, held PRs and several board fields, but no single test compares every field a caller reads. A manual JSON diff on an intermediate build showed only time-dependent differences.",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Latest correctness and security verdicts are approved; the advisory staged review (gating: false) is rejected; correctness has two minor findings and one suggestion",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c \"import json\nfor l in open('.worktrees/aisdlc-1838/.ai-sdlc/reviews/aisdlc-1838.jsonl'):\n d=json.loads(l); print(d['role'],d['commitSha'][:9],d['verdict'],[f['severity'] for f in d['findings']],d.get('gating'))\"",
+        "output": "staged 8f7eaf463 rejected ['minor', 'suggestion', 'suggestion', 'suggestion', 'suggestion'] False\ncorrectness 8f7eaf463 approved ['minor', 'minor', 'suggestion'] None\nsecurity 8f7eaf463 approved [] None\nstaged 66fe28e81 rejected ['minor', 'suggestion', 'suggestion', 'suggestion', 'suggestion'] False\ncorrectness 66fe28e81 approved ['minor', 'minor', 'suggestion'] None\nsecurity 66fe28e81 approved [] None",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Correctness findings: no test compares hierarchyStatus over prefetched and sync deps; timed-out tmux results are cached for the run and report a session as gone under heavy load",
+      "status": "checked",
+      "source": {
+        "command": "grep '\"role\":\"correctness\"' .worktrees/aisdlc-1838/.ai-sdlc/reviews/aisdlc-1838.jsonl | tail -1 | python3 -c \"import json,sys\nfor f in json.load(sys.stdin)['findings'][:2]: print(f['summary'])\"",
+        "output": "Not fixed from round 1. The concurrent path (createSystemAsyncRunner plus prefetchStatusReads) runs only when neither `overrides.run` nor `extras.ghRun` is set, so no test runs it through `status`. No test compares `hierarchyStatus` over prefetched deps with `hierarchyStatus` over the sync runner, which is what AC3 asks to show. The prefetch test checks only listWindows, windowLive, paneTail and buildId. The CLI test title 'held PRs read beside the rest' describes concurrency that it does not exercise. Suggested test: a roster with a task executor, one fake runner in sync and async form, and a deep-equal of the two results.\nNot fixed from round 1. All tmux reads for all roster entries (up to 7 each) start at once, each with its own 5 s timeout. Timed-out results (status 124) are cached and served to every later caller in the run. Under heavy load a timed-out `list-windows` then reports that session as `gone`. Consider leaving `timedOut` results out of `answers` so they fall back to `deps.run`, or bounding the concurrency.",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The answers are held in an in-memory map for one status run; any command not prefetched goes to deps.run",
+      "status": "checked",
+      "source": {
+        "command": "grep -n 'answers' .worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/status-prefetch.ts",
+        "output": "52:  const answers = new Map<string, CommandResult>(results);\n55:    run: (file, args, options) => answers.get(keyOf(file, args)) ?? deps.run(file, args, options),",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The blocking runner also turns a timeout into status 124, and listWindows returns [] on any non-zero status, so a timeout already read as no window before this PR",
+      "status": "checked",
+      "source": {
+        "command": "grep -n 'timedOut ? 124' .worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/system-runner.ts; grep -n -A2 'export function listWindows' .worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/tmux.ts; grep -n 'DEFAULT_TMUX_TIMEOUT_MS = ' .worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/tmux.ts",
+        "output": "28:      status: timedOut ? 124 : result.status,\n55:            status: timedOut ? 124 : code,\n53:export function listWindows(run: CommandRunner, session: string): string[] {\n54-  const r = tmuxRun(run, ['list-windows', '-t', `=${session}`, '-F', '#{window_name}']);\n55-  if (r.status !== 0) return [];\n12:export const DEFAULT_TMUX_TIMEOUT_MS = 5000;",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The branch marks the task Done and holds it in backlog/completed",
+      "status": "checked",
+      "source": {
+        "command": "ls .worktrees/aisdlc-1838/backlog/completed/*1838*; grep -h '^status:' .worktrees/aisdlc-1838/backlog/completed/*1838*; git -C .worktrees/aisdlc-1838 log --oneline -1",
+        "output": ".worktrees/aisdlc-1838/backlog/completed/AISDLC-1838 - hierarchy status finishes within the board pane limit.md\nstatus: Done\nbb325adef chore: mark AISDLC-1838 complete",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "A cached answer read with events: true is also stale once a newer webhook event record exists",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -E 'opts.events|newest > e.at|also stale once' .worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/gh-read-cache.ts",
+        "output": "17: * A read made with `{ events: true }` is also stale once a webhook event record is newer than it.\n105:    if (opts.events && store) {\n107:      if (newest !== undefined && newest > e.at) return false;",
+        "ranAt": "2026-12-29T04:55:53Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The PR body says the gh held-PR read finishes last in the faster runs and that caching it would leave the list as old as the cache time, conflicting with AC 3",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4365 --json body --jq .body | sed -n '/## What is left/,/## Tests/p'",
+        "output": "## What is left\n\nIn the faster runs the `gh` held-PR read is the last thing to finish (2 to 4 s under load, seen in a process trace), so more cuts to the local work will not show. Serving that read from `gh-read-cache` would remove it from most runs, but the held list could then be old by up to the cache time, which conflicts with AC 3. I did not do that.\n\n## Tests",
+        "ranAt": "2026-12-29T04:55:54Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "At research time PR #4365 is open, BLOCKED and not armed",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4365 --json state,mergeStateStatus,autoMergeRequest,headRefOid",
+        "output": "{\"autoMergeRequest\":null,\"headRefOid\":\"bb325adefe37ed5d597e4a659bc15d4bb09c0cf6\",\"mergeStateStatus\":\"BLOCKED\",\"state\":\"OPEN\"}",
+        "ranAt": "2026-12-29T04:55:55Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "cachedGh takes its time limit from each caller (default: forever); GH_READ_TTL_MS is 5 minutes and the login read uses 60 minutes",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -E 'default: forever|ttlMs: number = Infinity|GH_READ_TTL_MS =' .worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/gh-read-cache.ts; grep -n 'const me = cachedGh' .worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/reconcile.ts",
+        "output": "42:export const GH_READ_TTL_MS = 5 * 60_000;\n87: * Run `gh <args>` through `run`, reusing an answer for `key` for `ttlMs` (default: forever) when\n95:  ttlMs: number = Infinity,\n1948:  const me = cachedGh(run, `login|${cwd}`, ['api', 'user', '--jq', '.login'], { cwd }, 60 * 60_000);",
+        "ranAt": "2026-12-29T04:55:55Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "Two reviews (correctness and the advisory staged review) ask for a test comparing results with and without the parallel reads",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c \"import json\nfor l in open('.worktrees/aisdlc-1838/.ai-sdlc/reviews/aisdlc-1838.jsonl'):\n d=json.loads(l)\n if d['commitSha'].startswith('66fe28e'):\n  for f in d['findings']:\n   s=f['summary']\n   if 'compare' in s: print(d['role'], f['severity'], s)\"",
+        "output": "staged minor The examined evidence shows no CLI test of the path production uses. With no injected runner, `status` creates a system async runner, prefetches reads and passes a different deps object to hierarchyStatus. The new CLI test injects `run`, so it takes the non-concurrent path and asserts only the exit code and `heldPrs`. A prefetched answer that differs from the direct read could change `status --json` without failing that test (acceptance criterion 3). status-prefetch.test.ts (h25) may cover this, but its evidence was omitted. Confirm that a test deep-compares the full hierarchyStatus result with and without prefetch, or add one.\ncorrectness minor Not fixed from round 1. The concurrent path (createSystemAsyncRunner plus prefetchStatusReads) runs only when neither `overrides.run` nor `extras.ghRun` is set, so no test runs it through `status`. No test compares `hierarchyStatus` over prefetched deps with `hierarchyStatus` over the sync runner, which is what AC3 asks to show. The prefetch test checks only listWindows, windowLive, paneTail and buildId. The CLI test title 'held PRs read beside the rest' describes concurrency that it does not exercise. Suggested test: a roster with a task executor, one fake runner in sync and async form, and a deep-equal of the two results.",
+        "ranAt": "2026-12-29T04:55:55Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "No recorded review finding on this branch is critical or major",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c \"import json,collections\nprint(collections.Counter(f['severity'] for l in open('.worktrees/aisdlc-1838/.ai-sdlc/reviews/aisdlc-1838.jsonl') for f in json.loads(l)['findings']))\"",
+        "output": "Counter({'suggestion': 10, 'minor': 6})",
+        "ranAt": "2026-12-29T04:55:55Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "GitHub shows no submitted review and no inline review comment on PR #4365",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4365 --json reviews; echo inline=$(gh api 'repos/{owner}/{repo}/pulls/4365/comments' --jq length)",
+        "output": "{\"reviews\":[]}\ninline=0",
+        "ranAt": "2026-12-29T04:55:56Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "status prefetch file on the PR branch exists",
+      "status": "checked",
+      "what": "status prefetch file on the PR branch",
+      "exists": {
+        "path": ".worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/status-prefetch.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "task file on the PR branch exists",
+      "status": "checked",
+      "what": "task file on the PR branch",
+      "exists": {
+        "path": ".worktrees/aisdlc-1838/backlog/completed/"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "shared gh read cache exists",
+      "status": "checked",
+      "what": "shared gh read cache",
+      "exists": {
+        "path": ".worktrees/aisdlc-1838/pipeline-cli/src/hierarchy/gh-read-cache.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "PR branch worktree exists",
+      "status": "checked",
+      "what": "PR branch worktree",
+      "exists": {
+        "path": ".worktrees/aisdlc-1838"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The gain seen at load 16-30 also holds in direction at load 76",
+      "status": "checked",
+      "restsOn": ["f3", "f4", "f5"],
+      "falsifiedBy": "a paired run at that load in which the new version is not faster"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Serving held PRs from the cache may reach the halving figure",
+      "status": "checked",
+      "restsOn": ["f4", "f12"],
+      "falsifiedBy": "a paired run with the cached read whose median drop is under 50%"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "Starting all tmux reads at once may make more of them time out under heavy load (an inference; the correctness finding states only the simultaneous start and the effect of a timeout)",
+      "status": "checked",
+      "restsOn": ["f7", "f8"],
+      "falsifiedBy": "a high-load comparison showing no more timeouts with parallel reads"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "The pane can still be stale under load after landing; a timed status run at high load would show it",
+      "status": "checked",
+      "restsOn": ["f2", "f4"],
+      "falsifiedBy": "timed runs at load 76 or more that all finish well inside 30 s"
+    }
+  ],
+  "ref": "DEC-0733",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T04:55:56Z",
+  "draftSha256": "2e6793595052132998f4dee9f4bd5cc85937951f2c3525a9e243a85970634194",
+  "draft": "PR #4365 makes the hierarchy status command faster, but not by as much as its task asked. Should it land as a partial fix, go back for more speed, or read held PRs from a cache?\n\n1. Requirement. Task AISDLC-1838 asks for two things that are not met: the median time drops by half or more (criterion 2), and a test shows that every field a caller reads keeps its value (criterion 3). The real need is that the command finishes inside the 30 second limit of the host, so that the board pane is not stale. The figure of one half is a proxy for that need.\n\n2. Problem. The PR measures a median of 6.53 s before and 3.85 s after over 7 pairs, a drop of 41 percent, at a load of about 16 to 30. Earlier builds of the same change gained 12 to 46 percent at loads of 25 to 70. The task saw 33.3 s at a load of 76, and the PR did not reproduce that load. The trade-off is landing a measured gain now against meeting the written figure, and speed against fresh values.\n\n3. Evidence. The correctness and security reviewers approved the PR. The advisory staged review rejected it, with one minor finding and four suggestions, and it does not block. Two reviews ask for a test that compares the status result with and without the parallel reads. The correctness reviewer also notes that all tmux reads start at once; more of them might then time out under heavy load, which is untested. The old one-by-one runner reports a timed-out read the same way. The branch already marks the task as Done, with criteria 2 and 3 left unchecked and the miss written down. Reads of changing data from the shared GitHub cache are kept for 5 minutes.\n\n4. Options.\n- partial: Land the PR as a partial fix after one more developer round that adds the comparison test and nothing else. The task stays Done with criteria 2 and 3 unchecked. A follow-up task owns the rest: the time at high load, whether parallel tmux reads time out more often there, and the values that the new test does not compare with the old version. It costs one developer round and one small task. It is easy to undo, because the PR can be reverted.\n- iterate: Keep the PR open until the median drops by half. It costs one or more developer rounds, and the board keeps the slower command meanwhile. It is easy to undo, because nothing has landed.\n- cache: Read held PRs from the shared cache. It builds a small change and may reach the figure, but the held list can then be up to 5 minutes old, which conflicts with criterion 3. It is easy to undo, because the direct read can be put back.\n- Deleting the requirement: dropping criterion 2 with no follow-up is rejected, because the new version was never measured at high load.\nWhat would make us reject all of these: proof that the PR makes the command slower or wrong at high load. Nobody has that proof, and the follow-up measurement comes after landing, so the remedy is to revert the PR if it appears.\n\n5. Recommendation: partial. The strongest case against it is that landing below the written figure teaches that criteria are optional, and the gain at high load is unknown. It survives because the miss is recorded in the task, no reviewer reported a critical or major finding, and a revert is cheap. It depends on the PR branch, the status prefetch file on that branch and the task file on that branch, which all exist. It could fail silently if the pane is still stale under load; a timed run of the status command at high load would show it.\n\n6. Domain review: no outside owner. The change is to an internal tool and can be reversed.\nAssumption: the gain seen at a load of 16 to 30 also holds in direction at a load of 76. It would be falsified by a paired run at that load in which the new version is not faster.\n",
+  "structure": {
+    "situation": "The status command behind the board pane got 41 percent faster in a pull request that was asked to halve its time, and it is not yet known how it behaves on a heavily loaded machine.",
+    "links": [],
+    "options": [
+      {
+        "id": "partial",
+        "builds": {
+          "text": "One developer round (comparison test only), then a follow-up task.",
+          "quote": "Land the PR as a partial fix after one more developer round that adds the comparison test and nothing else."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The pull request can be reverted.",
+          "quote": "It is easy to undo, because the PR can be reverted."
+        },
+        "effects": []
+      },
+      {
+        "id": "iterate",
+        "builds": {
+          "text": "More developer rounds before landing.",
+          "quote": "It costs one or more developer rounds, and the board keeps the slower command meanwhile."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Nothing has landed.",
+          "quote": "It is easy to undo, because nothing has landed."
+        },
+        "effects": []
+      },
+      {
+        "id": "cache",
+        "builds": {
+          "text": "A small change that reads held PRs from the shared cache.",
+          "quote": "It builds a small change and may reach the figure"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The direct read can be put back.",
+          "quote": "It is easy to undo, because the direct read can be put back."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
