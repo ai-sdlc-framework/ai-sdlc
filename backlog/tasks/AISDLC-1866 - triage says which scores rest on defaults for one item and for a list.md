@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1866
 title: 'feat(dogfood): triage says which scores rest on defaults, for one item and for a list'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
