@@ -10,7 +10,13 @@
 }
 
 .list {
+  container-type: inline-size;
   min-width: 0;
+}
+
+/* Stacked, the panes have no border between them. */
+.split > [data-splitter] {
+  display: none;
 }
 
 .detail {
@@ -60,7 +66,8 @@
     gap: 0;
   }
 
-  .split > [role='separator'] {
+  .split > [role='separator'],
+  .split > [data-splitter] {
     display: block;
     align-self: stretch;
   }

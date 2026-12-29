@@ -73,7 +73,8 @@ export function useSplitWidth(options: SplitWidthOptions) {
     return () => observer.disconnect();
   }, [container]);
 
-  const maxRem = Math.max(minRem, (containerRem || UNMEASURED_REM) - restRem);
+  const room = (containerRem || UNMEASURED_REM) - restRem;
+  const maxRem = Math.max(minRem, room);
   const clamp = (rem: number) => Math.round(Math.min(maxRem, Math.max(minRem, rem)) * 100) / 100;
   const widthRem = clamp(stored ?? defaultRem);
 
@@ -95,6 +96,8 @@ export function useSplitWidth(options: SplitWidthOptions) {
     widthRem,
     minRem,
     maxRem,
+    /** False when the container leaves the width nothing to move between. */
+    resizable: room > minRem,
     set,
     reset: () => {
       writeWidth(storageKey, null);
@@ -103,7 +106,10 @@ export function useSplitWidth(options: SplitWidthOptions) {
   };
 }
 
-/** The draggable border between two panes. Left and Right move it; a double click restores it. */
+/**
+ * The draggable border between two panes. Left and Right move it; a double click restores it. Where
+ * the width cannot change it is only the empty space between the panes: no line, cursor or focus.
+ */
 export function Splitter({
   label,
   split,
@@ -122,6 +128,9 @@ export function Splitter({
   const stop = () => {
     dragging.current = false;
   };
+  if (!split.resizable) {
+    return <div aria-hidden="true" data-splitter="fixed" className={styles.fixed} />;
+  }
   return (
     <div
       role="separator"
