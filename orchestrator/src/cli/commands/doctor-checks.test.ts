@@ -1758,6 +1758,18 @@ describe('checkKnowledgeBackend (AISDLC-1433)', () => {
     expect(run('').results[0].severity).toBe('pass');
   });
 
+  it('warns when the files backend retrieval index is behind or missing', () => {
+    withContextCli();
+    for (const index of ['behind', 'missing']) {
+      const r = run(JSON.stringify({ ok: true, supported: false, index }));
+      expect(r.results[0].severity).toBe('warn');
+      expect(r.results[0].title).toContain(`index is ${index}`);
+      expect(r.calls[0]).toContain('status');
+    }
+    expect(run(JSON.stringify({ index: 'current' })).results[0].severity).toBe('pass');
+    expect(run('nope').results[0].severity).toBe('pass');
+  });
+
   it('warns when cli-context cannot be located or prints no report', () => {
     withBackend('knowledge:\n  backend: remote\n');
     expect(run('').results[0].severity).toBe('warn');

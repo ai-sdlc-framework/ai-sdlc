@@ -101,7 +101,8 @@ export interface LiveEdges {
 export interface RetrievalIndex {
   readonly kind: string;
   /** Replace the index contents with the given entries (rebuild from source of truth). */
-  rebuild(entries: KnowledgeEntry[]): Promise<number>;
+  /** `sources` is the fingerprint of the files the entries came from, kept with the index. */
+  rebuild(entries: KnowledgeEntry[], sources?: string): Promise<number>;
   query(text: string, opts?: QueryOptions): Promise<QueryHit[]>;
   /** Ids reachable from `id` over typed edges, up to `depth` hops (recursive CTE). */
   related(id: string, depth?: number): string[];

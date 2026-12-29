@@ -144,6 +144,12 @@ relation adds that name, and an alias of the store adds every trunk name.
 ranking fused with vector similarity by reciprocal rank fusion, over an index that
 `cli-context index` rebuilds from the entries on disk.
 
+On the `files` backend that rebuild needs no manual step: the index keeps a fingerprint of the
+files it was built from, and a `query` that finds it missing or behind starts `cli-context index`
+detached. That query still answers from the old index; a later one sees the new entries.
+`cli-context status` prints `index: current|behind|missing` and `doctor` warns. A failed rebuild
+is retried after a minute, and `query` reports its error on stderr.
+
 `cli-context related <id> [--depth n] [--type <relation>...] [--direction out|in|both] [--json]`
 lists the entries reachable over the typed relation edges (`relations` and `supersedes`), one
 line per entry with the relation type and the depth of the hop that first reached it.
@@ -465,7 +471,7 @@ names the one home of each kind of fact, and `layers.ts` reads `.ai-sdlc/_decisi
 - `index` and `query` cover answered decisions; a hit carries `layer`, an `excerpt` and a citation.
   A store hit has `layer: knowledge`.
 - `get`, `related` and `graph` read the catalog directly, so a superseded decision shows at once.
-  `query` needs `cli-context index` to see a new decision.
+  `query` sees a new decision once the index is rebuilt (on `files`, the rebuild starts by itself).
 - An entry cites a decision by its catalog id (`target: DEC-0423`).
 - An earlier imported copy (`decisions/dec-*.md`) is not removed for you; delete it yourself.
 

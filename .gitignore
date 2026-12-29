@@ -168,6 +168,7 @@ ai-sdlc-plugin/.stale-runtime-cache.json
 .ai-sdlc/context-index.db
 .ai-sdlc/context-index.db-wal
 .ai-sdlc/context-index.db-shm
+.ai-sdlc/context-index.db.tmp-*
 .ai-sdlc/context/sessions/
 
 # AISDLC-1111: sha of the last workspace build in this worktree

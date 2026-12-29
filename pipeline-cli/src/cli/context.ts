@@ -110,6 +110,11 @@ import {
   recordHarnessRecall,
   resetSession,
 } from '../knowledge/retrieval/service.js';
+import {
+  indexState,
+  recordRebuildOutcome,
+  refreshIndexIfBehind,
+} from '../knowledge/retrieval/freshness.js';
 import { findProtectedCitations, validateKnowledge } from '../knowledge/store.js';
 import type { ProposalKind } from '../knowledge/proposals.js';
 import { buildVocabReport, renderVocabReport } from '../knowledge/vocab-report.js';
@@ -706,8 +711,10 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
       async (args) => {
         try {
           const n = await rebuildIndex(String(args['project-dir']));
+          recordRebuildOutcome(String(args['project-dir']));
           process.stdout.write(`indexed ${n} entries\n`);
         } catch (err) {
+          recordRebuildOutcome(String(args['project-dir']), (err as Error).message);
           process.stderr.write(`error: ${(err as Error).message}\n`);
           process.exitCode = 1;
         }
@@ -725,12 +732,15 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'status',
-      'Print the knowledge backend sync status: queued, rejected, dropped and refused (when the backend reports them), last sync time and error',
+      'Print the knowledge backend sync status: queued, rejected, dropped and refused (when the backend reports them), last sync time and error; without backend sync, whether the retrieval index is current, behind or missing',
       (y) => y,
       async (args) => {
         try {
-          const r = await knowledgeSyncStatus(String(args['project-dir']));
-          process.stdout.write(`${JSON.stringify(r)}\n`);
+          const projectDir = String(args['project-dir']);
+          const r = await knowledgeSyncStatus(projectDir);
+          // The files backend has no sync; what can fall behind there is the retrieval index.
+          const index = r.supported ? {} : { index: indexState(projectDir) };
+          process.stdout.write(`${JSON.stringify({ ...r, ...index })}\n`);
         } catch (err) {
           process.stdout.write(
             `${JSON.stringify({ ok: false, supported: true, error: (err as Error).message })}\n`,
@@ -757,6 +767,14 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           }),
       async (args) => {
         try {
+          const refresh = refreshIndexIfBehind(String(args['project-dir']));
+          if (refresh && refresh.state !== 'current') {
+            process.stderr.write(
+              `retrieval index is ${refresh.state}${refresh.started ? '; rebuild started' : ''}${
+                refresh.lastError ? `; last rebuild failed: ${refresh.lastError}` : ''
+              }\n`,
+            );
+          }
           const hits = await queryIndex(String(args['project-dir']), {
             text: String(args.text),
             budget: args.budget,
