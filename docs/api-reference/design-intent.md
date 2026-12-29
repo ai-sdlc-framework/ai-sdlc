@@ -484,6 +484,14 @@ on subsequent runs trigger the event.
 
 ---
 
+## Design vertex fields (RFC-0027 Part A)
+
+`triad.design` accepts five optional fields: `accessibilityFloor`, `componentPolicy`, `authoredAgainst`, `voiceRef` and `principles` (`ruleRef` is required for `deterministic` and `rendered` principles). See [RFC-0027 §5.1](../../spec/rfcs/RFC-0027-design-coherence-drift-detection.md).
+
+- **Accessibility floor.** Tighten-only from platform to soul to journey; variants inherit. `loadConfig` rejects a lowered `wcagLevel`, `wcagVersion`, `minTargetSizePx` or `reducedMotion` with `AccessibilityFloorInheritanceViolation`.
+- **Identity fields.** The reconciler tracks the five fields (`accessibilityFloor` and `voiceRef` default to `core`). A snapshot taken before the upgrade is seeded without identity-change events. A custom snapshot store must persist `designVertexSeeded`.
+- **Lint.** `lintDesignImperatives(did)` flags imperatives such as `accessibility-floor: WCAG-AA`; `loadConfig` records them as `advisory:` warnings.
+
 ## Migration & state schema
 
 RFC-0008 introduces Migration V11 (six new tables) and V12

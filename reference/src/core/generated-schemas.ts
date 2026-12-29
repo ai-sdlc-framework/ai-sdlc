@@ -3005,6 +3005,100 @@ export const designIntentDocumentSchema = {
                 "Soul-specific overrides of parent Tessellated DID's design vertex declarations.",
               additionalProperties: true,
             },
+            accessibilityFloor: {
+              type: 'object',
+              description:
+                'Minimum accessibility conformance any surface at this scope may ship at (RFC-0027 §5.1.1). Tighten-only from platform to soul to journey; variants inherit. identityClass default: core.',
+              required: ['wcagLevel', 'wcagVersion'],
+              additionalProperties: false,
+              properties: {
+                wcagLevel: { type: 'string', enum: ['A', 'AA', 'AAA'] },
+                wcagVersion: { type: 'string', enum: ['2.0', '2.1', '2.2'] },
+                conformanceTarget: { type: 'number', const: 100 },
+                minTargetSizePx: { type: 'number', minimum: 0 },
+                reducedMotion: { type: 'string', enum: ['required', 'recommended'] },
+                identityClass: { $ref: '#/$defs/identityClass' },
+              },
+            },
+            componentPolicy: {
+              type: 'object',
+              description:
+                'How strictly surfaces stay inside the DSB component catalog, resolved through designSystemRef (RFC-0027 §5.1.2). identityClass default: evolving.',
+              required: ['mode'],
+              additionalProperties: false,
+              properties: {
+                mode: {
+                  type: 'string',
+                  enum: ['catalog-only', 'catalog-preferred', 'unrestricted'],
+                },
+                exceptions: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    required: ['component', 'decisionRef', 'expires'],
+                    additionalProperties: false,
+                    properties: {
+                      component: { type: 'string' },
+                      decisionRef: { type: 'string', pattern: '^DEC-[0-9]{4,}$' },
+                      expires: { type: 'string', format: 'date' },
+                    },
+                  },
+                },
+                identityClass: { $ref: '#/$defs/identityClass' },
+              },
+            },
+            authoredAgainst: {
+              type: 'object',
+              description:
+                'DSB token and catalog versions the Design Authority last reviewed this vertex against (RFC-0027 §5.1.3). The version pin stays in the DSB. identityClass default: evolving.',
+              required: ['tokenVersion'],
+              additionalProperties: false,
+              properties: {
+                tokenVersion: { type: 'string' },
+                catalogVersion: { type: 'string' },
+                identityClass: { $ref: '#/$defs/identityClass' },
+              },
+            },
+            voiceRef: {
+              type: 'object',
+              description:
+                "Pointer to where this scope's voice is defined (RFC-0027 §5.1.4). Adds no voice fields. identityClass default: core.",
+              required: ['source'],
+              additionalProperties: false,
+              properties: {
+                source: { type: 'string', enum: ['brandIdentity', 'inherit'] },
+                identityClass: { $ref: '#/$defs/identityClass' },
+              },
+            },
+            principles: {
+              type: 'array',
+              description:
+                'Structured interaction principles (RFC-0027 §5.1.5). identityClass default: evolving.',
+              items: {
+                type: 'object',
+                required: ['id', 'statement', 'verification'],
+                additionalProperties: false,
+                properties: {
+                  id: { type: 'string', pattern: '^[a-z][a-z0-9-]*$' },
+                  statement: { type: 'string' },
+                  verification: {
+                    type: 'string',
+                    enum: ['deterministic', 'rendered', 'judgment'],
+                  },
+                  ruleRef: { type: 'string' },
+                  designPrincipleRef: { type: 'string' },
+                  identityClass: { $ref: '#/$defs/identityClass' },
+                },
+                allOf: [
+                  {
+                    if: {
+                      properties: { verification: { enum: ['deterministic', 'rendered'] } },
+                    },
+                    then: { required: ['ruleRef'] },
+                  },
+                ],
+              },
+            },
           },
           additionalProperties: false,
         },

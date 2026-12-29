@@ -59,6 +59,16 @@ Signed with the following conditions recorded for resolution before `lifecycle: 
 
 **C3 — Design vertex underspecification:** The design vertex carries 2 unstructured fields against Engineering's 6 and Product's 5. Design Authority commits to authoring design vertex schema enrichment (accessibility floor, component catalog reference, design token version, voice register structure, interaction principles) as RFC-0027 (reserved below). This is a follow-on commitment, not a blocker on RFC-0009.
 
+**C3 record (updated from [RFC-0027 §5.1.6](RFC-0027-design-coherence-drift-detection.md)):**
+
+| C3 item | Status | Where |
+|---|---|---|
+| Accessibility floor | Met | `accessibilityFloor` (RFC-0027 §5.1.1) |
+| Component catalog reference | Met | `componentPolicy`, resolving the catalog through `designSystemRef` (§5.1.2) |
+| Design token version | Met | `authoredAgainst`, with the pin left in the DSB (§5.1.3) |
+| Voice register structure | Re-scoped, open | RFC-0017 OQ-5 places voice outside the visual token layer. `voiceRef` points to the existing `brandIdentity` fields; structure is carried open against the future content-layer RFC (§5.1.4) |
+| Interaction principles | Met | `principles[]` (§5.1.5) |
+
 ---
 
 ## Revision History

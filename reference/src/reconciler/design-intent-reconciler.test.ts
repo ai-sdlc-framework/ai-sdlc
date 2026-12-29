@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import type { DesignIntentDocument, DesignSystemBinding } from '../core/types.js';
 import {
   createDesignIntentReconciler,
@@ -729,5 +731,87 @@ describe('createDesignIntentReconciler — removed fields', () => {
     const changedFields = evolving[0].details.changedFields as string[];
     expect(changedFields.some((f) => f.includes('(removed)'))).toBe(true);
     expect(changedFields.some((f) => f.includes('constraints[legacy]'))).toBe(true);
+  });
+});
+
+describe('design vertex identity fields (RFC-0027 §6.6)', () => {
+  const load = (): DesignIntentDocument =>
+    parseYaml(
+      readFileSync(
+        new URL('../../../spec/examples/design-intent-documents/soul-a.did.yaml', import.meta.url),
+        'utf-8',
+      ),
+    ) as DesignIntentDocument;
+
+  function harness(snapshot?: DesignIntentSnapshot) {
+    let stored = snapshot;
+    const events: DesignIntentEvent[] = [];
+    const reconcile = createDesignIntentReconciler({
+      getDesignSystemBinding: () => undefined,
+      getLastSnapshot: async () => stored,
+      saveSnapshot: async (_name, next) => {
+        stored = next;
+      },
+      onEvent: (e) => events.push(e),
+    });
+    const identityEvents = () => events.filter((e) => e.type.endsWith('IdentityChanged'));
+    return { reconcile, identityEvents, snapshot: () => stored! };
+  }
+
+  /** A snapshot as the previous release wrote it: no design vertex fields, no marker. */
+  async function preUpgradeSnapshot(): Promise<DesignIntentSnapshot> {
+    const h = harness();
+    await h.reconcile(load());
+    const { designVertexSeeded: _marker, ...old } = h.snapshot();
+    return old;
+  }
+
+  const withFloor = (wcagLevel: 'AA' | 'AAA') => {
+    const did = load();
+    did.spec.triad.design.accessibilityFloor = { wcagLevel, wcagVersion: '2.2' };
+    return did;
+  };
+
+  it('emits no identity-change event on the first reconcile after upgrade', async () => {
+    for (const did of [load(), withFloor('AA')]) {
+      const h = harness(await preUpgradeSnapshot());
+      await h.reconcile(did);
+      expect(h.identityEvents()).toEqual([]);
+    }
+  });
+
+  it('emits CoreIdentityChanged when a core field changes afterwards', async () => {
+    const h = harness(await preUpgradeSnapshot());
+    await h.reconcile(withFloor('AA'));
+    await h.reconcile(withFloor('AAA'));
+    expect(h.identityEvents()).toMatchObject([
+      {
+        type: 'CoreIdentityChanged',
+        details: { changedFields: ['spec.triad.design.accessibilityFloor'] },
+      },
+    ]);
+  });
+
+  it('walks the five fields with their default classes', () => {
+    const did = load();
+    Object.assign(did.spec.triad.design, {
+      accessibilityFloor: { wcagLevel: 'AA', wcagVersion: '2.2' },
+      componentPolicy: { mode: 'unrestricted' },
+      authoredAgainst: { tokenVersion: '1.0.0' },
+      voiceRef: { source: 'inherit' },
+      principles: [{ id: 'p', statement: 's', verification: 'judgment' }],
+    });
+    const classes = Object.fromEntries(
+      flattenIdentityFields(did)
+        .filter((f) => f.path.startsWith('spec.triad.design.'))
+        .map((f) => [f.path.replace('spec.triad.design.', ''), f.identityClass]),
+    );
+    expect(classes).toEqual({
+      accessibilityFloor: 'core',
+      componentPolicy: 'evolving',
+      authoredAgainst: 'evolving',
+      voiceRef: 'core',
+      'principles[p]': 'evolving',
+    });
   });
 });

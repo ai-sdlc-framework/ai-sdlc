@@ -1299,6 +1299,53 @@ export interface PlannedChange {
 
 // ── RFC-0009 Fractal Triad Types ───────────────────────────────────────
 
+// ── RFC-0027 Design Vertex Enrichment ──────────────────────────────────
+
+export type WcagLevel = 'A' | 'AA' | 'AAA';
+export type WcagVersion = '2.0' | '2.1' | '2.2';
+
+export interface AccessibilityFloor {
+  wcagLevel: WcagLevel;
+  wcagVersion: WcagVersion;
+  conformanceTarget?: 100;
+  minTargetSizePx?: number;
+  reducedMotion?: 'required' | 'recommended';
+  identityClass?: IdentityClass;
+}
+
+export interface ComponentPolicyException {
+  component: string;
+  decisionRef: string;
+  expires: string;
+}
+
+export interface ComponentPolicy {
+  mode: 'catalog-only' | 'catalog-preferred' | 'unrestricted';
+  exceptions?: ComponentPolicyException[];
+  identityClass?: IdentityClass;
+}
+
+export interface AuthoredAgainst {
+  tokenVersion: string;
+  catalogVersion?: string;
+  identityClass?: IdentityClass;
+}
+
+export interface VoiceRef {
+  source: 'brandIdentity' | 'inherit';
+  identityClass?: IdentityClass;
+}
+
+export interface InteractionPrinciple {
+  id: string;
+  statement: string;
+  verification: 'deterministic' | 'rendered' | 'judgment';
+  /** Required when `verification` is `deterministic` or `rendered`. */
+  ruleRef?: string;
+  designPrincipleRef?: string;
+  identityClass?: IdentityClass;
+}
+
 /**
  * Design vertex of the Fractal Triad (RFC-0009 §5.1).
  * Accountable for identity expression at this DID's scope.
@@ -1312,6 +1359,16 @@ export interface TriadDesignVertex {
   imperatives?: string[];
   /** Soul-specific overrides of parent Tessellated DID's design vertex declarations. */
   overrides?: Record<string, unknown>;
+  /** Accessibility floor, tighten-only from platform to soul to journey (RFC-0027 §5.1.1). */
+  accessibilityFloor?: AccessibilityFloor;
+  /** How strictly surfaces stay inside the DSB component catalog (§5.1.2). */
+  componentPolicy?: ComponentPolicy;
+  /** DSB versions this vertex was last reviewed against (§5.1.3). */
+  authoredAgainst?: AuthoredAgainst;
+  /** Pointer to where voice is defined (§5.1.4). */
+  voiceRef?: VoiceRef;
+  /** Structured interaction principles (§5.1.5). */
+  principles?: InteractionPrinciple[];
 }
 
 /**

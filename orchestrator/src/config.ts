@@ -11,6 +11,7 @@ import { resolve, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import {
   validateResource,
+  lintDesignImperatives,
   createAdapterRegistry,
   scanLocalAdapters,
   type AnyResource,
@@ -24,6 +25,7 @@ import {
   type AdapterRegistry,
   type ResourceKind,
 } from '@ai-sdlc/reference';
+import { validateAccessibilityFloorInheritance } from './journey/accessibility-floor.js';
 
 export interface AiSdlcConfig {
   /** Default pipeline (first Pipeline resource loaded; preserved for backward compat). */
@@ -162,7 +164,11 @@ export function loadConfig(configDir: string): AiSdlcConfig {
     } else if (resource.kind === 'DesignSystemBinding') {
       (config.designSystemBindings ??= []).push(resource as DesignSystemBinding);
     } else if (resource.kind === 'DesignIntentDocument') {
-      (config.designIntentDocuments ??= []).push(resource as DesignIntentDocument);
+      const did = resource as DesignIntentDocument;
+      (config.designIntentDocuments ??= []).push(did);
+      for (const advisory of lintDesignImperatives(did)) {
+        warnings.push({ file, error: `advisory: ${advisory.message}` });
+      }
     } else if (resource.kind === 'Pipeline') {
       warnStagesDeprecated(file, resource as Pipeline);
       (config.pipelines ??= []).push(resource as Pipeline);
@@ -193,6 +199,15 @@ export function loadConfig(configDir: string): AiSdlcConfig {
   // RFC-0008: validate DID → DSB cross-references
   if (config.designIntentDocuments?.length) {
     validateDesignIntentDocumentReferences(config);
+    // RFC-0027: a soul or journey must not lower a parent accessibility floor.
+    const violations = validateAccessibilityFloorInheritance(config.designIntentDocuments);
+    if (violations.length > 0) {
+      throw new Error(
+        `Accessibility floor inheritance validation failed:\n${violations
+          .map((v) => `  ${v.kind}: ${v.message}`)
+          .join('\n')}`,
+      );
+    }
   }
 
   return config;

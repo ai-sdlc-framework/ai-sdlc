@@ -1,4 +1,11 @@
 export * from './types.js';
+export {
+  effectiveAccessibilityFloor,
+  findAccessibilityFloorLowerings,
+  lintDesignImperatives,
+  type AccessibilityFloorLowering,
+  type DesignImperativeAdvisory,
+} from './design-vertex.js';
 export { compareMetric, exceedsSeverity } from './compare.js';
 export {
   initDid,
