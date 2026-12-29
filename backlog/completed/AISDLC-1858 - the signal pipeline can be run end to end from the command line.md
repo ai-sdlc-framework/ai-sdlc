@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1858
 title: 'feat(orchestrator): the signal pipeline can be run end to end from the command line'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -46,15 +46,45 @@ assumes:
 
 ## Acceptance Criteria
 
-- [ ] #1 `add` then `run` in a fixture project gives one cluster with a D1 score.
-- [ ] #2 The eleventh manual entry by one operator in a UTC day, across separate processes, is refused with `manual-signal-rate-limit-exceeded`.
-- [ ] #3 A quarantined signal stays out of D1 in a later process and returns after `unquarantine`.
-- [ ] #4 An out-of-scope cluster is excluded from D1 and listed; no cluster is left `pending` when a DID is present.
-- [ ] #5 With the pipeline disabled, nothing is written.
-- [ ] #6 The persistence directory is ignored by git (test).
-- [ ] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `add` then `run` in a fixture project gives one cluster with a D1 score.
+- [x] #2 The eleventh manual entry by one operator in a UTC day, across separate processes, is refused with `manual-signal-rate-limit-exceeded`.
+- [x] #3 A quarantined signal stays out of D1 in a later process and returns after `unquarantine`.
+- [x] #4 An out-of-scope cluster is excluded from D1 and listed; no cluster is left `pending` when a DID is present.
+- [x] #5 With the pipeline disabled, nothing is written.
+- [x] #6 The persistence directory is ignored by git (test).
+- [x] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** RFC approved by the operator on 2026-12-28; follow-up to AISDLC-343..348 and 430..433, which built the stages.
 - **Pending review.** Design Authority sign-off is listed as pending in the RFC.
+
+## Final Summary
+
+## Summary
+
+Fixed the round 1 finding: the flooding detector now floors the baseline stddev at one signal, so sporadic manual entry after a quiet week or on a steady baseline is no longer quarantined. Added a unit test and a CLI test of the reviewer's quiet-week case, and updated the signal ingestion doc.
+
+## Changes
+
+- orchestrator/src/signal-ingestion/significance.ts
+- orchestrator/src/signal-ingestion/significance.test.ts
+- orchestrator/src/cli/commands/signals.test.ts
+- docs/operations/signal-ingestion.md
+
+## Design decisions
+
+Commit only, not rebased or pushed: PR #4386 is already open and the orchestrator pushes a resumed round (AISDLC-1227). The floor is in detectFlooding, so it applies to every source; computeZScore is unchanged. With the default 3.0 threshold, a zero-variance baseline now flags from mean + 4 signals in one window, so the existing CLI quarantine test uses a burst of 5 instead of 4. cli-verify passed (affected-only test scope); its patch-coverage step ran against the previous head d230e412c, so it did not include this commit. Left unstaged: the backlog task file's status change to In Progress and the untracked .ai-sdlc/reviews/aisdlc-1858.jsonl, neither written by this round.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (9827 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
