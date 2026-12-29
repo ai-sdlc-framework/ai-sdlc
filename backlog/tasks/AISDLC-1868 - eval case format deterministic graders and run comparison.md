@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1868
 title: 'feat(evals): eval case format, deterministic graders and run comparison'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
