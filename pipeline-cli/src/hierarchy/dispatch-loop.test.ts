@@ -1821,6 +1821,14 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     expect(restarted).toEqual([]);
   });
 
+  it('does not restart an executor whose tmux read timed out (AISDLC-1838.1)', async () => {
+    health = [{ name: 'executor-alpha', role: 'executor', state: 'unknown', tmuxTimedOut: true }];
+    await runDispatchTick(restartDeps());
+    await runDispatchTick(restartDeps());
+    await runDispatchTick(restartDeps());
+    expect(restarted).toEqual([]);
+  });
+
   it('restarts an idle executor while work is queued', async () => {
     mkdirSync(path.join(board, 'queue'), { recursive: true });
     writeFileSync(

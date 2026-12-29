@@ -33,23 +33,31 @@ export function createSystemRunner(): CommandRunner {
   };
 }
 
-/** {@link createSystemRunner} without blocking: the command runs while the caller works. */
+/** After the kill of a timed-out command, how long its pipes may still be read before they are cut. */
+const DRAIN_MS = 200;
+
+/**
+ * {@link createSystemRunner} without blocking: the command runs while the caller works.
+ *
+ * The timeout is our own, not `execFile`'s: that one drops the output when its timer fires late
+ * (a busy event loop) for a command that already exited, and reports success with empty output,
+ * which reads as "tmux has no such window" (AISDLC-1838.1). Here such a command keeps its output,
+ * and a command is `timedOut` only when the timer's kill or pipe cut ended it.
+ */
 export function createSystemAsyncRunner(): AsyncCommandRunner {
   return (file, args, options) =>
     new Promise<CommandResult>((resolve) => {
-      execFile(
+      let expired = false;
+      let cut = false;
+      let drain: NodeJS.Timeout | undefined;
+      const child = execFile(
         file,
         [...args],
-        {
-          cwd: options?.cwd,
-          encoding: 'utf-8',
-          maxBuffer: MAX_BUFFER,
-          timeout: options?.timeoutMs ?? 0,
-          killSignal: 'SIGKILL',
-        },
+        { cwd: options?.cwd, encoding: 'utf-8', maxBuffer: MAX_BUFFER },
         (error, stdout, stderr) => {
-          // `killed` is set only when this process killed the child, here on the timeout.
-          const timedOut = error?.killed === true && options?.timeoutMs !== undefined;
+          clearTimeout(timer);
+          clearTimeout(drain);
+          const timedOut = cut || (expired && error?.signal === 'SIGKILL');
           const code = error ? (typeof error.code === 'number' ? error.code : null) : 0;
           resolve({
             status: timedOut ? 124 : code,
@@ -59,6 +67,21 @@ export function createSystemAsyncRunner(): AsyncCommandRunner {
           });
         },
       );
+      const timeoutMs = options?.timeoutMs;
+      // The callback above runs later, so it sees this binding.
+      const timer =
+        timeoutMs === undefined
+          ? undefined
+          : setTimeout(() => {
+              expired = true;
+              child.kill('SIGKILL');
+              // A child of the command can hold the pipes open after the kill.
+              drain = setTimeout(() => {
+                cut = true;
+                child.stdout?.destroy();
+                child.stderr?.destroy();
+              }, DRAIN_MS);
+            }, timeoutMs);
     });
 }
 
