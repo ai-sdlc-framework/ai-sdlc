@@ -157,7 +157,7 @@ export function coverageScore(i: CoverageInput): { score: number; band: Coverage
   return { score, band };
 }
 
-export const REQUIRED_TRUNKS = ['systems', 'decisions', 'process'];
+export const REQUIRED_TRUNKS = ['systems', 'process'];
 
 export type GapTag = 'owner' | 'research' | 'analysis';
 export interface Gap {

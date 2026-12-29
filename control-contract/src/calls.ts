@@ -266,6 +266,8 @@ const queryHit = z.object({
   score: z.number(),
   citations: z.array(z.string()),
   tokens: count,
+  layer: z.string(),
+  excerpt: z.string().optional(),
 });
 
 const relatedHit = z.object({

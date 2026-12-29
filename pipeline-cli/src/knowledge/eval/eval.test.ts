@@ -248,7 +248,14 @@ describe('quarantine is never read by a prompt path', () => {
 describe('citation rate', () => {
   it('reports the cited share of injected entries without gating', () => {
     project([]);
-    const hit = (id: string) => ({ id, contentHash: 'h', score: 1, citations: [], tokens: 1 });
+    const hit = (id: string) => ({
+      id,
+      contentHash: 'h',
+      score: 1,
+      citations: [],
+      tokens: 1,
+      layer: 'knowledge',
+    });
     recordLoaded(root, 's1', [hit('alpha'), hit('beta')]);
     recordLoaded(root, 's2', [hit('gamma')]);
     expect(sessionIds(root).sort()).toEqual(['s1', 's2']);

@@ -1,7 +1,7 @@
 /**
  * Ingest adapters (RFC-0053, AISDLC-774): project what ai-sdlc already structures
- * (decision catalog, RFCs, review logs, orchestrator events, backlog tasks) into
- * knowledge entries. Repo artifacts become `specialist` with the proof set to the
+ * (RFCs, review logs, orchestrator events, backlog tasks) into
+ * knowledge entries. Decisions are read from the catalog (`layers.ts`), never copied. Repo artifacts become `specialist` with the proof set to the
  * source id; no adapter ever writes `canonical`. Re-ingest is idempotent by
  * contentHash, and a changed source rewrites the entry with a `supersedes` record.
  *
@@ -14,7 +14,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { reviewsLedgerPath, reviewsLedgerRelativePath } from '../attestation/reviews-ledger.js';
-import { projectAll } from '../decisions/projection.js';
 import type { Actor } from './promote.js';
 import { hashValue, parseEntryFile, validateEntryFields } from './entry.js';
 import { openKnowledgeStore, type KnowledgeBackendSelection } from './knowledge-store.js';
@@ -27,14 +26,7 @@ import {
 import type { Ontology } from './ontology.js';
 import { slugify } from './ingest-sections.js';
 
-export const INGEST_SOURCES = [
-  'decisions',
-  'rfc',
-  'reviews',
-  'events',
-  'tasks',
-  'generated',
-] as const;
+export const INGEST_SOURCES = ['rfc', 'reviews', 'events', 'tasks', 'generated'] as const;
 export type IngestSource = (typeof INGEST_SOURCES)[number];
 
 export interface Candidate {
@@ -100,24 +92,6 @@ function jsonLines(file: string): Record<string, unknown>[] {
 function frontmatter(file: string): { fields: Record<string, unknown>; body: string } | null {
   const parsed = parseEntryFile(readFileSync(file, 'utf-8'));
   return 'fields' in parsed ? parsed : null;
-}
-
-function decisionCandidates(o: IngestOptions): Candidate[] {
-  const { decisions } = projectAll({ workDir: o.projectDir });
-  return [...decisions.values()].map((d) => {
-    const id = d.metadata.id;
-    const answered = d.status.answeredOptionId ? `; answered: ${d.status.answeredOptionId}` : '';
-    return {
-      id: `decision-${slugify(id)}`,
-      trunk: 'decisions',
-      type: 'decision',
-      value: oneLine(`${id}: ${d.spec.summary} [${d.status.lifecycle}${answered}]`),
-      decay: 'durable',
-      source: '.ai-sdlc/_decisions',
-      proof: id,
-      body: d.spec.body ?? '',
-    };
-  });
 }
 
 function rfcCandidates(o: IngestOptions): Candidate[] {
@@ -289,7 +263,6 @@ function generatedCandidates(o: IngestOptions): Candidate[] {
 }
 
 const ADAPTERS: Record<IngestSource, (o: IngestOptions) => Candidate[]> = {
-  decisions: decisionCandidates,
   rfc: rfcCandidates,
   reviews: reviewCandidates,
   events: eventCandidates,

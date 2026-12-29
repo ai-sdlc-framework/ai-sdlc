@@ -59,21 +59,7 @@ function generated(records: unknown[]): void {
   put('generated.json', JSON.stringify(records));
 }
 
-const decisionEvent = (summary: string): string =>
-  JSON.stringify({
-    eventVersion: 'v1',
-    type: 'decision-opened',
-    by: 'test-author',
-    ts: '2026-10-10T00:00:00.000Z',
-    decisionId: 'DEC-0001',
-    source: 'ad-hoc',
-    scope: 'x',
-    summary,
-    options: [{ id: 'a', description: 'A' }],
-  }) + '\n';
-
 const FIXTURES: Record<IngestSource, () => void> = {
-  decisions: () => put('.ai-sdlc/_decisions/events.jsonl', decisionEvent('Use pnpm')),
   rfc: () =>
     put(
       'spec/rfcs/RFC-0099-x.md',
@@ -118,15 +104,6 @@ afterEach(() => {
 });
 
 describe('cli-context ingest', () => {
-  it('decisions: one specialist entry per record with the record id as proof', async () => {
-    FIXTURES.decisions();
-    await ingest('decisions');
-    const e = entries();
-    expect(e).toHaveLength(1);
-    expect(e[0]).toMatchObject({ authority: 'specialist', proof: 'DEC-0001' });
-    expect(String(e[0].value)).toContain('Use pnpm');
-  });
-
   it('rfc: frontmatter and open question resolutions', async () => {
     FIXTURES.rfc();
     await ingest('rfc');
@@ -178,7 +155,7 @@ describe('cli-context ingest', () => {
       FIXTURES[kind]();
       await ingest(kind);
     }
-    expect(entries().length).toBeGreaterThanOrEqual(6);
+    expect(entries().length).toBeGreaterThanOrEqual(5);
     for (const e of entries()) expect(e.authority).not.toBe('canonical');
     await buildContextCli(['validate', '--project-dir', dir]).parseAsync();
     expect(process.exitCode ?? 0).toBe(0);
@@ -195,15 +172,15 @@ describe('cli-context ingest', () => {
   });
 
   it('a changed source updates the entry and records supersession', async () => {
-    FIXTURES.decisions();
-    await ingest('decisions');
+    generated([GEN]);
+    await ingest('generated');
     const oldHash = entries()[0].contentHash;
-    put('.ai-sdlc/_decisions/events.jsonl', decisionEvent('Use npm'));
-    await ingest('decisions', '2026-11-01');
+    generated([{ ...GEN, value: 'Billing moved to the ledger team' }]);
+    await ingest('generated', '2026-11-01');
     const e = entries();
     expect(e).toHaveLength(1);
-    expect(String(e[0].value)).toContain('Use npm');
-    expect(e[0].supersedes).toBe(`decision-dec-0001@${String(oldHash)}`);
+    expect(String(e[0].value)).toContain('ledger team');
+    expect(e[0].supersedes).toBe(`${GEN.id}@${String(oldHash)}`);
   });
 });
 

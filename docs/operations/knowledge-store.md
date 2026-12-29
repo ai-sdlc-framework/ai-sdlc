@@ -456,6 +456,19 @@ Each `##` section with text becomes one entry (AISDLC-1772):
   stays there. It is rewritten only when the section text changed, and the summary line counts
   the others as `unchanged`.
 
+## Decisions are read from the catalog
+
+The store holds no copy of a decision (RFC-0070, AISDLC-1884). `pipeline-cli/src/knowledge/homes.ts`
+names the one home of each kind of fact, and `layers.ts` reads `.ai-sdlc/_decisions` at call time.
+
+- `get DEC-0423` returns the catalog record with `layer: decisions`, open and withdrawn ones included.
+- `index` and `query` cover answered decisions; a hit carries `layer`, an `excerpt` and a citation.
+  A store hit has `layer: knowledge`.
+- `get`, `related` and `graph` read the catalog directly, so a superseded decision shows at once.
+  `query` needs `cli-context index` to see a new decision.
+- An entry cites a decision by its catalog id (`target: DEC-0423`).
+- An earlier imported copy (`decisions/dec-*.md`) is not removed for you; delete it yourself.
+
 ## Generated records ingest
 
 `node pipeline-cli/bin/cli-context.mjs ingest --source generated --file <path>` writes the

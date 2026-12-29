@@ -63,8 +63,8 @@ import {
   checkKnowledgeScopeRange,
 } from '../knowledge/scope-check.js';
 import { INGEST_SOURCES, ingestSource, type IngestSource } from '../knowledge/ingest-sources.js';
-import { importDecisions } from '../knowledge/import-decisions.js';
-import { projectAll } from '../decisions/projection.js';
+import { layerRecord, type LayerRecord } from '../knowledge/layers.js';
+import { STORE_LAYER } from '../knowledge/homes.js';
 import { ingestMemoryForProject } from '../knowledge/ingest-memory.js';
 import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
 import { ingestSectionEntries, sectionsToEntries } from '../knowledge/ingest-sections.js';
@@ -356,6 +356,22 @@ function entryJson(e: StoredEntry): Record<string, unknown> {
     ...(e.version === undefined ? {} : { version: e.version }),
     fields: e.fields,
     body: e.body,
+  };
+}
+
+/** A record of another layer in the shape `get --json` prints a stored entry. */
+function layerJson(r: LayerRecord): Record<string, unknown> {
+  const { body: _empty, superseded, ...fields } = r.entry;
+  return {
+    id: r.entry.id,
+    layer: r.layer,
+    scope: 'tracked',
+    path: r.citation,
+    fields: { ...fields, ...(superseded ? { status: 'superseded' } : {}) },
+    body: r.text,
+    excerpt: r.excerpt,
+    citation: r.citation,
+    supersededBy: r.supersededBy,
   };
 }
 
@@ -1073,7 +1089,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'ingest',
-      'Ingest decisions, RFCs, reviews, orchestrator events, backlog tasks or a generated JSON file as knowledge entries',
+      'Ingest RFCs, reviews, orchestrator events, backlog tasks or a generated JSON file as knowledge entries',
       (y) =>
         y
           .option('source', { type: 'string', choices: INGEST_SOURCES, demandOption: true })
@@ -1104,24 +1120,6 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           generatedFile: args.file as string | undefined,
           allowlistedCommands: config.allowlistedCommands,
           actor: resolveActor(projectDir),
-        });
-        reportIngest(r, ['created', 'updated', 'unchanged']);
-      },
-    )
-    .command(
-      'import <source>',
-      'Seed the store from the decision catalog: one entry per answered decision, idempotent by decision id (AISDLC-1628)',
-      (y) =>
-        y
-          .positional('source', { type: 'string', choices: ['decisions'], demandOption: true })
-          .option('observed', { type: 'string', default: now().toISOString().slice(0, 10) }),
-      async (args) => {
-        const projectDir = String(args['project-dir']);
-        const { store } = knowledgeCtx(projectDir);
-        const { decisions } = projectAll({ workDir: projectDir });
-        const r = await importDecisions(store, decisions, {
-          observed: String(args.observed),
-          principal: resolveActor(projectDir).principal,
         });
         reportIngest(r, ['created', 'updated', 'unchanged']);
       },
@@ -1475,13 +1473,24 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'get <id>',
-      'Print one entry from the knowledge store',
+      'Print one entry from the knowledge store, or a record read from its layer (DEC-NNNN)',
       (y) =>
         y
           .positional('id', { type: 'string', demandOption: true })
           .option('json', { type: 'boolean', default: false }),
       (args) => {
-        const { store } = knowledgeCtx(String(args['project-dir']));
+        const projectDir = String(args['project-dir']);
+        const record = layerRecord(projectDir, String(args.id));
+        if (record) {
+          const json = layerJson(record);
+          process.stdout.write(
+            args.json
+              ? `${JSON.stringify(json, null, 2)}\n`
+              : `---\n${dump({ ...(json.fields as object), layer: record.layer })}---\n${record.text}\n`,
+          );
+          return;
+        }
+        const { store } = knowledgeCtx(projectDir);
         const e = store.get(String(args.id));
         if (!e) {
           process.stderr.write(`error: no knowledge entry with id '${String(args.id)}'\n`);
@@ -1490,7 +1499,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
         }
         process.stdout.write(
           args.json
-            ? `${JSON.stringify(entryJson(e), null, 2)}\n`
+            ? `${JSON.stringify({ ...entryJson(e), layer: STORE_LAYER }, null, 2)}\n`
             : `---\n${dump(e.fields)}---\n${e.body}`,
         );
       },

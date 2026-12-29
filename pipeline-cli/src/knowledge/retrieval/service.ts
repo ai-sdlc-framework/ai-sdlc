@@ -11,6 +11,8 @@ import {
   toEntries,
   type KnowledgeStore,
 } from '../knowledge-store.js';
+import { STORE_LAYER } from '../homes.js';
+import { layerRecords, listedEntries, liveLayerEdges } from '../layers.js';
 import { expandQuery } from '../ontology.js';
 import {
   compactLedger,
@@ -48,12 +50,13 @@ function open(projectRoot: string, embedder?: Embedder) {
   return { index: createRetrievalIndex(cfg.adapter, { indexPath, embedder: chosen }), indexPath };
 }
 
-/** Rebuild the index file from the entries in both knowledge roots. Returns entry count. */
+/** Rebuild the index from both knowledge roots and the layer adapters. Returns entry count. */
 export async function rebuildIndex(projectRoot: string, embedder?: Embedder): Promise<number> {
   const k = loadKnowledgeConfig(projectRoot);
   const entries = [
     ...toEntries(openKnowledgeStore(k, projectRoot).list('all')),
     ...(k.dataRoomRoot ? readDataRoomEntries(abs(projectRoot, k.dataRoomRoot)) : []),
+    ...listedEntries(layerRecords(projectRoot)),
   ].filter((e) => !e.superseded);
   const cfg = loadRetrievalConfig(projectRoot);
   const indexPath = abs(projectRoot, cfg.indexPath);
@@ -109,7 +112,12 @@ export async function queryIndex(
     });
     if (req.sessionId)
       recordLoaded(projectRoot, req.sessionId, hits, { moment: req.moment, query: req.text });
-    return hits;
+    if (hits.every((h) => h.layer === STORE_LAYER)) return hits;
+    const records = layerRecords(projectRoot);
+    return hits.map((h) => {
+      const record = records.get(h.id);
+      return record ? { ...h, excerpt: record.excerpt } : h;
+    });
   } finally {
     index.close();
   }
@@ -154,7 +162,10 @@ export function compactSession(
   const k = loadKnowledgeConfig(projectRoot);
   const text = squash(summary);
   const values = new Map<string, string>();
-  for (const e of toEntries(openKnowledgeStore(k, projectRoot).list('all'))) {
+  for (const e of [
+    ...toEntries(openKnowledgeStore(k, projectRoot).list('all')),
+    ...listedEntries(layerRecords(projectRoot)),
+  ]) {
     values.set(e.id, squash(e.value));
   }
   return compactLedger(projectRoot, sessionId, (row) => {
@@ -216,7 +227,7 @@ export function indexRelatedEntries(
   assertIndexBackend(projectRoot, 'related');
   const index = openReady(projectRoot, embedder);
   try {
-    return index.relatedEdges(id, opts);
+    return index.relatedEdges(id, opts, liveLayerEdges(layerRecords(projectRoot)));
   } finally {
     index.close();
   }
@@ -245,15 +256,18 @@ export function indexDistancedGraph(
     const nodes = new Set<string>();
     const distance = new Map<string, number>();
     let beyond = 0;
+    const records = layerRecords(projectRoot);
+    const live = liveLayerEdges(records);
     if (sel.id) {
       nodes.add(sel.id);
       distance.set(sel.id, 0);
       const depth = sel.depth ?? 2;
-      for (const h of index.relatedEdges(sel.id, {
-        depth: depth + 1,
-        types: sel.relations,
-        direction: 'both',
-      })) {
+      const reached = index.relatedEdges(
+        sel.id,
+        { depth: depth + 1, types: sel.relations, direction: 'both' },
+        live,
+      );
+      for (const h of reached) {
         if (h.depth > depth) {
           beyond++;
         } else {
@@ -263,7 +277,10 @@ export function indexDistancedGraph(
       }
     } else {
       const k = loadKnowledgeConfig(projectRoot);
-      const entries = toEntries(openKnowledgeStore(k, projectRoot).list('all'));
+      const entries = [
+        ...toEntries(openKnowledgeStore(k, projectRoot).list('all')),
+        ...listedEntries(records),
+      ];
       for (const e of entries) {
         if (e.superseded) continue;
         if (sel.trunk && e.trunk !== sel.trunk) continue;
@@ -274,7 +291,7 @@ export function indexDistancedGraph(
     }
     return {
       nodes: [...nodes].sort(),
-      edges: index.edgesAmong(nodes, sel.relations),
+      edges: index.edgesAmong(nodes, sel.relations, live),
       distance,
       beyond,
     };

@@ -35,6 +35,10 @@ export interface QueryHit {
   /** Where the claim came from: the entry's `source`. */
   citations: string[];
   tokens: number;
+  /** The home the hit was read from (RFC-0070); `knowledge` for a store entry. */
+  layer: string;
+  /** Short text of a record read from another layer. */
+  excerpt?: string;
 }
 
 export type RelationDirection = 'out' | 'in' | 'both';
@@ -88,6 +92,12 @@ export interface DistancedGraph extends Graph {
   beyond: number;
 }
 
+/** Edges read at call time; they replace the indexed edges of every source `owns` claims. */
+export interface LiveEdges {
+  owns(src: string): boolean;
+  edges: readonly GraphEdge[];
+}
+
 export interface RetrievalIndex {
   readonly kind: string;
   /** Replace the index contents with the given entries (rebuild from source of truth). */
@@ -96,9 +106,9 @@ export interface RetrievalIndex {
   /** Ids reachable from `id` over typed edges, up to `depth` hops (recursive CTE). */
   related(id: string, depth?: number): string[];
   /** Typed walk from `id`: each reached entry with the edge that first reached it. */
-  relatedEdges(id: string, opts?: RelatedOptions): RelatedHit[];
+  relatedEdges(id: string, opts?: RelatedOptions, live?: LiveEdges): RelatedHit[];
   /** Edges whose two ends are both in `ids`, optionally filtered by relation type. */
-  edgesAmong(ids: ReadonlySet<string>, types?: readonly string[]): GraphEdge[];
+  edgesAmong(ids: ReadonlySet<string>, types?: readonly string[], live?: LiveEdges): GraphEdge[];
   close(): void;
 }
 

@@ -392,7 +392,9 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     nextOffset: null,
   }),
   'knowledge.query': () =>
-    offsetPage([{ id: 'k-0412', contentHash: 'h', score: 0.9, citations: [], tokens: 1 }]),
+    offsetPage([
+      { id: 'k-0412', contentHash: 'h', score: 0.9, citations: [], tokens: 1, layer: 'knowledge' },
+    ]),
   'knowledge.tree': (p, project) => knowledgeSample('knowledge.tree', p, project),
   'knowledge.get': (p, project) => knowledgeSample('knowledge.get', p, project),
   'knowledge.graph': (p, project) => knowledgeSample('knowledge.graph', p, project),
