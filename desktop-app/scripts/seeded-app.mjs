@@ -173,15 +173,19 @@ export async function startSeededApp({ port = 0 } = {}) {
 
 async function main() {
   const at = process.argv.indexOf('--port');
-  const app = await startSeededApp({ port: at < 0 ? 0 : Number(process.argv[at + 1]) });
+  let started;
   let stopping = false;
+  // Before the start: a stop during it waits for it to finish, then removes what it made.
   const stop = () => {
     if (stopping) return;
     stopping = true;
-    app.close().then(() => process.exit(0));
+    started.then((app) => app.close()).then(() => process.exit(0));
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+  started = startSeededApp({ port: at < 0 ? 0 : Number(process.argv[at + 1]) });
+  const app = await started;
+  if (stopping) return;
   const { sandbox } = app;
   console.log(
     JSON.stringify({
