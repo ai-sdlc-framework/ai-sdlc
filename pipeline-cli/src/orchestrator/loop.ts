@@ -2760,10 +2760,7 @@ function buildDefaultMaxBudgetUsdLoader(workDir: string): (taskId: string) => nu
  *      CLI default for `--spawner` is `claude`, so the adapter will carry
  *      `claude` unless the operator passes an explicit flag.)
  *   2. If `AI_SDLC_ORCHESTRATOR_SPAWNER` is set, use it.
- *   3. If `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` is set AND the
- *      umbrella will need the fallback (checked post-hoc after the umbrella
- *      runs — see `buildDefaultUmbrellaDispatch`), fall back to `api-key`.
- *   4. Otherwise default to `claude` (subscription billing via `claude -p`,
+ *   3. Otherwise default to `claude` (subscription billing via `claude -p`,
  *      AISDLC-352).
  *
  * RFC-0041 Phase 3.3 (AISDLC-377.6) removed the legacy `claude-cli` inline-
@@ -2873,15 +2870,12 @@ function extractPipelineDetail(
  *      RFC-0041 Phase 3.3 (AISDLC-377.6) removed the legacy `claude-cli`
  *      inline-manifest kind; supported kinds are now `mock`, `api-key`,
  *      `claude`, and `codex`.
- *   2. Fallback: the `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` retry
- *      path was originally wired for the `claude-cli` "manifest not consumed"
- *      failure mode; with `claude-cli` removed it is now a no-op
- *      (left in place so a future spawner can opt back in by extending the
- *      `wantFallback` predicate).
+ *   2. No fallback: `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` has no
+ *      effect since `claude-cli` was removed.
  *   3. Otherwise: record `failure: { type: 'spawner-unavailable', ... }` and
  *      set outcome to `aborted` so the tick continues without blocking.
  *
- * NOTE: The `api-key` fallback path uses ANTHROPIC_API_KEY. If the key is
+ * NOTE: The `api-key` spawner kind uses ANTHROPIC_API_KEY. If the key is
  * missing, the umbrella will return `ok: false` with an appropriate reason,
  * which surfaces as `failure: { type: 'unknown', ... }`.
  */

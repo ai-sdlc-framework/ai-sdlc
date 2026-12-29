@@ -68,40 +68,33 @@ function fail(reason: string, code = 1): never {
 
 /**
  * AISDLC-352 — emit a billing-safety warning to stderr when there is a
- * risk that subscription-billed dispatch could silently fall through to
- * paid API tokens.
+ * risk that a run expected on the subscription is billed to an API key.
  *
- * Two conditions trigger the warning:
+ * Two conditions trigger a warning:
  *
  * 1. `--spawner claude` is requested AND `ANTHROPIC_API_KEY` is set in the
- *    environment. The `claude` spawner uses the operator's logged-in
- *    subscription auth — it does NOT consume the API key directly. But if
- *    the dispatch falls back to `--spawner api-key` for any reason (e.g.
- *    `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` is also set), the key
- *    WILL be billed. Surfacing this proactively lets operators unset the key
- *    to force subscription-only billing before the tick runs.
+ *    environment. The key can still be billed in two ways: the `claude`
+ *    CLI inherits it and can use it instead of the subscription, and
+ *    `defaultSpawner()` uses it when no `claude` CLI is on PATH.
  *
  * 2. `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` is set AND the
- *    configured spawner is not `api-key`. This means the orchestrator will
- *    silently fall back to API-key billing on spawner-unavailable errors
- *    (e.g. when the configured CLI or bridge isn't reachable). Operators
- *    often don't realise the fallback is wired.
+ *    configured spawner is not `api-key`. The variable has no effect
+ *    (AISDLC-377.6); the warning says so.
  *
  * Exported so tests can assert the exact message text.
  */
 export const BILLING_SAFETY_WARNING_LINES = [
   '[orchestrator] warning: ANTHROPIC_API_KEY is set but --spawner claude is requested.',
-  "If the dispatch falls back to --spawner api-key for any reason, you'll be billed",
-  'for paid API tokens. To force subscription-only, unset ANTHROPIC_API_KEY before',
-  'running the tick.',
+  'You can still be billed for paid API tokens in two ways: the `claude` CLI can',
+  'use the key instead of your subscription, and the automatic spawner choice uses',
+  'the key when no `claude` CLI is on PATH. To force subscription-only, unset',
+  'ANTHROPIC_API_KEY before running the tick.',
 ] as const;
 
 export const FALLBACK_BILLING_WARNING_LINES = [
   '[orchestrator] warning: AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key is set.',
-  'If the configured spawner is unavailable the orchestrator will silently retry',
-  'with --spawner api-key, billing paid API tokens. Unset ANTHROPIC_API_KEY to',
-  'prevent API-key overflow, or unset AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK to',
-  'disable the silent fallback entirely.',
+  'It has no effect: a failed spawn is reported as a failure and is not run again',
+  'on another spawner. Unset the variable.',
 ] as const;
 
 /**

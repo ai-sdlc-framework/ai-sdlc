@@ -116,29 +116,29 @@ Run through this before every autonomous tick session to avoid surprise API-key 
    Since AISDLC-352, `claude` is the default spawner. The legacy `--spawner claude-cli` inline-manifest path was removed in RFC-0041 Phase 3.3 (AISDLC-377.6); any script that still passes it will be rejected at parse time with `Invalid values: Choices: "mock", "api-key", "claude", "codex"`. Drop the flag (or replace with `--spawner claude`) — see [`docs/operations/claude-cli-spawner-removed.md`](./claude-cli-spawner-removed.md).
 
 2. **Unset `ANTHROPIC_API_KEY` unless you intend to use API-key billing.**
-   When `ANTHROPIC_API_KEY` is set and you run with `--spawner claude`, the CLI emits this warning to stderr:
+   The orchestrator does not run a failed spawn again on another spawner. A key left in the environment can still be billed in two ways:
+
+   - **The `claude` CLI uses the key.** The `claude` spawner passes your environment to `claude -p`, and Claude Code can use `ANTHROPIC_API_KEY` instead of your subscription.
+   - **No `claude` CLI is found.** Where no spawner kind is chosen for it, `defaultSpawner()` picks one. With no `claude` CLI on PATH and `ANTHROPIC_API_KEY` set, it picks the API-key SDK spawner.
+
+   Unsetting the key closes both. When `ANTHROPIC_API_KEY` is set and you run with `--spawner claude`, the CLI emits this warning to stderr:
 
    ```
    [orchestrator] warning: ANTHROPIC_API_KEY is set but --spawner claude is requested.
-   If the dispatch falls back to --spawner api-key for any reason, you'll be billed
-   for paid API tokens. To force subscription-only, unset ANTHROPIC_API_KEY before
-   running the tick.
+   You can still be billed for paid API tokens in two ways: the `claude` CLI can
+   use the key instead of your subscription, and the automatic spawner choice uses
+   the key when no `claude` CLI is on PATH. To force subscription-only, unset
+   ANTHROPIC_API_KEY before running the tick.
    ```
 
-   The `claude` spawner itself does NOT consume the API key. But if `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` is also set, a spawner error will silently retry with paid API tokens. Unset `ANTHROPIC_API_KEY` to prevent any accidental billing.
-
-3. **Watch for the `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK` warning.**
-   When `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` is set AND the configured spawner is not `api-key`, the CLI emits:
+3. **Remove `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK`.**
+   The variable has no effect. When it is set to `api-key` and the configured spawner is not `api-key`, the CLI emits:
 
    ```
    [orchestrator] warning: AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key is set.
-   If the configured spawner is unavailable the orchestrator will silently retry
-   with --spawner api-key, billing paid API tokens. Unset ANTHROPIC_API_KEY to
-   prevent API-key overflow, or unset AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK to
-   disable the silent fallback entirely.
+   It has no effect: a failed spawn is reported as a failure and is not run again
+   on another spawner. Unset the variable.
    ```
-
-   This warning fires at the start of every tick so you can catch the misconfiguration before a billing event occurs.
 
 ---
 
