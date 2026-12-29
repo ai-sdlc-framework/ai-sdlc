@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1860
 title: 'feat(orchestrator): one command writes a governance report with quality and cost figures'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
