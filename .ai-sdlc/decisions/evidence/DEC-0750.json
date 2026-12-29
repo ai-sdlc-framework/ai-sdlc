@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0750",
+  "draftSha256": "05496acf2f5317edeef697fea59e96d9683b5fceb17a9eab1779c55bc3977209",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:09:28Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The persist script refuses a transcript without the nonce marker.",
+      "source": {
+        "file": "ai-sdlc-plugin/scripts/persist-reviewer-artifacts.sh",
+        "line": 176,
+        "quote": "harness transcript ${TRANSCRIPT_SRC} does not contain the nonce marker; refusing to persist"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A missing marker is re-run at most twice, then the round stops.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/review-finalize.ts",
+        "line": 250,
+        "quote": "export const MAX_REVIEWER_RERUNS = 2;"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The nonce is derived from the head commit and random bytes.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/staged-review.ts",
+        "line": 24,
+        "quote": "return createHash('sha256').update(headSha, 'utf8').update(random, 'utf8').digest('hex');"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A Codex exec session file holds the prompt, sandbox policy and final answer, a checkout git commit, and no role field.",
+      "source": {
+        "command": "python3 -I over ~/.codex/sessions, key names only",
+        "output": "session_meta keys: base_instructions, cwd, git, id, originator, source, thread_source, ... (no role); turn_context: sandbox_policy, permission_profile, model; task_complete.last_agent_message",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A sandboxed command could not open a session file for writing.",
+      "source": {
+        "command": "codex sandbox -P :workspace and :read-only: open for append without writing",
+        "output": "DENIED rollout file in both profiles; mtime unchanged",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Of codex exec sessions carrying the review nonce marker, 125: 14 had marker, read-only, one turn and a final answer; 111 had no final answer.",
+      "source": {
+        "command": "python3 -I over ~/.codex/sessions: originator codex_exec, nonce in user prompt, sandbox, task_started count, last_agent_message",
+        "output": "1033 exec; 125 with marker; (answer, read-only, 1 turn)=14; (no answer, read-only, 1 turn)=111",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A wrong marker is found in no session, so it is refused.",
+      "source": {
+        "command": "grep -rlF \"[[ai-sdlc-nonce: <64 zeros>]]\" ~/.codex/sessions | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The Claude transcript check does not claim OS sandboxing: the coordinator runs as the same user.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/harness-transcript.ts",
+        "line": 25,
+        "quote": "sandboxing — the coordinator runs as the same user and could, in"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A determined coordinator can fabricate the Claude marker (the stated limit is in verdict-class.ts).",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-class.ts",
+        "line": 65,
+        "quote": "coordinator with Bash/Write access could fabricate a marker file"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "none is the lowest tier.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-record.ts",
+        "line": 22,
+        "quote": "export const INDEPENDENCE_TIERS = ['none', 'attested', 'isolated'] as const;"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The gate requires tier none unless told otherwise, so a none-tier review counts.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-check.ts",
+        "line": 169,
+        "quote": "const need = opts.requiredTier ?? 'none';"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The CI gate passes no --required-tier.",
+      "source": {
+        "command": "sed -n 878,903p .github/workflows/ai-sdlc-gate.yml",
+        "output": "verdict-check --head --base --repository --pull-request --post-status [--require-clean-room]",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "review-finalize.ts exists.",
+      "what": "finalize step",
+      "exists": {
+        "path": "pipeline-cli/src/next-step/review-finalize.ts"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The marker literal exists.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/harness-transcript.ts",
+        "line": 133,
+        "quote": "return `[[ai-sdlc-nonce: ${nonce}]]`;"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Session files exist on this machine.",
+      "source": {
+        "command": "find ~/.codex/sessions -name \"*.jsonl\" | wc -l",
+        "output": "1212",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No Codex proof reader or start record exists (a usage ingester reads the files for token counts only).",
+      "source": {
+        "command": "grep -rnE 'readCodexSession|CodexTranscript|codex-transcript' pipeline-cli/src --include='*.ts' | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 2 builds the transcript reader.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 151,
+        "quote": "| 2. One task |"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class (b) is timeboxed.",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 18,
+        "quote": "timebox"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The final answer in the file is what the reviewer wrote.",
+      "restsOn": ["f4", "f5"],
+      "falsifiedBy": "a sandboxed run changes its own session file"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A format change stops the round with the failing check named.",
+      "restsOn": ["f4"],
+      "falsifiedBy": "a new Codex keeps the field names but changes their meaning and the reader accepts it"
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Today the marker window is 30 minutes.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-class.ts",
+        "line": 112,
+        "quote": "export const MARKER_MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "It is measured from the hook marker to the last write of the persisted transcript.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-class.ts",
+        "line": 332,
+        "quote": "if (Math.abs(query.transcriptMtimeMs - firedAtMs) > MARKER_MAX_AGE_MS) continue;"
+      }
+    },
+    {
+      "id": "f20",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The merge gate fails without a verdict record.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-check.ts",
+        "line": 82,
+        "quote": "return fail('no-record', why);"
+      }
+    },
+    {
+      "id": "f21",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The existing code-reviewer-codex bridge is a Codex review that already reaches the record.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/review-prepare.ts",
+        "line": 92,
+        "quote": "return claude ? 'code-reviewer' : 'code-reviewer-codex';"
+      }
+    },
+    {
+      "id": "f22",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "An MCP tool call in a read-only thread wrote a file that the same sandbox refuses to a shell command (no model run, temporary CODEX_HOME).",
+      "source": {
+        "command": "codex app-server with a scratch MCP server: thread/start sandbox=read-only, mcpServer/tool/call; then codex sandbox -P :read-only -- sh -c \"echo x > <file>\"",
+        "output": "MCP tool: WROTE; shell: Operation not permitted",
+        "ranAt": "2026-12-29T06:05:17Z"
+      }
+    },
+    {
+      "id": "f23",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "codex-cli 0.177.3 fires a trusted SessionStart hook for codex exec, outside the read-only sandbox, with the session id of the session file.",
+      "source": {
+        "command": "codex exec -s read-only, temporary CODEX_HOME, model provider at a dead local address (no model run), one user-config SessionStart hook",
+        "output": "trusted: 1 marker, hook_event_name SessionStart, source startup, session_id equal to the session file id",
+        "ranAt": "2026-12-29T06:08:51Z"
+      }
+    },
+    {
+      "id": "f24",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The same hook untrusted does not fire.",
+      "source": {
+        "command": "codex exec -s read-only, temporary CODEX_HOME, model provider at a dead local address (no model run), one user-config SessionStart hook",
+        "output": "untrusted: 0 markers, 1 session file",
+        "ranAt": "2026-12-29T06:08:51Z"
+      }
+    },
+    {
+      "id": "f25",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The SessionStart input carries no role.",
+      "source": {
+        "command": "codex exec -s read-only, temporary CODEX_HOME, model provider at a dead local address (no model run), one user-config SessionStart hook",
+        "output": "keys: cwd, hook_event_name, model, permission_mode, session_id, source, transcript_path",
+        "ranAt": "2026-12-29T06:08:51Z"
+      }
+    },
+    {
+      "id": "f26",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Claude Code writes a hook marker per subagent as the second witness.",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/subagent-start.js",
+        "line": 14,
+        "quote": "AISDLC-568: this hook ALSO writes a marker file to"
+      }
+    },
+    {
+      "id": "f27",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 0 tests plugin hooks after trust in the real CLI.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 149,
+        "quote": "| 0. Test the unknowns | a small throwaway plugin in the real CLI: hooks after trust"
+      }
+    }
+  ],
+  "draft": "1. Requirement. A pull request merges only after independent reviews. In Claude Code we prove each review with the reviewer's own transcript, which must hold a random marker made for the reviewed commit. Codex must prove no less.\n2. Problem. What must a Codex review show before it counts, without forcing two subscriptions on everyone?\n3. Evidence. Today a missing marker stops the round (`ai-sdlc-plugin/scripts/persist-reviewer-artifacts.sh`). Codex writes a session file per run. It holds the prompt, the sandbox and the final answer, but no role. Its commit field names the checkout, not the reviewed commit. In a probe, a sandboxed command could not open one for writing.\n4. Options.\na: The Codex session file plus a record by the pipeline that started it. It builds a reader, a start record, one Codex hook and nine checks. Undo is easy: Codex reviews stop counting.\nb: The session file alone. It builds a reader. Undo is easy, but nothing names the reviewer's role, so this is weaker than today.\nc: The review always runs in the other CLI. It builds a refusal without both CLIs. Undo is easy, but every user needs two subscriptions.\nd: Accept no Codex review. It builds nothing. Undo is easy, because it can be reopened.\nWhat would make us reject all of these: a review run by CI on a server.\n5. Recommendation: a, with all nine checks required.\n(1) The session id came from the process the pipeline started, and was not used before.\n(2) The session is new, not resumed or forked.\n(3) The prompt holds this round's marker, and the start record names the reviewed commit.\n(4) The start record names the role, and the prompt holds that role's instructions from main.\n(5) The start record and the marker of check 9 lie outside every folder a sandboxed agent can write to, and the reviewer has no MCP tool that can write.\n(6) The last write of the session file is at most 30 minutes after the start marker, as today.\n(7) The sandbox was read-only, for one single turn.\n(8) The verdict is read from the final answer.\n(9) A Codex session-start hook has written its own marker with the same session id. This is the second witness, which a hook also writes in Claude Code; the pipeline's own record is not one.\nAny failure means no verdict.\nGuard trial. The checks old files allow ran on 125 past `codex exec` reviews: 14 passed, 111 were refused. Those 111 had the marker but no answer, so the marker alone is not enough. A wrong marker was refused.\nThe strongest case against it is that a program outside the sandbox, running as you, can forge both files. It survives because today's proof has the same limit for a program that runs as you.\nThe merge gate does not require a level of independence, so a low level would hold nothing back. Therefore, until the security reviewer accepts the reader, its result is stored as a trial and left out of the round's result, and no verdict record is written from it. The existing route, in which a Claude Code run asks Codex for a review, does not change. One point stays weaker than today: Codex does not record a role itself, so the role rests on check 4. The security reviewer decides whether that is enough.\nTrace. Exists: `pipeline-cli/src/next-step/review-finalize.ts`, the marker, the session files. Missing, for Phase 2 of the RFC: the reader, the start record, the Codex hook and the checks. A trial with 0.177.3 showed that a trusted hook of the user fires under `codex exec`; that a hook of a plugin fires is a test for Phase 0.\nSilent failure: the file format changes. The round stops and names the check.\nClass (b): reversible, but it touches the merge gate, so you get time to object.\n6. Domain review. Provisional until the security reviewer accepts it.\nCheck: we assume the final answer in the file is what the reviewer wrote. It is false if a sandboxed run can change its own session file.\n",
+  "structure": {
+    "situation": "A Codex reviewer says a pull request is fine, and the merge gate must know that this review really happened and covered this commit.",
+    "links": [],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "A reader, a start record, one Codex hook and nine checks.",
+          "quote": "It builds a reader, a start record, one Codex hook and nine checks."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Codex reviews stop counting.",
+          "quote": "Undo is easy: Codex reviews stop counting."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A reader.",
+          "quote": "It builds a reader."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but weaker than today meanwhile.",
+          "quote": "Undo is easy, but nothing names the reviewer's role, so this is weaker than today."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A refusal without both CLIs.",
+          "quote": "It builds a refusal without both CLIs."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but every user needs two subscriptions.",
+          "quote": "Undo is easy, but every user needs two subscriptions."
+        },
+        "effects": [
+          {
+            "kind": "changes",
+            "target": "DEC-0748",
+            "text": "Inferred: every project would then mix both CLIs.",
+            "basis": "inferred",
+            "quote": "The review always runs in the other CLI."
+          }
+        ]
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "It can be reopened.",
+          "quote": "Undo is easy, because it can be reopened."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

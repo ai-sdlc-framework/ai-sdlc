@@ -16,7 +16,7 @@ requiresDocs:
 
 # RFC-0072: Run history, one permanent record per agent run with a readable transcript
 
-**Status:** Draft (v0.1, 2026-12-28). Five Open Questions.
+**Status:** Draft (v0.2, 2026-12-28). All five Open Questions answered by the planner (DEC-0738 to DEC-0742); not signed.
 **Lifecycle:** Draft
 **Author:** Dominique Legault
 **Created:** 2026-12-28
@@ -199,8 +199,8 @@ task. Comparison between attempts and tasks reads these totals.
 
 | Phase | Work | Depends on |
 |---|---|---|
-| 1. Record | the event writer; claim, hooks, verdict, release and reaper; remove the model-run `record-agent` step; a check that counts finished runs with no session | none |
-| 2. Reader and command | paged, contained, redacted reader; `cli-runs`; runbook | Phase 1 |
+| 1. Record | the event writer; claim, hooks, verdict, release and reaper; a test of the session id after a clear and after a resume; remove the model-run `record-agent` step; a check that compares finished verdicts with the record and counts runs with no session | none |
+| 2. Reader and command | paged, contained, redacted reader, also for the tool-results folder; `cli-runs`, which hides loop-test claims unless asked and says from which date runs are recorded; `transcript recall` reads originals, then the second copy stops (OQ-3); runbook | Phase 1 |
 | 3. Runs view | the three calls; list, Conversation and Logs tabs | Phase 2, approved mockup |
 | 4. Live state | last activity and known waiting reasons | Phase 3 |
 | 5. Tokens | the join to the usage ledger; totals and comparison | Phase 1 |
@@ -226,12 +226,28 @@ Open: (a) per machine, `~/.ai-sdlc/runs/runs-YYYY-MM.jsonl` with a `project` fie
 repository. Author's leaning: (a). It outlives a board reset and a deleted worktree, and joins to
 usage without crossing folders. (c) would publish activity data in a public repository.
 
+**Resolution (2026-12-28, planner; DEC-0738, ledger
+`.ai-sdlc/decisions/evidence/DEC-0738.json`):** **Option (a) of the record.** The run record is
+kept per machine in ~/.ai-sdlc/runs, one file per month, with a project field and a folder setting
+like the usage ledger and the logs. It outlives a board reset and a deleted worktree. The
+strongest case against it: no record is needed: a search of the transcripts already found the
+claiming session of all 230 claims since 2026-12-23. It survives because that search read 3,515
+files, depends on printed text and finds nothing once transcripts are deleted.
+
 ### OQ-2: How much of a transcript is shown
 
 Open: (a) messages and one line per tool call, with a tool's full input and output on request; (b)
 everything at once; (c) messages only. Also open: whether a person can turn redaction off for one
 entry. Author's leaning: (a), with no way to turn redaction off; the raw file is still on disk for
 whoever needs it.
+
+**Resolution (2026-12-28, planner; DEC-0739, ledger
+`.ai-sdlc/decisions/evidence/DEC-0739.json`):** **Option (a) of the record.** The reader shows
+messages and one line per tool call; the full input and output of a call open on request. The
+filter that hides secrets is always on. The strongest case against it: the filter also hides
+harmless branch and folder names, and the app offers no way round it. It survives because the raw
+file stays on disk for its owner, and a switch would put real secrets on the screen. Provisional:
+until the security reviewer has checked the reader and the operator has approved the mockup.
 
 ### OQ-3: Retention, and the second copy
 
@@ -241,17 +257,42 @@ the existing setting (AISDLC-1815) alone govern transcripts; and stop the copy, 
 is now kept for 180 days. The handoff names files in the archive, so its readers move first.
 Deleting the 5.5 GB already copied is the operator's call and is not part of this RFC.
 
+**Resolution (2026-12-28, planner; DEC-0740, ledger
+`.ai-sdlc/decisions/evidence/DEC-0740.json`):** **Option (a) of the record.** The run record is
+kept without a limit, the existing 180-day setting alone governs transcripts, and the second copy
+at the end of each session stops once the recall command can read the originals. The copies
+already made are the operator's decision. The strongest case against it: the copy is the only
+thing that outlives the setting: 1,018 archived sessions have no original left. It survives
+because those losses come from the former 30-day limit; the operator has since chosen 180 days,
+and that can be raised.
+
 ### OQ-4: Which sessions count as runs
 
 Open: (a) task claims only; (b) also planner and dispatch sessions, as runs without a task; (c) every
 session on the machine. Author's leaning: (a) first, with the record's `taskId` optional so that (b)
 can follow without a new shape.
 
+**Resolution (2026-12-28, planner; DEC-0741, ledger
+`.ai-sdlc/decisions/evidence/DEC-0741.json`):** **Option (a) of the record.** Only task claims are
+runs at first. A claim has a clear start, end and id; planner and dispatch sessions have none of
+them. The strongest case against it: the operator asked about agents, not about tasks. It survives
+because other sessions can be added later without rewriting old lines, although they then need
+their own id, start and end and not only an optional task. The operator sees the scope in the
+mockup before Phase 3.
+
 ### OQ-5: Runs from before the record
 
 Open: (a) start empty; (b) rebuild past runs from the usage ledger and the board, marked "inferred".
 Author's leaning: (a). With 7.6 percent of December usage rows naming a task, a rebuilt history would
 be mostly gaps, and a wrong join misleads more than an empty list.
+
+**Resolution (2026-12-28, planner; DEC-0742, ledger
+`.ai-sdlc/decisions/evidence/DEC-0742.json`):** **Option (a) of the record.** The history starts
+empty and says from which date runs are recorded. An import would be used once, and the record
+collects as many runs in about a week. The strongest case against it: claims since 2026-12-23 can
+be joined to their session exactly, so the RFC's reason for starting empty does not hold for them.
+It survives on cost, and the import stays possible until about 21 June 2027, while the transcripts
+exist.
 
 ## Alternatives considered
 
@@ -284,3 +325,4 @@ DEC-0579, AISDLC-1694, AISDLC-1695, AISDLC-1695.1, AISDLC-1815.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-27. |
+| 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |

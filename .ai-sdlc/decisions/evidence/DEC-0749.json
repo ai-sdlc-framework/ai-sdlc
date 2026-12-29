@@ -1,0 +1,296 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0749",
+  "draftSha256": "0cd4661dc428b2c177ee97957dae74056357a1f9c072185a704c6cebda14f829",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:08:51Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A task has one developer and separate reviewers, started today by the model with the Agent tool.",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/execute.md",
+        "line": 10,
+        "quote": "Agent"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Codex subagents inherit the parent sandbox.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/agent-configuration/subagents",
+        "readAt": "2026-12-29T06:01:59Z",
+        "quote": "Subagents inherit the parent turn's current sandbox and approval settings,"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Instructions do not create a separate read-only sandbox.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/agent-configuration/subagents",
+        "readAt": "2026-12-29T06:01:59Z",
+        "quote": "instructions can ask an agent to avoid edits, but they don't create a separate"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "codex exec has a per-process sandbox option, JSON events and an output schema.",
+      "source": {
+        "command": "codex exec --help",
+        "output": "-s, --sandbox <SANDBOX_MODE> [read-only, workspace-write, danger-full-access]; --json; --output-schema <FILE>",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "multi_agent is deprecated and on; multi_agent_v2 is stable and off.",
+      "source": {
+        "command": "codex features list",
+        "output": "multi_agent deprecated true; multi_agent_v2 stable false",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A real 0.177.3 run recorded multi_agent_version v2.",
+      "source": {
+        "command": "grep cli_version and multi_agent_version in the latest ~/.codex/sessions files",
+        "output": "\"cli_version\":\"0.177.3\", \"multi_agent_version\":\"v2\", originator codex_exec",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "In workspace-write the sandbox denies the network, a Codex session file and the main checkout .git/HEAD; the worktree index is denied too, so the developer cannot commit. Worktree files can be written.",
+      "source": {
+        "command": "codex sandbox -P :workspace -C <worktree> -- sh: open for append without writing; curl example.com",
+        "output": "DENIED session file; DENIED .git/HEAD; DENIED .git/worktrees/<id>/index; DENIED .git/config; OPEN <worktree>/CLAUDE.md; curl: (6) Could not resolve host",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The app server is marked experimental.",
+      "source": {
+        "command": "codex --help",
+        "output": "app-server        [experimental] Run the app server or related tooling",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "--spawner codex uses built-in minimal role prompts, not the plugin agent bodies.",
+      "source": {
+        "file": "pipeline-cli/src/runtime/spawners/codex-harness.ts",
+        "line": 12,
+        "quote": "The defaults here are minimal \"behave like the"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The bridge already starts codex exec, developer workspace-write and reviewers read-only.",
+      "source": {
+        "file": "scripts/codex-spawn-agent-bridge.mjs",
+        "line": 104,
+        "quote": "const sandboxMode = agentType === 'developer' ? 'workspace-write' : 'read-only';"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The bridge script exists.",
+      "what": "spawn bridge",
+      "exists": {
+        "path": "scripts/codex-spawn-agent-bridge.mjs"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The Codex spawner adapter exists.",
+      "what": "codex adapter",
+      "exists": {
+        "path": "pipeline-cli/src/runtime/spawners/codex-harness.ts"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The new driver and the inside-sandbox error do not exist.",
+      "source": {
+        "command": "grep -rniE 'codexDriver|codex-driver|CODEX_SANDBOX|insideCodexSandbox' pipeline-cli/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 2 builds the Codex driver.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 151,
+        "quote": "| 2. One task |"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Users accept one approval or a terminal start.",
+      "restsOn": ["f7"],
+      "falsifiedBy": "Phase 2 users ask to run tasks fully inside a Codex chat"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Each agent gets no more access than today: today the developer and reviewers have no OS sandbox of their own in the agent definitions.",
+      "restsOn": ["f10", "f7"],
+      "falsifiedBy": "a step the pipeline runs unsandboxed executes a file the sandboxed developer wrote that would not have run today"
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "An MCP tool call in a read-only thread wrote a file that the same sandbox refuses to a shell command (no model run, temporary CODEX_HOME).",
+      "source": {
+        "command": "codex app-server with a scratch MCP server: thread/start sandbox=read-only, mcpServer/tool/call; then codex sandbox -P :read-only -- sh -c \"echo x > <file>\"",
+        "output": "MCP tool: WROTE; shell: Operation not permitted",
+        "ranAt": "2026-12-29T06:05:17Z"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pre-commit hook runs files from the worktree, so a commit step outside the sandbox must control what it runs.",
+      "source": {
+        "file": ".husky/pre-commit",
+        "line": 17,
+        "quote": "./scripts/check-backlog-ascii.sh"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The sandbox applies to spawned commands.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/sandboxing",
+        "readAt": "2026-12-29T06:05:18Z",
+        "quote": "The sandbox applies to spawned commands, not just to built-in file"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pre-push hook runs gates and tests from the worktree.",
+      "source": {
+        "file": ".husky/pre-push",
+        "line": 26,
+        "quote": "gate tests (only when a gate dir changed;"
+      }
+    }
+  ],
+  "draft": "1. Requirement. A task run needs separate agents: one develops, others review. In Claude Code the model starts them with a built-in tool. RFC-0074 needs the same in Codex, with reviewers that cannot change the code.\n2. Problem. Does our pipeline start each agent as its own Codex process, or does the Codex session start them itself?\n3. Evidence. The Codex page on subagents says they inherit the parent's sandbox, and that instructions \"don't create a separate read-only sandbox\" (learn.chatgpt.com/docs/agent-configuration/subagents). So a reviewer started by a developer could write too. `codex exec --help` has a sandbox option per process, JSON events and an output schema. The RFC's own reason is weak: it says the newer subagent feature is off, yet a real 0.177.3 run on this machine recorded `multi_agent_version: v2`.\nI ran a probe with `codex sandbox` in workspace-write mode. It could not reach the network, open a Codex session file for writing, or open the main checkout's `.git/HEAD` for writing.\n4. Options.\na: The pipeline starts one `codex exec` per agent. It builds one driver from the existing bridge script. Undo is easy: the driver is one module.\nb: Codex's own subagents. It builds agent files and instructions. Undo is easy, but reviewers share the developer's write access.\nc: The Codex app server, driven by our code. It builds a protocol client. Undo is hard, because the interface is marked experimental and we would maintain the client.\nd: Keep `--spawner codex` as it is. It builds nothing. Undo is easy, but it uses short built-in prompts, not the plugin's agents.\nWhat would make us reject all of these: a Codex plan that does not allow this many separate runs.\n5. Recommendation: a. The strongest case against it is that it does not work from inside a sandboxed Codex chat: such a shell has no network and cannot write session files. It survives with one rule: the run is started from a terminal, or the user approves that one command outside the sandbox. We never turn the sandbox off. The developer cannot commit there, so the pipeline commits. That step runs outside the sandbox, and its git hooks run scripts and tests that the developer could have changed. That is the same as in Claude Code today, not better. MCP tools run outside the shell sandbox too, so a reviewer gets none that can write.\nTrace. Exists: `scripts/codex-spawn-agent-bridge.mjs`, `pipeline-cli/src/runtime/spawners/codex-harness.ts`. Missing, for Phase 2 of the RFC: the driver with the plugin's prompts, the commit step and a clear error when started inside a sandbox.\nSilent failure: a reviewer runs with write access. The sandbox recorded in its session file shows it.\nClass (a): reversible, and each agent gets no more access than today.\n6. Domain review. The security reviewer checks the approval outside the sandbox.\nCheck: we assume users accept that one approval or a terminal start. It is false if Phase 2 users ask to run tasks fully inside a Codex chat.\n",
+  "structure": {
+    "situation": "You start a task in Codex. One agent writes the code, and a second one must review it without being able to change it.",
+    "links": [
+      {
+        "to": "DEC-0750",
+        "type": "shapes",
+        "basis": "inferred",
+        "quote": "The sandbox recorded in its session file shows it.",
+        "note": "Only a separate process has its own session file and sandbox record, which the review proof reads."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One driver from the existing bridge script.",
+          "quote": "It builds one driver from the existing bridge script."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The driver is one module.",
+          "quote": "Undo is easy: the driver is one module."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "Agent files and instructions.",
+          "quote": "It builds agent files and instructions."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy to remove, but reviewers can write meanwhile.",
+          "quote": "Undo is easy, but reviewers share the developer's write access."
+        },
+        "effects": [
+          {
+            "kind": "changes",
+            "target": "DEC-0750",
+            "text": "Inferred: a review proof that requires a read-only sandbox could not pass.",
+            "basis": "inferred",
+            "quote": "reviewers share the developer's write access"
+          }
+        ]
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A protocol client.",
+          "quote": "It builds a protocol client."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "The interface is experimental and we would maintain the client.",
+          "quote": "Undo is hard, because the interface is marked experimental and we would maintain the client."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "It can be reopened, but it lacks the plugin's agents.",
+          "quote": "Undo is easy, but it uses short built-in prompts, not the plugin's agents."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

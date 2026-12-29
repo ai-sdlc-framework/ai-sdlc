@@ -16,7 +16,7 @@ requiresDocs:
 
 # RFC-0074: Codex CLI port, run the plugin and one task end to end in Codex
 
-**Status:** Draft (v0.1, 2026-12-28). Five Open Questions.
+**Status:** Draft (v0.2, 2026-12-28). Four of five Open Questions answered by the planner (DEC-0748, 0749, 0751, 0752); OQ-3, the review proof, is open for the operator with a recommendation (DEC-0750). Not signed.
 **Lifecycle:** Draft
 **Author:** Dominique Legault
 **Created:** 2026-12-28
@@ -53,7 +53,7 @@ it does not start.
 |---|---|
 | The plugin has 27 commands, 14 agents, 3 skills, 1 MCP server and 25 shell hook registrations on 8 events. All 14 agents and 24 commands pin a model | `ai-sdlc-plugin/` |
 | Two copies of the plugin manifest are kept by hand. No step builds the plugin; the marketplace points at the source folder | `ai-sdlc-plugin/plugin.json`, `.claude-plugin/` |
-| Three reviewer agents already use Codex. Code and test review go to Codex by default | `pipeline-cli/src/next-step/review-prepare.ts` |
+| Three reviewer agents already use Codex. Code and test review go to Codex by default; this repository sets them to Claude | `pipeline-cli/src/next-step/review-prepare.ts` |
 | `cli execute --spawner codex` exists. It needs a bridge script, and uses built-in prompts instead of the plugin's agents | `pipeline-cli/src/runtime/spawners/codex-harness.ts` |
 | The orchestrator's Codex adapter throws "not wired into dispatch yet" | `orchestrator/src/harness/adapters/codex.ts` |
 | The task loop returns instructions, and the model starts the agents with Claude Code's Agent tool | `ai-sdlc-plugin/commands/execute.md` |
@@ -71,7 +71,7 @@ it does not start.
 | A hook before a tool call can deny it. The page calls tool hooks "a useful guardrail, not a complete enforcement boundary" | same page |
 | Plugin hooks are "supported for plugins installed manually in Codex desktop"; the page does not say so for the CLI | [plugins](https://developers.openai.com/plugins/build/plugins) |
 | Custom agents are TOML files with an optional model | [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) |
-| `multi_agent` is on and deprecated; `multi_agent_v2` is stable and off | `codex features list` |
+| `multi_agent` is on and deprecated; `multi_agent_v2` is listed as stable and off, but a real 0.177.3 run recorded v2 | `codex features list`, a session file |
 | `codex exec` has JSON events, an output schema, a worktree option and resume | `codex exec --help` |
 | `codex queue` sends a message to a named thread | `codex queue --help` |
 
@@ -130,14 +130,16 @@ Claude Code. In Codex, no role in a task worktree means refuse.
 
 ### One task end to end
 
-1. **Preflight** starts a harmless call that the guards must deny. If it is not denied, the run
-   stops and names the missing step. This tests the guard itself, not a version number.
+1. **Preflight** reads Codex's own hook list and needs every guard to be enabled and trusted. Then it
+   starts a harmless call that the guards must deny. If either fails, the run stops and names the
+   missing step (OQ-5).
 2. **Steps.** `next-step` stays the only sequence. Its instruction names a role, a prompt and an
    output shape, without naming the tool that starts the agent. Each CLI has one driver for that.
 3. **Agents** are started as OQ-2 decides.
 4. **Review proof.** The reader of transcripts gains a Codex form. It must show the same three
    facts as today: the marker, the reviewer's identity and the reviewed commit (OQ-3).
-5. **Pull request and gate** do not change. The verdict record names the CLI that produced it.
+5. **Pull request and gate** do not change. The verdict record names the CLI of each
+   reviewer; the run state gains a field for the CLI of the developer (OQ-1).
 
 **Billing.** A run uses the subscription the CLI is signed in to. It never falls back to an API key
 without being asked.
@@ -147,8 +149,8 @@ without being asked.
 | Phase | Work | Done when |
 |---|---|---|
 | 0. Test the unknowns | a small throwaway plugin in the real CLI: hooks after trust, tool names and input, agents, sandbox and `.git` | each unknown above has a recorded answer |
-| 1. Plugin | generator with `--check`; guard adapter; role at launch; doctor checks; install guide | every guard test case passes for both input forms, and a live denied call is recorded in Codex |
-| 2. One task | neutral instructions; Codex driver; transcript reader; preflight | three real tasks of this repository merge through the unchanged gate |
+| 1. Plugin | generator with `--check`; guard adapter; role at launch; the Codex model table and its schema (OQ-4); doctor checks; install guide | every guard test case passes for both input forms, and a live denied call is recorded in Codex |
+| 2. One task | neutral instructions; Codex driver with the commit step; transcript reader; preflight; the model check; a replay that can run Codex (OQ-4) | three real tasks of this repository merge through the unchanged gate |
 | Later | planner, dispatch and executor sessions | separate decision |
 
 If Phase 0 shows that plugin hooks do not run in the CLI, Phase 1 installs them as user or project
@@ -172,11 +174,26 @@ of a task, and later the sessions: (a) one CLI per project; (b) a choice per tas
 default per project; (c) a choice per role. Author's leaning: (b). Two people on one project can
 then use what they have, and each run has one guard path to prove.
 
+**Resolution (2026-12-28, planner; DEC-0748, ledger
+`.ai-sdlc/decisions/evidence/DEC-0748.json`):** **Option (b) of the record.** The CLI that
+develops a task is chosen per task run, with one default per project. A run keeps its CLI until
+its pull request is open, and a resume in the other CLI is refused. The strongest case against it:
+every project then has two guard paths, and a fault in the less used one stays unseen. It survives
+because each run develops in one CLI and tests that CLI's guards before it starts.
+
 ### OQ-2: How a Codex run starts its agents
 
 Open: (a) `codex exec` once per agent, started by the pipeline; (b) Codex's own subagents.
 Author's leaning: (a). It has a structured output and a separate session per agent, and code starts
 it, not a model. For (b), the current feature is deprecated and its successor is off by default.
+
+**Resolution (2026-12-28, planner; DEC-0749, ledger
+`.ai-sdlc/decisions/evidence/DEC-0749.json`):** **Option (a) of the record.** The pipeline starts
+one codex exec per agent, each with its own sandbox. Codex's own subagents inherit the parent's
+sandbox, so a reviewer could write too. The strongest case against it: it does not work from
+inside a sandboxed Codex chat, which has no network and cannot write session files. It survives
+because the run can start from a terminal or with one approval by the user; the sandbox is never
+turned off. Provisional: until the security reviewer has checked the approval outside the sandbox.
 
 ### OQ-3: What proves an independent review in Codex
 
@@ -184,17 +201,39 @@ Open: (a) the marker in the reviewer's own Codex transcript, plus the process re
 pipeline that started it; (b) the transcript alone; (c) the review always runs in the other CLI.
 Author's leaning: (a). (c) would require every user to have both subscriptions.
 
+The planner researched this and recommends option (a) of DEC-0750: the session file plus a start
+record, with nine required checks and a marker written by a Codex hook. It is left open because it
+decides which proof the merge gate would accept later. Until it is answered, no review from a
+Codex run counts at the gate.
+
 ### OQ-4: Which model each agent uses
 
 Open: (a) one map from the pinned Claude model to a Codex model, in the generator; (b) a Codex model
 written in each agent; (c) the user's default model. Author's leaning: (a), with a project override.
 (c) breaks the rule that every agent pins its model.
 
+**Resolution (2026-12-28, planner; DEC-0751, ledger
+`.ai-sdlc/decisions/evidence/DEC-0751.json`):** **Option (d) of the record.** The Codex model of
+each agent is a second table in model-routing.yaml with the same checks as the Claude table. A run
+stops when the account lacks a model, and a broken table stops the run. The strongest case against
+it: a security review in Codex counts only after a replay meets the RFC-0050 bar, so until then a
+task developed in Codex needs both subscriptions. It survives because a weaker security review
+would loosen the merge gate. Provisional: until the security reviewer has checked the replay.
+Paying for a larger Codex plan is the operator's decision (class c).
+
 ### OQ-5: Which Codex versions are supported
 
 Open: (a) a minimum version, plus the preflight call at each run; (b) one exact version; (c) any.
 Author's leaning: (a). The old document shows how a stated version goes stale, while the preflight
 tests what is really there.
+
+**Resolution (2026-12-28, planner; DEC-0752, ledger
+`.ai-sdlc/decisions/evidence/DEC-0752.json`):** **Option (a) of the record.** A minimum version,
+and before each run Codex's own hook list must show every guard as enabled and trusted and one
+harmless call must be denied. One denied call alone is not enough, because single hooks can be
+switched off. The strongest case against it: a new Codex can change its session file, and then the
+review fails after the work is paid for. It survives because the review reader refuses an unknown
+format: a lost run, never a false approval.
 
 ## Alternatives considered
 
@@ -227,3 +266,4 @@ DEC-0012, DEC-0013, `docs/operations/codex-execution-path.md`,
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-28. |
+| 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |

@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0741",
+  "draftSha256": "4d665c138b7bb52a112589243ab5b0a9a5c0bdedbb4867810437cbf022f909fb",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:09:04Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Goal 1 asks for every attempt at a task",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 72,
+        "quote": "For any task, list every attempt"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The direction of 2026-12-27 is to see what agents are doing",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 28,
+        "quote": "From the operator direction of 2026-12-27: see what agents are doing"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "claim code exists",
+      "what": "claim code",
+      "exists": {
+        "path": "pipeline-cli/src/dispatch/board.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "A claim has its own id made in board.ts",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 708,
+        "quote": "manifest.traceId = mintTraceId();"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "A claim ends by verdict, release or reap",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 104,
+        "quote": "A **run** is one claim of one task, from the claim to its verdict, release or reap."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "No planner or dispatch path takes a claim",
+      "source": {
+        "command": "git grep -n \"claimNext(\" -- pipeline-cli/src (non-test)",
+        "output": "callers: cli/dispatch.ts, dispatch/claim-wait.ts, dispatch/supervisor.ts, hierarchy/executor-start.ts",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "December ledger: 220 planner, 38 dispatch, 576 executor sessions among 2,428 (2,432 at re-run)",
+      "source": {
+        "command": "python3 -I count of distinct sessionId by agentRole in ~/.ai-sdlc/usage/ledger-2026-12.jsonl",
+        "output": "planner=220 operator-dispatch=38 executor=576 all=2432",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The loop test claims tasks named CANARY-",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/executor.md",
+        "line": 126,
+        "quote": "**Loop canary.** A claimed task id starting `CANARY-`"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC says an optional taskId lets planner runs follow without a new shape",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 247,
+        "quote": "with the record's `taskId` optional so that (b)"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The RFC sets the run id to the claim id",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 105,
+        "quote": "the claim's `traceId`. A task sent back"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The record, the optional task and the loop-test filter are missing",
+      "source": {
+        "command": "git grep -E \"AI_SDLC_RUNS|cli-runs|runs\\.(list|show)\" over pipeline-cli, reference, orchestrator, control-contract, hooks, desktop-app",
+        "output": "no matches",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Phase 1 builds the record",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 202,
+        "quote": "| 1. Record | the event writer;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Phase 2 builds the reader and command, where the list filter belongs",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 203,
+        "quote": "| 2. Reader and command |"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The operator approves the screen before it is built",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 182,
+        "quote": "the operator approves the screen before it is built"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The first use is asking about a task",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "the operator looks for a planner session in the Runs view in its first weeks",
+      "status": "checked"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Other session kinds can be added later without rewriting old lines, given their own id, start and end",
+      "restsOn": ["f8", "f9"],
+      "falsifiedBy": "a later kind needs a field that old lines must be rewritten to carry",
+      "status": "checked"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Recording every session on the machine would mix unrelated private work into the history",
+      "restsOn": ["f6"],
+      "falsifiedBy": "the machine only ever runs this project",
+      "status": "checked"
+    }
+  ],
+  "draft": "1. Requirement. The history needs a rule for what gets a line in it. RFC-0072 goal 1 asks for every attempt at a task. The operator's direction of 2026-12-27 is wider: see what agents are doing. Both still hold.\n2. Problem. Which sessions count as runs? The trade-off is a short, exact list against a complete one.\n3. Evidence. A claim (an agent taking a task from the board) has a clear start, a clear end and its own id, made in pipeline-cli/src/dispatch/board.ts. Planner and dispatch sessions have neither a claim nor a verdict. The December usage ledger names 220 planner sessions, 38 dispatch sessions and 576 executor sessions, among 2,428 sessions in all. The loop test also claims tasks, named CANARY- (ai-sdlc-plugin/commands/executor.md).\n4. Options.\na: Task claims only. It builds the record as the RFC describes, with an optional task and a run id that readers treat as plain text. It is easy to undo: add another kind of run later.\nb: Also planner and dispatch sessions. It builds a second way to open and close a run, by session start and end. It is easy to undo by no longer writing them.\nc: Every session on the machine. It builds a record for each session start in any project. It is hard to undo, because unrelated private work would already be recorded and mixed in.\nd: Claims only, plus a plain list of planner and dispatch transcripts outside the record. It builds a second list and a second reader entry. It is easy to undo by removing the list.\nWhat would make us reject all of these: the unit people look for is the conversation and not the attempt.\n5. Recommendation: option a. The strongest case against it is that the operator asked about agents, not tasks. It survives because those sessions can be added without rewriting old lines. The RFC says an optional task is enough for that. It is not: the run id is the claim's id, so a planner run also needs its own id, start and end. Loop-test claims are recorded but hidden from the list unless asked for. Trace: the claim and its id exist. The record, the optional task and the loop-test filter are missing; Phase 1 builds the record and Phase 2 the filter, which we add to that phase. Silent failure: the list looks complete; the view must say it shows task runs only.\n6. Domain review. The operator sees the scope in the mockup before Phase 3. Class (a), reversible.\nCheck: the assumption that the first use is asking about a task. It is false if the operator looks for a planner session in the Runs view in its first weeks.\n",
+  "structure": {
+    "situation": "You open the Runs view to see what happened yesterday: five agents worked on tasks while the planner and dispatch sessions ran beside them.",
+    "links": [
+      {
+        "to": "DEC-0738",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "Phase 1 builds the record",
+        "note": "Inferred: this sets what is written to the record placed by DEC-0738."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "The record as the RFC describes, with an optional task.",
+          "quote": "It builds the record as the RFC describes, with an optional task and a run id that readers treat as plain text."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Add another kind of run later.",
+          "quote": "It is easy to undo: add another kind of run later."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A second way to open and close a run.",
+          "quote": "It builds a second way to open and close a run, by session start and end."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Stop writing them.",
+          "quote": "It is easy to undo by no longer writing them."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A record for each session start in any project.",
+          "quote": "It builds a record for each session start in any project."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Unrelated private work would already be recorded.",
+          "quote": "It is hard to undo, because unrelated private work would already be recorded and mixed in."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "A second list and a second reader entry.",
+          "quote": "It builds a second list and a second reader entry."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the list.",
+          "quote": "It is easy to undo by removing the list."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

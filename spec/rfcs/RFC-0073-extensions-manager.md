@@ -16,7 +16,7 @@ requiresDocs:
 
 # RFC-0073: Extensions manager, see and change what every agent session loads from the desktop app
 
-**Status:** Draft (v0.1, 2026-12-28). Five Open Questions.
+**Status:** Draft (v0.2, 2026-12-28). All five Open Questions answered by the planner (DEC-0743 to DEC-0747); not signed.
 **Lifecycle:** Draft
 **Author:** Dominique Legault
 **Created:** 2026-12-28
@@ -94,10 +94,10 @@ RFC-0038 or the gate extension of RFC-0039.
 | Source | Example | Read | Change |
 |---|---|---|---|
 | Project, tracked by git | `.claude/agents/x.md`, `CLAUDE.md` | yes | held draft pull request with the exact edit, and a task that brings the review (DEC-0704) |
-| Project, ignored by git | `.mcp.json` here | yes, without values | OQ-2 |
+| Project, ignored by git | `.mcp.json` here | yes, without values | none in the app (OQ-2) |
 | User | `~/.claude/skills/x/SKILL.md` | yes | saved at once; the old version is kept |
 | Plugin | the ai-sdlc plugin | yes | none. "Copy to this project" uses the project route |
-| Installation of a plugin or MCP server | `claude plugin install`, `claude mcp add` | yes | the service runs the `claude` command with fixed arguments and shows its output |
+| Installation of a plugin or MCP server | `claude plugin update`, `claude mcp remove` | yes | remove and update only: the service runs the `claude` command with fixed arguments and shows its output. To install, the app shows the command to copy (OQ-4) |
 
 A change applies to sessions started after it. The app says so, and offers the existing restart.
 
@@ -124,12 +124,14 @@ against the real CLI, and the button is offered only for kinds where the result 
 4. History lists the kept versions, and restore is itself a save.
 
 Paths are resolved through symlinks and must stay inside the folders of the known kinds. The
-service takes a kind and an item id, never a path.
+service takes a kind and an item id, never a path. An item whose real place is outside `~/.claude` is
+read-only (OQ-3).
 
 ### Only a person writes
 
 Each write needs a confirmation in the app that shows the exact change. The new calls are refused
-to every agent role by the hook rule, not only to executors, and each write is logged.
+to every Claude session by the hook rule, with or without a role, and each write is logged and listed
+(OQ-1).
 
 This is a guardrail and not a wall. An agent runs as the same user as the person, so one with a
 shell can already edit `~/.claude` or run `claude plugin install` without the app. The writes
@@ -147,17 +149,17 @@ confirmation, the history or errors. The operator approves a complete mockup bef
 | Phase | Work | Depends on |
 |---|---|---|
 | 1. List and read | one reader for all seven kinds, extending the loadout catalogue; `extensions.list` and `extensions.show`; the view; the copy test per kind | approved mockup of the list and detail |
-| 2. User files | versioned save, history and restore; the hook rule for all agent roles | Phase 1, OQ-1, OQ-3, approved mockup |
+| 2. User files | versioned save, history, restore and delete; the hook rule for every Claude session; the log and list of writes | Phase 1, OQ-1, OQ-3, approved mockup |
 | 3. Project files | widen the route of AISDLC-1823 to several files, new files and removals; "Copy to this project" | AISDLC-1823, 1824, Phase 1 |
-| 4. Install and remove | `claude plugin` and `claude mcp` with fixed arguments | Phase 2, OQ-4 |
+| 4. Remove and update | `claude plugin` and `claude mcp` with fixed arguments; the install command to copy; what an update added | Phase 2, OQ-4 |
 
 Phase 1 is done when the list matches what a new session reports as loaded, for this repository
 and for one other project.
 
 ## Security
 
-- A plugin, hook or MCP server is code that runs as the user. The install confirmation names the
-  source and lists the hooks and servers that come with it.
+- A plugin, hook or MCP server is code that runs as the user. The app does not install one,
+  because for most plugins it cannot list their hooks and servers first (OQ-4).
 - Hooks are the guards of this framework. Removing or editing one that comes from ai-sdlc is not
   offered. A project hook changes only through review.
 - Text from an extension is untrusted. The app shows it as text and never renders its HTML.
@@ -172,11 +174,29 @@ an operating-system prompt, such as Touch ID, for each write; (c) a second crede
 desktop app holds. Author's leaning: (a). An agent with a shell can edit the same files directly,
 so (b) and (c) cost the person effort without closing that path.
 
+**Resolution (2026-12-28, planner; DEC-0743, ledger
+`.ai-sdlc/decisions/evidence/DEC-0743.json`):** **Option (c) of the record.** A write needs a
+confirmation in the app, is logged and listed, and is refused to every Claude session, also one
+without a role or roster. A rule per agent role would let sessions pass when no roster exists. The
+strongest case against it: it proves nothing: an agent can hide the call in a script, and only a
+system prompt such as Touch ID shows that a person was there. It survives because such an agent
+can already change the same files from a shell; the result is a refusal and a visible log, not a
+guarantee. Provisional: until the security reviewer has checked the wider rule.
+
 ### OQ-2: Project files that git ignores
 
 Open: (a) treat them like user files: saved at once, old version kept; (b) read-only in the app;
 (c) ask the person to track the file first. Author's leaning: (a), because the file belongs to this
 machine and no pull request can carry it. The app says that nobody else gets the change.
+
+**Resolution (2026-12-28, planner; DEC-0744, ledger
+`.ai-sdlc/decisions/evidence/DEC-0744.json`):** **Option (b) of the record.** Project files that
+git ignores are read-only in the app, with the path, the reason and a button that opens the
+project in the editor. They can start servers and hooks, and no reviewer would see the change. The
+strongest case against it: the app then cannot change this project's MCP servers, because
+.mcp.json is ignored here. It survives because these files last changed weeks ago, and saving at
+once would let one service call start new code without a review. Provisional: until the security
+reviewer has checked the Phase 1 pull request.
 
 ### OQ-3: Where old versions are kept, and for how long
 
@@ -184,17 +204,43 @@ Open: (a) `~/.ai-sdlc/extensions/history/`, mode 0600, the last 20 versions per 
 the file; (c) without a limit. Author's leaning: (a). A copy beside a skill or agent could itself
 be loaded. The number 20 is a proposal, not a measurement.
 
+**Resolution (2026-12-28, planner; DEC-0745, ledger
+`.ai-sdlc/decisions/evidence/DEC-0745.json`):** **Option (d) of the record.** Old versions go to
+~/.ai-sdlc/extensions/history, readable only by the user: the last 20 per item, plus the version
+from before the app's first save, which is never dropped. An item whose real place is outside
+~/.claude is read-only. The strongest case against it: the first version may be the one with a
+password in it, and it is kept for good. It survives because 20 small saves would otherwise push
+out the text from before the app was used, and a delete-history button removes a password.
+Provisional: until the security reviewer has checked the folder mode and the hidden values.
+
 ### OQ-4: Which sources a plugin or server may be installed from
 
 Open: (a) any source the `claude` command accepts, with the confirmation; (b) only marketplaces
 already configured on the machine; (c) no install from the app, only remove and update. Author's
 leaning: (b) first. Adding a marketplace is the moment of trust, and it stays in the terminal.
 
+**Resolution (2026-12-28, planner; DEC-0746, ledger
+`.ai-sdlc/decisions/evidence/DEC-0746.json`):** **Option (c) of the record.** The app removes and
+updates plugins and removes MCP servers, but does not install: it shows the install command to
+copy. For most plugins it cannot show what they contain before the install. The strongest case
+against it: a manager that cannot install feels unfinished, and an update also brings code nobody
+saw first. It survives because copying a command costs seconds, an update comes from a source the
+person already chose, and the service gets no call that adds a source. Provisional: until the
+security reviewer has checked both calls.
+
 ### OQ-5: Items that share a name
 
 Open: (a) show every item and mark which one a session uses; (b) show only the one in use.
 Author's leaning: (a). A user copy has hidden a plugin skill in practice, and the doctor check for
 it covers one skill only.
+
+**Resolution (2026-12-28, planner; DEC-0747, ledger
+`.ai-sdlc/decisions/evidence/DEC-0747.json`):** **Option (c) of the record.** The list shows every
+copy with one of four marks: in use, replaced, switched off, not known. Real sessions show that a
+copied skill and a linked skill behave differently, so the app says 'in use' only for a kind whose
+rule Phase 1 tested. The strongest case against it: the mark 'not known' looks unfinished. It
+survives because a wrong 'in use' would send a person to edit a file that no session loads. The
+operator approves the marks in the Phase 1 mockup.
 
 ## Alternatives considered
 
@@ -225,3 +271,4 @@ AISDLC-1740, AISDLC-1815, AISDLC-1821, AISDLC-1822, AISDLC-1823, AISDLC-1824.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-28. |
+| 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |

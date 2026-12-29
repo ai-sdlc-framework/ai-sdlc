@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0748",
+  "draftSha256": "84600c8eb4bdad0d3347ab3a6651b12fe7e6644cd1618fdb7c8f99f757a364a3",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:08:50Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The operator direction: what runs in Claude Code must run in Codex.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 28,
+        "quote": "From the operator direction of 2026-12-28: what runs in the Claude Code CLI must also run in the"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Whether one project can mix both CLIs was left open.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 43,
+        "quote": "hierarchy sessions come later; whether one project can mix both CLIs stays open (OQ-1)."
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli execute --spawner selects the runner per run.",
+      "source": {
+        "file": "pipeline-cli/src/cli/execute.ts",
+        "line": 25,
+        "quote": "1. Resolve a `SubagentSpawner` from the `--spawner` flag."
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The harness key covers code and test review only.",
+      "source": {
+        "file": ".ai-sdlc/model-routing.yaml",
+        "line": 16,
+        "quote": "# Default harness for code and test review (AISDLC-1003): codex | claude."
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The harness key says claude here.",
+      "source": {
+        "file": ".ai-sdlc/model-routing.yaml",
+        "line": 18,
+        "quote": "  harness: claude"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC says code and test review go to Codex by default.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 56,
+        "quote": "Code and test review go to Codex by default"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The 300 latest verdict records in the local refs name only claude-code (727 local, 761 on origin).",
+      "source": {
+        "command": "git for-each-ref refs/ai-sdlc/verdicts --sort=-committerdate --count=300; git show <c>:record.json; count reviewers[].harness",
+        "output": "690 claude-code, nothing else",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The run state interface has no field for the CLI of the run (read in full: taskId through workflow).",
+      "source": {
+        "file": "pipeline-cli/src/next-step/types.ts",
+        "line": 137,
+        "quote": "export interface NextStepState {"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0010 13.6 prefers review by a different model family.",
+      "source": {
+        "file": "spec/rfcs/RFC-0010-parallel-execution-worktree-pooling.md",
+        "line": 986,
+        "quote": "the review's value comes partly from being performed by a different model family than the one that wrote the code"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "execute.ts exists.",
+      "what": "spawner routing",
+      "exists": {
+        "path": "pipeline-cli/src/cli/execute.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "types.ts exists.",
+      "what": "run state type",
+      "exists": {
+        "path": "pipeline-cli/src/next-step/types.ts"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The verdict record holds a harness name per reviewer.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-record.ts",
+        "line": 41,
+        "quote": "harness: z.string().min(1),"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The default CLI setting and the run state field do not exist today.",
+      "source": {
+        "command": "grep -rnE 'developerCli|taskCli|developerHarness' pipeline-cli/src .ai-sdlc/model-routing.yaml spec/schemas | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 2 builds the one-task work (the phase the draft assigns them to; it does not name them).",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 151,
+        "quote": "| 2. One task |"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC stops the port if a hook cannot deny a patch.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 155,
+        "quote": "If a hook cannot deny a patch, the port stops and returns to the"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "People on one project really have different CLIs.",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "after three months every project uses only one CLI"
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Security review stays on Claude today.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/reviewer-harness.ts",
+        "line": 66,
+        "quote": "// Security review always stays on Claude-native opus"
+      }
+    }
+  ],
+  "draft": "1. Requirement. You directed on 2026-12-28 that what runs in the Claude Code CLI must also run in the Codex CLI, and left open whether one project can mix them. This question is about the CLI that develops a task.\n2. Problem. Who chooses the CLI, and for how long does the choice hold? The trade-off is freedom for each person against the number of combinations we must prove safe.\n3. Evidence. `cli execute --spawner` already picks the runner per run. The `harness` key in `.ai-sdlc/model-routing.yaml` is taken: it covers code and test review only, and here it says `claude`. The RFC says those reviews go to Codex by default, but the 300 latest verdict records here name only claude-code. The state file of a run has no field for its CLI. RFC-0010 section 13.6 prefers a reviewer from another model family.\n4. Options.\na: One CLI per project. It builds one setting and a refusal. Undo is easy: drop the refusal. Two people with different subscriptions cannot share a project.\nb: One choice per task run, with a project default. It builds one new setting, one launch option and one field in the run state. Undo is easy: ignore the option.\nc: A choice per role. It builds a CLI setting for each role and a test for each pair. Undo is hard, because projects will depend on their own mix.\nd: Codex never develops. It builds nothing. Undo is easy, but it goes against your direction.\nWhat would make us reject all of these: Codex guards that cannot deny an edit. Then the port stops, as the RFC says.\n5. Recommendation: b, with one rule added: a run keeps its CLI until its pull request is open, and a resume in the other CLI is refused. The strongest case against it is that every project then has two guard paths, and a fault in the less used one stays unseen. It survives because each run develops in one CLI and tests that CLI's guards before it starts. The reviews are the exception: a review in a Codex run counts only after the conditions of DEC-0750 and DEC-0751 are met, and runs in Claude Code until then.\nTrace. Exists: `pipeline-cli/src/cli/execute.ts`, `pipeline-cli/src/next-step/types.ts`, the `harness` name per reviewer in the verdict record. Missing, for Phase 2 of the RFC: the default setting under a new name, the run state field and the refusal. The verdict record names the CLI of each reviewer but not of the developer.\nSilent failure: a resumed run changes CLI halfway. The run state field shows it.\nClass (a): reversible, and no control is loosened.\n6. Domain review. None owns this area.\nCheck: we assume people on one project really have different CLIs. It is false if, after three months, every project uses only one; then choose a.\n",
+  "structure": {
+    "situation": "You develop in Claude Code, a colleague has only Codex, and both of you take tasks from the same project.",
+    "links": [],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One setting and a refusal.",
+          "quote": "It builds one setting and a refusal."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Drop the refusal.",
+          "quote": "Undo is easy: drop the refusal."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "One new setting, one launch option and one run state field.",
+          "quote": "It builds one new setting, one launch option and one field in the run state."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Ignore the option.",
+          "quote": "Undo is easy: ignore the option."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A CLI setting for each role and a test for each pair.",
+          "quote": "It builds a CLI setting for each role and a test for each pair."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Projects will depend on their own mix.",
+          "quote": "Undo is hard, because projects will depend on their own mix."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "It can be reopened, but it goes against your direction.",
+          "quote": "Undo is easy, but it goes against your direction."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

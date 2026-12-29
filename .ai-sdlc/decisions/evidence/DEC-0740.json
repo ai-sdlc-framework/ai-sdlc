@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0740",
+  "draftSha256": "08b148c84ee8816e430122a3b0a366252bf45a074830bf81dc9a088379b52fd6",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:09:04Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Goal 3 keeps the run list readable after transcripts are gone",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 74,
+        "quote": "Keep the list of runs readable after the transcripts are deleted"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "AISDLC-1133 added the copy so the next session can see what happened",
+      "source": {
+        "record": "AISDLC-1133"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Claude Code deletes transcripts older than cleanupPeriodDays",
+      "source": {
+        "url": "https://code.claude.com/docs/en/claude-directory.md",
+        "readAt": "2026-12-29T06:09:04Z",
+        "quote": "Claude Code deletes the files in the paths below once they're older than [`cleanupPeriodDays`]"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "cleanupPeriodDays is 180 on this machine",
+      "source": {
+        "command": "grep -n cleanupPeriodDays ~/.claude/settings.json",
+        "output": "51:  \"cleanupPeriodDays\": 180",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "AISDLC-1815 (Done) makes the days editable in the app",
+      "source": {
+        "record": "AISDLC-1815"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "archive hook exists",
+      "what": "archive hook",
+      "exists": {
+        "path": ".claude/hooks/archive-transcript.sh"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The hook copies the ended session transcript",
+      "source": {
+        "file": ".claude/hooks/archive-transcript.sh",
+        "line": 29,
+        "quote": "cp -f \"$TRANSCRIPT\" \"${DEST_DIR}/${STAMP}-${REASON}-${SESSION_ID}.jsonl\""
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Nothing prunes .claude/transcripts",
+      "source": {
+        "command": "git grep -n \"\\.claude/transcripts\" (all non-test code and docs)",
+        "output": "only writers, readers and docs; no delete",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "All 372 December copies made at a clear still have their original",
+      "source": {
+        "command": "python3 -I join of .claude/transcripts names with ~/.claude/projects/*/*.jsonl",
+        "output": "decClear=372 withOriginal=372",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "After a clear or restart the handoff falls back to the original transcript",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/transcript-recall.ts",
+        "line": 445,
+        "quote": "? (findArchivedCopy(src.archiveDir, dying.sessionId) ?? dying.file)"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "transcript recall --file accepts only the copy folder",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 2812,
+        "quote": "`cli-hierarchy transcript recall: --file must be under ${src.archiveDir}\\n`,"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The executor instructions point at the copy",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/executor.md",
+        "line": 21,
+        "quote": "or grep the archived copy under `.claude/transcripts/`"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The operator approved a longer period set in the app",
+      "source": {
+        "file": "backlog/completed/AISDLC-1815 - transcript retention and disk use in the app settings.md",
+        "line": 25,
+        "quote": "The operator approved a longer period on 2026-12-27"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "1,018 archived sessions have no original, all last copied between 10-31 and 11-27",
+      "source": {
+        "command": "same join, sessions with no original, min and max copy date",
+        "output": "noOriginal=1018 first=20261031 last=20261127",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The limit was 30 days when unset",
+      "source": {
+        "file": "backlog/completed/AISDLC-1815 - transcript retention and disk use in the app settings.md",
+        "line": 27,
+        "quote": "30 days when absent"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "A lower number in the app needs a confirmation naming files and GB",
+      "source": {
+        "file": "backlog/completed/AISDLC-1815 - transcript retention and disk use in the app settings.md",
+        "line": 45,
+        "quote": "A lower number needs a confirmation that names the files and GB affected (test)."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "Recall of originals is missing: --file rejects paths outside the copy folder",
+      "source": {
+        "command": "sed -n 2805,2816p pipeline-cli/src/cli/hierarchy.ts",
+        "output": "rel.startsWith(\"..\") -> return 2",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "RFC OQ-3 says the readers move first",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 241,
+        "quote": "so its readers move first."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "No implementation phase row names moving the readers or removing the hook",
+      "source": {
+        "command": "grep -n -E \"^\\| [1-5]\\.\" spec/rfcs/RFC-0072-agent-run-history.md",
+        "output": "5 rows: record, reader, view, live state, tokens; none names the hook",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "After the hook is restored, sessions inside the retention period can be copied by hand from their originals",
+      "restsOn": ["f4", "f8"],
+      "falsifiedBy": "originals are removed before the period ends",
+      "status": "checked"
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "A copy whose original is gone is the only file of that session, so pruning it cannot be undone",
+      "source": {
+        "command": "same join, sessions with no original",
+        "output": "noOriginal=1018",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "No code warns when cleanupPeriodDays is changed by hand",
+      "source": {
+        "command": "git grep -n cleanupPeriodDays -- \"*.ts\" (non-test)",
+        "output": "only the app read and write (hierarchy/transcripts*.ts, control-contract calls.ts)",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "Deleting the copies already made is left to the operator",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 242,
+        "quote": "Deleting the 5.5 GB already copied is the operator's call"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Nobody needs a conversation older than 180 days",
+      "restsOn": ["f4", "f14"],
+      "falsifiedBy": "someone needs one",
+      "status": "checked"
+    }
+  ],
+  "draft": "1. Requirement. Two things need a lifetime: the new run record and the conversation files, called transcripts. RFC-0072 goal 3 wants the list of runs to stay readable after the transcripts are gone. The second copy of each transcript came from AISDLC-1133, to show the next session what happened.\n2. Problem. How long is the run record kept, and does the copy made at the end of each session continue? The trade-off is a longer history against disk use and more copies of sensitive text.\n3. Evidence. Claude Code deletes transcripts by its cleanupPeriodDays setting, which is 180 on this machine and editable in the app (AISDLC-1815). The hook .claude/hooks/archive-transcript.sh copies each ended session into .claude/transcripts, which nothing prunes. All 372 December copies made at a clear still have their original. The handoff already falls back to the original after a clear or restart (pipeline-cli/src/hierarchy/transcript-recall.ts). But the command transcript recall --file accepts only the copy folder, and the executor instructions point there.\n4. Options.\na: Keep the record without a limit, let the one setting govern transcripts, and stop the copy. It builds a small change to the recall command and three texts, then removes the hook. It is easy to undo: put the hook back, and sessions still inside the 180 days can be copied by hand.\nb: Same record, but keep copying and prune the copies. It builds a second cleanup and a second setting. It is easy to stop, but a pruned copy whose original is gone cannot come back.\nc: Change nothing about the copy. It builds nothing. It is easy to undo, but the folder keeps growing.\nd: Delete each record together with its transcripts. It builds a cleanup of the record. It is hard to undo, because deleted records cannot be rebuilt.\nWhat would make us reject all of these: a legal or client rule that activity data must be deleted by a date.\n5. Recommendation: option a. The strongest case against it is that the copy is the only thing that outlives the setting: 1,018 archived sessions have no original, because the limit was 30 days until 2026-12-27. It survives because the operator chose 180 days, and that setting can be raised. Trace: setting, hook and fallback exist. Missing: recall that reads originals, and the changed texts. No RFC phase names this work; add it to Phase 2, before the hook is removed. Silent failure: someone lowers the setting and history shrinks; the app asks for confirmation and states the files affected, but a change made by hand in the settings file gives no warning. Only option b touches the copies already made; what happens to them is your decision and not part of this answer.\n6. Domain review. No separate owner. Class (a), reversible.\nCheck: the assumption that nobody needs a conversation older than 180 days. It is false if someone needs one.\n",
+  "structure": {
+    "situation": "A session ends, and the same conversation is now stored in two folders, one of which is never cleaned.",
+    "links": [
+      {
+        "to": "DEC-0738",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "Keep the record without a limit",
+        "note": "Inferred: this sets how long the record placed by DEC-0738 is kept."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "A small change to the recall command and three texts, then the hook is removed.",
+          "quote": "It builds a small change to the recall command and three texts, then removes the hook."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Put the hook back; copy older sessions by hand.",
+          "quote": "It is easy to undo: put the hook back, and sessions still inside the 180 days can be copied by hand."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A second cleanup and a second setting.",
+          "quote": "It builds a second cleanup and a second setting."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "A pruned copy with no original cannot come back.",
+          "quote": "It is easy to stop, but a pruned copy whose original is gone cannot come back."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The folder keeps growing until changed.",
+          "quote": "It is easy to undo, but the folder keeps growing."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "A cleanup of the record.",
+          "quote": "It builds a cleanup of the record."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Deleted records cannot be rebuilt.",
+          "quote": "It is hard to undo, because deleted records cannot be rebuilt."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
