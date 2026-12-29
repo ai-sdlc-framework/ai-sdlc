@@ -182,5 +182,7 @@ describe('cli-admit with task files', () => {
   it('rejects --report-batch with the GitHub tracker', async () => {
     await run('--report-batch', batch(['AISDLC-1']), '--tracker', 'github');
     expect(exit).toHaveBeenCalledWith(1);
+    // The mocked exit lets the run continue; wait for its end before cleanup.
+    await vi.waitFor(() => expect(log).toHaveBeenCalled());
   });
 });
