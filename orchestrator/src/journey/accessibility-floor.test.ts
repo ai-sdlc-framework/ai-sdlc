@@ -70,6 +70,16 @@ describe('validateAccessibilityFloorInheritance', () => {
     ]);
   });
 
+  it('rejects a variant-scoped journey below the inherited floor', () => {
+    const withVariant = did('soul-a', undefined, {
+      parentTessellation: 'did:platform-x:platform',
+      variants: [{ id: 'bare' }, { id: 'kiosk', journeys: [journey(A)] }],
+    });
+    expect(validateAccessibilityFloorInheritance([platform, withVariant])).toMatchObject([
+      { kind: 'AccessibilityFloorInheritanceViolation', journeyId: 'onboarding' },
+    ]);
+  });
+
   it('checks journeys against the soul floor without a platform', () => {
     expect(validateAccessibilityFloorInheritance([soul(AA, [journey(A)])])).toHaveLength(1);
   });

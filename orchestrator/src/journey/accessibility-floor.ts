@@ -69,8 +69,15 @@ export function validateAccessibilityFloorInheritance(
     }
 
     const floor = effectiveAccessibilityFloor(platformFloor, ownFloor);
-    const journeys = (did.spec as { journeys?: JourneyDeclarationInput[] }).journeys;
-    if (!floor || !journeys) continue;
+    if (!floor) continue;
+    const spec = did.spec as {
+      journeys?: JourneyDeclarationInput[];
+      variants?: { journeys?: JourneyDeclarationInput[] }[];
+    };
+    const journeys = [
+      ...(spec.journeys ?? []),
+      ...(spec.variants?.flatMap((v) => v.journeys ?? []) ?? []),
+    ];
     const events = validateJourneyDeclarations({
       soulId,
       journeys,
