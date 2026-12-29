@@ -1300,9 +1300,13 @@ export interface ReconcileOpts {
   maxCiRounds?: number;
   /**
    * AISDLC-1011 (DEC-0266): asked for a PR that would otherwise go to the planner.
-   * Returns the superseding PR number when it closed the PR, else undefined.
+   * Returns the superseding PR number when it closed the PR, `not-superseded` when it read
+   * everything and the PR stays, and undefined when a read, comment or close failed.
+   * `not-superseded` is kept (AISDLC-1833): no new call until the head or main moves.
    */
-  closeSuperseded?: (pr: number) => number | undefined;
+  closeSuperseded?: (pr: number) => number | 'not-superseded' | undefined;
+  /** AISDLC-1833: the commit of main this pass; undefined when unreadable, so nothing is kept. */
+  mainSha?: () => string | undefined;
   /**
    * AISDLC-1679: read-only check of a routed open PR against main (`checkOnMain`). The result
    * replaces the record's `onMain`; undefined clears it.
@@ -1381,6 +1385,34 @@ function conflictReentry(
   return { record, suffix: reentryLine(mark, f.prNumber, f.taskId) };
 }
 
+function supersededCheckFile(boardDir: string, pr: number): string {
+  return path.join(landingDir(boardDir), String(pr), 'superseded-check.json');
+}
+
+/**
+ * AISDLC-1833: ask `close` once per head and main. A kept `not-superseded` answers without a
+ * call; it has its own file, so rebuilding the landing record never drops it.
+ */
+function supersededBy(
+  f: ReconcilePr,
+  close: NonNullable<ReconcileOpts['closeSuperseded']>,
+  opts: ReconcileOpts,
+): number | undefined {
+  const mainSha = f.headSha === undefined ? undefined : opts.mainSha?.();
+  const key = mainSha === undefined ? undefined : JSON.stringify({ headSha: f.headSha, mainSha });
+  const file = supersededCheckFile(opts.boardDir, f.prNumber);
+  if (key !== undefined && existsSync(file) && readFileSync(file, 'utf-8') === key) {
+    return undefined;
+  }
+  const answer = close(f.prNumber);
+  if (answer !== 'not-superseded') return answer;
+  if (key !== undefined) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, key, 'utf-8');
+  }
+  return undefined;
+}
+
 /** Reconcile a set of PR facts: update the records and run the actions. Idempotent. */
 export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): ReconcileReport {
   const now = opts.now ?? clockNow;
@@ -1432,7 +1464,7 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
       console.error(`[reconcile] PR #${f.prNumber} ${f.taskId}: ${d.note}`);
     }
     if (d.action === 'route-to-planner' && opts.closeSuperseded && f.merged !== true) {
-      const by = opts.closeSuperseded(f.prNumber);
+      const by = supersededBy(f, opts.closeSuperseded, opts);
       if (by !== undefined) {
         d = { ...d, action: 'superseded-close', note: `superseded by #${by}` };
         const ts0 = now().toISOString();

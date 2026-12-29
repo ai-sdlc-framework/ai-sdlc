@@ -2572,3 +2572,48 @@ describe('conflict round starts on the first tick (AISDLC-1595)', () => {
     err.mockRestore();
   });
 });
+
+describe('superseded check is not repeated for an unchanged PR (AISDLC-1833)', () => {
+  const failing = (headSha = 'def456') =>
+    docsPr({ headSha, checks: [{ name: 'ai-sdlc/pr-ready', conclusion: 'failure' }] });
+  const pass = (
+    closeSuperseded: (pr: number) => number | 'not-superseded' | undefined,
+    mainSha: string | undefined,
+    headSha?: string,
+  ) =>
+    reconcile([failing(headSha)], {
+      boardDir: board,
+      execute: () => ({ ran: false }),
+      now: fixedNow,
+      closeSuperseded,
+      mainSha: () => mainSha,
+    });
+
+  it('calls once for the same head and main, and once for each new head or main', () => {
+    const close = vi.fn(() => 'not-superseded' as const);
+    pass(close, 'm1');
+    const second = pass(close, 'm1');
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(second.records[0]?.action).toBe('route-to-planner');
+    pass(close, 'm1', 'new-head');
+    expect(close).toHaveBeenCalledTimes(2);
+    pass(close, 'm2', 'new-head');
+    pass(close, 'm2', 'new-head');
+    expect(close).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not keep a failed read, comment or close', () => {
+    const close = vi.fn(() => undefined);
+    pass(close, 'm1');
+    pass(close, 'm1');
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('calls on every pass while main cannot be read', () => {
+    const close = vi.fn(() => 'not-superseded' as const);
+    pass(close, 'm1');
+    pass(close, undefined);
+    pass(close, undefined);
+    expect(close).toHaveBeenCalledTimes(3);
+  });
+});

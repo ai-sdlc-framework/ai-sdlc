@@ -46,7 +46,11 @@ export interface SupersededAudit {
 
 export type SupersededResult =
   | { closed: true; supersededBy: number; mergeCommit: string; audit: SupersededAudit }
-  | { closed: false; reason: string };
+  /**
+   * `final` (AISDLC-1833): the answer stands while the PR head and main are unchanged. Absent
+   * after a failed read, comment or close, so the caller asks again.
+   */
+  | { closed: false; reason: string; final?: true };
 
 /** True when the branch name is one the CLI creates. Pure. */
 export function isCliBranchShape(branch: string): boolean {
@@ -67,11 +71,23 @@ function branchTaskId(branch: string): string | undefined {
 export function taskIsDone(cwd: string, taskId: string): boolean {
   const dir = path.join(cwd, 'backlog', 'completed');
   if (!existsSync(dir)) return false;
-  const prefix = `${taskId.toLowerCase()} `;
-  return readdirSync(dir).some((f) => {
-    const n = f.toLowerCase();
-    return n.startsWith(prefix) || n.startsWith(`${taskId.toLowerCase()}-`);
-  });
+  return readdirSync(dir).some((f) => isTaskFile(f, taskId));
+}
+
+/** Whether `file` is the backlog file of `taskId`. Pure. */
+function isTaskFile(file: string, taskId: string): boolean {
+  const n = path.basename(file).toLowerCase();
+  const id = taskId.toLowerCase();
+  return n.startsWith(`${id} `) || n.startsWith(`${id}-`);
+}
+
+/**
+ * True when `origin/main` was read and does not hold the completed task either. When it does, or
+ * cannot be read, a checkout that lags main may answer differently on the next pass.
+ */
+function notDoneOnMain(run: CommandRunner, cwd: string, taskId: string): boolean {
+  const r = run('git', ['ls-tree', '--name-only', 'origin/main', 'backlog/completed/'], { cwd });
+  return r.status === 0 && !r.stdout.split('\n').some((f) => isTaskFile(f, taskId));
 }
 
 interface PrView {
@@ -245,20 +261,24 @@ export function closeSupersededPr(
 ): SupersededResult {
   const { cwd, pr } = opts;
   const no = (reason: string): SupersededResult => ({ closed: false, reason });
+  const holds = (reason: string): SupersededResult => ({ closed: false, reason, final: true });
 
   const v = readPr(run, cwd, pr);
   if (!v) return no('could not read the PR');
   if (v.state !== 'OPEN') return no(`PR is ${v.state}`);
-  if (v.isCrossRepository !== false) return no('fork PR');
+  if (v.isCrossRepository !== false) return holds('fork PR');
 
   // (a) CLI-opened branch shape; a task branch also needs its task Done.
-  if (!isCliBranchShape(v.headRefName)) return no('branch was not opened by the CLI');
+  if (!isCliBranchShape(v.headRefName)) return holds('branch was not opened by the CLI');
   const taskId = branchTaskId(v.headRefName);
-  if (taskId && !taskIsDone(cwd, taskId)) return no(`task ${taskId} is not Done`);
+  if (taskId && !taskIsDone(cwd, taskId)) {
+    const reason = `task ${taskId} is not Done`;
+    return notDoneOnMain(run, cwd, taskId) ? holds(reason) : no(reason);
+  }
 
   const files = (v.files ?? []).map((x) => x.path);
-  if (files.length === 0) return no('empty file list');
-  if (files.length >= FILE_LIST_CAP) return no('file list may be truncated');
+  if (files.length === 0) return holds('empty file list');
+  if (files.length >= FILE_LIST_CAP) return holds('file list may be truncated');
 
   // (b) a task branch's own id is carried by a different merged PR (pre-check only).
   if (taskId) {
@@ -286,11 +306,12 @@ export function closeSupersededPr(
     const carried = prs?.some(
       (p) => p.number !== pr && (re.test(p.title ?? '') || re.test(p.headRefName ?? '')),
     );
-    if (!carried) return no('no landed PR carries the same id');
+    if (!prs) return no('could not list merged PRs');
+    if (!carried) return holds('no landed PR carries the same id');
   }
 
   const content = contentLandedBy(run, cwd, pr, files, v.headRefOid);
-  if (!content.ok) return no(content.reason);
+  if (!content.ok) return content.unread ? no(content.reason) : holds(content.reason);
   const { supersededBy, mergeCommit, contentHashes } = content;
 
   const audit: SupersededAudit = {
