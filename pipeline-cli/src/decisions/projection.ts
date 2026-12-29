@@ -456,6 +456,20 @@ export function projectDecision(decisionId: string, opts: ReadEventsOpts = {}): 
   return decisions.get(decisionId) ?? null;
 }
 
+/** The author the dispatch tick records on the alarm records it opens. */
+export const ALARM_OPENER = 'operator-dispatch';
+
+/**
+ * AISDLC-1840 — a late-pr alarm the dispatch tick opened itself. It asks for no design choice, so it
+ * is answered without an evidence ledger. The scope must match exactly, and a record a session
+ * opened by hand (another author or source) does not count.
+ */
+export function isFrameworkLatePrAlarm(d: Decision): boolean {
+  if (d.metadata.scope !== 'kpi-alarm:late-pr' || d.metadata.source !== 'ad-hoc') return false;
+  const opened = d.decisionLog.filter((e) => e.type === 'decision-opened');
+  return opened.length > 0 && opened.every((e) => 'by' in e && e.by === ALARM_OPENER);
+}
+
 /** A late-pr record no one is asked to answer: the events explain it, so it has no tier. */
 export const isLogOnlyAlarm = (d: {
   metadata: { scope: string };

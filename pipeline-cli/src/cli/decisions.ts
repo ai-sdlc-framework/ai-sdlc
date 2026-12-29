@@ -2719,7 +2719,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           .option('evidence', {
             type: 'string',
             describe:
-              'AISDLC-1452 — passing evidence ledger for this decision. Without it the recorded .ai-sdlc/decisions/evidence/DEC-NNNN.json is used: the local copy, else origin/main, else the open add filing branch (AISDLC-1500). A supplied ledger is stored there (in the filing PR with --file).',
+              'AISDLC-1452 — passing evidence ledger for this decision. Without it the recorded .ai-sdlc/decisions/evidence/DEC-NNNN.json is used: the local copy, else origin/main, else the open add filing branch (AISDLC-1500). A supplied ledger is stored there (in the filing PR with --file). Not needed for a late-pr alarm the dispatch tick opened (AISDLC-1840).',
           })
           .option('draft', {
             type: 'string',
