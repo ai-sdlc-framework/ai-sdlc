@@ -482,6 +482,20 @@ async function coveragePackages(runner: Runner, cwd: string): Promise<string[] |
   }
 }
 
+/**
+ * Let the pre-push gate skip a tree this run already covered (AISDLC-1845). The script records
+ * nothing for a dirty worktree; a failure here only costs the push a repeated run.
+ */
+async function recordGatePass(runner: Runner, cwd: string, whole: boolean): Promise<void> {
+  const script = 'scripts/record-patch-gate-pass.mjs';
+  if (!existsSync(join(cwd, script))) return;
+  await runner('node', [script, ...(whole ? ['--whole-packages'] : [])], {
+    cwd,
+    allowFailure: true,
+    env: strippedSessionEnv(),
+  }).catch(() => undefined);
+}
+
 /** Run every command in order, stopping at the first failure. */
 export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyRunResult> {
   const runner = opts.runner ?? defaultRunner;
@@ -497,6 +511,8 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
     return { ok: true, skipped: 'docs-only', results: [], verifications, ...base };
   }
   let slot: VerifySlot | undefined;
+  // AISDLC-1845: set when the expansion holds the patch gate, so a pass can serve the push.
+  let gate: { whole: boolean } | undefined;
   try {
     const before = await snapshot(runner, opts.cwd);
     let commands = opts.commands;
@@ -531,6 +547,7 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
         }
         if (manual && !affected) return noScope();
         commands = expandVerifyCommands(commands, touched, before.headSha, affected, first);
+        if (touched.length > 0) gate = { whole: touched.every((p) => !first?.related[p]) };
       }
     }
     // A full-scope run holds the machine alone; an affected-scope run shares (AISDLC-1378).
@@ -551,6 +568,9 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
     }
     const run = await runAll({ ...opts, commands }, runner, timeout, verifications, base, slot);
     const after = await snapshot(runner, opts.cwd);
+    if (run.ok && gate && before.headSha === after.headSha) {
+      await recordGatePass(runner, opts.cwd, gate.whole);
+    }
     return {
       ...run,
       scope: affected ? 'affected' : 'full',

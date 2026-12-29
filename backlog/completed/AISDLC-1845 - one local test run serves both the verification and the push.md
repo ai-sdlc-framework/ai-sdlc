@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1845
 title: 'feat(pipeline-cli): one local test run serves both the verification and the push'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -34,12 +34,12 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A push right after a passing verification of the same tree and base starts no test run and takes no slot (test).
-- [ ] #2 A changed tree, merge base, threshold file or scope runs the gate (test for each).
-- [ ] #3 A missing or unreadable record runs the gate (test).
-- [ ] #4 A coverage failure is reported by the verification step with the same message the gate gives today (test).
-- [ ] #5 A record inside the branch is ignored (test).
-- [ ] #6 The PR body compares the measured time of verification plus push before and after on one task.
+- [x] #1 A push right after a passing verification of the same tree and base starts no test run and takes no slot (test).
+- [x] #2 A changed tree, merge base, threshold file or scope runs the gate (test for each).
+- [x] #3 A missing or unreadable record runs the gate (test).
+- [x] #4 A coverage failure is reported by the verification step with the same message the gate gives today (test).
+- [x] #5 A record inside the branch is ignored (test).
+- [x] #6 The PR body compares the measured time of verification plus push before and after on one task.
 
 ## Context
 
@@ -48,3 +48,33 @@ references:
 - **Knowledge store.** `cli-context query` returned no entries on 2026-12-28.
 - **Decisions.** DEC-0282 (early copy of the coverage gate) stays in force.
 - **Related.** AISDLC-1830 edits `verify-commands.ts` and removes the full runs that caused 5.0 of 6.5 logged waiting hours. Start after it lands.
+
+## Final Summary
+
+## Summary
+
+The pass record now survives the pipeline's own commits. It ignores `backlog/` and `.ai-sdlc/reviews/`, both in the tree it is bound to and in the dirty-worktree check, so a push after the task status, review ledger and task-move commits starts no test run. A new test follows that order: uncommitted status edit, verify, commit, push.
+
+## Changes
+
+- scripts/pre-push-patch-coverage.mjs
+- scripts/pre-push-patch-coverage.test.mjs
+- pipeline-cli/src/steps/verify-gate-pass.test.ts
+- docs/operations/quality-gate.md
+
+## Design decisions
+
+Committed only; the orchestrator pushes. I did not rebase in this round. On this worktree, with the task status and review ledger still uncommitted, cli-verify passed in 808 s (including the wait for a verify slot). The gate script then skipped the test run in about 1 s. This was a direct run of the gate script, not a real push. I updated the PR body's measurement and limit sections for AC 6. The before and after figures come from separate runs on a loaded host. A commit outside `backlog/` and `.ai-sdlc/reviews/`, or a rebase onto a moved `origin/main`, still runs the gate, as AC 2 requires. The uncommitted task-file status edit and the untracked review ledger in the worktree are pipeline-owned and I left them in place.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (19472 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
