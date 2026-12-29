@@ -39,7 +39,7 @@ import {
   makeRoutingChangedEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
-import { listDecisions } from '../decisions/projection.js';
+import { ALARM_OPENER, listDecisions } from '../decisions/projection.js';
 import {
   defaultRunner,
   nextDecisionIdDurable,
@@ -71,7 +71,7 @@ export const ALARM_CAUSES = ['late-pr', 'push-before-verdict', 'duplicate-gate-r
 export type AlarmCause = (typeof ALARM_CAUSES)[number];
 
 export const VERDICT_CHECK_NAME = 'Review verdict (code PRs)';
-const BY = 'operator-dispatch';
+const BY = ALARM_OPENER;
 const DEFAULT_OWNER = 'operator-dispatch';
 /** Fired keys older than this are forgotten, so the state file stays small. */
 const FIRED_RETENTION_MS = 30 * 86_400_000;

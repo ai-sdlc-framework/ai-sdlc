@@ -33,6 +33,7 @@ import {
   EVIDENCE_CHECK_COMMAND,
   formatEvidenceFailures,
 } from '../decisions/evidence-ledger.js';
+import { isFrameworkLatePrAlarm } from '../decisions/projection.js';
 import { persistDecisionLog } from '../decisions/remote-persist.js';
 import {
   afterAnswer,
@@ -244,9 +245,16 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     const refusal = answerRefusal(tier, who.caller, who.error);
     if (refusal) return refuse(`cannot answer ${id}: ${refusal}`);
   }
-  // AISDLC-1452 decision gate: no answer without a passing ledger, for every decision.
+  // AISDLC-1452 decision gate: no answer without a passing ledger. AISDLC-1840: except a late-pr
+  // alarm the framework opened, when no ledger, draft or structure is given.
   const supplied = typeof input.evidence === 'string' && input.evidence.trim() !== '';
-  let ledgerText: string;
+  const exempt =
+    decision !== null &&
+    isFrameworkLatePrAlarm(decision) &&
+    !supplied &&
+    input.draft === undefined &&
+    input.structure === undefined;
+  let ledgerText: string | undefined;
   // AISDLC-1744: the option coverage of a `structure` block is checked against this record.
   const scope: RecordScope = { recordId: id };
   if (decision) {
@@ -260,10 +268,13 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
       input.structure === undefined ? undefined : readStructure(what, input.structure, input.draft);
     const draftText = input.draft === undefined ? undefined : readDraft(what, input.draft);
     const checkScope: RecordScope = { ...scope, draftText };
-    ledgerText = supplied
-      ? checkPassingLedger(what, String(input.evidence), input.projectRoot, checkScope)
-      : checkRecordedLedger(what, id, [workDir, input.projectRoot], input.projectRoot, checkScope);
-    if (draftText !== undefined) {
+    if (supplied) {
+      ledgerText = checkPassingLedger(what, String(input.evidence), input.projectRoot, checkScope);
+    } else if (!exempt) {
+      const roots = [workDir, input.projectRoot];
+      ledgerText = checkRecordedLedger(what, id, roots, input.projectRoot, checkScope);
+    }
+    if (draftText !== undefined && ledgerText !== undefined) {
       ledgerText = ledgerWithDraft(
         what,
         ledgerText,
@@ -286,8 +297,9 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     ...(delegated !== undefined ? { operatorPrompt: delegated } : {}),
     ...(added !== undefined ? { addedOption: added } : {}),
   });
-  const storeLedger = supplied || input.draft !== undefined;
-  const ledgerFiles = storeLedger ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [];
+  // The ledger to file with the answer: one the caller supplied or added a draft to.
+  const stored = supplied || input.draft !== undefined ? ledgerText : undefined;
+  const ledgerFiles = stored !== undefined ? [{ rel: decisionLedgerRel(id), content: stored }] : [];
   let recorded: { path: string; filed: boolean; noPrBranch?: string };
   try {
     if (input.record) {
@@ -295,7 +307,7 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     } else {
       const path = appendLocally([event], workDir);
       persistDecisionLog({ workDir });
-      if (storeLedger) storeLedgerLocally(workDir, id, ledgerText, input.projectRoot);
+      if (stored !== undefined) storeLedgerLocally(workDir, id, stored, input.projectRoot);
       recorded = { path, filed: false };
     }
   } catch (e) {

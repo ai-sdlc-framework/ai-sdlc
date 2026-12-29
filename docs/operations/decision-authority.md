@@ -64,6 +64,8 @@ Unchecked facts and unverified dependencies were the two largest causes of rever
 4. `cli-decisions evidence check <ledger> [--draft <file>]` validates it and exits non-zero, listing each failing entry, on: a missing source, any status other than `checked` (`unchecked` and `unverifiable` included), a file quote that is not in its file, a quote that occurs more than once with no copy within 5 lines of its `line` (a unique quote passes at any line), a record, task or path that does not exist on the main checkout, an assumption with no passing `restsOn`, an empty ledger, or a `draftSha256` that does not match the draft. It re-verifies quotes, ids and paths itself, so a check cannot simply be claimed; command output and URL quotes are recorded, not re-run.
 5. Only then is the question asked (or, in autonomous mode, the decision recorded).
 
+**One exemption: late pull request alarms (AISDLC-1840).** `answer` takes no ledger for a record that the dispatch tick opened itself with the scope `kpi-alarm:late-pr`: the alarm asks for no design choice, and the record closes when the pull request merges. `--by` and `--rationale` are still required. The scope must match exactly, and a record with that scope that a session opened by hand (another author or source) still needs a ledger, as does every other scope. A ledger, draft or structure passed to `answer` is checked as usual.
+
 **The `structure` block (AISDLC-1744).** A ledger may carry one optional `structure` object, so links between decisions and the effect of each option are checked fields. A ledger without it is checked as before.
 
 | Field       | Content |

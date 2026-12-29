@@ -1100,3 +1100,76 @@ describe('the structure block (AISDLC-1744)', () => {
     expect(existsSync(stored())).toBe(false);
   });
 });
+
+describe('answer on a late-pr alarm without a ledger (AISDLC-1840)', () => {
+  const open = (scope: string, by: string): void => {
+    appendDecisionEvent(
+      makeDecisionOpenedEvent({
+        decisionId: 'DEC-0001',
+        source: 'ad-hoc',
+        scope,
+        summary: 'PR #7 is open 30.0h, past the time-to-land target 24h',
+        options: [
+          { id: 'mitigate', description: 'Record a cause' },
+          { id: 'dismiss', description: 'Expected' },
+        ],
+        recommendedOptionId: 'mitigate',
+        recommendationReason: 'An alarm needs a recorded cause.',
+        by,
+      }),
+      { workDir: tmp },
+    );
+  };
+  const answer = (...extra: string[]): Promise<void> =>
+    run('answer', 'DEC-0001', 'dismiss', ...extra);
+  const attributed = ['--by', 'op@test', '--rationale', 'merging'];
+  const lifecycle = (): string | undefined =>
+    projectDecision('DEC-0001', { workDir: tmp })?.status.lifecycle;
+
+  it('answers a framework-opened late-pr alarm', async () => {
+    open('kpi-alarm:late-pr', 'operator-dispatch');
+    await answer(...attributed);
+    expect(out.join('')).toMatch(/decision answered: DEC-0001/);
+    expect(lifecycle()).toBe('answered');
+    expect(existsSync(join(tmp, '.ai-sdlc', 'decisions', 'evidence', 'DEC-0001.json'))).toBe(false);
+  });
+
+  it.each([
+    'kpi-alarm:late-pr-review',
+    'kpi-alarm:late-pr:7',
+    'kpi-alarm:push-before-verdict',
+    'kpi-alarm:duplicate-gate-run',
+    'kpi:time-to-land',
+    'task:AISDLC-1',
+  ])('still refuses scope %s without a ledger', async (scope) => {
+    open(scope, 'operator-dispatch');
+    await expect(answer(...attributed)).rejects.toThrow(/exit\(1\)/);
+    expect(err.join('')).toMatch(/refused, no passing evidence ledger/);
+    expect(lifecycle()).toBe('open');
+  });
+
+  it('still refuses a hand-opened record with that scope', async () => {
+    open('kpi-alarm:late-pr', 'planner');
+    await expect(answer(...attributed)).rejects.toThrow(/exit\(1\)/);
+    expect(err.join('')).toMatch(/refused, no passing evidence ledger/);
+    expect(lifecycle()).toBe('open');
+  });
+
+  it('still checks a ledger that is supplied', async () => {
+    open('kpi-alarm:late-pr', 'operator-dispatch');
+    await expect(answer(...attributed, '--evidence', join(tmp, 'none.json'))).rejects.toThrow(
+      /exit\(1\)/,
+    );
+    expect(lifecycle()).toBe('open');
+  });
+
+  it.each([
+    ['--by', ['--rationale', 'r']],
+    ['--rationale', ['--by', 'op@test']],
+  ])('still requires %s', async (flag, args) => {
+    open('kpi-alarm:late-pr', 'operator-dispatch');
+    await expect(answer(...args)).rejects.toThrow(/exit\(1\)/);
+    expect(err.join('')).toContain(`${flag} is required`);
+    expect(lifecycle()).toBe('open');
+  });
+});
