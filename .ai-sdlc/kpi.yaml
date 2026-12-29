@@ -6,7 +6,7 @@ metadata:
   name: kpi
 spec:
   time-to-land:
-    target: 4.07
+    target: 1
     window: 7d
     owner: operator-dispatch
     breachAfter: 24h

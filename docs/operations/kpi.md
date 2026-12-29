@@ -16,6 +16,26 @@ Each checkout computes every number from GitHub; nothing is committed or shared.
 
 GitHub has no event for mergeability changes, so `rework-rounds` (head-sha changes seen between snapshots) and `time-blocked` are computed from what this checkout observed (`<board>/kpi-observations.json`) and are marked "per checkout" in every output.
 
+### Time to land per stage (AISDLC-1847)
+
+`cli-kpi status` splits the time of the task PRs merged in the KPI window (opened to merged) into stages, with the median, 90th percentile, total and share of each (text, and `timeToLand.stages` in JSON). The stages of one PR add up to its time, so the stage totals add up to the total time. The percentiles of the stages do not add up to the percentile of the total.
+
+| Stage (JSON key) | Time |
+| --- | --- |
+| work in progress (`work`) | draft time with a session on the task, or with a timed command or gate of the task running |
+| waiting for a verify slot (`verify-wait`) | draft time inside a `wait verify-slot` span of the task in the timing log |
+| nobody working (`idle`) | draft time between two snapshots where the first showed no session on the task |
+| ready until merged (`ready`) | from the first snapshot that showed the PR ready to the merge; a PR put back to draft starts it again |
+| unknown (`unknown`) | time that no record covers; it is never counted in another stage |
+
+Where two records overlap, a verify wait outranks work, and work outranks nobody working. "CI time" (`ci`) is the time observed with a check pending inside ready until merged; it is part of that stage and not added again.
+
+**Session on the task.** A running executor of the task in the roster (`<board>/hierarchy.json`), or a claim (`<board>/inflight/<task>.state.json`) or session record (`<board>/sessions/<task>.session.json`) with a heartbeat at most 30 minutes old.
+
+**What is unknown.** The time before the first snapshot of a PR; the time between the last draft snapshot and the first ready one; a gap of more than 30 minutes between two draft snapshots that no timing span covers; and the whole life of a PR this checkout never saw. Like `time-blocked`, the stages are per checkout. The tick records them in `<board>/kpi-observations.json` from the snapshot, board and timing log it can already read, with no gh call.
+
+A new `kpi:time-to-land` record names the measured stage with the largest share and its value, and says when unknown time is larger.
+
 ### History file
 
 Per snapshot refresh the tick appends one sample (`at`, `count`, `oldestAgeMs`) of `open-task-prs` to `<board>/open-task-pr-history.jsonl`. Samples older than 30 days are pruned, so a 30-day peak can be read from it.
@@ -79,7 +99,7 @@ PRs landed per day never breaches. `closed-unmerged` carries a target but opens 
 
 ### The episode record
 
-A breach that lasts `breachAfter` opens one decision record (`pipeline-cli/src/kpi/episode.ts`): scope `kpi:<name>`, operational route, not parked. The body holds the target, a series of readings (one per hour, at most 48) and the driving PRs: the five oldest open task PRs with their state (DIRTY, BEHIND, CI, REVIEW or DRAFT) and, for `time-to-land`, the five slowest landed ones.
+A breach that lasts `breachAfter` opens one decision record (`pipeline-cli/src/kpi/episode.ts`): scope `kpi:<name>`, operational route, not parked. The body holds the target, a series of readings (one per hour, at most 48) and the driving PRs: the five oldest open task PRs with their state (DIRTY, BEHIND, CI, REVIEW or DRAFT) and, for `time-to-land`, the five slowest landed ones and the largest stage.
 
 - One open record per KPI. Before opening, the tick fetches and reads `origin/main` and `ai-sdlc/decisions-sync` and reuses an open record. If the fetch fails it opens nothing and retries.
 - When two records are open for one KPI, the newer is closed (`superseded`) as a duplicate of the older.

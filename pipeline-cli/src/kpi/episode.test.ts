@@ -156,6 +156,58 @@ function remoteEpisode(
 }
 
 describe('runKpiEpisodeTick', () => {
+  it('names the largest stage in a new time-to-land record', () => {
+    writeTargets(
+      '  time-to-land: { target: 1, window: 4h, owner: operator-dispatch, breachAfter: 2h }',
+    );
+    const late: FlowPr[] = [
+      {
+        number: 9,
+        headRefName: 'ai-sdlc/aisdlc-9-x',
+        state: 'MERGED',
+        createdAt: at(-10).toISOString(),
+        mergedAt: at(0).toISOString(),
+      },
+    ];
+    const observations = {
+      snapshotAt: at(0).toISOString(),
+      prs: {
+        '9': {
+          head: 'a',
+          rounds: 0,
+          state: null,
+          at: at(0).toISOString(),
+          lastSeen: at(0).toISOString(),
+          seconds: { DIRTY: 0, BEHIND: 0, CI: 0, REVIEW: 0 },
+          stages: {
+            last: { at: at(0).getTime(), draft: false, working: false },
+            readyAt: at(-7).getTime(),
+            worked: [],
+            idle: [],
+            waits: [],
+          },
+        },
+      },
+    };
+    const run = (hours: number): void => {
+      runKpiEpisodeTick({
+        boardDir: board,
+        workDir: work,
+        now: () => at(hours),
+        report: computeFlowKpis(late, observations, at(hours)),
+        listed: late,
+        runner,
+        env,
+      });
+    };
+    run(1);
+    run(3);
+    const d = episodes().find((x) => x.metadata.scope === 'kpi:time-to-land');
+    expect(d?.spec.body).toContain(
+      'Largest stage: ready until merged, 70% of the time (7h in all, p90 7h).',
+    );
+  });
+
   it('opens exactly one record after breachAfter, with series, target and driving PRs', () => {
     expect(tick(0, PAST).opened).toEqual([]);
     expect(tick(1, PAST).opened).toEqual([]);

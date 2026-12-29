@@ -117,6 +117,29 @@ describe('runKpiCli status', () => {
     expect(text).toContain('[per checkout]');
   });
 
+  it('prints the time-to-land stages in text and JSON', async () => {
+    execFileSync.mockReturnValue(JSON.stringify(LIST));
+    await runKpiCli(['status', '--dir', dir]);
+    const text = out.mock.calls.map((c: unknown[]) => String(c[0])).join('');
+    expect(text).toContain('time-to-land stages (7d, n=1, total 2h)');
+    for (const label of ['work in progress', 'waiting for a verify slot', 'nobody working']) {
+      expect(text).toContain(`${label}: p50 0h, p90 0h`);
+    }
+    expect(text).toContain('ready until merged: p50 0h');
+    expect(text).toContain('unknown: p50 2h, p90 2h, total 2h (100%)');
+    out.mockClear();
+    await runKpiCli(['status', '--dir', dir, '--format', 'json']);
+    const json = JSON.parse(out.mock.calls.map((c: unknown[]) => String(c[0])).join(''));
+    expect(json.timeToLand.stages.stages.unknown.totalHours).toBe(2);
+    expect(Object.keys(json.timeToLand.stages.stages)).toEqual([
+      'work',
+      'verify-wait',
+      'idle',
+      'ready',
+      'unknown',
+    ]);
+  });
+
   it('prints JSON with the registry', async () => {
     execFileSync.mockReturnValue(JSON.stringify(LIST));
     await runKpiCli(['status', '--dir', dir, '--format', 'json']);
