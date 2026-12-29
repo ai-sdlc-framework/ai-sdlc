@@ -16,10 +16,10 @@ import { resolve } from 'node:path';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { composePostureDerivedGates } from './composer.js';
-import { UnknownRegime } from './errors.js';
-import { BASELINE_DERIVED_GATES } from './types.js';
-import type { CompliancePosture } from './types.js';
+import { composePostureDerivedGates } from './posture-composer.js';
+import { UnknownRegime } from './posture-errors.js';
+import { BASELINE_DERIVED_GATES } from './posture-types.js';
+import type { CompliancePosture } from './posture-types.js';
 
 // ── Resolve the canonical mappings file ───────────────────────────────────
 

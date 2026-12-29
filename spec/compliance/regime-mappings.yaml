@@ -73,6 +73,15 @@ regimes:
     auditRetentionDays: 1095
     reviewerAuthorityModel: allowlist+role
 
+  FedRAMP-High:
+    # FedRAMP High baseline: the Moderate values, plus MicroVM isolation in the
+    # untrusted-PR gate (RFC-0043 OQ-5).
+    databaseBranchPool: per-shard
+    secretScanStrictness: strict
+    attestationRequired: true
+    auditRetentionDays: 1095
+    reviewerAuthorityModel: allowlist+role
+
   ISO-27001:2022:
     # ISO/IEC 27001:2022 — Information security management systems.
     # Annex A.8.2 (information classification) + A.8.10 (secure disposal).

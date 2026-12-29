@@ -4,10 +4,6 @@
   "allowlist": [],
   "darkModules": [
     {
-      "path": "orchestrator/src/compliance/composer.ts",
-      "rfc": "RFC-0022"
-    },
-    {
       "path": "orchestrator/src/design-lookahead.ts",
       "rfc": "RFC-0008"
     },

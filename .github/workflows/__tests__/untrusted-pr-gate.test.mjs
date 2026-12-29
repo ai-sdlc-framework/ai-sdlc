@@ -27,8 +27,16 @@
 
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+  chmodSync,
+  existsSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1512,5 +1520,66 @@ describe('AISDLC-1760 — the sandbox job outlives the sandbox time limit', () =
       (s) => s.name === 'Write the status comment',
     ).run;
     assert.match(run, /status-comment[\s\S]*--from-run --report-path "ucvg-report\//);
+  });
+});
+
+// ── AISDLC-1929: the compliance posture can make the gate mandatory ──────────
+
+describe('AISDLC-1929 — posture-mandated gate runs for a fork PR with the variable off', () => {
+  const step = () => wf.jobs['classify-and-gate'].steps.find((s) => s.id === 'flag-check');
+
+  // Run the step's script with a stub `node` that records its argv and answers
+  // as `cli-ucvg gate-enabled` would for a mandatory posture.
+  function runFlagCheck(stubBody) {
+    const dir = mkdtempSync(join(tmpdir(), 'flag-check-'));
+    try {
+      const output = join(dir, 'output');
+      writeFileSync(
+        join(dir, 'node'),
+        `#!/bin/sh\necho "$@ flag=$AI_SDLC_UNTRUSTED_PR_GATE" > "${dir}/argv"\n${stubBody}\n`,
+        { mode: 0o755 },
+      );
+      const res = spawnSync('bash', ['-e', '-c', step().run], {
+        encoding: 'utf8',
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          GITHUB_OUTPUT: output,
+          AI_SDLC_UNTRUSTED_PR_GATE: 'off',
+        },
+      });
+      const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+      return { status: res.status, output: read(output), argv: read(join(dir, 'argv')) };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('the flag-check step asks cli-ucvg, which reads the base checkout', () => {
+    assert.equal(step().env.AI_SDLC_UNTRUSTED_PR_GATE, '${{ env.GATE_FLAG }}');
+    const res = runFlagCheck('echo true');
+    assert.equal(res.status, 0);
+    assert.match(res.argv, /cli-ucvg\.mjs gate-enabled --work-dir \. flag=off/);
+    assert.match(res.output, /^enabled=true$/m);
+  });
+
+  it('a failing decision (invalid posture) fails the step', () => {
+    const res = runFlagCheck('exit 1');
+    assert.notEqual(res.status, 0);
+    assert.doesNotMatch(res.output, /enabled=/);
+  });
+
+  it('the gate job runs for any fork PR and every stage keys on the decision', () => {
+    assert.equal(
+      wf.jobs['classify-and-gate'].if,
+      'github.event.pull_request.head.repo.full_name != github.repository',
+    );
+    assert.equal(
+      wf.jobs['classify-and-gate'].outputs.flag_on,
+      '${{ steps.flag-check.outputs.enabled }}',
+    );
+    for (const id of ['sandbox-and-review', 'clean-room-sign']) {
+      assert.match(String(wf.jobs[id].if), /flag_on == 'true'/);
+      assert.doesNotMatch(String(wf.jobs[id].if), /vars\./);
+    }
   });
 });

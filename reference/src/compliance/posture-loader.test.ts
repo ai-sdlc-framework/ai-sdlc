@@ -15,13 +15,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { loadCompliancePosture } from './loader.js';
+import { loadCompliancePosture } from './posture-loader.js';
 import {
   MissingComplianceAttestation,
   MissingDerivedGateOverrideNotes,
   CompliancePostureValidationError,
-} from './errors.js';
-import { BASELINE_POSTURE } from './types.js';
+} from './posture-errors.js';
+import { BASELINE_POSTURE } from './posture-types.js';
 
 // ── Test fixtures ────────────────────────────────────────────────────────
 

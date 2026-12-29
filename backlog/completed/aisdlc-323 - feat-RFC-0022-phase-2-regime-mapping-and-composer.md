@@ -23,7 +23,7 @@ Phase 2 of RFC-0022 §9 Implementation Plan. Ships the regime → controls mappi
 ## Scope (RFC-0022 §9 Phase 2)
 
 - `spec/compliance/regime-mappings.yaml` — canonical mapping per §6 table; data, not schema.
-- `orchestrator/src/compliance/composer.ts` — read regime list, look up each regime's derived gates from the YAML, compose with "tightest wins" semantics, apply operator overrides last.
+- `reference/src/compliance/posture-composer.ts` — read regime list, look up each regime's derived gates from the YAML, compose with "tightest wins" semantics, apply operator overrides last.
 - **OQ-1 adopter override:** composer reads `compliance.regimeOverrides` from `.ai-sdlc/compliance.yaml` and applies per-regime control overrides before the operator-override pass.
 - `spec/compliance/control-feature-map.md` — hand-curated cross-reference of regime controls (e.g., SOC2 CC6.6) to AI-SDLC features. Structured markdown tables (parseable for tooling later). Reviewed annually per OQ-3 + per-RFC reviewer check (composes with OQ-7).
 - Unit tests: each regime in §6 table → expected DerivedGates; multi-regime composition (SOC2+HIPAA, GDPR alone, etc.); operator-override precedence; **OQ-1 adopter regimeOverrides precedence test**.
@@ -37,7 +37,7 @@ Mapping table covers SOC2 / HIPAA / PCI-DSS / GDPR / FedRAMP / ISO-27001; tests 
 
 <!-- AC:BEGIN -->
 - [ ] #1 `spec/compliance/regime-mappings.yaml` ships covering SOC2 / HIPAA / PCI-DSS / GDPR / FedRAMP / ISO-27001
-- [ ] #2 `orchestrator/src/compliance/composer.ts` implements tightest-wins composition
+- [ ] #2 `reference/src/compliance/posture-composer.ts` implements tightest-wins composition
 - [ ] #3 Operator overrides applied last, always win when `_notes` present
 - [ ] #4 OQ-1 adopter `regimeOverrides` applied per-regime before operator-override pass
 - [ ] #5 `spec/compliance/control-feature-map.md` ships with structured markdown tables

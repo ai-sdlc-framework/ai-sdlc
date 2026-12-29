@@ -70,6 +70,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { globToRegex } from './ast-gate.js';
+import { loadGatePosture } from './gate-posture.js';
 
 // ── Sandbox driver types ──────────────────────────────────────────────────────
 
@@ -319,6 +320,10 @@ export function resolveEffectiveDriver(
 /**
  * Load sandbox runner config from `.ai-sdlc/untrusted-pr-gate.yaml`.
  * Falls back to `DEFAULT_SANDBOX_CONFIG` when the file is absent.
+ *
+ * A MicroVM regime declared in `.ai-sdlc/compliance.yaml` replaces the config's
+ * `complianceRegime`. Every MicroVM regime has the same effect and the posture
+ * never yields a weaker one than the config, so the stricter of the two wins.
  */
 export function loadSandboxConfig(
   workDir: string = process.cwd(),
@@ -328,8 +333,10 @@ export function loadSandboxConfig(
   const config = existsSync(configPath)
     ? parseSandboxConfig(readFileSync(configPath, 'utf8'))
     : DEFAULT_SANDBOX_CONFIG;
-  assertSandboxDriverAvailable(config, probe);
-  return config;
+  const { regime } = loadGatePosture(workDir);
+  const effective = regime === 'none' ? config : { ...config, complianceRegime: regime };
+  assertSandboxDriverAvailable(effective, probe);
+  return effective;
 }
 
 // ── Host driver availability (AISDLC-515.1) ───────────────────────────────────
