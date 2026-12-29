@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1876
 title: 'docs(billing): the billing guide matches the code on the API-key fallback'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:

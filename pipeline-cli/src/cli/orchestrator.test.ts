@@ -626,6 +626,19 @@ describe('emitBillingSafetyWarnings (AISDLC-352)', () => {
     expect(lines).toHaveLength(0);
   });
 
+  it('says the fallback variable has no effect and never announces an api-key retry', () => {
+    const fallback = FALLBACK_BILLING_WARNING_LINES.join(' ');
+    expect(fallback).toContain('It has no effect');
+    const all = [...BILLING_SAFETY_WARNING_LINES, ...FALLBACK_BILLING_WARNING_LINES].join(' ');
+    expect(all).not.toMatch(/retry|falls? back|--spawner api-key/i);
+  });
+
+  it('names both remaining ways a key left in the environment is billed', () => {
+    const warning = BILLING_SAFETY_WARNING_LINES.join(' ');
+    expect(warning).toContain('`claude` CLI can use the key instead of your subscription');
+    expect(warning).toContain('when no `claude` CLI is on PATH');
+  });
+
   it('exports the exact warning line arrays for downstream assertions', () => {
     // Ensure exported constants are the canonical text (not copied strings)
     expect(BILLING_SAFETY_WARNING_LINES[0]).toContain('[orchestrator] warning: ANTHROPIC_API_KEY');
