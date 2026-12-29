@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0751",
+  "draftSha256": "fdd1ade7195850079c0a14eb6b47689d3f12b36bf1c601b64717d7f8a9a3eab8",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:08:52Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Every agent names its model: model routing has a cell per agent.",
+      "source": {
+        "file": ".ai-sdlc/model-routing.yaml",
+        "line": 2,
+        "quote": "# Every agent and command under ai-sdlc-plugin/ has a cell; model-pins.test.mjs"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The table is read from main.",
+      "source": {
+        "file": ".ai-sdlc/model-routing.yaml",
+        "line": 1,
+        "quote": "# Model routing table (RFC-0050). Read from origin/main only, never the working tree."
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The loader requires the security reviewer at the default family, else the strongest listed.",
+      "source": {
+        "file": "pipeline-cli/src/routing/load-table.ts",
+        "line": 61,
+        "quote": "const required = floor >= 0 ? floor : strength.length - 1;"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The default security model is opus.",
+      "source": {
+        "file": "pipeline-cli/src/routing/default-table.ts",
+        "line": 22,
+        "quote": "'security-reviewer': 'opus',"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A broken table falls back to the built-in default table.",
+      "source": {
+        "file": "pipeline-cli/src/routing/load-table.ts",
+        "line": 12,
+        "quote": "built-in default table, so a broken table can never silently change which"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "GPT-5.5 retired on October 14 for ChatGPT sign-in.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/models",
+        "readAt": "2026-12-29T06:01:59Z",
+        "quote": "On October 14, 2026, at noon PDT (19:00 UTC), GPT-5.5 retired from"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The latest Codex session reports plan free (older sessions report plus).",
+      "source": {
+        "command": "grep plan_type in ~/.codex/sessions",
+        "output": "latest 2026-12-26: \"plan_type\":\"free\"",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "codex debug models lists only the two luna models for this account (two more are hidden).",
+      "source": {
+        "command": "codex debug models",
+        "output": "gpt-6-luna list; gpt-5.6-luna list; gpt-reserve hide; codex-auto-review hide",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "14 agent files, all naming a model.",
+      "source": {
+        "command": "grep -l \"^model:\" ai-sdlc-plugin/agents/*.md | wc -l",
+        "output": "14 of 14",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "gpt-6-luna, gpt-6.2-sol and gpt-6.3-astra are in the bundled catalog.",
+      "source": {
+        "command": "codex debug models --bundled",
+        "output": "gpt-6.3-astra list; gpt-6.2-sol list; gpt-6-luna list",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The models page shows no name that always means the newest model of a size.",
+      "source": {
+        "command": "curl .../docs/models.md | grep -i 'alias\\|always\\|newest'",
+        "output": "only hit: \"To start Codex with Sol, use `--model` or its `-m` alias\" (a flag alias)",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0050 sets a bar for a reviewer model on replay.",
+      "source": {
+        "file": "spec/rfcs/RFC-0050-usage-ledger-and-model-routing.md",
+        "line": 443,
+        "quote": "the same period (for a reviewer role: replay recall no more than 5 points lower and"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "reviewer-harness.ts says Codex does not handle security review reliably.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/reviewer-harness.ts",
+        "line": 67,
+        "quote": "that Codex does not handle reliably."
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "load-table.ts exists.",
+      "what": "routing loader",
+      "exists": {
+        "path": "pipeline-cli/src/routing/load-table.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "replay-run.ts exists.",
+      "what": "replay runner",
+      "exists": {
+        "path": "pipeline-cli/src/usage/replay-run.ts"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The Codex model table does not exist.",
+      "source": {
+        "command": "grep -rn 'gpt-6' .ai-sdlc/model-routing.yaml spec/schemas/model-routing.v1.schema.json | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Replay today runs claude only, so a Codex replay does not exist.",
+      "source": {
+        "file": "pipeline-cli/src/usage/replay-sandbox.ts",
+        "line": 87,
+        "quote": "const r = await runner('claude', ['--help'], { allowFailure: true, timeout: 30_000 });"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 1 is the plugin phase (it does not name a model table).",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 150,
+        "quote": "| 1. Plugin |"
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 2 is the one-task phase (it does not name a model check or replay).",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 151,
+        "quote": "| 2. One task |"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Money is operator-only, class (c).",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 19,
+        "quote": "money"
+      }
+    },
+    {
+      "id": "f20",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A session file records the model of each turn.",
+      "source": {
+        "command": "python3 -I over ~/.codex/sessions, turn_context key names",
+        "output": "turn_context keys include model",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The model named in the session file shows a swapped model.",
+      "restsOn": ["f20"],
+      "falsifiedBy": "Codex switches a model and the session file still names the old one"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Sol does the work of sonnet.",
+      "restsOn": ["f11"],
+      "falsifiedBy": "first-pass approval over 5 points lower after 30 tasks"
+    },
+    {
+      "id": "f22",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Almost every record here has a security review.",
+      "source": {
+        "command": "reviewers[].name over the 300 latest verdict records in local refs",
+        "output": "security-reviewer: 293",
+        "ranAt": "2026-12-29T06:05:20Z"
+      }
+    },
+    {
+      "id": "f23",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Affected GPT-5.6 Sol conversations are switched from December 23.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/models",
+        "readAt": "2026-12-29T06:08:52Z",
+        "quote": "switch models the next time you send a message in an affected thread."
+      }
+    }
+  ],
+  "draft": "1. Requirement. Every agent names its model. This is a project rule. The names are Claude names (haiku, sonnet, opus) and mean nothing in Codex.\n2. Problem. Where is the Codex model for each agent written, and how strong must it be? The trade-off is one place to maintain against unmeasured review quality.\n3. Evidence. The models already live in `.ai-sdlc/model-routing.yaml`, which is read from main. Its loader refuses a security reviewer below opus, or below the strongest listed model when opus is not listed. Codex names change: the models page says GPT-5.5 was retired on October 14 for ChatGPT sign-in, and conversations that still use GPT-5.6 Sol are switched to another model from December 23 (learn.chatgpt.com/docs/models). Your Codex account reports the plan `free`, and `codex debug models` offers it only gpt-6-luna and gpt-5.6-luna, the small models.\n4. Options.\na: A map in the plugin generator. It builds one table in our code. Undo is easy, but a project waits for our release when a name is retired.\nb: A Codex model in each agent file. It builds a second field in 14 files. Undo is easy, but each retired name means many edits.\nc: The user's default model. It builds nothing. Undo is easy, but it breaks the rule that every agent names its model.\nd: A Codex table in `model-routing.yaml`. It builds a schema change and a second table with the same checks. Undo is easy: remove the table.\nWhat would make us reject all of these: a Codex name that always means the newest model of a size. The models page shows none.\n5. Recommendation: d. It starts with haiku as gpt-6-luna, sonnet as gpt-6.2-sol and opus as gpt-6.3-astra. A run stops when the account lacks a model or the session file names another one.\nSecurity review in Codex counts only after a replay of past reviews meets the bar of RFC-0050. Until then it runs in Claude Code.\nThe strongest case against it is that this blocks people who have only Codex. Almost every task here has a security review, so until then a task developed in Codex needs both subscriptions. It survives because a weaker security review would loosen the gate, and a comment in `reviewer-harness.ts` already calls Codex unreliable for this work.\nTrace. Exists: `pipeline-cli/src/routing/load-table.ts`, `pipeline-cli/src/usage/replay-run.ts`. Missing, and named in no phase of the RFC: the table and its schema, the model check, and a replay that can run Codex, because today's replay runs only Claude. We add the first to Phase 1 and the others to Phase 2. A broken table must stop a Codex run; today a broken table falls back to the Claude names.\nSilent failure: Codex swaps a retired model. The model in the session file shows it.\nClass (a): reversible. Paying for a larger Codex plan is class (c), and yours alone. Without it, Phase 2 cannot run its developer here.\n6. Domain review. The security reviewer checks the replay.\nCheck: we assume Sol does the work of sonnet. It is false if its first-pass approval is over 5 points lower after 30 tasks.\n",
+  "structure": {
+    "situation": "You start a task in Codex, and the agent file asks for the model opus, which Codex does not have.",
+    "links": [
+      {
+        "to": "DEC-0748",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "Until then it runs in Claude Code.",
+        "note": "A Codex run then uses both CLIs, which DEC-0748 must allow."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One table in our code.",
+          "quote": "It builds one table in our code."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but projects wait for our release.",
+          "quote": "Undo is easy, but a project waits for our release when a name is retired."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A second field in 14 files.",
+          "quote": "It builds a second field in 14 files."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but each retired name means many edits.",
+          "quote": "Undo is easy, but each retired name means many edits."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but it breaks a rule meanwhile.",
+          "quote": "Undo is easy, but it breaks the rule that every agent names its model."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "A schema change and a second table.",
+          "quote": "It builds a schema change and a second table with the same checks."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the table.",
+          "quote": "Undo is easy: remove the table."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

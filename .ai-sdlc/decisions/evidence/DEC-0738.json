@@ -1,0 +1,406 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0738",
+  "draftSha256": "7ecef29d0a8a120c76f2bddb2fdf1a83d3e846ecba3e0e04e03a455d96b61551",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:09:04Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Goal 1 asks for every attempt with its sessions",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 72,
+        "quote": "For any task, list every attempt with its start, end, outcome, sessions and subagents."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Goal 3 keeps the run list readable after transcripts are deleted",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 74,
+        "quote": "Keep the list of runs readable after the transcripts are deleted"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "No finished verdict names a session (789 now, 788 when drafted)",
+      "source": {
+        "command": "count sessionId in .ai-sdlc/dispatch/done/*.verdict.json",
+        "output": "verdicts=789 withSessionId=0",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Usage folder: AI_SDLC_USAGE_DIR, else ~/.ai-sdlc/usage",
+      "source": {
+        "file": "reference/src/usage/paths.ts",
+        "line": 16,
+        "quote": "return join(homedir(), '.ai-sdlc', 'usage');"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Usage ledger is one file per month",
+      "source": {
+        "file": "reference/src/usage/paths.ts",
+        "line": 26,
+        "quote": "return `ledger-${y}-${m}.jsonl`;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Log folder: AI_SDLC_LOG_DIR, else ~/.ai-sdlc/logs",
+      "source": {
+        "file": "reference/src/log/file-log.ts",
+        "line": 91,
+        "quote": "return v ? resolve(v) : join(home, '.ai-sdlc', 'logs');"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Logs are one file per day",
+      "source": {
+        "file": "reference/src/log/file-log.ts",
+        "line": 147,
+        "quote": "const file = join(dir, `${component}-${now.toISOString().slice(0, 10)}.jsonl`);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Log records carry a project field",
+      "source": {
+        "file": "reference/src/log/file-log.ts",
+        "line": 174,
+        "quote": "project: root === undefined ? undefined : repoIdFor(root),"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "DEC-0578 answered: log store per machine with a project field",
+      "source": {
+        "record": "DEC-0578"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "CLAUDE_CODE_SESSION_ID is set in a session shell and its transcript exists (checker session)",
+      "source": {
+        "command": "echo $CLAUDE_CODE_SESSION_ID; ls ~/.claude/projects/*/$CLAUDE_CODE_SESSION_ID.jsonl",
+        "output": "set; 1 file found",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The documentation says the variable is updated on /clear",
+      "source": {
+        "url": "https://code.claude.com/docs/en/env-vars.md",
+        "readAt": "2026-12-29T06:09:04Z",
+        "quote": "For Bash, PowerShell, and hooks this matches the `session_id` field in the hook JSON input and is updated on `/clear`."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "6 sessions begun after a clear printed 8 session ids, all matching their transcript name",
+      "source": {
+        "command": "python3 -I scan of tool results in ~/.claude/projects/*/*.jsonl containing /clear (checker session excluded)",
+        "output": "ids=8 match=8 sessions=6",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC excludes sharing run records between machines or people",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 80,
+        "quote": "Sending transcripts or run records off the machine, or showing them to other people."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The repository is public",
+      "source": {
+        "command": "gh repo view --json visibility",
+        "output": "{\"visibility\":\"PUBLIC\"}",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The dispatch board is untracked runtime state of one checkout",
+      "source": {
+        "command": "git check-ignore -v .ai-sdlc/dispatch/done",
+        "output": ".gitignore:144:.ai-sdlc/dispatch/",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "230 claims (231 at re-run) printed a trace id, each in exactly one session",
+      "source": {
+        "command": "python3 -I transcript scan over ~/.claude/projects/*ai-sdlc*/ (ids and counts only)",
+        "output": "claims=231 multi-session=0; board claim ids=185 all found",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The search reads about 3,515 files in under half a minute",
+      "source": {
+        "command": "python3 -I transcript scan over ~/.claude/projects/*ai-sdlc*/ (ids and counts only)",
+        "output": "top-level files=3518 secs=24.6",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "No runs folder exists today",
+      "source": {
+        "command": "ls ~/.ai-sdlc/runs",
+        "output": "No such file or directory",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "The writer and its folder setting are missing",
+      "source": {
+        "command": "git grep -E \"AI_SDLC_RUNS|cli-runs|runs\\.(list|show|transcript)\" -- pipeline-cli/src reference/src orchestrator/src control-contract/src ai-sdlc-plugin/hooks desktop-app/src",
+        "output": "no matches",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "Phase 1 builds the writer",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 202,
+        "quote": "| 1. Record | the event writer;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "Private file mode 0600 is specified for the new record",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 215,
+        "quote": "The run record is private to the user (mode 0600)"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "claim trace id exists",
+      "what": "claim trace id",
+      "exists": {
+        "path": "pipeline-cli/src/dispatch/board.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "The claim mints the id",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 708,
+        "quote": "manifest.traceId = mintTraceId();"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "repository identity exists",
+      "what": "repository identity",
+      "exists": {
+        "path": "reference/src/log/repo-id.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "The supervisor claims from a node process",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/supervisor.ts",
+        "line": 155,
+        "quote": "const result = claimNext(boardDir, 'claude-p-shell', now);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "The supervisor passes its own environment on, so a launcher session id would be inherited",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/supervisor.ts",
+        "line": 161,
+        "quote": "const env: NodeJS.ProcessEnv = { ...process.env };"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "Phase 1 is checked by the share of finished runs with a session",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 208,
+        "quote": "Phase 1 is done when, over one week of drains, at least 95 percent of finished runs have a session"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "The documented startup-id caveat on continue or resume is about an MCP server subprocess",
+      "source": {
+        "url": "https://code.claude.com/docs/en/env-vars.md",
+        "readAt": "2026-12-29T06:09:04Z",
+        "quote": "An MCP server subprocess retains the ID it was spawned with."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "A failed write does not fail the run, so a line can be missing",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 130,
+        "quote": "**A failed write never fails the run.**"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A run whose lines were never written shows only by comparing finished verdicts with the record",
+      "restsOn": ["f25", "f27"],
+      "falsifiedBy": "the record gets another source that lists such runs",
+      "status": "checked"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "One person uses this machine account, so one folder for all projects is acceptable",
+      "restsOn": ["f9"],
+      "falsifiedBy": "a client requires separate storage",
+      "status": "checked"
+    }
+  ],
+  "draft": "1. Requirement. The run history needs one small record per run: which task, which attempt, which conversation files. A run is one claim of one task by an agent. Goals 1 and 3 of RFC-0072 set this. It still holds: none of 788 finished verdicts names a session.\n2. Problem. Where is that record kept? The trade-off is a history that survives board resets against keeping everything in one project folder.\n3. Evidence. The usage ledger is per machine: reference/src/usage/paths.ts uses AI_SDLC_USAGE_DIR, else ~/.ai-sdlc/usage, one file per month. The logs do the same in reference/src/log/file-log.ts with AI_SDLC_LOG_DIR, else ~/.ai-sdlc/logs, one file per day, with a project field (DEC-0578). CLAUDE_CODE_SESSION_ID was present in this shell and its transcript file exists. The Claude Code documentation says it is \"updated on `/clear`\". In 6 sessions that began after a clear, all 8 printed ids matched the transcript.\n4. Options.\na: Per machine, in ~/.ai-sdlc/runs, one file per month, with a project field. It builds one small writer and a folder setting like the two above. It is easy to undo: stop writing and remove the folder.\nb: Per checkout, on the dispatch board. It builds a writer in the board code. It is easy to undo by moving the files, but a board reset can lose the history.\nc: Committed to the repository. It builds a writer and a commit step. It is hard to undo, because this repository is public and published activity stays in its history.\nd: No record; search the transcripts when asked. It builds only a search. It is easy to undo by adding the record later, but runs disappear when their transcripts are deleted.\nWhat would make us reject all of these: a need to share history between machines or people. The RFC excludes that.\n5. Recommendation: option a. The strongest case against it is option d: a search already found the one claiming session for all 230 claims since 2026-12-23. Option a survives because that search read 3,515 files in 27 seconds, depends on printed text, and finds nothing after deletion. Trace: the claim id (pipeline-cli/src/dispatch/board.ts) and the project id (reference/src/log/repo-id.ts) exist. The writer, its folder setting and private file mode are missing; Phase 1 builds them. A claim made outside a session, as in pipeline-cli/src/dispatch/supervisor.ts, must not record its launcher's id. Phase 1 tests a resume as well as a clear. Silent failure: failed writes leave gaps; Phase 1 must compare finished verdicts with the record, because a run whose first line was never written cannot be found in the record itself.\n6. Domain review. No separate owner. Class (a), reversible.\nCheck: the assumption that one person uses this machine account, so one folder for all projects is acceptable. It is false if a client requires separate storage.\n",
+  "structure": {
+    "situation": "An agent worked on a task last week, its worktree is gone, and you want to find the conversation that explains why it stopped.",
+    "links": [
+      {
+        "to": "DEC-0578",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "with a project field (DEC-0578)"
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One small writer and a folder setting.",
+          "quote": "It builds one small writer and a folder setting like the two above."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Stop writing and remove the folder.",
+          "quote": "It is easy to undo: stop writing and remove the folder."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A writer in the board code.",
+          "quote": "It builds a writer in the board code."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Move the files.",
+          "quote": "It is easy to undo by moving the files"
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A writer and a commit step.",
+          "quote": "It builds a writer and a commit step."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Published activity stays in the public history.",
+          "quote": "It is hard to undo, because this repository is public and published activity stays in its history."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Only a search.",
+          "quote": "It builds only a search."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Add the record later.",
+          "quote": "It is easy to undo by adding the record later"
+        },
+        "effects": []
+      }
+    ]
+  }
+}

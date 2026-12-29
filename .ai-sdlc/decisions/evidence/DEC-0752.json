@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0752",
+  "draftSha256": "ddafd6694c024bd5a3f4e01495c7d7856c85a9e7a7068e60f6d2fb7f77498d12",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:05:21Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0074 requires refusing a task without an active guard.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 87,
+        "quote": "4. Refuse to start a task when a guard is not active."
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0074 requires doctor to say what is missing.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 84,
+        "quote": "have `doctor` say what is missing."
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "22 stable releases since October 28; latest is 0.180.0.",
+      "source": {
+        "command": "npm view @openai/codex time --json (x.y.z since 2026-10-28); dist-tags",
+        "output": "22; 0.166.0 (10-29) .. 0.180.0 (12-23); latest 0.180.0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "CLI on PATH is 0.177.3.",
+      "source": {
+        "command": "codex --version",
+        "output": "codex-cli 0.177.3",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The ChatGPT app holds 0.162.0-alpha.17.2.",
+      "source": {
+        "command": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex --version",
+        "output": "codex-cli 0.162.0-alpha.17.2",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The old document names 0.128.0.",
+      "source": {
+        "file": "docs/operations/codex-execution-path.md",
+        "line": 12,
+        "quote": "`codex-cli 0.128.0` exposes interactive"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The transcript format is not a stable interface.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/hooks",
+        "readAt": "2026-12-29T06:01:59Z",
+        "quote": "transcript format isn't a stable interface for hooks and may change over time."
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0010 13.8 prefers a minimum with no upper bound.",
+      "source": {
+        "file": "spec/rfcs/RFC-0010-parallel-execution-worktree-pooling.md",
+        "line": 1015,
+        "quote": "**Default policy: open-ended upper bounds.**"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0010 lets an unreadable version through.",
+      "source": {
+        "file": "orchestrator/src/harness/version-probe.ts",
+        "line": 10,
+        "quote": "parse failures fall through to \"available\""
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "With minimum 0.177.3 the range check passes 0.177.3 and refuses 0.162.0-alpha.17.2.",
+      "source": {
+        "command": "node: matchesRange from orchestrator/dist/harness/version-probe.js",
+        "output": "true false",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "version-probe.ts exists.",
+      "what": "version probe",
+      "exists": {
+        "path": "orchestrator/src/harness/version-probe.ts"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Tested minimum and guard test do not exist.",
+      "source": {
+        "command": "grep -rniE 'codexMinVersion|minCodexVersion|CODEX_MIN|testedCodex|codex.*preflight|preflight.*codex' pipeline-cli/src orchestrator/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No Codex doctor check exists.",
+      "source": {
+        "command": "grep -rniE 'codex.*version|codex --version' ai-sdlc-plugin/commands/doctor.md | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:59Z"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 0 tests the unknowns.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 149,
+        "quote": "| 0. Test the unknowns |"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 1 builds doctor checks.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 150,
+        "quote": "| 1. Plugin |"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC Phase 2 builds the preflight.",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 151,
+        "quote": "| 2. One task |"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The guard test cannot be tried without a model run, since a hook fires on a tool call.",
+      "restsOn": ["f1"],
+      "falsifiedBy": "a documented way to fire a PreToolUse hook without a model"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A review reader that refuses an unknown format loses a run and never approves falsely.",
+      "restsOn": ["f7"],
+      "falsifiedBy": "a format change keeps field names and alters their meaning"
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "hooks/list is an app-server method and reports enabled and trustStatus per hook.",
+      "source": {
+        "command": "codex app-server generate-json-schema --out <scratch>; v2/HooksListResponse.json, ClientRequest.json",
+        "output": "\"hooks/list\"; HookMetadata required: enabled, trustStatus(managed|untrusted|trusted|modified), source, key, currentHash",
+        "ranAt": "2026-12-29T06:05:21Z"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Single hooks can be switched off.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/hooks",
+        "readAt": "2026-12-29T06:05:21Z",
+        "quote": "trust hooks, or disable individual non-managed hooks."
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "New or changed hooks are skipped until trusted.",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/hooks",
+        "readAt": "2026-12-29T06:05:21Z",
+        "quote": "changed hooks are marked for review and skipped until trusted."
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "hooks/list shows an untrusted hook as untrusted, and lists nothing when the hooks feature is off (temporary CODEX_HOME, no model run).",
+      "source": {
+        "command": "codex app-server: hooks/list with features.hooks=true, then false",
+        "output": "true: (enabled=true, untrusted, user); false: []",
+        "ranAt": "2026-12-29T06:05:21Z"
+      }
+    },
+    {
+      "id": "f20",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The app server is marked experimental.",
+      "source": {
+        "command": "codex --help",
+        "output": "app-server        [experimental] Run the app server or related tooling",
+        "ranAt": "2026-12-29T06:05:21Z"
+      }
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A hook listed as enabled and trusted really runs.",
+      "restsOn": ["f16", "f19"],
+      "falsifiedBy": "Phase 0 finds a listed guard that does not fire"
+    }
+  ],
+  "draft": "1. Requirement. A Codex run must not start when a guard is missing, and `doctor` must say what is wrong. RFC-0074 sets both.\n2. Problem. Which Codex versions do we accept? Safety after an update is weighed against blocking users.\n3. Evidence. The npm registry shows 22 Codex releases since October 28, and 0.180.0 is the newest. This machine has 0.177.3 on the path and 0.162.0-alpha.17.2 in the ChatGPT app. Our old document still names 0.128.0. The Codex hooks page says the transcript format \"isn't a stable interface\" (learn.chatgpt.com/docs/hooks). RFC-0010 section 13.8 already prefers a minimum without an upper limit.\n4. Options.\na: A minimum version, plus a check of every guard at every run. It builds one version check, one reading of the hook list and one test call. Undo is easy: change the number.\nb: One exact version. It builds one check. Undo is easy, but users stay on an old Codex until we release.\nc: Any version, with only the guard test. It builds one test call. Undo is easy, but an old Codex fails late with an unclear message.\nd: A range that stops at the newest version we tested. It builds one check and a test for each release. Undo is easy, but with 22 releases in two months it would block people almost weekly.\nWhat would make us reject all of these: a published Codex interface with a stability promise for hooks and session files.\n5. Recommendation: a. One denied call is not enough, because the hooks page says that single hooks can be switched off and that changed hooks are skipped. So before each run the pipeline reads Codex's own hook list (`hooks/list` of the app server, which reports `enabled` and `trustStatus` per hook) and needs every ai-sdlc guard to be there, enabled and trusted. Then one harmless call must be denied. If the list cannot be read, the run does not start. The minimum is the version on which Phase 0 passes. An unreadable version is refused, unlike in RFC-0010. A version newer than the last tested one gives a warning.\nThe strongest case against it is that the guard test sees only hooks. If a new Codex changes the session file, the review fails after the work is paid for. It survives because the review reader refuses an unknown format: a lost run, never a false approval.\nGuard trial. With 0.177.3 as the minimum, the check passed the CLI on the path and refused the copy in the ChatGPT app. The guard test itself is untried: it needs a model run, which this draft was not allowed. Phase 0 must try it first.\nTrace. Exists: `orchestrator/src/harness/version-probe.ts`. Missing: the tested minimum (Phase 0 of the RFC), the `doctor` check (Phase 1) and the guard test (Phase 2).\nSilent failure: a guard is listed as trusted but does not fire. A test per guard in Phase 1 shows it.\nClass (a): reversible, and it tightens the start of a run.\n6. Domain review. None owns this area.\nCheck: we assume that a hook listed as enabled and trusted really runs. It is false if Phase 0 finds a listed guard that does not fire. The app server is marked experimental, so its answer may change.\n",
+  "structure": {
+    "situation": "Codex updates itself overnight, and in the morning you start a task without knowing whether the guards still work.",
+    "links": [
+      {
+        "to": "DEC-0750",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "the review reader refuses an unknown format",
+        "note": "The review reader is the one DEC-0750 decides on."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One version check, one reading of the hook list and one test call.",
+          "quote": "It builds one version check, one reading of the hook list and one test call."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Change the number.",
+          "quote": "Undo is easy: change the number."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "One check.",
+          "quote": "It builds one check."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but users stay on an old Codex until we release.",
+          "quote": "Undo is easy, but users stay on an old Codex until we release."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "One test call.",
+          "quote": "It builds one test call."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but an old Codex fails late.",
+          "quote": "Undo is easy, but an old Codex fails late with an unclear message."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "One check and a test for each release.",
+          "quote": "It builds one check and a test for each release."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Easy, but it would block people almost weekly.",
+          "quote": "Undo is easy, but with 22 releases in two months it would block people almost weekly."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

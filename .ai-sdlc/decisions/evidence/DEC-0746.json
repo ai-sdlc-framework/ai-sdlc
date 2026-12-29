@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0746",
+  "draftSha256": "e240aeb8c0fcb62b45d2b591241f01ab2e3cb0a3ca0a0bb432bb5e8a377d9344",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:01:30Z",
+  "entries": [
+    {
+      "id": "e1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC plans install and removal of plugins and MCP servers",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 152,
+        "quote": "| 4. Install and remove | `claude plugin` and `claude mcp` with fixed arguments |"
+      }
+    },
+    {
+      "id": "e2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The operator asked to manage plugins and MCP servers",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 29,
+        "quote": "From the operator direction of 2026-12-28: manage plugins, agents, skills, commands, hooks,"
+      }
+    },
+    {
+      "id": "e3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The author's leaning is (b), trusting configured marketplaces",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 190,
+        "quote": "already configured on the machine; (c) no install from the app, only remove and update. Author's"
+      }
+    },
+    {
+      "id": "e4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The CLI listing offers 8174 available plugins from two marketplaces, one Built in, with no hooks or servers field",
+      "source": {
+        "command": "claude plugin marketplace list; claude plugin list --available --json",
+        "output": "anthropic-plugin-directory (Built in) 7863; claude-plugins-official 311; fields pluginId,name,marketplaceName,source,description,version,installCount",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Claude Code adds the official marketplace by itself",
+      "source": {
+        "url": "https://code.claude.com/docs/en/plugins/anthropic-marketplaces.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "By default, Claude Code adds the official marketplace, `claude-plugins-official`, for you."
+      }
+    },
+    {
+      "id": "e6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Only 50 of the available plugins have their files on this disk",
+      "source": {
+        "command": "python3: sources of claude plugin list --available, checked against ~/.claude/plugins/marketplaces",
+        "output": "official 311: 50 local paths, all on disk (19 with hooks.json or .mcp.json); 261 remote; Anthropic directory 7863, all remote",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC promises a confirmation listing hooks and servers",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 160,
+        "quote": "source and lists the hooks and servers that come with it."
+      }
+    },
+    {
+      "id": "e8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "claude plugin details answers not found for an uninstalled plugin",
+      "source": {
+        "command": "claude plugin details 42crunch-api-security-testing@claude-plugins-official",
+        "output": "Plugin \"...\" not found.",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "claude mcp has no marketplace command",
+      "source": {
+        "command": "claude mcp --help",
+        "output": "add, add-from-claude-desktop, add-json, get, list, login, logout, remove, reset-project-choices, serve",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Uninstall has --keep-data; update has -y/--yes and exists; mcp remove exists",
+      "source": {
+        "command": "claude plugin uninstall --help; claude plugin update --help; claude mcp remove --help",
+        "output": "--keep-data; update [-y]; mcp remove [-s scope]",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "ai-sdlc is the required plugin",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/loadout.ts",
+        "line": 37,
+        "quote": "export const REQUIRED_PLUGIN = 'ai-sdlc';"
+      }
+    },
+    {
+      "id": "e12",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "required plugin constant exists",
+      "what": "required plugin constant",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/loadout.ts"
+      }
+    },
+    {
+      "id": "e13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No extensions write calls, history store or log exists yet",
+      "source": {
+        "command": "grep -rnE \"extensions\\.(list|show|save|restore|delete|install|remove|update)|extensions/history\" control-contract/src control-service/src pipeline-cli/src ai-sdlc-plugin/hooks desktop-app/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e14",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Copying a command costs seconds, and installs are rare",
+      "restsOn": ["e4"],
+      "falsifiedBy": "the install command is copied more than five times in a month"
+    },
+    {
+      "id": "e15",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A security reviewer can check both calls",
+      "restsOn": ["e1"],
+      "falsifiedBy": "no security review runs on the Phase 4 pull request"
+    }
+  ],
+  "draft": "1. Requirement. The RFC wants plugins and MCP servers (programs that give agents extra tools) installed from the app. You asked to manage them; nothing we read says that installing must happen there.\n2. Problem. An installed plugin or server runs code as you. Which sources may the app install from, if any? The trade-off is one click against code that the app often cannot describe first.\n3. Evidence. The author trusts marketplaces (plugin catalogues) already on the machine, because a person added them. But two catalogues here offer 8,174 plugins: one is marked \"Built in\" and Claude Code adds the other by itself. The RFC promises a confirmation that lists a plugin's hooks and servers. `claude plugin details` answered \"not found\" for a plugin that is not installed, and the catalogue listing has no such field. Only 50 of these plugins have their files on this disk, where hooks could be read before the install. MCP servers have no marketplace, so the leaning does not cover them.\n4. Options.\na: Any source, after a confirmation. It builds an install form and a warning. Undo is hard, because the code may already have run.\nb: Only marketplaces already configured, and no new MCP servers. It builds the same form with a fixed list. Undo is hard for the same reason.\nc: No install. The app removes and updates, and shows the install command to copy. It builds two calls and one text. Undo is easy, because b can be added later.\nd: Leave all of it to the terminal. It builds nothing. Undo is easy, because it can be reopened.\nWhat would make us reject all of these: a Claude command that lists a plugin's contents before the install. Then b is better.\n5. Recommendation: c, not the author's leaning (b). The strongest case against it is that a manager that cannot install feels unfinished. It survives because copying a command costs seconds, and for most plugins the app would ask you to approve what it cannot show. An update also brings code nobody saw first, but from a source you already chose. It also fits \"never an agent\": the service has no call that adds a source.\nRules. Removing passes `--keep-data`. Updating never passes `--yes`. The ai-sdlc plugin stays locked. Removing an MCP server warns that its settings are lost.\nTrace. Exists: `claude plugin uninstall`, `claude plugin update`, `claude mcp remove`, and `REQUIRED_PLUGIN` in `pipeline-cli/src/hierarchy/loadout.ts`. Missing, for Phase 4 of the RFC: both calls, their log and the text.\nSilent failure: an update adds a hook unseen. The app compares `claude plugin details` before and after, and shows what was added.\nClass (a): reversible, and it allows less than the RFC proposed.\n6. Domain review. The security reviewer checks both calls.\nCheck: we assume installs are rare. It is false if you copy the install command more than five times in a month; then build b.\n",
+  "structure": {
+    "situation": "You find a plugin and want to install it from the app, which often cannot list its hooks before the install.",
+    "links": [
+      {
+        "to": "DEC-0743",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "the service has no call that adds a source",
+        "note": "Inferred: with no install call, the person check of DEC-0743 has less to protect."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "An install form and a warning.",
+          "quote": "It builds an install form and a warning."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Undo is hard, because the code may already have run.",
+          "quote": "Undo is hard, because the code may already have run."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "The same form with a fixed list.",
+          "quote": "It builds the same form with a fixed list."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Undo is hard for the same reason.",
+          "quote": "Undo is hard for the same reason."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "Two calls and one text.",
+          "quote": "It builds two calls and one text."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because b can be added later.",
+          "quote": "Undo is easy, because b can be added later."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because it can be reopened.",
+          "quote": "Undo is easy, because it can be reopened."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

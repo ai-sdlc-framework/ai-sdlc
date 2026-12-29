@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0745",
+  "draftSha256": "200a761ab9a03de4bae94b1ecfdc2395724bdb9eb9d0af22beb52e9c36b173f4",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:01:30Z",
+  "entries": [
+    {
+      "id": "e1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Old versions of user files are kept (operator direction)",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 44,
+        "quote": "are saved at once and the old version is kept"
+      }
+    },
+    {
+      "id": "e2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "~/.claude/skills/decision-rubric is a link into this repository",
+      "source": {
+        "command": "ls -ld ~/.claude/skills/decision-rubric",
+        "output": "symlink -> <repo>/ai-sdlc-plugin/skills/decision-rubric",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC resolves links and keeps paths inside known folders",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 126,
+        "quote": "Paths are resolved through symlinks and must stay inside the folders of the known kinds."
+      }
+    },
+    {
+      "id": "e4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A second user skill entry, find-skills, also links outside ~/.claude",
+      "source": {
+        "command": "ls -l ~/.claude/skills/find-skills",
+        "output": "symlink -> ../../.agents/skills/find-skills",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The limit of 20 is the RFC proposal, not a measurement",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 185,
+        "quote": "be loaded. The number 20 is a proposal, not a measurement."
+      }
+    },
+    {
+      "id": "e6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Claude Code scans ~/.claude/agents recursively",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "Claude Code scans `.claude/agents/` and `~/.claude/agents/` recursively"
+      }
+    },
+    {
+      "id": "e7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Claude Code watches the skills folder",
+      "source": {
+        "url": "https://code.claude.com/docs/en/skills.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "When you add, edit, or remove a skill under `~/.claude/skills/`, the project `.claude/skills/`"
+      }
+    },
+    {
+      "id": "e8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "~/.ai-sdlc has mode 0700",
+      "source": {
+        "command": "ls -ld ~/.ai-sdlc",
+        "output": "drwx------",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Apart from the synced download folder, the largest user skill folder is cloudflare at 1.4 MB (synced is 11 MB, its largest skill 3.3 MB)",
+      "source": {
+        "command": "du -sk ~/.claude/skills/* ; du -sk ~/.claude/skills/synced/*/*",
+        "output": "synced 11168; cloudflare 1436; synced/.../android-widget-builder 3336 (KiB)",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The last 20 commits of CLAUDE.md span about 11 weeks",
+      "source": {
+        "command": "git log -20 --format=%cs -- CLAUDE.md",
+        "output": "newest 2026-12-28, oldest 2026-10-13",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The memory backup keeps the newest fourteen",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/backup.ts",
+        "line": 16,
+        "quote": "export const BACKUP_KEEP = 14;"
+      }
+    },
+    {
+      "id": "e12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "replaceFile is private to transcripts-write.ts",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/transcripts-write.ts",
+        "line": 49,
+        "quote": "function replaceFile(file: string, text: string): void {"
+      }
+    },
+    {
+      "id": "e13",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "atomic replace exists",
+      "what": "atomic replace",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/transcripts-write.ts"
+      }
+    },
+    {
+      "id": "e14",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "backup pattern exists",
+      "what": "backup pattern",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/backup.ts"
+      }
+    },
+    {
+      "id": "e15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No extensions write calls, history store or log exists yet",
+      "source": {
+        "command": "grep -rnE \"extensions\\.(list|show|save|restore|delete|install|remove|update)|extensions/history\" control-contract/src control-service/src pipeline-cli/src ai-sdlc-plugin/hooks desktop-app/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Phase 2 of the RFC builds versioned save, history, restore and the hook rule for all agent roles",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 150,
+        "quote": "| 2. User files | versioned save, history and restore; the hook rule for all agent roles |"
+      }
+    },
+    {
+      "id": "e17",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A copy placed beside a skill or agent may load, which makes b hard to undo",
+      "restsOn": ["e6", "e7"],
+      "falsifiedBy": "a copy with a name Claude Code ignores is shown never to load"
+    },
+    {
+      "id": "e18",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A delete-history action can remove a stored password",
+      "restsOn": ["e15"],
+      "falsifiedBy": "Phase 2 ships without a delete action"
+    },
+    {
+      "id": "e19",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Nobody goes back more than 20 saves of one item",
+      "restsOn": ["e10"],
+      "falsifiedBy": "a wanted version is gone"
+    }
+  ],
+  "draft": "1. Requirement. When the app saves a file under `~/.claude`, the old version is kept. You directed this on 2026-12-28, and it holds: most of these files are in no repository. An exception: `~/.claude/skills/decision-rubric` is a link into this repository. The RFC says that links are followed and must stay inside the known folders, but not whether a plugin's folder counts. This answer settles it: an item whose real place is outside `~/.claude` is read-only here, which also covers `~/.claude/skills/find-skills`. The limit of 20 versions is only the RFC's proposal.\n2. Problem. Where do old versions live, and when are they dropped? The trade-off is a long undo against old text, possibly with a password in it, that stays on disk.\n3. Evidence. Claude Code scans `~/.claude/agents/` with its subfolders and watches the skills folder, so a copy placed there can load. `~/.ai-sdlc` lies outside both and has mode 0700. Leaving out the folder of synced skills (11 MB), the largest user skill is 1.4 MB, so 20 versions take about 28 MB. For pace: the last 20 commits of this repository's `CLAUDE.md`, a much edited file, reach back 11 weeks. The memory backup here already keeps a fixed number, the newest 14 daily copies.\n4. Options.\na: In `~/.ai-sdlc/extensions/history/`, readable only by you, the last 20 versions per item. It builds a store, a prune step and restore. Undo is easy: change the number or delete the folder.\nb: Beside the file. It builds the least. Undo is hard, because copies may already have loaded as agents or skills.\nc: The same folder without a limit. It builds the store and no prune step. Undo is easy, but an old password stays until someone deletes it.\nd: As a, and the version from before the app's first save is never dropped. It builds one more rule in the prune step. Undo is easy: drop the rule.\nWhat would make us reject all of these: putting `~/.claude` under git, which is your choice and not the app's.\n5. Recommendation: d. The strongest case against it is that the first version may be the one with a password in it. It survives because 20 small saves in one afternoon would otherwise push out the text from before the app was ever used, and a \"delete history\" button removes a password. A skill folder is one item. History hides credential values, and restore is a save under the same person-only rule.\nTrace. Exists: `replaceFile` in `pipeline-cli/src/hierarchy/transcripts-write.ts`, private to that file, and `pipeline-cli/src/memory-dream/backup.ts` as a pattern. Missing, for Phase 2 of the RFC: the store, prune, restore and delete.\nSilent failure: the copy fails and the save goes on. The save must stop when the old version was not written.\nClass (a): reversible.\n6. Domain review. The security reviewer checks the folder mode and the hidden values.\nCheck: we assume nobody goes back more than 20 saves of one item. It is false if a wanted version is gone; then raise the number.\n",
+  "structure": {
+    "situation": "You save a skill several times in one afternoon and want back the text from before the first save.",
+    "links": [
+      {
+        "to": "DEC-0743",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "restore is a save under the same person-only rule",
+        "note": "Inferred: the person-only rule is the one DEC-0743 sets."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "A store, a prune step and restore.",
+          "quote": "It builds a store, a prune step and restore."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy: change the number or delete the folder.",
+          "quote": "Undo is easy: change the number or delete the folder."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "The least.",
+          "quote": "It builds the least."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Undo is hard, because copies may already have loaded as agents or skills.",
+          "quote": "Undo is hard, because copies may already have loaded as agents or skills."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "The store and no prune step.",
+          "quote": "It builds the store and no prune step."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, but an old password stays until someone deletes it.",
+          "quote": "Undo is easy, but an old password stays until someone deletes it."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "One more rule in the prune step.",
+          "quote": "It builds one more rule in the prune step."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy: drop the rule.",
+          "quote": "Undo is easy: drop the rule."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

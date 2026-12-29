@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0744",
+  "draftSha256": "6f894cdcffdcddb6129650776b6e02b9ae680d3d2299e743ef3f3460e4ffa822",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:01:30Z",
+  "entries": [
+    {
+      "id": "e1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Operator direction saves only files under ~/.claude at once; project files use a held draft pull request",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 44,
+        "quote": "files under `~/.claude` are saved at once and the old version is kept"
+      }
+    },
+    {
+      "id": "e2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": ".mcp.json is ignored by git",
+      "source": {
+        "file": ".gitignore",
+        "line": 185,
+        "quote": "# AISDLC-1136: project MCP config points at per-machine sibling checkouts; copy .mcp.json.example"
+      }
+    },
+    {
+      "id": "e3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Both files are ignored; .claude/settings.json is not",
+      "source": {
+        "command": "git check-ignore -v .mcp.json .claude/settings.local.json .claude/settings.json",
+        "output": ".gitignore:186:.mcp.json; .gitignore:184:.claude/settings.local.json; no match for settings.json",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": ".mcp.json lists four servers and was modified 2026-10-31; settings.local.json modified 2026-12-14",
+      "source": {
+        "command": "ls -lT .mcp.json .claude/settings.local.json; parse .mcp.json",
+        "output": "Oct 31 / Dec 14 2026; servers ai-sdlc, backlog, backlog-ent, backlog-io",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "settings.local.json holds one SessionEnd hook, 17 skills off and one plugin off; it also holds autoMemoryDirectory and crossSessionInbound",
+      "source": {
+        "command": "python3: keys and counts of .claude/settings.local.json",
+        "output": "hooks.SessionEnd=1; skillOverrides off=17; enabledPlugins impeccable=false; autoMemoryDirectory (path); crossSessionInbound",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A project hook changes only through review",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 162,
+        "quote": "offered. A project hook changes only through review."
+      }
+    },
+    {
+      "id": "e7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A tracked template exists",
+      "source": {
+        "command": "git ls-files .mcp.json.example",
+        "output": ".mcp.json.example",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A fresh clone copies the template",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1596,
+        "quote": "copies the template: `cp .mcp.json.example .mcp.json`"
+      }
+    },
+    {
+      "id": "e9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Without hooks and servers, what remains is skill and plugin switches, one folder path and one message setting",
+      "source": {
+        "command": "python3: keys and value types of .claude/settings.local.json",
+        "output": "skillOverrides, enabledPlugins (switches); autoMemoryDirectory (path); crossSessionInbound=accept; hooks excluded",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e10",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "ignore rules exists",
+      "what": "ignore rules",
+      "exists": {
+        "path": ".gitignore"
+      }
+    },
+    {
+      "id": "e11",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "MCP template exists",
+      "what": "MCP template",
+      "exists": {
+        "path": ".mcp.json.example"
+      }
+    },
+    {
+      "id": "e12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "worktrees.openInEditor exists as a call",
+      "source": {
+        "file": "control-contract/src/calls.ts",
+        "line": 1226,
+        "quote": "'worktrees.openInEditor': {"
+      }
+    },
+    {
+      "id": "e13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The editor launch is limited to registered worktree entries",
+      "source": {
+        "file": "control-service/src/writes.ts",
+        "line": 407,
+        "quote": "if (!entry) return refuse('not-a-registered-worktree');"
+      }
+    },
+    {
+      "id": "e14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No reader marks files as ignored yet",
+      "source": {
+        "command": "grep -rn check-ignore control-service/src pipeline-cli/src/hierarchy (non-test)",
+        "output": "0 matches",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Phase 1 of the RFC builds the reader",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 149,
+        "quote": "| 1. List and read | one reader for all seven kinds"
+      }
+    },
+    {
+      "id": "e16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The author's leaning is (a)",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 178,
+        "quote": "(c) ask the person to track the file first. Author's leaning: (a), because the file belongs to this"
+      }
+    },
+    {
+      "id": "e17",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Tracking a file that holds a credential would leave it in git history, so c is hard to undo",
+      "restsOn": ["e3", "e4"],
+      "falsifiedBy": "the files never hold a credential"
+    },
+    {
+      "id": "e18",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The files change rarely",
+      "restsOn": ["e4"],
+      "falsifiedBy": "one file is edited more than twice in the month after Phase 1"
+    }
+  ],
+  "draft": "1. Requirement. The app changes a project file through a pull request. Git ignores some project files, so no pull request can carry them. Nobody asked for this case by name. Your direction of 2026-12-28 saves only files under `~/.claude` at once.\n2. Problem. Should the app write an ignored project file without a review, or leave it alone? The trade-off is convenience against a write that no reviewer sees.\n3. Evidence. This repository has two ignored files that decide what sessions load. `.mcp.json` lists four MCP servers (programs that give agents extra tools) and last changed on 2026-10-31. `.claude/settings.local.json` holds a hook, 17 switched-off skills and one switched-off plugin, and last changed on 2026-12-14. Servers and hooks run as you, and the RFC itself says a project hook changes only through review. A tracked template, `.mcp.json.example`, can carry a change to people who set the project up later; existing copies stay as they are.\n4. Options.\na: Save at once, keep the old version. It builds nothing beyond the user-file save. Undo is easy, because the old version can be restored.\nb: Read-only, with the path, the reason and a button that opens the project in the editor. It builds one text and reuses the editor launch. Undo is easy, because a can be added later.\nc: Ask the person to track the file first. It builds a message. Undo is hard, because a credential would stay in git history.\nd: Save at once, except hooks and servers. It builds a check per entry. Undo is easy, but here it leaves little to edit: switches, one folder path and one message setting.\nWhat would make us reject all of these: finding that the files should not be ignored. They hold paths of this machine.\n5. Recommendation: b, not the author's leaning (a). The strongest case against it is that `.mcp.json` holds this project's servers, so the app cannot change that list. It survives because the files last changed 58 and 14 days ago, and a would let one service call start new code without a review. It also fits \"never an agent\": there is no call to misuse.\nGuard trial. `git check-ignore -v .mcp.json` answered `.gitignore:186:.mcp.json`; `.claude/settings.json` gave no match.\nTrace. Exists: `.gitignore` lines 184 and 186, `.mcp.json.example`, `worktrees.openInEditor` in `control-contract/src/calls.ts`. Missing, for Phase 1 of the RFC: the reader that marks a file as ignored, and the text.\nSilent failure: a file becomes ignored later and keeps the wrong route. The reader asks git each time.\nClass (a): reversible, and nothing is loosened.\n6. Domain review. The security reviewer checks this on the Phase 1 pull request.\nCheck: we assume these files change rarely. It is false if you edit one more than twice in the month after Phase 1; then build a.\n",
+  "structure": {
+    "situation": "You want to change an MCP server in .mcp.json, a file that git ignores in this repository, so no pull request can carry the change.",
+    "links": [
+      {
+        "to": "DEC-0743",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "there is no call to misuse",
+        "note": "Inferred: a read-only file needs no person check from DEC-0743."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "Nothing beyond the user-file save.",
+          "quote": "It builds nothing beyond the user-file save."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because the old version can be restored.",
+          "quote": "Undo is easy, because the old version can be restored."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "One text and reuses the editor launch.",
+          "quote": "It builds one text and reuses the editor launch."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because a can be added later.",
+          "quote": "Undo is easy, because a can be added later."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A message.",
+          "quote": "It builds a message."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Undo is hard, because a credential would stay in git history.",
+          "quote": "Undo is hard, because a credential would stay in git history."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "A check per entry.",
+          "quote": "It builds a check per entry."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, but here it leaves little to edit: switches, one folder path and one message setting.",
+          "quote": "Undo is easy, but here it leaves little to edit: switches, one folder path and one message setting."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

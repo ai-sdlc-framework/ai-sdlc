@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0742",
+  "draftSha256": "e338088af5ca895635ddb885da62bce31e920f5f017cdf29b9e7f28063e6b2b6",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:09:04Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The direction says now and in the past",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 28,
+        "quote": "see what agents are doing, now and in the past"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "7,591 December usage rows name a task, 7.5 percent (100,936 rows drafted, 101,148 at re-run)",
+      "source": {
+        "command": "python3 -I count of taskId in ~/.ai-sdlc/usage/ledger-2026-12.jsonl",
+        "output": "rows=101148 task=7591 7.50%",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The RFC weighs only a rebuild from the ledger and the board",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 252,
+        "quote": "rebuild past runs from the usage ledger and the board"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Every claim has its own id",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 706,
+        "quote": "// AISDLC-1694: one trace id per claim"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Ids on the board date from 2026-12-23",
+      "source": {
+        "command": "min dispatchedAt of done manifests carrying traceId",
+        "output": "2026-12-23T07:09:03Z",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The executor start command prints the claim id",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-start.ts",
+        "line": 362,
+        "quote": "`[executor] trace id ${traceId}"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "230 claims (231 at re-run), each in exactly one session",
+      "source": {
+        "command": "python3 -I transcript scan over ~/.claude/projects/*ai-sdlc*/ (ids and counts only)",
+        "output": "claims=231 multi-session=0",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "All finished tasks on the board with an id matched one session (150 drafted, 152 at re-run)",
+      "source": {
+        "command": "python3 -I transcript scan over ~/.claude/projects/*ai-sdlc*/ (ids and counts only)",
+        "output": "done with id=152 exactly one=152 none=0",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The RFC expects a rebuilt history to be mostly gaps",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 253,
+        "quote": "a rebuilt history would"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Transcripts are deleted by age against cleanupPeriodDays",
+      "source": {
+        "url": "https://code.claude.com/docs/en/claude-directory.md",
+        "readAt": "2026-12-29T06:09:04Z",
+        "quote": "Claude Code deletes the files in the paths below once they're older than [`cleanupPeriodDays`]"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "180 days from 2026-12-23 is 2027-06-21",
+      "source": {
+        "command": "python3 -c \"date(2026,12,23)+timedelta(180)\"",
+        "output": "2027-06-21",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "claim trace id exists",
+      "what": "claim trace id",
+      "exists": {
+        "path": "pipeline-cli/src/dispatch/board.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "printed claim exists",
+      "what": "printed claim",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/executor-start.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The first-recorded date display and an import are missing",
+      "source": {
+        "command": "git grep -E \"cli-runs|runs\\.(list|show)\" over pipeline-cli, control-contract, desktop-app",
+        "output": "no matches",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Phase 2 builds the command",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 203,
+        "quote": "| 2. Reader and command |"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "Phase 3 builds the screen",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 204,
+        "quote": "| 3. Runs view |"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The board keeps one verdict file per task, so an earlier round end is not kept there",
+      "source": {
+        "command": "ls .ai-sdlc/dispatch/done/*.verdict.json; count manifests with previousTraceId",
+        "output": "one TASK.verdict.json per task; 27 done tasks had an earlier round",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Nobody has asked for older runs by name",
+      "restsOn": ["f1"],
+      "falsifiedBy": "a request naming an older run is found",
+      "status": "checked"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The record collects as many runs in about a week, so an import would be used once",
+      "restsOn": ["f6", "f7"],
+      "falsifiedBy": "claim volume falls sharply, or the import is wanted repeatedly",
+      "status": "checked"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Imported rows can carry a mark and be removed",
+      "restsOn": ["f4", "f6"],
+      "falsifiedBy": "the import is built without a mark",
+      "status": "checked"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "Nobody needs a run from before the record in the app",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "someone asks for one in the first month",
+      "status": "checked"
+    }
+  ],
+  "draft": "1. Requirement. The new record starts on the day it ships. Someone may want to see runs from before that day. The operator's direction of 2026-12-27 says \"now and in the past\", but nobody asked for older runs by name.\n2. Problem. Does the history start empty, or do we fill in older runs? The trade-off is a useful list on the first day against code that is used once and rows that may be wrong.\n3. Evidence. The usage ledger is a poor source: 7,591 of 100,936 December rows (7.5 percent) name a task. But the RFC missed a better one. Since 2026-12-23 every claim has its own id, and the command that makes the claim prints that id into the agent's transcript. A search found 230 such claims, each in exactly one session. All 150 finished tasks on the board with an id matched exactly one session. So a claim since 2026-12-23 can be joined to its session exactly, although the end of an earlier round of a task is not kept; older ones can only be guessed.\n4. Options.\na: Start empty. It builds nothing. It is easy to undo: an import can still be added while the transcripts exist.\nb: Import the exact claims since 2026-12-23, once. It builds a one-time import with tests. It is easy to undo, because imported rows carry a mark and can be removed.\nc: Rebuild everything from the usage ledger and the board, marked \"inferred\". It builds a larger import with guessing rules. It is hard to undo in practice, because people will already have trusted wrong rows.\nWhat would make us reject all of these: an outside need to account for past work. None is on record.\n5. Recommendation: option a. The strongest case against it is that option b is exact, so the RFC's reason for starting empty (a rebuilt history would be mostly gaps) does not hold for recent runs. Option a survives on cost: 230 claims in six days means the record collects as many in about a week, and the import would be used once. Transcripts are kept 180 days, so the oldest exact runs remain importable until about 21 June 2027. Trace: the claim id (pipeline-cli/src/dispatch/board.ts) and the printed claim (pipeline-cli/src/hierarchy/executor-start.ts) exist, and nothing new is needed. The empty list must say from which date runs are recorded; we add that to Phase 2 for the command and Phase 3 for the screen. Silent failure: the option to import expires unnoticed when transcripts are deleted; that date shows when.\n6. Domain review. None owns this area. Class (a), reversible.\nCheck: the assumption that nobody needs a run from before the record in the app. It is false if someone asks for one in the first month; then build option b.\n",
+  "structure": {
+    "situation": "The Runs view opens for the first time, and you look for a task that an agent finished two days before the record started.",
+    "links": [
+      {
+        "to": "DEC-0740",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "Transcripts are kept 180 days, so the oldest exact runs remain importable until about 21 June 2027.",
+        "note": "Inferred: a shorter retention under DEC-0740 would end the chance to import sooner."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "An import can still be added while the transcripts exist.",
+          "quote": "It is easy to undo: an import can still be added while the transcripts exist."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A one-time import with tests.",
+          "quote": "It builds a one-time import with tests."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the marked rows.",
+          "quote": "It is easy to undo, because imported rows carry a mark and can be removed."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A larger import with guessing rules.",
+          "quote": "It builds a larger import with guessing rules."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "People will already have trusted wrong rows.",
+          "quote": "It is hard to undo in practice, because people will already have trusted wrong rows."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

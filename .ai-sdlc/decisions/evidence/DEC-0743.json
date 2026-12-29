@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0743",
+  "draftSha256": "fe658e97d2de3ed26669e93fed100f108270644017872387c94c37819ee8b050",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:01:30Z",
+  "entries": [
+    {
+      "id": "e1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Operator direction of 2026-12-28: only a person may use the writes, never an agent",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 45,
+        "quote": "are read-only; only a person may use the writes, never an agent."
+      }
+    },
+    {
+      "id": "e2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The service has one bearer token and records its holder as the operator",
+      "source": {
+        "file": "control-service/src/writes.ts",
+        "line": 107,
+        "quote": "service's only credential, so whoever holds it is that operator"
+      }
+    },
+    {
+      "id": "e3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The token file has mode 0600",
+      "source": {
+        "command": "ls -l ~/.config/ai-sdlc/control-service.token",
+        "output": "-rw------- (44 bytes)",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "In the 150 newest session files of this project, 7 agent shell commands matched the hook token or state file patterns",
+      "source": {
+        "command": "controlServiceAccessIn over the Bash commands of the 150 newest *.jsonl of this project",
+        "output": "3725 commands (3715 when drafted); 7 matches: 5 token file, 2 state file",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Only the executor role has default hook rules",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 906,
+        "quote": "/** Strict defaults. Only the executor has any: the other roles hold wider authority. */"
+      }
+    },
+    {
+      "id": "e6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A session with no roster is allowed",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/enforce-role-tools.js",
+        "line": 98,
+        "quote": "if (!found) return;"
+      }
+    },
+    {
+      "id": "e7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Without the app the hooks denied Edit on a user skill and let sed -i and claude plugin install through",
+      "source": {
+        "command": "synthetic PreToolUse input piped to enforce-blocked-actions.sh, parent-on-main.sh, enforce-role-tools.sh",
+        "output": "Edit: enforce-blocked-actions deny (outside active worktree). sed -i: no refusal. claude plugin install: no refusal.",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The trial rule refused none of the real commands, refused a made-up call naming extensions.save, and allowed node /tmp/call.mjs",
+      "source": {
+        "command": "node: controlServiceAccessIn AND an extension write name, over the same commands plus two made-up ones",
+        "output": "0 of 3725 real; made-up extensions.save call: refused; node /tmp/call.mjs: allowed",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e9",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "token module exists",
+      "what": "token module",
+      "exists": {
+        "path": "control-service/src/token.ts"
+      }
+    },
+    {
+      "id": "e10",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "write calls module exists",
+      "what": "write calls module",
+      "exists": {
+        "path": "control-service/src/writes.ts"
+      }
+    },
+    {
+      "id": "e11",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "role tool hook exists",
+      "what": "role tool hook",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/enforce-role-tools.js"
+      }
+    },
+    {
+      "id": "e12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No extensions write calls, history store or log exists yet",
+      "source": {
+        "command": "grep -rnE \"extensions\\.(list|show|save|restore|delete|install|remove|update)|extensions/history\" control-contract/src control-service/src pipeline-cli/src ai-sdlc-plugin/hooks desktop-app/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Phase 2 of the RFC builds versioned save, history, restore and the hook rule for all agent roles",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 150,
+        "quote": "| 2. User files | versioned save, history and restore; the hook rule for all agent roles |"
+      }
+    },
+    {
+      "id": "e14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC asks for each write to be logged",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 132,
+        "quote": "every agent role by the hook rule, not only to executors, and each write is logged."
+      }
+    },
+    {
+      "id": "e15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The second-credential option is in the RFC",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 171,
+        "quote": "an operating-system prompt, such as Touch ID, for each write; (c) a second credential that only the"
+      }
+    },
+    {
+      "id": "e16",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "An agent running as the same user could reach a second credential held by the app; not tested",
+      "restsOn": ["e3", "e7"],
+      "falsifiedBy": "an OS keychain item bound to the app binary that an agent shell cannot read"
+    },
+    {
+      "id": "e17",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The service gives an agent nothing that a shell does not, so \"never an agent\" is a refusal and a log, not a guarantee",
+      "restsOn": ["e7", "e8"],
+      "falsifiedBy": "agents are kept from writing ~/.claude themselves"
+    },
+    {
+      "id": "e18",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A security reviewer can check both on the pull request",
+      "restsOn": ["e13"],
+      "falsifiedBy": "no security review runs on the Phase 2 pull request"
+    }
+  ],
+  "draft": "1. Requirement. The app will change skills, hooks and other files that agent sessions load. You directed on 2026-12-28 that only a person may use these writes, never an agent.\n2. Problem. The local service behind the writes knows one password, a token file. Whoever reads it is recorded as you. How much effort should each save cost you?\n3. Evidence. The token file has mode 0600, so any program you run can read it. In 150 recent session files, 7 of 3,715 agent shell commands named the service's token or state file. The hook rule against service calls covers executors only and lets every session pass when no roster exists. Without the app, our hooks refused the edit tool on a user skill, but let `sed -i` on it and `claude plugin install` through.\n4. Options.\na: Confirmation in the app, a log, and a hook rule for the planner, dispatch and executor. It builds one dialog, one log and one wider rule. Undo is easy: remove them.\nb: As a, plus a system prompt such as Touch ID per write. It builds native code per operating system. Undo is easy, but until then you confirm every save twice.\nc: As a, but the rule refuses every Claude session, role or not, and the app lists the last writes. It builds a check that runs before the roster lookup. Undo is easy: delete the check.\nd: No writes. It builds nothing. Undo is easy, because it can be reopened.\nWhat would make us reject all of these: agents running as another system user. The RFC's second password is left out: we assume that an agent running as you could reach it too, and that was not tested.\n5. Recommendation: c. The strongest case against it is that it proves nothing: an agent can hide the call in a script, and only b shows that a person was there. It survives because that agent can already change the files from a shell. \"Never an agent\" is therefore a refusal and a visible log, not a guarantee.\nGuard trial. A rule that matches service access plus the name of an extension write refused none of the 3,715 real commands, refused a made-up one with `extensions.save`, and allowed `node /tmp/call.mjs`, the known gap.\nTrace. Exists: `control-service/src/token.ts`, `control-service/src/writes.ts`, `ai-sdlc-plugin/hooks/enforce-role-tools.js`. Missing, for Phase 2 of the RFC: the write calls, the wider rule, the log and the list.\nSilent failure: an agent's write carries your name. The list shows it.\nClass (a): reversible, and it tightens the rule.\n6. Domain review. The security reviewer checks both.\nCheck: we assume the service gives an agent nothing that a shell does not. It is false once agents are kept from writing `~/.claude` themselves; then choose b.\n",
+  "structure": {
+    "situation": "You save a change to a skill in the app. An agent on the same machine reads the token file of the service and could send the same call.",
+    "links": [],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One dialog, one log and one wider rule.",
+          "quote": "It builds one dialog, one log and one wider rule."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy: remove them.",
+          "quote": "Undo is easy: remove them."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "Native code per operating system.",
+          "quote": "It builds native code per operating system."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, but until then you confirm every save twice.",
+          "quote": "Undo is easy, but until then you confirm every save twice."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A check that runs before the roster lookup.",
+          "quote": "It builds a check that runs before the roster lookup."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy: delete the check.",
+          "quote": "Undo is easy: delete the check."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because it can be reopened.",
+          "quote": "Undo is easy, because it can be reopened."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

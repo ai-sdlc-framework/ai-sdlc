@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0747",
+  "draftSha256": "28124f4c047c8905366f0a55792f8465ee4fa9a9c605f5106ba28be4b4875240",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:01:30Z",
+  "entries": [
+    {
+      "id": "e1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC asks which item of a shared name a session uses",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 193,
+        "quote": "### OQ-5: Items that share a name"
+      }
+    },
+    {
+      "id": "e2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC says a user copy has hidden a plugin skill",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 196,
+        "quote": "Author's leaning: (a). A user copy has hidden a plugin skill in practice, and the doctor check for"
+      }
+    },
+    {
+      "id": "e3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A personal skill wins over a project skill",
+      "source": {
+        "url": "https://code.claude.com/docs/en/skills.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "Enterprise over personal, and personal over project."
+      }
+    },
+    {
+      "id": "e4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A project agent wins over a user agent",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "| `.claude/agents/` | Current project | 3 |"
+      }
+    },
+    {
+      "id": "e5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The documentation says plugin and other skills both load",
+      "source": {
+        "url": "https://code.claude.com/docs/en/skills.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "Both load, because plugin skills are namespaced as `/plugin-name:skill-name`"
+      }
+    },
+    {
+      "id": "e6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A 2.1.358 session of 2026-12-29 listed rfc-oq-walkthrough and ai-sdlc:rfc-oq-walkthrough; of 28 skill folders it listed 9, 17 are off, synced and audit-subagent remain",
+      "source": {
+        "command": "read skill_listing of the 2026-12-29 session transcripts; compare with ~/.claude/skills and skillOverrides",
+        "output": "29 sessions identical: 28 folders, 9 listed, 17 off, rest synced + audit-subagent",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Sessions of 2026-12-29 list rfc-oq-walkthrough twice and decision-rubric only without the plugin name",
+      "source": {
+        "command": "count names in the initial skill_listing of this project sessions dated 2026-12-29",
+        "output": "all sessions: rfc-oq-walkthrough 1 + ai-sdlc: 1; decision-rubric 1 + ai-sdlc: 0",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The user decision-rubric entry is a link to the plugin folder",
+      "source": {
+        "command": "ls -ld ~/.claude/skills/decision-rubric",
+        "output": "symlink -> <repo>/ai-sdlc-plugin/skills/decision-rubric",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The user rfc-oq-walkthrough entry is a real folder, not a link",
+      "source": {
+        "command": "ls -ld ~/.claude/skills/rfc-oq-walkthrough",
+        "output": "drwx directory",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The doctor check for a shadowing user copy covers decision-rubric",
+      "source": {
+        "file": "docs/operations/doctor.md",
+        "line": 75,
+        "quote": "| `decision-rubric-shadow` |"
+      }
+    },
+    {
+      "id": "e11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "user-invocable-only skills are hidden from Claude but typeable",
+      "source": {
+        "url": "https://code.claude.com/docs/en/skills.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "| `\"user-invocable-only\"` | Hidden | Yes |"
+      }
+    },
+    {
+      "id": "e12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "disable-model-invocation removes a skill from the context of Claude",
+      "source": {
+        "url": "https://code.claude.com/docs/en/skills.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "This removes the skill from Claude's context entirely."
+      }
+    },
+    {
+      "id": "e13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The synced folder holds skills downloaded from claude.ai",
+      "source": {
+        "url": "https://code.claude.com/docs/en/skills.md",
+        "readAt": "2026-12-29T06:01:30Z",
+        "quote": "Claude Code uses `~/.claude/skills/synced/` for [skills downloaded from claude.ai]"
+      }
+    },
+    {
+      "id": "e14",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "skillOverrides in the settings files exists",
+      "what": "skill overrides file",
+      "exists": {
+        "path": ".claude/settings.local.json"
+      }
+    },
+    {
+      "id": "e15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "buildCatalogue exists and covers servers and plugins",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/loadout.ts",
+        "line": 322,
+        "quote": "export function buildCatalogue("
+      }
+    },
+    {
+      "id": "e16",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "loadout catalogue exists",
+      "what": "loadout catalogue",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/loadout.ts"
+      }
+    },
+    {
+      "id": "e17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "skill_listing exists in session transcripts",
+      "source": {
+        "command": "grep -m1 skill_listing <session>.jsonl",
+        "output": "attachment type skill_listing with names, skillCount",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No extensions write calls, history store or log exists yet",
+      "source": {
+        "command": "grep -rnE \"extensions\\.(list|show|save|restore|delete|install|remove|update)|extensions/history\" control-contract/src control-service/src pipeline-cli/src ai-sdlc-plugin/hooks desktop-app/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-29T06:01:30Z"
+      }
+    },
+    {
+      "id": "e19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Phase 1 of the RFC builds the reader for all kinds",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 149,
+        "quote": "| 1. List and read | one reader for all seven kinds"
+      }
+    },
+    {
+      "id": "e20",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A new CLI version may change a precedence rule",
+      "restsOn": ["e3", "e5"],
+      "falsifiedBy": "precedence rules stay the same across releases"
+    },
+    {
+      "id": "e21",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "skill_listing names every skill that its own settings do not hide",
+      "restsOn": ["e6", "e11", "e12"],
+      "falsifiedBy": "another missing skill, such as audit-subagent, still runs when typed"
+    },
+    {
+      "id": "e22",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The link to the plugin folder may be why decision-rubric is listed once; not tested",
+      "restsOn": ["e7", "e8", "e9"],
+      "falsifiedBy": "a real copy of the folder is also listed only once"
+    },
+    {
+      "id": "e23",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The operator approves the marks in the Phase 1 mockup",
+      "restsOn": ["e19"],
+      "falsifiedBy": "Phase 1 starts without an approved mockup"
+    }
+  ],
+  "draft": "1. Requirement. One name can exist in several places, such as a skill in your own folder and in a plugin. The RFC wants the list to match what sessions load. That holds: otherwise you edit a copy nobody loads.\n2. Problem. Show every copy or only the one in use, and how sure must the app be to say so?\n3. Evidence. Claude's documentation has a rule per kind: your own skill wins over the project's, but the project's agent wins over yours. Plugin skills carry the plugin's name, so by that rule both should load. Real sessions of 2026-12-29 show both outcomes: `rfc-oq-walkthrough` is listed twice, once with the plugin's name, but `decision-rubric` is listed only under your own name for it. That one is a link to the plugin's folder and not a copy, which may be the reason; we did not test it. The RFC's example of a hidden plugin skill is therefore real. Of 28 folders in your skills folder it listed 9; 17 are switched off for this project, one holds synced files, and for `audit-subagent` we found no reason.\n4. Options.\na: Show every copy and mark the one in use. It builds one rule per kind. Undo is easy, because it changes only the screen.\nb: Show only the one in use. It builds the same rules. Undo is easy, but until then a wrong rule hides the right file.\nc: Show every copy with one of four marks: in use, replaced, switched off, not known. It builds the rules, the switches and the marks. Undo is easy, because the marks can be removed.\nd: Show every copy with no mark. It builds only the list. Undo is easy, because marks can be added later.\nWhat would make us reject all of these: a Claude command that reports what a session loaded and from which file.\n5. Recommendation: c. The strongest case against it is that \"not known\" looks unfinished. It survives because a copied skill and a linked skill behave differently, and one real folder fits no rule we know. The app says \"in use\" only for a kind whose rule Phase 1 tested.\nGuard trial. Comparing the skills folder with that session's list gave the 9, 17, 1 and 1 above.\nTrace. Exists: `skill_listing` in session transcripts, `skillOverrides` in the settings files, `buildCatalogue` in `pipeline-cli/src/hierarchy/loadout.ts`. Missing, for Phase 1 of the RFC: the reader for the other five kinds, the rules and the marks.\nSilent failure: a new CLI changes a rule. The app compares its skill marks with the newest `skill_listing` and shows \"not known\" where they differ, except for skills whose settings hide them from that list.\nClass (a): reversible. The view writes nothing, so no agent gains a write.\n6. Domain review. You approve the marks in the Phase 1 mockup.\nCheck: we assume `skill_listing` names every skill that its own settings do not hide. Claude's documentation says that skills marked `disable-model-invocation` or `user-invocable-only` are left out although they can be typed. It is false if any other missing skill still runs when typed.\n",
+  "structure": {
+    "situation": "A skill called rfc-oq-walkthrough sits in your own folder and in the ai-sdlc plugin, and you want to know which one a session loads.",
+    "links": [],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One rule per kind.",
+          "quote": "It builds one rule per kind."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because it changes only the screen.",
+          "quote": "Undo is easy, because it changes only the screen."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "The same rules.",
+          "quote": "It builds the same rules."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, but until then a wrong rule hides the right file.",
+          "quote": "Undo is easy, but until then a wrong rule hides the right file."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "The rules, the switches and the marks.",
+          "quote": "It builds the rules, the switches and the marks."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because the marks can be removed.",
+          "quote": "Undo is easy, because the marks can be removed."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Only the list.",
+          "quote": "It builds only the list."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Undo is easy, because marks can be added later.",
+          "quote": "Undo is easy, because marks can be added later."
+        },
+        "effects": []
+      }
+    ]
+  }
+}

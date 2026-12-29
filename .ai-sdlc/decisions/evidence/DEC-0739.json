@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0739",
+  "draftSha256": "32d40e853554ea4d423a36369dcab8afdfa540403036f3153a70688d2abc016d",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-29T06:09:04Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Goal 2: open an attempt and read it",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 73,
+        "quote": "Open any attempt whose transcript still exists and read it from the first message to the last."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The control service has no transcript content call",
+      "source": {
+        "command": "git grep -E \"runs\\.(list|show|transcript)\" -- control-contract/src",
+        "output": "no matches",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The app has a terminal",
+      "what": "interactive terminal in the app",
+      "exists": {
+        "path": "desktop-app/src/attached-terminal.test.tsx"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Tool inputs and outputs are 53 percent of the text of 60 recent main transcripts",
+      "source": {
+        "command": "node script over the 60 newest (after the newest) ~/.claude/projects/<this project>/*.jsonl",
+        "output": "chars: toolIn=1.78M toolOut=7.10M text=5.96M prompt=1.89M thinking=0.02M; tool share=53%",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The secret filter changes about 8 percent of texts (632 of 8,025 drafted; re-runs of the moving sample gave 630 of 7,925 and 641 of 8,121, filter time about 3 s)",
+      "source": {
+        "command": "node script calling redactSecrets from reference/dist on the same 60 files",
+        "output": "changed=630/7925 ms=3299; changed=641/8121 ms=2883",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "About 1,650 long strings are caught by the general rule in replies and tool results, about 440 of them shaped like branch or folder names",
+      "source": {
+        "command": "node script applying the HIGH-ENTROPY pattern to reply and tool result text of the same 60 files",
+        "output": "slug=437 hex=353 other=855",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The parser makes one line per tool call",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/transcript-recall.ts",
+        "line": 166,
+        "quote": "out.push({ kind: 'T', ts, text: `${name} ${toolArg(part['input'])}`.trim() });"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The parser drops successful tool output, keeping only errors",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/transcript-recall.ts",
+        "line": 148,
+        "quote": "if (!isRecord(part) || part['type'] !== 'tool_result' || part['is_error'] !== true)"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "secret filter exists",
+      "what": "secret filter",
+      "exists": {
+        "path": "reference/src/security/secret-redact.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "transcript parser exists",
+      "what": "transcript parser",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/transcript-recall.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Large tool outputs are kept as a preview, with the rest in a tool-results folder beside the transcript",
+      "source": {
+        "command": "count <persisted-output> in the 60 files; ls -d ~/.claude/projects/<this project>/*/tool-results",
+        "output": "persisted markers=12; tool-results folders=396",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The paged reader, the one-entry request and tool-results reading are missing",
+      "source": {
+        "command": "git grep \"tool-results\" -- pipeline-cli/src reference/src control-contract/src; git grep \"runs.transcript\"",
+        "output": "only a size test (hierarchy/transcripts.test.ts); no reader",
+        "ranAt": "2026-12-29T06:09:04Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Phase 2 builds the reader",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 203,
+        "quote": "| 2. Reader and command | paged, contained, redacted reader;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Phase 3 builds the screen",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 204,
+        "quote": "| 3. Runs view | the three calls; list, Conversation and Logs tabs"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The operator approves the screen before it is built",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 182,
+        "quote": "the operator approves the screen before it is built"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "One line per tool call is enough to follow a run",
+      "restsOn": ["f6", "f7"],
+      "falsifiedBy": "people open the full output on most lines",
+      "status": "checked"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A switch to turn filtering off would put real secrets on screen, and owners can still read the raw file while it is retained",
+      "restsOn": ["f4", "f5"],
+      "falsifiedBy": "the filter is shown to catch no real secret, or the raw file is already deleted when needed",
+      "status": "checked"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "A secret of unknown shape can pass the filter, so the view must say filtering is best effort",
+      "restsOn": ["f4"],
+      "falsifiedBy": "the filter is shown to catch every secret",
+      "status": "checked"
+    }
+  ],
+  "draft": "1. Requirement. A person opens a run and reads what the agent did. RFC-0072 sets this (goal 2). It still holds: the app has a terminal but no transcript view.\n2. Problem. How much of the conversation is shown at first, and can a person switch off the hiding of secrets? The trade-off is a readable, safer page against seeing every detail.\n3. Evidence. In 60 recent main transcripts of this project, tool inputs and outputs were 53 percent of the text. The existing parser, pipeline-cli/src/hierarchy/transcript-recall.ts, already makes one line per tool call and drops successful output. The secret filter, redactSecrets in reference/src/security/secret-redact.ts, was tried on those 60 files: it changed 632 of 8,025 texts in 7 seconds. It also hides harmless text. Of 1,670 long strings caught by its general rule in replies and tool results, 449 look like branch or folder names. Very large tool outputs are not in the transcript; it holds a preview, and the rest is in a tool-results folder beside it.\n4. Options.\na: Messages and one line per tool call; a tool's input and output open on request; the filter is always on. It builds the paged reader and one request for a single entry. It is easy to undo: change the default view.\nb: Everything at once, filtered. It builds the reader without the request for one entry. It is easy to undo, but each page is about twice as long.\nc: Messages only. It builds the smallest reader. It is easy to undo by adding tool lines, but a failed command cannot be seen.\nd: No reader; show the path of the raw file. It builds a link. It is easy to undo by building the reader, but the raw file is unfiltered.\nWhat would make us reject all of these: people reading only the logs, never the conversation.\n5. Recommendation: option a. The strongest case against it is that the filter hides harmless names and offers no way round it inside the app. It survives because the raw file stays on disk for its owner, and a switch would put real secrets on screen. Trace: parser and filter exist. The paged reader, the request for one entry and reading the tool-results folder are missing; Phase 2 builds them, and Phase 3 the screen. Silent failure: a secret of unknown shape is shown; the view must say that filtering is best effort.\n6. Domain review. Provisional until the security reviewer has checked the reader and the operator has approved the mockup. Class (a), reversible.\nCheck: the assumption that one line per tool call is enough to follow a run. It is false if people open the full output on most lines.\n",
+  "structure": {
+    "situation": "A run failed its tests and you scroll through the agent's conversation to see which command failed and what it did next.",
+    "links": [],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "The paged reader and one request for a single entry.",
+          "quote": "It builds the paged reader and one request for a single entry."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Change the default view.",
+          "quote": "It is easy to undo: change the default view."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "The reader without the request for one entry.",
+          "quote": "It builds the reader without the request for one entry."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Pages are about twice as long until changed.",
+          "quote": "It is easy to undo, but each page is about twice as long."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "The smallest reader.",
+          "quote": "It builds the smallest reader."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Add tool lines.",
+          "quote": "It is easy to undo by adding tool lines"
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "A link.",
+          "quote": "It builds a link."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Build the reader.",
+          "quote": "It is easy to undo by building the reader"
+        },
+        "effects": []
+      }
+    ]
+  }
+}
