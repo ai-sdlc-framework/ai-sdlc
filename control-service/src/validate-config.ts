@@ -8,7 +8,7 @@
  * The text is parsed with the YAML core schema and never executed; nothing is read or written.
  */
 
-import { parseRoutingTable } from '@ai-sdlc/pipeline-cli/routing-table';
+import { parseCodexTable, parseRoutingTable } from '@ai-sdlc/pipeline-cli/routing-table';
 import {
   validate,
   validateModelRouting,
@@ -47,7 +47,11 @@ function checkModelRouting(data: unknown, text: string): ConfigTextError[] {
   const schema = validateModelRouting(data);
   if (!schema.valid) return schema.errors ?? [];
   const table = parseRoutingTable(text);
-  return table.ok ? [] : [{ message: `the routing table loader refuses it: ${table.reason}` }];
+  if (!table.ok) return [{ message: `the routing table loader refuses it: ${table.reason}` }];
+  const codex = parseCodexTable(text);
+  return codex.ok || codex.reason === 'no-codex-table'
+    ? []
+    : [{ message: `the Codex table loader refuses it: ${codex.reason}` }];
 }
 
 /**

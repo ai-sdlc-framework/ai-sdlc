@@ -35,6 +35,15 @@ describe('validateConfigFiles() with ModelRouting', () => {
     expect(r.errors).toEqual([]);
   });
 
+  it('reports a document with a valid Codex table as valid', () => {
+    writeFileSync(
+      join(dir, 'model-routing.yaml'),
+      `${VALID}codex:\n  strength: [m]\n  cells:\n    developer:\n      '*': { model: m }\n`,
+    );
+    const [r] = validateConfigFiles(dir);
+    expect(r).toMatchObject({ valid: true, errors: [] });
+  });
+
   it('reports an invalid ModelRouting document with errors', () => {
     writeFileSync(
       join(dir, 'model-routing.yaml'),

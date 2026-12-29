@@ -89,12 +89,19 @@ function listFiles(dir) {
     .map((f) => ({ dir, name: f.replace(/\.md$/, ''), path: join(pluginDir, dir, f) }));
 }
 
-/** Role to wildcard-cell model from the routing table text. */
-export function parseCells(text) {
+/** Role to wildcard-cell model of one top-level block (`spec` or `codex`) of the table text. */
+export function parseCells(text, block = 'spec') {
   const cells = {};
   let role = null;
+  let top = null;
   let inCells = false;
   for (const line of text.split('\n')) {
+    const t = line.match(/^([A-Za-z]+):/);
+    if (t) {
+      top = t[1];
+      inCells = false;
+    }
+    if (top !== block) continue;
     if (/^ {2}cells:/.test(line)) inCells = true;
     else if (inCells) {
       const r = line.match(/^ {4}([A-Za-z0-9_-]+):\s*$/);
@@ -213,9 +220,17 @@ describe('role pins equal .ai-sdlc/model-routing.yaml (AISDLC-982)', () => {
     assert.equal(cells['planner-session'], 'fable');
   });
 
-  it('parseCells reads the wildcard cell of each role', () => {
+  const codexCells = parseCells(readFileSync(tablePath, 'utf-8'), 'codex');
+  for (const f of files.filter((f) => f.dir === 'agents')) {
+    it(`agents/${f.name}.md has a Codex cell`, () => {
+      assert.ok(codexCells[f.name], `agents/${f.name}.md has no cell in the codex table`);
+    });
+  }
+
+  it('parseCells reads the wildcard cell of each role, one block at a time', () => {
     const text =
-      "  cells:\n    a:\n      '*': { model: haiku }\n    b:\n      '*': { model: opus }\n";
-    assert.deepEqual(parseCells(text), { a: 'haiku', b: 'opus' });
+      "spec:\n  cells:\n    a:\n      '*': { model: haiku }\ncodex:\n  cells:\n    a:\n      '*': { model: gpt-6-luna }\n";
+    assert.deepEqual(parseCells(text), { a: 'haiku' });
+    assert.deepEqual(parseCells(text, 'codex'), { a: 'gpt-6-luna' });
   });
 });
