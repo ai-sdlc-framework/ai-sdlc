@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1856
 title: 'feat(desktop-app): an agent uses the app like an operator and reports what is broken'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -32,11 +32,11 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 The script starts and stops the seeded app, and a test shows that it uses a private service and a private tmux socket.
-- [ ] #2 The prompt holds at least eight operator goals and the report format.
-- [ ] #3 The reports of two runs are in the PR body, with the number of real faults, false reports, time and tokens of each run.
-- [ ] #4 The PR body recommends a schedule or none, based on those numbers.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 The script starts and stops the seeded app, and a test shows that it uses a private service and a private tmux socket.
+- [x] #2 The prompt holds at least eight operator goals and the report format.
+- [x] #3 The reports of two runs are in the PR body, with the number of real faults, false reports, time and tokens of each run.
+- [x] #4 The PR body recommends a schedule or none, based on those numbers.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 

@@ -3,7 +3,10 @@ import type { SpawnSyncReturns } from 'node:child_process';
 export const SESSION: string;
 export const PROJECT: string;
 
-export function startSandbox(options?: { port?: number }): Promise<{
+export function startSandbox(options?: {
+  port?: number;
+  service?: Record<string, unknown>;
+}): Promise<{
   dir: string;
   home: string;
   config: string;

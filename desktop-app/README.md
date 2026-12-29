@@ -87,6 +87,29 @@ pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit   # once
 pnpm --filter @ai-sdlc/desktop-app test:e2e
 ```
 
+### An agent as the operator (AISDLC-1856)
+
+Fixed checks find only what somebody thought of. `seeded-app` serves the built app to a normal browser against the seeded project of the layout check, with its own control service, token, tmux socket and `HOME`; `claude`, `gh`, the editors and the terminal launcher are stubs. It prints one JSON line with the address and runs until Ctrl-C.
+
+```sh
+pnpm build
+pnpm --filter @ai-sdlc/desktop-app seeded-app
+```
+
+Then give an agent `scripts/operator-agent-prompt.md` with that address at its end, and a browser and no other tool, so that it cannot change code. From an empty folder, so that no project instructions load:
+
+```sh
+cd "$(mktemp -d)"
+{ cat <checkout>/desktop-app/scripts/operator-agent-prompt.md; echo "Address: <url>"; } |
+  claude -p --model sonnet --output-format json --setting-sources project --strict-mcp-config \
+    --mcp-config '{"mcpServers":{"playwright":{"command":"npx","args":["-y","@playwright/mcp@latest","--headless","--isolated","--browser","webkit","--output-dir","."]}}}' \
+    --tools "" --allowedTools mcp__playwright > run.json
+```
+
+The MCP server brings its own WebKit build. Install it once with `npx @playwright/mcp@latest install-browser webkit`; that install can remove the build the checks use, so run `pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit` after it.
+
+`run.json` holds the report (`result`), the time (`duration_ms`) and the tokens (`usage`). The agent files nothing: the planner checks the report against open tasks and files the faults. It runs on no schedule.
+
 `native:focus-check` covers the native windows with a person at the keyboard: it starts the built app against its own service and tmux session, asks for each step and reads the typed marker back. What is typed is visible; only the session's `got:` line counts. A step has no time limit: Return in the Terminal window skips it, and the result says whether a terminal was attached to the session in that step, so a step nobody reached is not read as lost typing. Ctrl-C or closing the Terminal window stops the test app and removes its folder and tmux server. It takes the keyboard focus, so run it only on the operator's go, with the operator's app and service closed (the script's header has the commands).
 
 ### The service from a checkout
