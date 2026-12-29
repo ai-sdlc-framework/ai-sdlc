@@ -1,8 +1,8 @@
 ---
 id: RFC-0074
 title: Codex CLI port, run the plugin and one task end to end in Codex
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-28
 updated: 2026-12-29
@@ -12,12 +12,14 @@ assumes: [RFC-0010, RFC-0012, RFC-0051, RFC-0058, RFC-0061]
 runtimeEvidence: []
 requiresDocs:
   - operator-runbook
+deferredDocs: true
+deferredDocsDeadline: 2027-03-31
 ---
 
 # RFC-0074: Codex CLI port, run the plugin and one task end to end in Codex
 
-**Status:** Ready for Review (v0.3, 2026-12-29). All five Open Questions answered: four by the planner (DEC-0748, 0749, 0751, 0752) and OQ-3, the review proof, by the operator (DEC-0750).
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator (v0.4, 2026-12-29). All five Open Questions answered: four by the planner (DEC-0748, 0749, 0751, 0752) and OQ-3, the review proof, by the operator (DEC-0750).
+**Lifecycle:** Signed Off
 **Author:** Dominique Legault
 **Created:** 2026-12-28
 **Updated:** 2026-12-29
@@ -263,8 +265,8 @@ DEC-0012, DEC-0013, `docs/operations/codex-execution-path.md`,
 
 ## Sign-Off
 
-- [ ] Engineering (Dominique Legault)
-- [ ] Operator (Dominique Legault)
+- [x] Engineering (Dominique Legault), 2026-12-29 (on the operator's instruction of 2026-12-28, repeated on 2026-12-29; answers marked provisional stay provisional)
+- [x] Operator (Dominique Legault), 2026-12-29 (on the operator's instruction of 2026-12-28, repeated on 2026-12-29; answers marked provisional stay provisional)
 
 ## Revision History
 
@@ -273,3 +275,4 @@ DEC-0012, DEC-0013, `docs/operations/codex-execution-path.md`,
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-28. |
 | 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |
 | 0.3 | 2026-12-29 | OQ-3 answered by the operator (DEC-0750). Draft to Ready for Review. |
+| 0.4 | 2026-12-29 | Signed off by Engineering and Operator. The runbook is deferred to 2027-03-31. |

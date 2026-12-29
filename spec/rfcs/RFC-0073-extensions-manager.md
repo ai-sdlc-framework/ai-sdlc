@@ -1,8 +1,8 @@
 ---
 id: RFC-0073
 title: Extensions manager, see and change what every agent session loads from the desktop app
-status: Draft
-lifecycle: Ready for Review
+status: Approved
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-28
 updated: 2026-12-29
@@ -12,12 +12,14 @@ assumes: []
 runtimeEvidence: []
 requiresDocs:
   - operator-runbook
+deferredDocs: true
+deferredDocsDeadline: 2027-03-31
 ---
 
 # RFC-0073: Extensions manager, see and change what every agent session loads from the desktop app
 
-**Status:** Ready for Review (v0.3, 2026-12-29). All five Open Questions answered by the planner (DEC-0743 to DEC-0747).
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator (v0.4, 2026-12-29). All five Open Questions answered by the planner (DEC-0743 to DEC-0747).
+**Lifecycle:** Signed Off
 **Author:** Dominique Legault
 **Created:** 2026-12-28
 **Updated:** 2026-12-29
@@ -263,8 +265,8 @@ AISDLC-1740, AISDLC-1815, AISDLC-1821, AISDLC-1822, AISDLC-1823, AISDLC-1824.
 
 ## Sign-Off
 
-- [ ] Engineering (Dominique Legault)
-- [ ] Operator (Dominique Legault)
+- [x] Engineering (Dominique Legault), 2026-12-29 (on the operator's instruction of 2026-12-28, repeated on 2026-12-29; answers marked provisional stay provisional)
+- [x] Operator (Dominique Legault), 2026-12-29 (on the operator's instruction of 2026-12-28, repeated on 2026-12-29; answers marked provisional stay provisional)
 
 ## Revision History
 
@@ -273,3 +275,4 @@ AISDLC-1740, AISDLC-1815, AISDLC-1821, AISDLC-1822, AISDLC-1823, AISDLC-1824.
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-28. |
 | 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |
 | 0.3 | 2026-12-29 | Draft to Ready for Review. |
+| 0.4 | 2026-12-29 | Signed off by Engineering and Operator. The runbook is deferred to 2027-03-31. |

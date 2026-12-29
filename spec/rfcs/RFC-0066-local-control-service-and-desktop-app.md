@@ -5,7 +5,7 @@ status: Signed Off
 lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-12
-updated: 2026-12-28
+updated: 2026-12-29
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0035, RFC-0051, RFC-0053, RFC-0058, RFC-0064]
@@ -187,7 +187,8 @@ DEC-0488 (item 2) and DEC-0487 (item 3).
   enterprise, by the operator's boundary rule.
 - **Not the mobile app or the relay.** They get their own RFC in the enterprise
   repository.
-- **Not an editor.** The app edits no files. Its Sessions view has a terminal attached
+- **Not an editor.** The app itself edits no files; the service changes settings (DEC-0704) and
+  extensions (RFC-0073) by the routes those records set. Its Sessions view has a terminal attached
   to a session (OQ-4).
 - **Not a replacement for the CLI.** Every call the service makes stays available as a
   command.
@@ -481,6 +482,13 @@ CLI does; the app shows the ledger. Before the answer call ships, a hook rule re
 the service's write routes from an executor session. The write routes and the hook rule go
 through the security reviewer on the implementing PRs. Not decided: PR re-entry, settings
 edits and task edits from the app.
+
+**Amendment (2026-12-29, RFC-0073 and DEC-0704):** settings edits are now decided. A settings
+change, and a change to a project extension, becomes a held draft pull request with a task that
+brings the review (DEC-0704). RFC-0073 adds the writes for extensions (DEC-0743 to DEC-0746). They
+are refused to every Claude session, not only to an executor. The writes for user files and for
+remove and update wait for the security review that RFC-0073 names. The project menu gains
+Extensions between Worktrees and Settings.
 
 **Operator confirmation (2026-12-13, DEC-0493):** the operator re-walked this question and
 confirmed the resolution above. One write is added by the operator's answer to OQ-4 and not
