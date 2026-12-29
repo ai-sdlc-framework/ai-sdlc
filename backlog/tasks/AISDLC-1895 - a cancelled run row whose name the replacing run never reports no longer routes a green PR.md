@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1895
 title: 'A cancelled run row whose name the replacing run never reports no longer routes a green PR'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
