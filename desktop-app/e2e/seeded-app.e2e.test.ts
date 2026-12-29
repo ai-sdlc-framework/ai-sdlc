@@ -22,6 +22,10 @@ interface Started {
 let child: ChildProcess;
 let app: Started;
 
+/** The stand-in for the Tauri core, asked for as a browser does from a page of `site`. */
+const fetchCore = (site?: string) =>
+  fetch(`${app.url}__core.js`, { headers: site ? { 'sec-fetch-site': site } : {} });
+
 const tmux = (...args: string[]) =>
   spawnSync('tmux', ['-S', app.tmuxSocket, ...args], { encoding: 'utf8' });
 
@@ -51,8 +55,19 @@ describe('the seeded app', () => {
     expect(page).toContain('<script src="/__core.js"></script>');
   });
 
+  it('gives the token to no other site', async () => {
+    for (const site of ['cross-site', 'same-site', 'none', undefined]) {
+      const res = await fetchCore(site);
+      expect(res.status, String(site)).toBe(403);
+      expect(await res.text()).toBe('');
+    }
+    const own = await fetchCore('same-origin');
+    expect(own.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect((await fetch(app.url)).headers.get('x-frame-options')).toBe('DENY');
+  });
+
   it('uses a private control service', async () => {
-    const core = await (await fetch(`${app.url}__core.js`)).text();
+    const core = await (await fetchCore('same-origin')).text();
     const token = readFileSync(
       join(app.dir, 'config', 'ai-sdlc', 'control-service.token'),
       'utf8',

@@ -108,7 +108,19 @@ async function serve(dist, core, port) {
     const own = `127.0.0.1:${server.address().port}`;
     if (req.headers.host !== own) return res.writeHead(403).end();
     const path = new URL(req.url, `http://${own}`).pathname;
-    const send = (type, body) => res.writeHead(200, { 'content-type': type }).end(body);
+    // Any site can load a script from loopback with the right Host; only our page may get this one.
+    if (path === '/__core.js' && req.headers['sec-fetch-site'] !== 'same-origin') {
+      return res.writeHead(403).end();
+    }
+    const send = (type, body) =>
+      res
+        .writeHead(200, {
+          'content-type': type,
+          'cross-origin-resource-policy': 'same-origin',
+          // A framed app could be clicked by the page around it.
+          'x-frame-options': 'DENY',
+        })
+        .end(body);
     if (path === '/') return send(TYPES['.html'], index);
     if (path === '/__core.js') return send(TYPES['.js'], core);
     try {
