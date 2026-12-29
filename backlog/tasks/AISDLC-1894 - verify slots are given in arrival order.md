@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1894
 title: 'fix(pipeline-cli): verify slots are given in arrival order'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
