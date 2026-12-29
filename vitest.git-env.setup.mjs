@@ -23,8 +23,9 @@ process.env.AI_SDLC_LOG_DIR = join(tmpdir(), 'ai-sdlc-test-logs');
 delete process.env.AI_SDLC_LOG_LEVEL;
 
 // AISDLC-1901: tests never write to the operator's run record (~/.ai-sdlc/runs), and a claim made
-// by a test never records the session that runs it.
-process.env.AI_SDLC_RUNS_DIR = join(tmpdir(), 'ai-sdlc-test-runs');
+// by a test never records the session that runs it. One folder per worker: every claim reads the
+// whole record, so a shared folder would slow claim tests more with each run.
+process.env.AI_SDLC_RUNS_DIR = join(tmpdir(), 'ai-sdlc-test-runs', String(process.pid));
 delete process.env.CLAUDE_CODE_SESSION_ID;
 
 for (const k of [
