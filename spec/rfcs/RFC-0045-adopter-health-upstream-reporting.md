@@ -2,10 +2,10 @@
 id: RFC-0045
 title: Adopter Health Reporting — Upstream Feedback Loop for Config-Audit Findings
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Dominique Legault
 created: 2026-09-05
-updated: 2026-12-25
+updated: 2026-12-28
 specVersion: v1alpha1
 # Design-contract dependencies (assumes: reads as contract, does NOT code-import):
 #   RFC-0025 — establishes the anonymized, opt-in, operator-submitted pre-filled
@@ -17,7 +17,7 @@ requiresDocs: []
 
 # RFC-0045: Adopter Health Reporting — Upstream Feedback Loop for Config-Audit Findings
 
-**Status:** Draft — problem framing + design sketch + Open Questions for operator walkthrough. **OQ-3 (transport) + OQ-4 (anti-DoS/dedup) resolved 2026-09-05 via full decision-rubric** (dedup'd, label-quarantined, opt-in issue-per-repo, tokenless-URL default; endpoint deferred behind a ≥N-adopter escalation trigger). **OQ-2, OQ-5 and OQ-6 answered 2026-12-24** (DEC-0620 to DEC-0622, provisional). **OQ-1 (consent) answered 2026-12-24 by the operator** (DEC-0619, provisional): the adopter approves every report. This RFC defines the OPTIONAL upstream-reporting layer on top of the local `ai-sdlc doctor` command (AISDLC-578). Per the 2026-09-05 operator decision, the doctor command ships FIRST as a purely local audit; this RFC governs the separate, consent-gated channel that carries doctor findings back to the ai-sdlc project so maintainers gain visibility into how the framework is configured and used across adopters. Nothing here authorizes automatic phone-home — the shipped baseline (RFC-0025) is manual, anonymized, and opt-in, and this RFC's default MUST NOT be more aggressive than that without an explicit resolved Open Question.
+**Status:** Ready for Review — problem framing + design sketch + Open Questions for operator walkthrough. **OQ-3 (transport) + OQ-4 (anti-DoS/dedup) resolved 2026-09-05 via full decision-rubric** (dedup'd, label-quarantined, opt-in issue-per-repo, tokenless-URL default; endpoint deferred behind a ≥N-adopter escalation trigger). **OQ-2, OQ-5 and OQ-6 answered 2026-12-24** (DEC-0620 to DEC-0622, provisional). **OQ-1 (consent) answered 2026-12-24 by the operator** (DEC-0619, provisional): the adopter approves every report. This RFC defines the OPTIONAL upstream-reporting layer on top of the local `ai-sdlc doctor` command (AISDLC-578). Per the 2026-09-05 operator decision, the doctor command ships FIRST as a purely local audit; this RFC governs the separate, consent-gated channel that carries doctor findings back to the ai-sdlc project so maintainers gain visibility into how the framework is configured and used across adopters. Nothing here authorizes automatic phone-home — the shipped baseline (RFC-0025) is manual, anonymized, and opt-in, and this RFC's default MUST NOT be more aggressive than that without an explicit resolved Open Question.
 
 ## Summary
 

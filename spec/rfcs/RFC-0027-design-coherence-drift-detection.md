@@ -2,10 +2,10 @@
 id: RFC-0027
 title: Design Coherence Drift Detection
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Morgan Hirtle
 created: 2026-05-04
-updated: 2026-12-24
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires:
   - RFC-0006
@@ -22,10 +22,10 @@ requiresDocs: []
 # RFC-0027: Design Coherence Drift Detection
 
 **Document type:** Normative
-**Status:** Draft v0.3. All ten Open Questions answered 2026-12-24 (DEC-0595 to DEC-0604), each provisional until the domain owner named in it confirms (§10). Responds to Design Authority sign-off condition C3 on RFC-0009 (design vertex underspecification). Meets four of C3's five items; the fifth (voice register structure) is re-scoped by the Design Authority's RFC-0017 OQ-5 ruling and stays open (§5.1.6). Two parts in one RFC: (A) structured enrichment of the design vertex, and (B) a design coherence drift rule that measures implemented design against that vertex. Part B needs Part A to measure against, which is why they are proposed together. Part A is written so it can be signed off on its own if Part B's open questions take longer (§9).
-**Lifecycle:** Draft
+**Status:** Ready for Review v0.3. All ten Open Questions answered 2026-12-24 (DEC-0595 to DEC-0604), each provisional until the domain owner named in it confirms (§10). Responds to Design Authority sign-off condition C3 on RFC-0009 (design vertex underspecification). Meets four of C3's five items; the fifth (voice register structure) is re-scoped by the Design Authority's RFC-0017 OQ-5 ruling and stays open (§5.1.6). Two parts in one RFC: (A) structured enrichment of the design vertex, and (B) a design coherence drift rule that measures implemented design against that vertex. Part B needs Part A to measure against, which is why they are proposed together. Part A is written so it can be signed off on its own if Part B's open questions take longer (§9).
+**Lifecycle:** Ready for Review
 **Created:** 2026-05-04 (reserved)
-**Updated:** 2026-12-24
+**Updated:** 2026-12-28
 **Authors:** Morgan Hirtle (Design Authority)
 **Requires:** RFC-0006 (Design System Governance), RFC-0008 (PPA Triad Integration: `SoulDriftDetected`, `DesignIntentDrift`, identity-field reconciliation), RFC-0009 (Tessellated Design Intent Documents), RFC-0018 (In-Soul Journey Pattern: drift rule registry). RFC-0018 is at Ready for Review; Part B cannot ship until it is Implemented.
 **Assumes:** RFC-0017 (In-Soul Variant Pattern), RFC-0028 (drift composition, OQ-7.2), RFC-0035 (Decision Catalog routing)

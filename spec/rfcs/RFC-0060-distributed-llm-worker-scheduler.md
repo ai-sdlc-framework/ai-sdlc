@@ -2,10 +2,10 @@
 id: RFC-0060
 title: Open source seams for scheduling LLM workers across machines
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: 'Dominique Legault'
 created: 2026-10-28
-updated: 2026-12-25
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0051, RFC-0059]
@@ -14,11 +14,11 @@ requiresDocs: []
 
 # RFC-0060: Open source seams for scheduling LLM workers across machines
 
-**Status:** Draft. All ten Open Questions answered 2026-12-24: OQ-1 to OQ-9 by the planner (DEC-0623 to DEC-0631), OQ-10 by the operator (DEC-0581).
-**Lifecycle:** Draft
+**Status:** Ready for Review. All ten Open Questions answered 2026-12-24: OQ-1 to OQ-9 by the planner (DEC-0623 to DEC-0631), OQ-10 by the operator (DEC-0581).
+**Lifecycle:** Ready for Review
 **Author:** Dominique Legault
 **Created:** 2026-10-28
-**Updated:** 2026-12-25
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 ## Summary

@@ -2,10 +2,10 @@
 id: RFC-0038
 title: Adopter-Defined Reviewer Extension Point
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-12-26
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: [RFC-0010, RFC-0037]
 relatedRFCs: [RFC-0014]
@@ -14,11 +14,11 @@ requiresDocs: []
 
 # RFC-0038: Adopter-Defined Reviewer Extension Point
 
-**Status:** Draft
-**Lifecycle:** Draft
+**Status:** Ready for Review
+**Lifecycle:** Ready for Review
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-12-26
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 ---
@@ -157,6 +157,15 @@ A heavier proposal — register reviewers via a programmatic API rather than con
 ## 8. Open Questions
 
 1. **Hard cap on reviewer count**: per-PR fan-out at scale (e.g., 10+ adopter-defined reviewers) — should the framework cap this for resource discipline? Or trust the classifier to subset?
+
+   **Resolution (2026-12-28, operator): no new setting; added reviewers share the declared ceiling of 4 (option a).** (DEC-0665)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0665.json`.
+   A count check is needed, because nothing enforces that ceiling at run time today. A registration that would exceed it is refused at load; the changed paths are not known then, so the check assumes three built-in reviewers.
+   **Counter-argument:** only one added place is guaranteed. It survives because raising a constant later is easy and no project is known to need more.
+   **Depends on:** the ceiling value (exists, `pipeline-cli/src/workflow/graph.ts`); the run-time count check and reviewer registration (undefined).
+   **Check:** one guaranteed added place is enough. Falsified by a project with two required domain reviewers.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 2. **Reviewer registration validation**: should `.ai-sdlc/reviewers.yaml` be schema-validated at dispatch time? Or lazy-loaded only when the agent file is referenced?
 
    **Resolution (2026-12-25, planner, full rubric): check the whole reviewer file on every run, read from the base branch, and stop on any error (option a).** (DEC-0666)

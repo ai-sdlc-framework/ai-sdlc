@@ -2,10 +2,10 @@
 id: RFC-0039
 title: Adopter-Defined Pipeline Gate Extension
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-12-25
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: [RFC-0010, RFC-0012]
 relatedRFCs: [RFC-0037, RFC-0038, RFC-0022]
@@ -14,11 +14,11 @@ requiresDocs: []
 
 # RFC-0039: Adopter-Defined Pipeline Gate Extension
 
-**Status:** Draft
-**Lifecycle:** Draft
+**Status:** Ready for Review
+**Lifecycle:** Ready for Review
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-12-25
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 ---
@@ -245,6 +245,14 @@ Heavier proposal — framework curates gate packs adopters can register (e.g., "
    **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
 
 8. **Gate-against-gate composition via `context.store`**: if plugin A writes `auto-merge:<pr>: hold` and plugin B writes `auto-merge:<pr>: permit`, the orchestrator treats the `hold` as blocking. Should the orchestrator also expose the full set of `GatePluginDecision` records to each subsequent plugin (so plugin B can inspect plugin A's decision before writing its own)? Or should each plugin write independently with the orchestrator doing final aggregation?
+
+   **Resolution (2026-12-28, operator): not built in version 1; if it is built, each plugin appends its own record, no plugin sees another's, and the framework blocks on any hold or error (option a).** (DEC-0681)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0681.json`.
+   Separate records keep a later permit from overwriting an earlier hold, which the sample in section 10 would allow.
+   **Counter-argument:** a required CI check is simpler and needs no new trust path. It survives only as a rule for a later build; if the adopter in issue #731 does not need section 10, use a required check instead.
+   **Depends on:** the merge command (exists); the decision store, record schema and reader (undefined).
+   **Check:** no adopter runs a plugin that expects these records to block merges. Falsified by one that does.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
 
 ## 9. References
 
