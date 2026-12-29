@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1858
 title: 'feat(orchestrator): the signal pipeline can be run end to end from the command line'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
