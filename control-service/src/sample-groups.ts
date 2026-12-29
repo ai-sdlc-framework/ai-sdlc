@@ -61,10 +61,13 @@ export function parsePs(stdout: string): Proc[] {
 
 /** The base name of the program a command runs; `?` when it is not a plain name. */
 export function programName(command: string): string {
-  const first = command.split(' ', 1)[0]!;
+  // Windows quotes a program path, which may hold spaces.
+  const quoted = /^"([^"]*)"/.exec(command)?.[1];
+  const first = quoted ?? command.split(' ', 1)[0]!;
   // An assignment is an environment value, not a program.
   if (first.includes('=')) return '?';
-  const name = path
+  const paths = quoted !== undefined || /^[A-Za-z]:\\/.test(first) ? path.win32 : path;
+  const name = paths
     .basename(first)
     .replace(/[^\w.+-]/g, '')
     .replace(/^[^A-Za-z0-9]+/, '');
@@ -131,7 +134,7 @@ function rootOf(p: Proc, projects: readonly ProjectRoots[], selfPid: number): Gr
     }
   }
   const first = p.command.split(' --', 1)[0]!;
-  if (/AI-SDLC\.app\/Contents\/MacOS\/|(^|\/)ai-sdlc-desktop(\.exe)?( |$)/.test(first)) {
+  if (/AI-SDLC\.app\/Contents\/MacOS\/|(^|[/\\])ai-sdlc-desktop(\.exe)?"?( |$)/.test(first)) {
     return { label: 'desktop' };
   }
   return undefined;

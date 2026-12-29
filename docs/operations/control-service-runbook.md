@@ -10,7 +10,7 @@ It is not a scheduler. It runs no tick, sweep or reconcile (its one timed work i
 
 ## 2. Install, remove, status
 
-Each `desktop-app-v<version>` release carries the service prebuilt for `macos-arm64`, `macos-x64` and `linux-x64`, with its own Node runtime. Run this inside the project you want to see:
+Each `desktop-app-v<version>` release carries the service prebuilt for `macos-arm64`, `macos-x64`, `linux-x64` and `windows-x64`, with its own Node runtime. On macOS and Linux, run this inside the project you want to see:
 
 ```bash
 VERSION=<version>            # the number of the release
@@ -18,6 +18,15 @@ PLATFORM=macos-arm64         # or macos-x64, linux-x64
 curl -LO "https://github.com/ai-sdlc-framework/ai-sdlc/releases/download/desktop-app-v$VERSION/ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
 tar -xzf "ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
 "./ai-sdlc-service_${VERSION}_$PLATFORM/ai-sdlc-service" install
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$v = "<version>"              # the number of this release
+curl.exe -LO "https://github.com/ai-sdlc-framework/ai-sdlc/releases/download/desktop-app-v$v/ai-sdlc-service_${v}_windows-x64.zip"
+tar -xf "ai-sdlc-service_${v}_windows-x64.zip"
+& ".\ai-sdlc-service_${v}_windows-x64\ai-sdlc-service.cmd" install
 ```
 
 The launcher takes `install`, `remove` and `status`, which are those of `cli-hierarchy service`:
@@ -30,7 +39,7 @@ ai-sdlc-service status    # installed or not, answering or not, versions, projec
 
 - From an archive, `install` first copies the content to `$XDG_DATA_HOME/ai-sdlc/service/<version>` (else `~/.local/share/ai-sdlc/service/<version>`) and the job runs from there, so the download can be deleted; the launcher is in that folder for later `status` and `remove`. Installing a newer version replaces the job; older version folders stay until you delete them.
 - The archives are unsigned like the app; `SHA256SUMS.txt` of the release covers them. A service from an archive does not follow `main` (section 14); update it by installing a newer release.
-- There is no Windows archive.
+- Windows (AISDLC-1849): `install` registers the task `com.ai-sdlc.control-service.<account>` in Task Scheduler for the current user, with no administrator rights, and keeps a copy of it as `com.ai-sdlc.control-service.task.xml` in the configuration directory, which is what "installed" means there. A logon trigger starts it; a second trigger repeats every minute and starts it again after it ended (a running task ignores it). The action is `wscript.exe` running a small JScript file, so no window shows. The configuration directory is `%USERPROFILE%\.config\ai-sdlc`; `HOME` is ignored, so Git Bash, the service and the app agree. The service restricts the access list of its token file to your account, the system and the administrators. Not available on Windows: the in-app terminal (no tmux), open in editor or Terminal, load average and the launch count, and running planner, dispatch and executor sessions.
 - `install` writes the launchd agent `com.ai-sdlc.control-service` (`~/Library/LaunchAgents/com.ai-sdlc.control-service.plist`, mode 0600, `RunAtLoad` and `KeepAlive`) and loads it. Without launchd it prints the command to run under your own supervisor and writes no job. When the service cannot be found it exits non-zero and writes nothing.
 - `status` prints `job: installed|not installed`, `service: answering|not answering`, the versions when it answers, the running commit and the commit of main (section 14), and the registered projects; a root that no longer exists is marked `(unavailable)`.
 - The service writes its log to `control-service.log` in the configuration directory (`$XDG_CONFIG_HOME/ai-sdlc`, else `~/.config/ai-sdlc`).
@@ -47,7 +56,7 @@ The service reads the file at each request, so a project registered while it run
 
 ## 4. The token file
 
-At each start the service generates a new token and writes it to `control-service.token` in the configuration directory: the directory mode 0700, the file mode 0600, written under a temporary name and renamed so no reader sees a wider mode. Only your account can read it. It changes at every service start, so a client that holds an old one is refused (401) and must read the file again; the desktop app does this when it reconnects. The service also writes `control-service.json` (pid, port, versions) beside it and removes it on a clean stop.
+At each start the service generates a new token and writes it to `control-service.token` in the configuration directory: the directory mode 0700, the file mode 0600 (on Windows an access list for your account, the system and the administrators), written under a temporary name and renamed so no reader sees a wider mode. Only your account can read it. It changes at every service start, so a client that holds an old one is refused (401) and must read the file again; the desktop app does this when it reconnects. The service also writes `control-service.json` (pid, port, versions) beside it and removes it on a clean stop.
 
 `ai-sdlc doctor` has a `control-service` check: when the job is installed it warns if the service is not answering (no state file, or a dead pid), if the token file is missing or its mode is not 0600 (fix: `chmod 600` on it and restart), and if the current project is not in the registry. With no job installed it reports nothing as a failure.
 

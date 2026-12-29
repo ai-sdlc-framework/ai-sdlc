@@ -13,11 +13,18 @@ use std::path::PathBuf;
 const MAX_TOKEN_BYTES: u64 = 1024;
 
 /// The service's token file: `$XDG_CONFIG_HOME/ai-sdlc/control-service.token` when
-/// `XDG_CONFIG_HOME` is absolute, else `~/.config/ai-sdlc/control-service.token`.
-fn token_path(xdg: Option<String>, home: Option<String>) -> Option<PathBuf> {
+/// `XDG_CONFIG_HOME` is absolute, else `~/.config/ai-sdlc/control-service.token`. The rule is the
+/// service's own (`controlConfigDir`): on Windows `~` is the profile folder, and `HOME`, which a
+/// shell such as Git Bash may set in another form, is ignored.
+fn token_path(
+    xdg: Option<String>,
+    home: Option<String>,
+    profile: Option<String>,
+) -> Option<PathBuf> {
+    let home = if cfg!(windows) { profile } else { home };
     let base = match xdg {
         Some(x) if PathBuf::from(&x).is_absolute() => PathBuf::from(x),
-        _ => PathBuf::from(home?).join(".config"),
+        _ => PathBuf::from(home.filter(|h| !h.is_empty())?).join(".config"),
     };
     Some(base.join("ai-sdlc").join("control-service.token"))
 }
@@ -46,7 +53,8 @@ fn read_token_redacted(path: &std::path::Path) -> Result<String, String> {
 /// The one command the web view may call: returns the service's token.
 #[tauri::command]
 fn read_token() -> Result<String, String> {
-    let path = token_path(std::env::var("XDG_CONFIG_HOME").ok(), std::env::var("HOME").ok())
+    let var = |name: &str| std::env::var(name).ok();
+    let path = token_path(var("XDG_CONFIG_HOME"), var("HOME"), var("USERPROFILE"))
         .ok_or_else(|| "the home directory is unknown".to_string())?;
     read_token_redacted(&path)
 }
@@ -138,17 +146,24 @@ pub fn run() {
 mod tests {
     use super::*;
 
+    /// The cases the service's test reads too: `platform|xdg|home|userprofile|expected`.
     #[test]
-    fn path_uses_an_absolute_xdg_directory() {
-        let p = token_path(Some("/x".into()), Some("/home/u".into())).unwrap();
-        assert_eq!(p, PathBuf::from("/x/ai-sdlc/control-service.token"));
-    }
-
-    #[test]
-    fn path_falls_back_to_home_config() {
-        let p = token_path(Some("relative".into()), Some("/home/u".into())).unwrap();
-        assert_eq!(p, PathBuf::from("/home/u/.config/ai-sdlc/control-service.token"));
-        assert!(token_path(None, None).is_none());
+    fn path_follows_the_rule_of_the_service() {
+        let host = if cfg!(windows) { "windows" } else { "unix" };
+        let cases = include_str!("../../../control-service/src/__test-helpers/token-path-cases.txt");
+        let mut run = 0;
+        for line in cases.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let f: Vec<&str> = line.split('|').collect();
+            if f[0] != host {
+                continue;
+            }
+            let set = |v: &str| (!v.is_empty()).then(|| v.to_string());
+            let expected = set(f[4]).map(PathBuf::from);
+            assert_eq!(token_path(set(f[1]), set(f[2]), set(f[3])), expected, "{line}");
+            run += 1;
+        }
+        assert!(run > 0);
+        assert!(token_path(None, None, None).is_none());
     }
 
     #[test]

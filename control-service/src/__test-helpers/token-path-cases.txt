@@ -1,0 +1,11 @@
+# platform|XDG_CONFIG_HOME|HOME|USERPROFILE|expected token file (empty: unset, or no path)
+# Read by the service's test and by the desktop app's Rust test (AISDLC-1849).
+unix||/home/u||/home/u/.config/ai-sdlc/control-service.token
+unix|/x|/home/u||/x/ai-sdlc/control-service.token
+unix|relative|/home/u||/home/u/.config/ai-sdlc/control-service.token
+windows|||C:\Users\u|C:\Users\u\.config\ai-sdlc\control-service.token
+windows||/c/Users/other|C:\Users\u|C:\Users\u\.config\ai-sdlc\control-service.token
+windows||D:\other|C:\Users\u|C:\Users\u\.config\ai-sdlc\control-service.token
+windows|D:\cfg||C:\Users\u|D:\cfg\ai-sdlc\control-service.token
+windows|/c/cfg|/c/Users/u|C:\Users\u|C:\Users\u\.config\ai-sdlc\control-service.token
+windows|relative||C:\Users\u|C:\Users\u\.config\ai-sdlc\control-service.token

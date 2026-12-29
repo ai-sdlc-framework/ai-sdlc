@@ -2,7 +2,7 @@
  * The project registry and the service state file of the local control service (RFC-0066 phase 3,
  * AISDLC-1561). One service per machine serves every registered project. Registering is explicit; nothing
  * here scans the disk. Files live in the user's configuration directory (`$XDG_CONFIG_HOME/ai-sdlc` or
- * `~/.config/ai-sdlc`), written with mode 0600 under a temporary name and renamed into place.
+ * `~/.config/ai-sdlc`; on Windows `~` is the profile folder, see `userHome`), written with mode 0600 under a temporary name and renamed into place.
  */
 
 import {
@@ -26,14 +26,32 @@ export const SERVICE_HEARTBEAT_MS = 30_000;
 /** A `lastSeenAt` older than this means a live process that is not responding (DEC-0576). */
 export const SERVICE_STALE_MS = 120_000;
 
-/** `$XDG_CONFIG_HOME/ai-sdlc` when absolute, else `<home>/.config/ai-sdlc`. */
+/**
+ * The user's home folder, by the rule the CLI, the service and the desktop app share (AISDLC-1849).
+ * On Windows it is the profile folder: `HOME` is not set there, and a shell such as Git Bash that
+ * sets it must not move the files.
+ */
+export function userHome(
+  env: Record<string, string | undefined> = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return (platform === 'win32' ? env.USERPROFILE : env.HOME) || os.homedir();
+}
+
+/**
+ * `$XDG_CONFIG_HOME/ai-sdlc` when absolute, else `<home>/.config/ai-sdlc`. On Windows absolute means
+ * with a drive letter or a share: a Git Bash path such as `/c/Users/x` is ignored.
+ */
 export function controlConfigDir(
   env: Record<string, string | undefined> = process.env,
-  home: string = env.HOME || os.homedir(),
+  home: string = userHome(env),
+  platform: NodeJS.Platform = process.platform,
 ): string {
+  const paths = platform === 'win32' ? path.win32 : path;
   const xdg = env.XDG_CONFIG_HOME;
-  const base = xdg && path.isAbsolute(xdg) ? xdg : path.join(home, '.config');
-  return path.join(base, 'ai-sdlc');
+  const usable =
+    !!xdg && (platform === 'win32' ? /^([A-Za-z]:[\\/]|\\\\)/.test(xdg) : path.isAbsolute(xdg));
+  return paths.join(usable ? xdg : paths.join(home, '.config'), 'ai-sdlc');
 }
 
 export const registryFilePath = (configDir: string): string => path.join(configDir, REGISTRY_FILE);
@@ -132,9 +150,17 @@ export function controlServicePlistPath(home: string, label = CONTROL_SERVICE_LA
   return path.join(home, 'Library', 'LaunchAgents', `${label}.plist`);
 }
 
-/** Whether the job is installed: its plist exists. Read-only. */
+/** The copy of the registered Windows task, kept so a reader needs no process to see the job. */
+export function controlServiceTaskFile(env: Record<string, string | undefined>): string {
+  return path.join(controlConfigDir(env), `${controlServiceLabel(env)}.task.xml`);
+}
+
+/** Whether the job is installed: its plist (macOS) or its task file (Windows) exists. Read-only. */
 export function controlServiceJobInstalled(env: Record<string, string | undefined>): boolean {
-  return existsSync(controlServicePlistPath(env.HOME || os.homedir(), controlServiceLabel(env)));
+  return (
+    existsSync(controlServicePlistPath(env.HOME || os.homedir(), controlServiceLabel(env))) ||
+    existsSync(controlServiceTaskFile(env))
+  );
 }
 
 /** Whether the root of a registered project is still a directory. */

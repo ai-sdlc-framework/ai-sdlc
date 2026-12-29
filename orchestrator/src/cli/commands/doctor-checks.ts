@@ -1855,7 +1855,8 @@ export function checkControlService(ctx: DoctorRunContext): DoctorCheckResult[] 
       title: `the control service token file ${token} is missing`,
       remediation: 'Restart the service: it writes a new token at every start.',
     });
-  } else if (mode !== 0o600) {
+  } else if (mode !== 0o600 && process.platform !== 'win32') {
+    // Windows has no mode bits; the service sets the file's access list when it writes it.
     out.push({
       id,
       severity: 'warn',

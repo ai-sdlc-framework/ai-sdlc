@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Builds `ai-sdlc-service_<version>_<platform>.tar.gz` (AISDLC-1848): a pinned Node runtime,
- * `control-service/` and `pipeline-cli/` with their production dependencies, and the
- * `ai-sdlc-service` launcher. Run on the platform it builds for, after
+ * Builds `ai-sdlc-service_<version>_<platform>.tar.gz` (AISDLC-1848), `.zip` for Windows
+ * (AISDLC-1849): a pinned Node runtime, `control-service/` and `pipeline-cli/` with their production
+ * dependencies, and the `ai-sdlc-service` launcher. Run on the platform it builds for, after
  * `pnpm --filter '@ai-sdlc/control-service...' build`.
  *
  * Usage: node scripts/build-service-archive.mjs --version 1.2.3 --platform linux-x64 --out dist-service
@@ -32,9 +32,18 @@ export const PLATFORMS = {
   'macos-arm64': 'darwin-arm64',
   'macos-x64': 'darwin-x64',
   'linux-x64': 'linux-x64',
+  'windows-x64': 'win32-x64',
 };
 
 export const archiveName = (version, platform) => `ai-sdlc-service_${version}_${platform}`;
+
+const isWindows = (platform) => platform.startsWith('windows');
+
+/** Windows' own tar (bsdtar) reads and writes zip; a GNU tar may come first on the path. */
+const tarProgram = () =>
+  process.platform === 'win32'
+    ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar';
 
 /** Throws unless `data` has the SHA-256 that Node's `SHASUMS256.txt` publishes for `file`. */
 export function verifyChecksum(data, sums, file) {
@@ -67,6 +76,21 @@ case "\${1:-}" in
 esac
 `;
 
+/** The launcher of the Windows archive: runs from PowerShell and from `cmd`. */
+export const WINDOWS_LAUNCHER = [
+  '@echo off',
+  'rem AI-SDLC control service. Passes install, remove and status to `cli-hierarchy service`.',
+  'if "%~1"=="install" goto run',
+  'if "%~1"=="remove" goto run',
+  'if "%~1"=="status" goto run',
+  'echo usage: ai-sdlc-service install^|remove^|status 1>&2',
+  'exit /b 2',
+  ':run',
+  '"%~dp0node\\bin\\node.exe" "%~dp0pipeline-cli\\bin\\cli-hierarchy.mjs" service %1',
+  'exit /b %errorlevel%',
+  '',
+].join('\r\n');
+
 /** Every symlink under `root` that leads outside it: such a link breaks once the folder moves. */
 export function escapingLinks(root) {
   const base = realpathSync(root);
@@ -96,27 +120,35 @@ async function download(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-/** Puts `node/bin/node` and `node/LICENSE` into `dir`, checked against Node's published sums. */
+/** Puts the Node program and its licence into `dir/node`, checked against Node's published sums. */
 async function addNode(dir, platform, work) {
+  const windows = isWindows(platform);
   const base = `https://nodejs.org/dist/v${NODE_VERSION}`;
-  const stem = `node-v${NODE_VERSION}-${PLATFORMS[platform]}`;
-  const data = await download(`${base}/${stem}.tar.gz`);
-  verifyChecksum(data, (await download(`${base}/SHASUMS256.txt`)).toString(), `${stem}.tar.gz`);
-  const tarball = path.join(work, `${stem}.tar.gz`);
-  writeFileSync(tarball, data);
-  execFileSync('tar', ['-xzf', tarball, '-C', work, `${stem}/bin/node`, `${stem}/LICENSE`]);
-  mkdirSync(path.join(dir, 'node', 'bin'), { recursive: true });
-  copyFileSync(path.join(work, stem, 'bin', 'node'), path.join(dir, 'node', 'bin', 'node'));
-  chmodSync(path.join(dir, 'node', 'bin', 'node'), 0o755);
+  const stem = `node-v${NODE_VERSION}-${windows ? 'win-x64' : PLATFORMS[platform]}`;
+  const file = `${stem}.${windows ? 'zip' : 'tar.gz'}`;
+  const data = await download(`${base}/${file}`);
+  verifyChecksum(data, (await download(`${base}/SHASUMS256.txt`)).toString(), file);
+  writeFileSync(path.join(work, file), data);
+  const program = windows ? 'node.exe' : 'node';
+  const inside = windows ? `${stem}/${program}` : `${stem}/bin/${program}`;
+  execFileSync(tarProgram(), ['-xf', file, inside, `${stem}/LICENSE`], { cwd: work });
+  const target = path.join(dir, 'node', 'bin', program);
+  mkdirSync(path.dirname(target), { recursive: true });
+  copyFileSync(path.join(work, inside), target);
+  chmodSync(target, 0o755);
   copyFileSync(path.join(work, stem, 'LICENSE'), path.join(dir, 'node', 'LICENSE'));
 }
 
 /** The installed `node-pty` folders of a deployed package. */
 function ptyDirs(pkgDir) {
+  // A hoisted install (Windows) has one plain folder; the default one keeps them in the store.
+  const hoisted = path.join(pkgDir, 'node_modules', 'node-pty');
   const store = path.join(pkgDir, 'node_modules', '.pnpm');
-  return readdirSync(store)
+  if (!existsSync(store)) return existsSync(hoisted) ? [hoisted] : [];
+  const stored = readdirSync(store)
     .filter((n) => n.startsWith('node-pty@'))
     .map((n) => path.join(store, n, 'node_modules', 'node-pty'));
+  return stored.length === 0 && existsSync(hoisted) ? [hoisted] : stored;
 }
 
 /** node-pty ships no Linux prebuild, and pnpm unpacks the macOS `spawn-helper` as 0644. */
@@ -146,10 +178,23 @@ export async function buildArchive({ repo, version, platform, out, commit }) {
     mkdirSync(dir);
     await addNode(dir, platform, work);
     for (const pkg of ['control-service', 'pipeline-cli']) {
+      const target = path.join(dir, pkg);
+      // pnpm's links are junctions on Windows, which hold absolute paths and do not survive a zip
+      // or a copy: a hoisted install has plain folders.
+      const windows = isWindows(platform);
       execFileSync(
         'pnpm',
-        ['--filter', `@ai-sdlc/${pkg}`, 'deploy', '--legacy', '--prod', path.join(dir, pkg)],
-        { cwd: repo, stdio: 'inherit' },
+        [
+          '--filter',
+          `@ai-sdlc/${pkg}`,
+          'deploy',
+          '--legacy',
+          '--prod',
+          ...(windows ? ['--config.node-linker=hoisted'] : []),
+          windows ? `"${target}"` : target,
+        ],
+        // pnpm is a .cmd file on Windows.
+        { cwd: repo, stdio: 'inherit', shell: windows },
       );
     }
     const controlService = path.join(dir, 'control-service');
@@ -164,7 +209,12 @@ export async function buildArchive({ repo, version, platform, out, commit }) {
       path.join(dir, 'service-release.json'),
       `${JSON.stringify({ version, platform, commit, node: NODE_VERSION })}\n`,
     );
-    writeFileSync(path.join(dir, 'ai-sdlc-service'), LAUNCHER, { mode: 0o755 });
+    const windows = isWindows(platform);
+    writeFileSync(
+      path.join(dir, windows ? 'ai-sdlc-service.cmd' : 'ai-sdlc-service'),
+      windows ? WINDOWS_LAUNCHER : LAUNCHER,
+      { mode: 0o755 },
+    );
     copyFileSync(path.join(repo, 'LICENSE'), path.join(dir, 'LICENSE'));
     // pnpm hoists a link from each deployed package back to its workspace source.
     const hoisted = `${path.sep}node_modules${path.sep}.pnpm${path.sep}node_modules${path.sep}`;
@@ -172,8 +222,8 @@ export async function buildArchive({ repo, version, platform, out, commit }) {
     const bad = escapingLinks(dir);
     if (bad.length > 0) throw new Error(`links leading out of the archive:\n${bad.join('\n')}`);
     mkdirSync(out, { recursive: true });
-    const file = path.join(path.resolve(out), `${name}.tar.gz`);
-    execFileSync('tar', ['-czf', file, '-C', work, name], {
+    const file = path.join(path.resolve(out), `${name}.${windows ? 'zip' : 'tar.gz'}`);
+    execFileSync(tarProgram(), [windows ? '-acf' : '-czf', file, '-C', work, name], {
       env: { ...process.env, COPYFILE_DISABLE: '1' },
     });
     return file;

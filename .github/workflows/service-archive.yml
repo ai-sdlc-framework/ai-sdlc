@@ -22,6 +22,10 @@ on:
       - scripts/service-archive-*.mjs
       - pipeline-cli/src/hierarchy/control-service-job.ts
       - pipeline-cli/src/hierarchy/service-release.ts
+      - pipeline-cli/src/hierarchy/control-service-windows.ts
+      - pipeline-cli/src/hierarchy/control-registry.ts
+      - control-service/src/**
+      - desktop-app/src-tauri/src/lib.rs
 
 permissions:
   contents: read
@@ -31,6 +35,9 @@ jobs:
     name: Build (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +46,8 @@ jobs:
           - { platform: macos-x64, os: macos-15-intel }
           # The oldest glibc a runner offers, so the native modules load on more machines.
           - { platform: linux-x64, os: ubuntu-22.04 }
+          # windows-latest has a Visual Studio that node-gyp does not know yet.
+          - { platform: windows-x64, os: windows-2022 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,8 +71,8 @@ jobs:
           set -euo pipefail
           VERSION="${VERSION:-0.0.0-branch.${GITHUB_SHA::9}}"
           node scripts/build-service-archive.mjs --version "$VERSION" --platform "$PLATFORM" --out upload
-          cp scripts/service-archive-smoke.mjs scripts/service-archive-job-check.mjs upload/
-          ls -l upload/*.tar.gz | awk '{ print "size: " $5 " bytes " $NF }' | tee -a "$GITHUB_STEP_SUMMARY"
+          cp scripts/service-archive-*.mjs upload/
+          ls -l upload/ai-sdlc-service_* | awk '{ print "size: " $5 " bytes " $NF }' | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: service-${{ matrix.platform }}
@@ -83,12 +92,14 @@ jobs:
           - { platform: macos-arm64, os: macos-latest }
           - { platform: macos-x64, os: macos-15-intel }
           - { platform: linux-x64, os: ubuntu-22.04 }
+          - { platform: windows-x64, os: windows-2022 }
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: service-${{ matrix.platform }}
           path: artifact
       - name: Unpack, start the service and call meta
+        if: runner.os != 'Windows'
         run: |
           set -euo pipefail
           mkdir unpacked home
@@ -102,3 +113,46 @@ jobs:
           set -euo pipefail
           ROOT="$(echo "$PWD"/unpacked/ai-sdlc-service_*)"
           "$ROOT/node/bin/node" artifact/service-archive-job-check.mjs artifact/ai-sdlc-service_*.tar.gz
+      # AISDLC-1849: the check removes Node, pnpm and the checkout from the path itself.
+      - name: Unpack, start, install, restart, upgrade and remove as a Windows task
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory unpacked | Out-Null
+          $zip = (Get-ChildItem artifact\ai-sdlc-service_*.zip).FullName
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C unpacked
+          $root = (Get-ChildItem unpacked)[0].FullName
+          & "$root\node\bin\node.exe" artifact\service-archive-windows-check.mjs $zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # AISDLC-1849: what only Windows can show (the token file's access list, the process listing) and
+  # the desktop app's token path rule. Runs for a branch push only, not for a release.
+  windows-tests:
+    name: Windows tests
+    if: github.workflow == 'Service archive'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.2
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --filter '@ai-sdlc/control-service...'
+      - run: pnpm --filter '@ai-sdlc/control-service...' build
+      - name: Control service tests for Windows
+        run: pnpm --filter '@ai-sdlc/control-service' exec vitest run src/windows.test.ts
+      - name: Desktop app Rust tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The app's build script needs the web output folder to exist; its content is not tested here.
+          mkdir -p desktop-app/dist
+          echo '<!doctype html>' > desktop-app/dist/index.html
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo test --manifest-path desktop-app/src-tauri/Cargo.toml

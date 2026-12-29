@@ -149,7 +149,8 @@ function nowItems(sample: Sample, limits: ProjectLimits[] | null) {
       'load',
       'Load',
       load === undefined ? (
-        unknown
+        // Windows has no load average.
+        <Value value="not available" />
       ) : (
         <Value
           value={host.load.map(fmt).join(', ')}

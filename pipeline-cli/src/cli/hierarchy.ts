@@ -1272,7 +1272,7 @@ export async function runHierarchyCli(
         }
         if (sub === 'remove') {
           deps.log(
-            removeControlServiceJob(deps)
+            removeControlServiceJob(deps, extras.service)
               ? 'control service job removed; the project registry is kept'
               : 'control service job was not installed',
           );

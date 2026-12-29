@@ -10,7 +10,13 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LAUNCHER, archiveName, escapingLinks, verifyChecksum } from './build-service-archive.mjs';
+import {
+  LAUNCHER,
+  WINDOWS_LAUNCHER,
+  archiveName,
+  escapingLinks,
+  verifyChecksum,
+} from './build-service-archive.mjs';
 
 const inTmp = (fn) => {
   const dir = mkdtempSync(join(tmpdir(), 'service-archive-'));
@@ -24,6 +30,18 @@ const inTmp = (fn) => {
 describe('service archive build', () => {
   it('names the archive by version and platform', () => {
     assert.equal(archiveName('1.2.3', 'linux-x64'), 'ai-sdlc-service_1.2.3_linux-x64');
+  });
+
+  it('the Windows launcher passes the three commands to the archive node, with CRLF lines', () => {
+    for (const command of ['install', 'remove', 'status']) {
+      assert.ok(WINDOWS_LAUNCHER.includes(`if "%~1"=="${command}" goto run`));
+    }
+    assert.ok(
+      WINDOWS_LAUNCHER.includes(
+        '"%~dp0node\\bin\\node.exe" "%~dp0pipeline-cli\\bin\\cli-hierarchy.mjs" service %1',
+      ),
+    );
+    assert.doesNotMatch(WINDOWS_LAUNCHER, /(?<!\r)\n/);
   });
 
   it('accepts only the published checksum', () => {

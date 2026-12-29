@@ -496,11 +496,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir upload
-          find bundles -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name 'ai-sdlc-service_*.tar.gz' \) -exec cp {} upload/ \;
-          [ "$(ls upload | wc -l)" -eq 8 ] || { echo "::error::expected 8 files (2 dmg, exe, AppImage, deb, 3 service archives)"; ls upload; exit 1; }
-          for platform in macos-arm64 macos-x64 linux-x64; do
-            [ -f "upload/ai-sdlc-service_${TAG#desktop-app-v}_$platform.tar.gz" ] \
-              || { echo "::error::no service archive for $platform"; ls upload; exit 1; }
+          find bundles -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name 'ai-sdlc-service_*.tar.gz' -o -name 'ai-sdlc-service_*.zip' \) -exec cp {} upload/ \;
+          [ "$(ls upload | wc -l)" -eq 9 ] || { echo "::error::expected 9 files (2 dmg, exe, AppImage, deb, 4 service archives)"; ls upload; exit 1; }
+          for name in macos-arm64.tar.gz macos-x64.tar.gz linux-x64.tar.gz windows-x64.zip; do
+            [ -f "upload/ai-sdlc-service_${TAG#desktop-app-v}_$name" ] \
+              || { echo "::error::no service archive $name"; ls upload; exit 1; }
           done
           (cd upload && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           gh release upload "$TAG" upload/* --clobber --repo "$GITHUB_REPOSITORY"
