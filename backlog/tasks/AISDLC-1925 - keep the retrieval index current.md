@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1925
 title: 'fix(knowledge): the files backend keeps its retrieval index current so surfacing returns entries'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
