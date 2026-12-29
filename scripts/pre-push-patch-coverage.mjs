@@ -151,18 +151,37 @@ async function takeSlot({ loadSlots, slotDeps, now, sleep, waitMs }) {
 const THRESHOLD_FILE = '.ai-sdlc/patch-coverage.yaml';
 
 /**
- * What a passing gate run is bound to (AISDLC-1845): the HEAD tree, the merge base with
- * origin/main and the threshold file. `dir` holds the records inside the git common dir, so
- * no branch content can supply one. null (dirty worktree, any failure) means: run the gate
- * and record nothing.
+ * Paths the pipeline rewrites between verification and push (task status, task-file move,
+ * review ledger). Nothing under them is instrumentable, so they are not part of what a pass
+ * is bound to.
+ */
+export const LIFECYCLE_PATHS = ['backlog/', '.ai-sdlc/reviews/'];
+
+/**
+ * What a passing gate run is bound to (AISDLC-1845): the HEAD tree without LIFECYCLE_PATHS,
+ * the merge base with origin/main and the threshold file. `dir` holds the records inside the
+ * git common dir, so no branch content can supply one. null (uncommitted change outside
+ * LIFECYCLE_PATHS, any failure) means: run the gate and record nothing.
  */
 export function gateFacts(env = sessionScrubbedEnv(), root = ROOT) {
   try {
     const git = (...args) =>
-      execFileSync('git', args, { cwd: root, encoding: 'utf-8', env }).trim();
-    if (git('status', '--porcelain') !== '') return null;
+      execFileSync('git', args, {
+        cwd: root,
+        encoding: 'utf-8',
+        env,
+        maxBuffer: 64 * 1024 * 1024,
+      }).trim();
+    const outside = LIFECYCLE_PATHS.map((p) => `:(exclude)${p}`);
+    if (git('status', '--porcelain', '--untracked-files=all', '--', '.', ...outside) !== '') {
+      return null;
+    }
+    // `<mode> <type> <sha>\t<path>` per file
+    const entries = git('ls-tree', '-r', '-z', '--full-tree', 'HEAD')
+      .split('\0')
+      .filter((e) => !LIFECYCLE_PATHS.some((p) => e.slice(e.indexOf('\t') + 1).startsWith(p)));
     return {
-      tree: git('rev-parse', 'HEAD^{tree}'),
+      tree: createHash('sha256').update(entries.join('\0')).digest('hex'),
       mergeBase: git('merge-base', 'origin/main', 'HEAD'),
       thresholds: createHash('sha256')
         .update(readFileSync(join(root, THRESHOLD_FILE)))

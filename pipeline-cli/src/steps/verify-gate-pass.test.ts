@@ -132,6 +132,26 @@ describe('verification and push share one test run (AISDLC-1845)', () => {
     expect(pushed.ran).toBe('');
   }, 60_000);
 
+  it('the pipeline order serves the push: status edit, verify, lifecycle commit', async () => {
+    write('backlog/tasks/t.md', 'status: To Do\n');
+    git('add', '-A');
+    git('commit', '-qm', 'task');
+    // step 4 rewrites the status and leaves it uncommitted; a fix round leaves the ledger
+    write('backlog/tasks/t.md', 'status: In Progress\n');
+    write('.ai-sdlc/reviews/t.jsonl', '{}\n');
+    coverage(1);
+    expect((await verify()).ok).toBe(true);
+    // ship: task move and ledger commit, then the push
+    rmSync(join(root, 'backlog/tasks/t.md'));
+    write('backlog/completed/t.md', 'status: Done\n');
+    git('add', '-A');
+    git('commit', '-qm', 'finalize');
+    const pushed = push();
+    expect(pushed.code).toBe(0);
+    expect(pushed.out).toContain('already passed the gate');
+    expect(pushed.ran).toBe('');
+  }, 60_000);
+
   it('verification reports a coverage failure with the gate message', async () => {
     coverage(0);
     const run = await verify();

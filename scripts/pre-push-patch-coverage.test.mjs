@@ -707,7 +707,7 @@ describe('pass record (AISDLC-1845)', () => {
       git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'init');
       git('update-ref', 'refs/remotes/origin/main', 'HEAD');
       const facts = gateFacts(env, root);
-      assert.equal(facts.tree, git('rev-parse', 'HEAD^{tree}'));
+      assert.match(facts.tree, /^[0-9a-f]{64}$/);
       assert.ok(facts.dir.endsWith(join('.git', 'ai-sdlc', 'patch-gate')));
       // a record committed to the branch is not where the gate looks
       const planted = join(root, '.ai-sdlc', 'patch-gate', `${facts.tree}.json`);
@@ -715,7 +715,18 @@ describe('pass record (AISDLC-1845)', () => {
       assert.equal(gateFacts(env, root), null);
       git('add', '-A');
       git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'plant');
-      assert.ok(passMismatch(gateFacts(env, root), scope));
+      const planted2 = gateFacts(env, root);
+      assert.notEqual(planted2.tree, facts.tree);
+      assert.ok(passMismatch(planted2, scope));
+      // lifecycle paths, uncommitted or committed, leave the key unchanged
+      for (const dir of ['backlog/tasks', '.ai-sdlc/reviews']) {
+        mkdirSync(join(root, dir), { recursive: true });
+        writeFileSync(join(root, dir, 'x.md'), 'x\n');
+      }
+      assert.equal(gateFacts(env, root).tree, planted2.tree);
+      git('add', '-A');
+      git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'lifecycle');
+      assert.equal(gateFacts(env, root).tree, planted2.tree);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
