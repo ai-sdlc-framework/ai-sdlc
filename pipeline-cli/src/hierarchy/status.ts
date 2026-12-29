@@ -75,11 +75,11 @@ import {
 } from './webhook.js';
 import { resolveWebhookSecret } from './webhook-secret.js';
 import {
-  listWindows,
   paneInfo,
   paneShowsPermissionDialog,
   paneStartCommand,
   paneTail,
+  readWindows,
   sessionAttached,
 } from './tmux.js';
 import { contextWarning, formatContext, sessionContextTokens } from './context-size.js';
@@ -128,6 +128,8 @@ export type LiveState = 'busy' | 'idle' | 'starting' | 'gone' | 'unknown';
 export interface StatusRow {
   entry: RosterEntry;
   state: LiveState;
+  /** AISDLC-1838.1: tmux did not answer for this session, so `state` is `unknown` and not `gone`. */
+  tmuxTimedOut?: true;
   /** AISDLC-1549: the executor's pane shows a permission dialog; no human answers it, so it waits for good. */
   permissionPrompt?: true;
   /** True when a tmux client is attached to the entry's session. */
@@ -433,8 +435,11 @@ function readHierarchyStatusUnscoped(
   if (reconciled.changed > 0) roster = { ...roster, sessions: reconciled.entries };
   const downFailures = readDownFailures(deps.boardDir);
   const windows = new Set<string>();
+  const unanswered = new Set<string>();
   for (const tmuxSession of new Set(roster.sessions.map((e) => e.tmuxSession))) {
-    for (const w of listWindows(deps.run, tmuxSession)) windows.add(`${tmuxSession}:${w}`);
+    const read = readWindows(deps.run, tmuxSession);
+    if (read.timedOut) unanswered.add(tmuxSession);
+    for (const w of read.windows) windows.add(`${tmuxSession}:${w}`);
   }
   const inflight = listInflight(deps.boardDir);
   // Read once: the board has a record for every PR it ever landed.
@@ -475,7 +480,9 @@ function readHierarchyStatusUnscoped(
     let state: LiveState;
     const alive = windows.has(`${entry.tmuxSession}:${entry.tmuxWindow}`);
     const project = entry.project ?? defaultProjectForBoard(deps.boardDir);
-    if (!alive) state = 'gone';
+    const tmuxTimedOut = unanswered.has(entry.tmuxSession);
+    if (tmuxTimedOut) state = 'unknown';
+    else if (!alive) state = 'gone';
     else if (live) {
       state = live.status === 'busy' ? 'busy' : live.status === 'idle' ? 'idle' : 'unknown';
     } else state = 'starting';
@@ -530,6 +537,7 @@ function readHierarchyStatusUnscoped(
     return {
       entry,
       state,
+      ...(tmuxTimedOut ? { tmuxTimedOut: true as const } : {}),
       ...(permissionPrompt ? { permissionPrompt: true as const } : {}),
       ...(delivery.lastSend || delivery.lastRotation ? { delivery } : {}),
       ...(overdue ? { rotationOverdue: overdue } : {}),

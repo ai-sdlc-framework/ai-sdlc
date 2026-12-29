@@ -151,4 +151,18 @@ describe('createSystemAsyncRunner (AISDLC-1838)', () => {
     });
     expect(r).toMatchObject({ status: 124, timedOut: true });
   });
+
+  it('keeps the output of a command that exited before a late timer (AISDLC-1838.1)', async () => {
+    const pending = run('echo', ['out'], { timeoutMs: 20 });
+    const until = Date.now() + 300;
+    while (Date.now() < until) {
+      /* a busy event loop: the command exits and the timer expires before either is handled */
+    }
+    expect(await pending).toEqual({ status: 0, stdout: 'out\n', stderr: '' });
+  });
+
+  it('says timed out when a child of the command holds its pipes open (AISDLC-1838.1)', async () => {
+    const r = await run('sh', ['-c', 'sleep 3 & exit 0'], { timeoutMs: 100 });
+    expect(r).toMatchObject({ status: 124, timedOut: true });
+  });
 });

@@ -42,6 +42,9 @@ export async function prefetchStatusReads(
     if (e.taskId !== undefined) {
       hasSession(record, e.tmuxSession);
       sessionBoardTag(record, e.tmuxSession);
+    }
+    // The pane pid: for the node version of an entry that records none, and to heal a stale pane id.
+    if (e.nodeVersion === undefined || e.taskId !== undefined) {
       paneInfo(record, e.tmuxSession, e.tmuxWindow);
     }
   }

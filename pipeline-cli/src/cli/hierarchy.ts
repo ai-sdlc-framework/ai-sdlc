@@ -2095,6 +2095,7 @@ export async function runHierarchyCli(
                     : r.state,
                 ...(r.inflightTask ? { inflightTask: r.inflightTask } : {}),
                 ...(r.overThreshold ? { overThreshold: true } : {}),
+                ...(r.tmuxTimedOut ? { tmuxTimedOut: true } : {}),
               })),
             restartSession: async (name) => {
               try {

@@ -204,6 +204,8 @@ export interface SessionHealth {
   /** Live state: `busy`, `idle`, `unknown`, `starting` or `gone`. */
   state: string;
   inflightTask?: string;
+  /** AISDLC-1838.1: the `unknown` state is a tmux read that timed out, which is no restart cause. */
+  tmuxTimedOut?: boolean;
   /** Measured context is above the role's clear threshold. */
   overThreshold?: boolean;
 }
@@ -1236,7 +1238,7 @@ async function runRestarts(
     let cause: RestartReport['cause'] | undefined;
     if (s.overThreshold) cause = 'over-context';
     else if (s.role === 'executor' && !s.inflightTask) {
-      if (s.state === 'unknown') cause = 'unknown-no-task';
+      if (s.state === 'unknown' && !s.tmuxTimedOut) cause = 'unknown-no-task';
       else if (s.state === 'idle' && queued > 0) cause = 'idle-with-queue';
     }
     if (!cause) continue;

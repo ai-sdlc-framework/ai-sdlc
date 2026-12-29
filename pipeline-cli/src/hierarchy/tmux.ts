@@ -49,14 +49,23 @@ export function listSessionNames(run: CommandRunner): string[] {
     .filter((l) => l.length > 0);
 }
 
-/** Window names in the session; empty when the session does not exist. */
-export function listWindows(run: CommandRunner, session: string): string[] {
+/** Window names in the session; `timedOut` when tmux did not answer, which says nothing about them. */
+export function readWindows(
+  run: CommandRunner,
+  session: string,
+): { windows: string[]; timedOut: boolean } {
   const r = tmuxRun(run, ['list-windows', '-t', `=${session}`, '-F', '#{window_name}']);
-  if (r.status !== 0) return [];
-  return r.stdout
+  if (r.status !== 0) return { windows: [], timedOut: r.timedOut === true };
+  const windows = r.stdout
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
+  return { windows, timedOut: false };
+}
+
+/** Window names in the session; empty when the session does not exist. */
+export function listWindows(run: CommandRunner, session: string): string[] {
+  return readWindows(run, session).windows;
 }
 
 /** True when the session exists and has a window of that name. */
