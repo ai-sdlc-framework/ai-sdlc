@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1798
 title: 'feat: a planner reply with an unrecorded recommendation is sent back once'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
