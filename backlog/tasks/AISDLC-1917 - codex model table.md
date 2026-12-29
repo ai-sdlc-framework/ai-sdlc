@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1917
 title: 'feat(pipeline-cli): model-routing.yaml holds a second, checked model table for Codex'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
