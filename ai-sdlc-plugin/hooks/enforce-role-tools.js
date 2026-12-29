@@ -12,6 +12,11 @@
  * by pid; the session is the nearest running roster entry among this process's
  * ancestors, and only when that pid is a claude process (`lib/hierarchy-role.js`).
  *
+ * AISDLC-1916: the role set at launch (`AI_SDLC_ROLE`, `AI_SDLC_HIERARCHY_ROLE`)
+ * also counts. In Claude Code its rules apply on top of the roster's, so it
+ * never widens a session. Codex has only that value, and without it every call
+ * in a task worktree is refused. Calls are read through `lib/tool-call.js`.
+ *
  * Fail posture:
  *  - a session that is not in a hierarchy (no roster) or whose role cannot be
  *    resolved is treated as the operator and is never blocked; an internal error
@@ -38,6 +43,14 @@ try {
 
 const { existsSync, readFileSync } = require('fs');
 const { dirname, join, resolve } = require('path');
+const { ROLE_SKILL } = require('./lib/hierarchy-role');
+const {
+  parseToolCall,
+  isCodexInput,
+  inTaskWorktree,
+  codexProjectDir,
+  launchRoles,
+} = require('./lib/tool-call');
 
 function deny(reason) {
   process.stdout.write(
@@ -85,26 +98,50 @@ function findRoster(input) {
   return null;
 }
 
+let codexCall = false;
+
 function main() {
   // fd 0 (not /dev/stdin): the device-file path fails on some Linux runners.
   const input = JSON.parse(readFileSync(0, 'utf-8'));
-  const toolName = input && input.tool_name;
-  if (typeof toolName !== 'string' || toolName === '') return;
-  const toolInput =
-    input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
+  codexCall = isCodexInput(input);
+  const call = parseToolCall(input);
+  if (call.tool === '') return;
+
+  // AISDLC-1916: Codex has no claude parent process, so only the launch value gives a role.
+  const roles = launchRoles();
+  if (call.codex && inTaskWorktree(call)) {
+    if (call.refusal) {
+      const reason = call.refusal;
+      deny(reason);
+    }
+    if (roles.length === 0) {
+      deny(
+        'this Codex session has no role, so no call is allowed in a task worktree. ' +
+          'Next step: start it with AI_SDLC_ROLE=developer (or the role it holds) set at launch.',
+      );
+    }
+  }
+  const launched = roles.filter((role) => role in ROLE_SKILL);
 
   // Not in a hierarchy: nothing to enforce, and nothing has been spawned or loaded.
   const found = findRoster(input);
-  if (!found) return;
-  const { boardDir, projectDir } = found;
+  if (!found && launched.length === 0) return;
+  const projectDir = found
+    ? found.projectDir
+    : resolve(
+        call.codex ? codexProjectDir(call) : process.env.CLAUDE_PROJECT_DIR || call.cwd || '.',
+      );
+  const boardDir =
+    found?.boardDir ||
+    process.env.AI_SDLC_DISPATCH_BOARD_DIR ||
+    join(projectDir, '.ai-sdlc', 'dispatch');
 
-  const { resolveSessionRole, ancestorPids } = require('./lib/hierarchy-role');
+  const { resolveSessionRole, readRosterSessions, ancestorPids } = require('./lib/hierarchy-role');
   const {
-    ROLES,
     loadRoleBlockedTools,
     defaultRoleBlockedTools,
-    ruleCouldMatch,
-    decideForSession,
+    callCouldMatch,
+    decideForCall,
   } = require('./lib/role-tool-policy');
 
   // An unreadable policy resolves to the strict defaults, never to "no rules".
@@ -119,42 +156,52 @@ function main() {
   // never pay for a session lookup. An error in the pass counts as "could match".
   let candidates;
   try {
-    candidates = ROLES.some((role) =>
-      (rulesByRole[role] || []).some((r) => ruleCouldMatch(r, toolName, toolInput)),
-    );
+    candidates = callCouldMatch(rulesByRole, call);
   } catch {
     candidates = true;
   }
   if (!candidates) return;
 
-  const session = resolveSessionRole({
-    boardDir,
-    pids: ancestorPids(),
-    onMismatch: ({ pid, role, name, comm }) =>
-      process.stderr.write(
-        `[ai-sdlc] role tool rules NOT enforced: roster entry '${name}' (${role}) matches pid ${pid}, ` +
-          `but that process is '${String(comm)
-            .replace(/[^\x20-\x7e]/g, '?')
-            .slice(0, 64)}', not claude\n`,
-      ),
-  });
-  if (!session) return; // unresolved role: treated as the operator
+  const dispatch = readRosterSessions(boardDir).find((s) => s.role === 'operator-dispatch');
+  const sessions = launched.map((role) => ({
+    role,
+    name: process.env.AI_SDLC_HIERARCHY_SESSION || '',
+    dispatchName: dispatch ? dispatch.name : null,
+  }));
+  // The launch value adds to the roster, never replaces it: it cannot widen a session.
+  if (found && !call.codex) {
+    const rostered = resolveSessionRole({
+      boardDir,
+      pids: ancestorPids(),
+      onMismatch: ({ pid, role, name, comm }) =>
+        process.stderr.write(
+          `[ai-sdlc] role tool rules NOT enforced: roster entry '${name}' (${role}) matches pid ${pid}, ` +
+            `but that process is '${String(comm)
+              .replace(/[^\x20-\x7e]/g, '?')
+              .slice(0, 64)}', not claude\n`,
+        ),
+    });
+    if (rostered) sessions.unshift(rostered);
+  }
 
-  const message = decideForSession(
-    session,
-    (role) => rulesByRole[role],
-    toolName,
-    toolInput,
-    boardDir,
-    { projectDir, cwd: typeof input.cwd === 'string' ? input.cwd : undefined },
-  );
-  if (message) deny(message);
+  for (const session of sessions) {
+    const message = decideForCall(session, (role) => rulesByRole[role], call, boardDir, {
+      projectDir,
+      cwd: call.cwd || undefined,
+    });
+    if (message) deny(message);
+  }
 }
 
 try {
   main();
-} catch {
+} catch (err) {
   // Before the role is known a crash allows the call; after it, decideForSession
-  // has already failed closed for an executor.
+  // has already failed closed for an executor. Codex runs a call whose hook
+  // breaks unless the hook exits 2 (AISDLC-1916).
+  if (codexCall) {
+    process.stderr.write(`enforce-role-tools: ${err.message}\n`);
+    process.exit(2);
+  }
 }
 process.exit(0);

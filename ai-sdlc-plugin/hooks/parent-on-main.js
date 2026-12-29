@@ -20,6 +20,7 @@ try {
 
 const { readStdinSync } = require('./lib/read-stdin');
 const { evaluatePreToolUse, checkParentOnMain } = require('./lib/parent-on-main');
+const { isCodexInput } = require('./lib/tool-call');
 
 let input;
 try {
@@ -42,7 +43,15 @@ if (event === 'SessionStart') {
   process.exit(0);
 }
 
-const reason = evaluatePreToolUse(input);
+let reason;
+try {
+  reason = evaluatePreToolUse(input);
+} catch (err) {
+  // AISDLC-1916: Codex runs a call whose hook breaks unless the hook exits 2.
+  if (!isCodexInput(input)) throw err;
+  process.stderr.write(`parent-on-main: ${err.message}\n`);
+  process.exit(2);
+}
 if (reason) {
   process.stdout.write(
     JSON.stringify(
