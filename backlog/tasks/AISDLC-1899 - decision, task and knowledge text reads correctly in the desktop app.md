@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1899
 title: 'fix(desktop-app): decision, task and knowledge text reads correctly'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
