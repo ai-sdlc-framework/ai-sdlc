@@ -23,7 +23,7 @@ import {
   Table,
 } from '../../design/index.js';
 import { isMac } from '../../keys/bindings.js';
-import { INSTALL_HINT, NOT_CONNECTED, type ViewApi } from '../../service.js';
+import { DOWNLOAD_HINT, INSTALL_HINT, NOT_CONNECTED, type ViewApi } from '../../service.js';
 import type { ViewProps } from '../use-view.js';
 import {
   fmt,
@@ -89,7 +89,9 @@ function Failure({ error, what }: { error: Error; what: string }) {
   }
   return (
     <div>
-      <ErrorState>The control service is not running. Start it with:</ErrorState>
+      <ErrorState>
+        The control service is not running. {DOWNLOAD_HINT}. From a checkout, run:
+      </ErrorState>
       <CodeBlock>{INSTALL_HINT}</CodeBlock>
     </div>
   );

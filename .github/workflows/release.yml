@@ -370,6 +370,7 @@ jobs:
       contents: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
       - name: Resolve and validate the tag
         id: tag
@@ -386,6 +387,7 @@ jobs:
           fi
           gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq .tag_name >/dev/null
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#desktop-app-v}" >> "$GITHUB_OUTPUT"
 
   desktop-bundle:
     name: Desktop bundle (${{ matrix.name }})
@@ -457,9 +459,20 @@ jobs:
           path: ${{ matrix.paths }}
           if-no-files-found: error
 
+  # AISDLC-1848: the control service the app connects to, built and checked per platform.
+  service-archive:
+    name: Control service archives
+    needs: desktop-release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/service-archive.yml
+    with:
+      ref: refs/tags/${{ needs.desktop-release.outputs.tag }}
+      version: ${{ needs.desktop-release.outputs.version }}
+
   desktop-publish:
     name: Attach desktop bundles to the release
-    needs: [desktop-release, desktop-bundle]
+    needs: [desktop-release, desktop-bundle, service-archive]
     runs-on: ubuntu-latest
     permissions:
       contents: write # upload release assets and edit the release body, nothing else
@@ -472,6 +485,10 @@ jobs:
         with:
           pattern: desktop-*
           path: bundles
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: service-*
+          path: bundles
       - name: Checksum and attach the bundles
         env:
           GH_TOKEN: ${{ github.token }}
@@ -479,8 +496,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir upload
-          find bundles -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) -exec cp {} upload/ \;
-          [ "$(ls upload | wc -l)" -eq 5 ] || { echo "::error::expected 5 bundles (2 dmg, exe, AppImage, deb)"; ls upload; exit 1; }
+          find bundles -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name 'ai-sdlc-service_*.tar.gz' \) -exec cp {} upload/ \;
+          [ "$(ls upload | wc -l)" -eq 8 ] || { echo "::error::expected 8 files (2 dmg, exe, AppImage, deb, 3 service archives)"; ls upload; exit 1; }
+          for platform in macos-arm64 macos-x64 linux-x64; do
+            [ -f "upload/ai-sdlc-service_${TAG#desktop-app-v}_$platform.tar.gz" ] \
+              || { echo "::error::no service archive for $platform"; ls upload; exit 1; }
+          done
           (cd upload && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           gh release upload "$TAG" upload/* --clobber --repo "$GITHUB_REPOSITORY"
           # Install notes once (idempotent on a re-run); never the Latest flag.

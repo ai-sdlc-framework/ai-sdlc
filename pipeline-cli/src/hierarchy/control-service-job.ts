@@ -22,6 +22,7 @@ import {
   SERVICE_LOG_FILE,
   controlConfigDir,
   controlServiceJobInstalled,
+  controlServiceLabel,
   controlServicePlistPath,
   projectAvailable,
   readRegistry,
@@ -31,6 +32,12 @@ import {
   serviceStateFilePath,
 } from './control-registry.js';
 import { updateView, type UpdateView } from './self-update-state.js';
+import {
+  findServiceRelease,
+  placeServiceRelease,
+  serviceDataDir,
+  type ServiceRelease,
+} from './service-release.js';
 import type { HierarchyDeps } from './types.js';
 
 export const CONTROL_SERVICE_PACKAGE = '@ai-sdlc/control-service';
@@ -120,19 +127,23 @@ export function renderControlServicePlist(
   logPath: string,
   envPath: string,
   home: string,
+  label: string = CONTROL_SERVICE_LABEL,
 ): string {
   const argv = args.map((a) => `    <string>${xml(a)}</string>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>${CONTROL_SERVICE_LABEL}</string>
+  <key>Label</key><string>${xml(label)}</string>
   <key>ProgramArguments</key>
   <array>
 ${argv}
   </array>
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>${xml(envPath)}</string></dict>
+  <dict>
+    <key>HOME</key><string>${xml(home)}</string>
+    <key>PATH</key><string>${xml(envPath)}</string>
+  </dict>
   <key>WorkingDirectory</key><string>${xml(home)}</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -155,12 +166,14 @@ export interface ServiceJobOptions {
   platform?: NodeJS.Platform;
   /** Replaces resolving `@ai-sdlc/control-service`. */
   resolveMain?: () => string | undefined;
+  /** Replaces the search for the release archive this code is part of. */
+  findRelease?: () => ServiceRelease | undefined;
 }
 
 const isLoaded = (deps: HierarchyDeps): boolean => {
   try {
     return (
-      deps.run('launchctl', ['print', `gui/${uid()}/${CONTROL_SERVICE_LABEL}`], {
+      deps.run('launchctl', ['print', `gui/${uid()}/${controlServiceLabel(deps.env)}`], {
         cwd: homeOf(deps),
       })?.status === 0
     );
@@ -178,38 +191,57 @@ export function installControlServiceJob(
   opts: ServiceJobOptions = {},
 ): ControlServiceInstall {
   const platform = opts.platform ?? process.platform;
-  const main = (opts.resolveMain ?? resolveControlServiceMain)();
+  const home = homeOf(deps);
+  const release = (opts.findRelease ?? findServiceRelease)();
+  let main: string | undefined;
+  let node = process.execPath;
+  let placed: { root: string; copied: boolean } | undefined;
+  if (release) {
+    placed = placeServiceRelease(release, serviceDataDir(deps.env, home));
+    main = path.join(placed.root, 'control-service', 'dist', 'main.js');
+    node = path.join(placed.root, 'node', 'bin', 'node');
+    deps.log(
+      `control service ${release.version} is in ${placed.root}; the download can be deleted. Later: ${path.join(placed.root, 'ai-sdlc-service')} status|remove`,
+    );
+  } else {
+    main = (opts.resolveMain ?? resolveControlServiceMain)();
+  }
   if (!main) {
     throw new Error(
       `${CONTROL_SERVICE_PACKAGE} is not installed: nothing was written. Install the package, then run \`cli-hierarchy service install\` again.`,
     );
   }
-  const home = homeOf(deps);
   const configDir = controlConfigDir(deps.env, home);
-  const args = controlServiceArgs(process.execPath, main, registryFilePath(configDir));
+  const args = controlServiceArgs(node, main, registryFilePath(configDir));
+  const port = Number(deps.env.AI_SDLC_SERVICE_PORT);
+  if (Number.isInteger(port) && port > 0 && port <= 65535) args.push('--port', String(port));
   if (platform !== 'darwin') {
     deps.log(controlServiceScheduleLine(args));
     return 'printed';
   }
+  const label = controlServiceLabel(deps.env);
+  const userPath = deps.env.PATH || '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin';
   const body = renderControlServicePlist(
     args,
     path.join(configDir, SERVICE_LOG_FILE),
-    deps.env.PATH || '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin',
+    // The archive's node comes last: it is only for a machine that has none of its own.
+    release ? `${userPath}:${path.dirname(node)}` : userPath,
     home,
+    label,
   );
-  const plist = controlServicePlistPath(home);
+  const plist = controlServicePlistPath(home, label);
   let existing: string | undefined;
   try {
     existing = readFileSync(plist, 'utf-8');
   } catch {
     /* not installed */
   }
-  if (existing === body && isLoaded(deps)) return 'unchanged';
+  if (existing === body && !placed?.copied && isLoaded(deps)) return 'unchanged';
   mkdirSync(path.dirname(plist), { recursive: true });
   mkdirSync(configDir, { recursive: true, mode: 0o700 });
   writeFileSync(plist, body, { mode: 0o600 });
   chmodSync(plist, 0o600);
-  const dom = `gui/${uid()}/${CONTROL_SERVICE_LABEL}`;
+  const dom = `gui/${uid()}/${label}`;
   deps.run('launchctl', ['bootout', dom], { cwd: home });
   const r = deps.run('launchctl', ['bootstrap', `gui/${uid()}`, plist], { cwd: home });
   if (r?.status !== 0) {
@@ -217,7 +249,7 @@ export function installControlServiceJob(
       `launchctl bootstrap failed, the control service job is NOT installed:\n${(r?.stderr ?? '').trim()}\nplist: ${plist}`,
     );
   }
-  deps.log(`control service job ${CONTROL_SERVICE_LABEL} loaded`);
+  deps.log(`control service job ${label} loaded`);
   return 'installed';
 }
 
@@ -225,8 +257,9 @@ export function installControlServiceJob(
 export function removeControlServiceJob(deps: HierarchyDeps): boolean {
   const home = homeOf(deps);
   const had = controlServiceJobInstalled(deps.env);
-  deps.run('launchctl', ['bootout', `gui/${uid()}/${CONTROL_SERVICE_LABEL}`], { cwd: home });
-  rmSync(controlServicePlistPath(home), { force: true });
+  const label = controlServiceLabel(deps.env);
+  deps.run('launchctl', ['bootout', `gui/${uid()}/${label}`], { cwd: home });
+  rmSync(controlServicePlistPath(home, label), { force: true });
   return had;
 }
 
@@ -287,7 +320,10 @@ export async function controlServiceStatus(
     ...(answering && state
       ? { serviceVersion: state.serviceVersion, contractVersion: state.contractVersion }
       : {}),
-    ...updateOf(configDir, (answering && state) || {}),
+    // A running service with no checkout and no commit is an installed one: it follows nothing.
+    ...(answering && state && !state.checkout && !state.commit
+      ? {}
+      : updateOf(configDir, (answering && state) || {})),
     projects: readRegistry(registryFilePath(configDir)).map((root) => ({
       root,
       available: projectAvailable(root),
