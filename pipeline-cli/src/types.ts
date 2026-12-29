@@ -496,6 +496,8 @@ export interface BuildReviewPromptsResult {
   diff: string;
   changedFiles: string[];
   harnessNote: string;
+  /** AISDLC-1855: set when screenshots of the desktop app are missing; also in `harnessNote`. */
+  screenshotNote?: string;
   /**
    * True when the diff or file list could not be read completely. Callers must not
    * spawn reviewers on such a result: they would review an empty or partial diff.

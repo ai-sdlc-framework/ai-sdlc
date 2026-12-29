@@ -150,6 +150,10 @@ The transcript file at `<worktree>/.ai-sdlc/transcripts/<task-id>/correctness-re
 - Type definitions
 - Configuration YAML changes
 
+## Screenshots of the desktop app (AISDLC-1855)
+
+When the prompt has a `## Screenshots of the desktop app` section, open every listed file with the Read tool before the verdict; the diff alone does not show the result. Report visible faults (content outside its box or cut off, overlapping controls, text wrapping far short of its column, a view that is hard to read) as findings that name the screenshot, and say in `summary` that you looked. If the section says screenshots are incomplete, say so in `summary`; that alone does not block approval.
+
 ## Both remits apply to every review
 
 Do NOT skip Part B because Part A found nothing, or vice versa — a diff can

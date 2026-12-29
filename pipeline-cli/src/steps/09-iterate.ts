@@ -142,7 +142,7 @@ export async function iterateReviewLoop(
       // A missing worktree only costs the reply; the delta round still runs.
     }
 
-    const { prompts, diffUnavailable, roundPlan } = await buildReviewPrompts({
+    const { prompts, diffUnavailable, roundPlan, screenshotNote } = await buildReviewPrompts({
       taskId: opts.taskId,
       task: opts.task,
       branch: opts.branch,
@@ -172,7 +172,9 @@ export async function iterateReviewLoop(
     );
     currentVerdict = await aggregateVerdicts({
       verdicts: newVerdicts,
-      harnessNote: opts.initialVerdict.harnessNote,
+      harnessNote: [opts.initialVerdict.harnessNote, screenshotNote]
+        .filter((n, i) => i === 0 || (n && !opts.initialVerdict.harnessNote.includes(n)))
+        .join('; '),
     });
     // AISDLC-725: record the round whatever the verdict, so the next round can be a delta.
     if (roundPlan) recordRoundFromVerdicts(opts.worktreePath, opts.taskId, roundPlan, newVerdicts);

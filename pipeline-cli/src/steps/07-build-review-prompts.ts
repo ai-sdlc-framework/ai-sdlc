@@ -33,6 +33,7 @@ import { computeRequiredReviewers } from '../attestation/review-coverage.js';
 import { reduceForReviewScope, selectReviewerSet } from './reviewer-set.js';
 import { diffHasBinaryHunk } from './review-judgment-support.js';
 import { routeReviewers } from './review-routing.js';
+import { reviewScreenshots } from './review-screenshots.js';
 import { buildJudgmentContext } from '../judgment/context.js';
 import type { EvaluateJudgmentContext } from '@ai-sdlc/reference';
 import { resolveModel } from '../routing/resolve-model.js';
@@ -98,6 +99,8 @@ export interface BuildReviewPromptsOptions {
    * incremental decision; this hook exists only so tests can inject a plan.
    * Defaults to `planReviewRound` over the task worktree's local review state.
    */
+  /** False when no reviewer of this build will run, so no screenshot is taken. */
+  screenshots?: boolean;
   /** The next-step review path reuses a corroborated earlier approval for unchanged content. */
   allowSkip?: boolean;
   planRound?: (inputs: {
@@ -383,6 +386,21 @@ export async function buildReviewPrompts(
   const nonce = generateNonce(headSha);
   const nonceMarker = nonceMarkerLiteral(nonce);
 
+  // AISDLC-1855: a change to the desktop app is also reviewed by looking at it. An offline replay
+  // and a skipped round spawn no reviewer, so they capture nothing.
+  const looks = reviewers.some((r) => SCREENSHOT_REVIEWERS.has(r));
+  const screenshots =
+    looks && opts.screenshots !== false && opts.recordRouting !== false && roundPlan.mode !== 'skip'
+      ? await reviewScreenshots({
+          worktreePath: opts.worktreePath,
+          changedFiles,
+          runner,
+          trusted: opts.sourceKind === 'backlog',
+        })
+      : null;
+  const note = screenshots?.note;
+  const fullHarnessNote = [harnessNote, note].filter(Boolean).join('; ');
+
   const taskClass = taskClassFromBaseRef(opts.task);
   const prompts: ReviewPrompt[] = reviewers.map((reviewer) => {
     const routed = resolveModel({
@@ -417,6 +435,7 @@ export async function buildReviewPrompts(
         branch: opts.branch,
         policy,
         harnessNote,
+        screenshotBlock: SCREENSHOT_REVIEWERS.has(reviewer) ? (screenshots?.section ?? '') : '',
         nonceMarker,
       }),
     };
@@ -428,7 +447,8 @@ export async function buildReviewPrompts(
     baseRefSource,
     diff,
     changedFiles,
-    harnessNote,
+    harnessNote: fullHarnessNote,
+    ...(note ? { screenshotNote: note } : {}),
     diffUnavailable,
     nonce,
     headSha,
@@ -610,8 +630,16 @@ interface PromptInputs {
   branch: string;
   policy: string;
   harnessNote: string;
+  /** AISDLC-1855: screenshots of the desktop app; '' for every other diff. */
+  screenshotBlock: string;
   nonceMarker: string;
 }
+
+/** The reviewers that judge what a change looks like. */
+const SCREENSHOT_REVIEWERS: ReadonlySet<ReviewerType> = new Set([
+  'code-reviewer',
+  'correctness-reviewer',
+]);
 
 function buildPrompt(reviewer: ReviewerType, inputs: PromptInputs): string {
   const policyBlock = inputs.policy
@@ -638,6 +666,7 @@ function buildPrompt(reviewer: ReviewerType, inputs: PromptInputs): string {
     harnessBlock +
     (inputs.roundSection ? `\n${inputs.roundSection}\n` : '') +
     `\n## ${inputs.diffLabel}\n\n\`\`\`diff\n${inputs.diff}\n\`\`\`\n\n` +
+    (inputs.screenshotBlock ? `${inputs.screenshotBlock}\n\n` : '') +
     `Return a verdict JSON: { approved: boolean, findings: [...], summary: string }.\n\n` +
     `${inputs.nonceMarker}\n`
   );

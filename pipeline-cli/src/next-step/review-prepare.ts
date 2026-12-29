@@ -291,6 +291,7 @@ export async function prepareReview(
     sourceKind: 'backlog',
     iteration: round,
     allowSkip: !topUp,
+    ...(resumeDecision?.branch === 'unchanged' ? { screenshots: false } : {}),
     ...(topUp ? { reviewers: topUp.reviewers } : {}),
     ...(opts.planRound ? { planRound: opts.planRound } : {}),
   });
@@ -406,10 +407,14 @@ export async function prepareReview(
   const baseHarnessNote = forcesClaudeNative(env)
     ? `${harnessSetting.source === 'yaml' ? 'harness: claude in model-routing.yaml' : 'AI_SDLC_REVIEWER_HARNESS=claude'} (source: ${harnessSetting.source}) — using Claude-native agents for all reviewers`
     : `${built.harnessNote}; reviewer harness=${harnessSetting.harness} (source: ${harnessSetting.source})`;
-  const harnessNote =
-    round === 1 && state.resumeReview
-      ? `${baseHarnessNote}; ${state.resumeReview.note}`
-      : baseHarnessNote;
+  const harnessNote = [
+    baseHarnessNote,
+    // The claude-native note does not carry Step 7's, so the screenshot note is added to it.
+    forcesClaudeNative(env) ? built.screenshotNote : undefined,
+    round === 1 ? state.resumeReview?.note : undefined,
+  ]
+    .filter((n) => n !== undefined)
+    .join('; ');
 
   const baseReview: ReviewRoundState = {
     round: reviewRound,
