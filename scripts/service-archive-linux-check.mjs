@@ -69,6 +69,11 @@ try {
   const unpacked = path.join(download, readdirSync(download)[0]);
   const launcher = path.join(unpacked, 'ai-sdlc-service');
 
+  // A runner image can have lingering on for its account; cleared, so that install is seen not to
+  // turn it on.
+  const marker = `/var/lib/systemd/linger/${os.userInfo().username}`;
+  execFileSync('sudo', ['rm', '-f', marker]);
+
   console.log('== without a user manager');
   expect(run(launcher, 'install', bare), 'nothing was installed');
   if (existsSync(unit)) throw new Error('a unit was written without a user manager');
@@ -103,7 +108,6 @@ try {
   await answering(installed);
   if (mainPid() === old) throw new Error('the same process survived the session');
   expect(sh('systemctl', ['--user', 'is-enabled', name]).stdout, 'enabled');
-  const marker = `/var/lib/systemd/linger/${os.userInfo().username}`;
   console.log(`lingering: ${existsSync(marker) ? 'on' : 'off'} (${marker})`);
   if (existsSync(marker)) throw new Error('lingering is on');
 
