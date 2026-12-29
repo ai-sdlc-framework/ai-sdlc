@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1845
 title: 'feat(pipeline-cli): one local test run serves both the verification and the push'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
