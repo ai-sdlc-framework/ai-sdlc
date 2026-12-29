@@ -206,6 +206,10 @@
       "types": "./dist/routing/load-table.d.ts",
       "import": "./dist/routing/load-table.js"
     },
+    "./governance-inputs": {
+      "types": "./dist/governance-inputs.d.ts",
+      "import": "./dist/governance-inputs.js"
+    },
     "./memory-dir": {
       "types": "./dist/memory-dream/resolve-dir.d.ts",
       "import": "./dist/memory-dream/resolve-dir.js"

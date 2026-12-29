@@ -283,3 +283,6 @@ export {
   type ScaffoldOptions,
   type ScaffoldResult,
 } from './config-manifest/manifest.js';
+
+// RFC-0033 — the readers the orchestrator's governance report reuses.
+export * as governanceInputs from './governance-inputs.js';
