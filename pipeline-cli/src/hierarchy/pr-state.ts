@@ -7,6 +7,7 @@
 
 import { writeEvent } from '../orchestrator/events.js';
 import { isFilingBranch } from './filing-branches.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 /** Outcome of one check run or status, normalised by the caller from REST. */
 export type CheckConclusion = 'success' | 'failure' | 'cancelled' | 'infra' | 'pending';
@@ -139,7 +140,7 @@ function detectChangesOnlyShape(checks: readonly PrCheck[]): boolean {
 }
 
 const DRIFT_CHECK_RE = /backlog drift/i;
-const DRIFT_ERROR_RE = /\b([A-Z][A-Z0-9]*-\d+(?:\.\d+)*)\s+✗/g;
+const DRIFT_ERROR_RE = new RegExp(`\\b(${WORK_ITEM_ID_SOURCE})\\s+✗`, 'g');
 
 /**
  * AISDLC-1140: the only failed job is Backlog Drift and every error line names a

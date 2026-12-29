@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseTaskFrontmatter } from './task-file.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 export const COMBINATION_RULE =
   'Recording only. outcome: landed (completed task, status Done/Approved), abandoned ' +
@@ -122,7 +123,7 @@ export function readHoldDecisions(repoRoot: string): Map<string, string[]> {
     if (e.type !== 'decision-opened' || typeof e.decisionId !== 'string') continue;
     const text = `${String(e.summary ?? '')}\n${String(e.body ?? '')}`;
     if (!/\b(hold|park|parked|parking)\b/i.test(text)) continue;
-    for (const id of new Set(text.match(/\b[A-Z][A-Z0-9]*-\d+(?:\.\d+)*\b/g) ?? [])) {
+    for (const id of new Set(text.match(new RegExp(`\\b${WORK_ITEM_ID_SOURCE}\\b`, 'g')) ?? [])) {
       if (id.startsWith('DEC-') || id.startsWith('RFC-')) continue;
       const list = out.get(id) ?? [];
       if (!list.includes(e.decisionId)) list.push(e.decisionId);

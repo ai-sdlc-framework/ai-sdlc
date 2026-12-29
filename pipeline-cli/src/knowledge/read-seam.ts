@@ -35,6 +35,7 @@ import type {
   RelatedHit,
   RelatedOptions,
 } from './retrieval/types.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 /** Thrown when the project's store does not serve a read; a client words this case itself. */
 export { RetrievalBackendError as StoreReadUnsupportedError } from './retrieval/service.js';
@@ -339,7 +340,7 @@ export interface KnowledgeEntryDetail extends NodeSummary {
 function proofKind(p: string): ProofKind {
   if (/^DEC-\d+$/.test(p)) return 'decision';
   if (/^RFC-\d+$/.test(p)) return 'rfc';
-  if (/^[A-Z][A-Z0-9]*-\d+(\.\d+)*$/.test(p)) return 'task';
+  if (new RegExp(`^${WORK_ITEM_ID_SOURCE}$`).test(p)) return 'task';
   return 'other';
 }
 

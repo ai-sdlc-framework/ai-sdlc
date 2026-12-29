@@ -8,8 +8,9 @@ import path from 'node:path';
 import { now as clockNow } from '../clock.js';
 import { detectKind, taskIdFrom } from '../hierarchy/reconcile.js';
 import type { CommandRunner } from '../hierarchy/types.js';
+import { WORK_ITEM_ID_SOURCE } from './work-item-id.js';
 
-const TASK_ID_RE = /^[A-Za-z][A-Za-z0-9]*-\d+(?:\.\d+)*$/;
+const TASK_ID_RE = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`, 'i');
 export const UNLAND_LOG = 'board-events.jsonl';
 
 /** Merged PR numbers that are the task's own code PR (docs-lane filing PRs do not count). */

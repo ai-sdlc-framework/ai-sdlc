@@ -60,6 +60,7 @@ import { join, relative, sep } from 'node:path';
 
 import { extractBlockedReason } from './upstream-oq-gate.js';
 import { isFilingSubject } from '../hierarchy/filing-branches.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -392,10 +393,9 @@ export function findClosedPriorPRs(taskId: string, opts: CheckDispatchReadinessO
 
 /** Normalise a task ID to the canonical `PREFIX-NNN` (UPPER-CASE) form. */
 export function canonicaliseTaskId(taskId: string): string {
-  // Match a `LETTERS-DIGITS` (or with sub-id `.DIGITS`) tail anywhere in the input.
-  const match = taskId.match(/([A-Za-z]+)-(\d+(?:\.\d+)*)/);
-  if (!match) return taskId.toUpperCase();
-  return `${match[1].toUpperCase()}-${match[2]}`;
+  // Match a work-item id anywhere in the input.
+  const match = taskId.match(new RegExp(WORK_ITEM_ID_SOURCE, 'i'));
+  return (match?.[0] ?? taskId).toUpperCase();
 }
 
 // ---------------------------------------------------------------------------

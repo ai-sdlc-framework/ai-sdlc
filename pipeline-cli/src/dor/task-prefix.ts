@@ -6,6 +6,7 @@
  */
 
 import { readConfiguredTaskPrefix } from '../steps/00-5-sync-parent.js';
+import { assertBacklogPrefix } from '../dispatch/work-item-id.js';
 
 export const DEFAULT_TASK_PREFIX = 'AISDLC';
 
@@ -17,6 +18,7 @@ export function escapeRegex(s: string): string {
 /** Regex source of the prefix (escaped). */
 export function taskPrefixSource(workDir?: string): string {
   const configured = workDir ? readConfiguredTaskPrefix(workDir) : null;
+  assertBacklogPrefix(configured);
   return escapeRegex((configured ?? DEFAULT_TASK_PREFIX).toUpperCase());
 }
 

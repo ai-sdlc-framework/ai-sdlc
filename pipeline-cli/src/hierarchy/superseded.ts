@@ -29,6 +29,7 @@ import path from 'node:path';
 
 import { DECISIONS_SYNC_BRANCH } from '../decisions/remote-persist.js';
 import type { CommandRunner } from './types.js';
+import { WORK_ITEM_SLUG_SOURCE } from '../dispatch/work-item-id.js';
 
 /** `gh pr view --json files` is capped at this many entries; a full page is not provably complete. */
 const FILE_LIST_CAP = 100;
@@ -57,13 +58,13 @@ export function isCliBranchShape(branch: string): boolean {
   return (
     branch === DECISIONS_SYNC_BRANCH ||
     branch.startsWith('ai-sdlc/file-') ||
-    /^ai-sdlc\/[a-z][a-z0-9]*-\d+(?:\.\d+)*-/.test(branch)
+    new RegExp(`^ai-sdlc/${WORK_ITEM_SLUG_SOURCE}-`).test(branch)
   );
 }
 
 /** Task id named by an `ai-sdlc/<task-id>-*` branch, upper-cased, when the branch has that shape. */
 function branchTaskId(branch: string): string | undefined {
-  const m = /^ai-sdlc\/([a-z][a-z0-9]*-\d+(?:\.\d+)*)-/.exec(branch);
+  const m = new RegExp(`^ai-sdlc/(${WORK_ITEM_SLUG_SOURCE})-`).exec(branch);
   return m ? m[1]!.toUpperCase() : undefined;
 }
 

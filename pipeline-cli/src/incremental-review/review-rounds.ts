@@ -43,6 +43,7 @@ import {
   type MarkerPayload,
   type RunGit,
 } from './incremental.js';
+import { WORK_ITEM_ID_SOURCE } from '../dispatch/work-item-id.js';
 
 /** One finding as the next round's reviewer sees it. */
 export interface RoundFinding {
@@ -97,7 +98,7 @@ export type ReviewStateLine = ReviewRoundRecord | DeveloperResponseRecord;
 
 const STATE_DIR = join('.ai-sdlc', 'review-state');
 
-const TASK_ID_PATTERN = /^[A-Za-z][A-Za-z0-9]*-\d+(\.\d+)*$/;
+const TASK_ID_PATTERN = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`, 'i');
 
 /** `<worktree>/.ai-sdlc/review-state/<task-id-lower>.jsonl`. Throws on a task id that is not a plain id. */
 export function reviewStatePath(taskId: string, repoRoot: string): string {
