@@ -429,6 +429,66 @@ describe('cancelled run while the newer run has not reported the rollup (AISDLC-
   });
 });
 
+describe('cancelled run with the higher id than the surviving run (AISDLC-1851)', () => {
+  const GATE = 'AI-SDLC PR Ready Gate';
+  // PR #4313, head ff89eda1b: two gate runs created in the same second, the higher id cancelled.
+  const SURVIVOR = 52379120040;
+  const CANCELLED = 52379120155;
+  const row = (name: string, conclusion: PrCheck['conclusion'], runId: number): PrCheck => ({
+    name,
+    conclusion,
+    runId,
+    workflowName: GATE,
+  });
+  const red = [
+    row('Build & Test', 'cancelled', CANCELLED),
+    row('ai-sdlc/pr-ready', 'failure', CANCELLED),
+  ];
+  const stateOf = (checks: PrCheck[], extra: Partial<PrFacts> = {}) =>
+    classifyPr({ ...base, mergeStateStatus: 'BLOCKED', ...extra, checks }).state;
+
+  it('reads the #4313 rows (surviving run in progress) as pending', () => {
+    expect(
+      stateOf([
+        ...red,
+        row('Detect Changes', 'success', SURVIVOR),
+        row('Build & Test', 'pending', SURVIVOR),
+      ]),
+    ).toBe('pending');
+  });
+
+  it('stays pending, never green, until the surviving run reports its rollup', () => {
+    const jobs = [row('Build & Test', 'success', SURVIVOR), row('Lint', 'success', SURVIVOR)];
+    expect(stateOf([...red, ...jobs], { draft: true, approvedVerdict: true })).toBe('pending');
+  });
+
+  it('is not a real failure once the surviving run has a passed rollup', () => {
+    const passed = [
+      row('Build & Test', 'success', SURVIVOR),
+      row('ai-sdlc/pr-ready', 'success', SURVIVOR),
+    ];
+    expect(stateOf([...red, ...passed], { draft: true, approvedVerdict: true })).toBe(
+      'ready-to-flip',
+    );
+  });
+
+  it('is a real failure when a job of the surviving run failed', () => {
+    expect(stateOf([...red, row('Build & Test', 'failure', SURVIVOR)])).toBe('real-failure');
+    expect(stateOf([...red, row('Lint', 'failure', SURVIVOR)])).toBe('real-failure');
+  });
+
+  it('classifies a head whose runs were all cancelled as before', () => {
+    const lowerCancelled = row('Build & Test', 'cancelled', SURVIVOR);
+    expect(stateOf([...red, lowerCancelled])).toBe('real-failure');
+    expect(stateOf([lowerCancelled, row('ai-sdlc/pr-ready', 'failure', SURVIVOR), ...red])).toBe(
+      'real-failure',
+    );
+    expect(stateOf([lowerCancelled, row('Build & Test', 'cancelled', CANCELLED)])).toBe(
+      'cancelled-or-infra',
+    );
+  });
+});
+
 describe('stale-base Backlog Drift (AISDLC-1140)', () => {
   const drift = (changedFiles: string[]) =>
     classifyPr({
