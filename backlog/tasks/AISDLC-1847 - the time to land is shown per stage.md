@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1847
 title: 'feat(pipeline-cli): the time to land is shown per stage, with a target of one hour'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
