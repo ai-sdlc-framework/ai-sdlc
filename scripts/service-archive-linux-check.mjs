@@ -15,6 +15,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -69,10 +70,11 @@ try {
   const unpacked = path.join(download, readdirSync(download)[0]);
   const launcher = path.join(unpacked, 'ai-sdlc-service');
 
-  // A runner image can have lingering on for its account; cleared, so that install is seen not to
-  // turn it on.
+  // A runner image can have lingering on for its account. It is left alone (changing it makes logind
+  // stop the manager under the check); turning it on would create or touch the marker file.
   const marker = `/var/lib/systemd/linger/${os.userInfo().username}`;
-  execFileSync('sudo', ['rm', '-f', marker]);
+  const lingering = () => (existsSync(marker) ? `on since ${statSync(marker).mtimeMs}` : 'off');
+  const lingerBefore = lingering();
 
   console.log('== without a user manager');
   expect(run(launcher, 'install', bare), 'nothing was installed');
@@ -108,8 +110,8 @@ try {
   await answering(installed);
   if (mainPid() === old) throw new Error('the same process survived the session');
   expect(sh('systemctl', ['--user', 'is-enabled', name]).stdout, 'enabled');
-  console.log(`lingering: ${existsSync(marker) ? 'on' : 'off'} (${marker})`);
-  if (existsSync(marker)) throw new Error('lingering is on');
+  console.log(`lingering: before ${lingerBefore}, after ${lingering()}`);
+  if (lingering() !== lingerBefore) throw new Error('lingering was changed');
 
   console.log('== remove');
   const last = mainPid();
