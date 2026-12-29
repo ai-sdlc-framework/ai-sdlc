@@ -25,6 +25,8 @@ let calls: string[];
 let logs: string[];
 /** The systemctl verbs that fail; `throw` stands for a machine without systemctl. */
 let failing: Set<string>;
+/** The systemctl verbs that fail the next time only. */
+let failingOnce: Set<string>;
 
 const env = (): Record<string, string> => ({ HOME: home, PATH: '/usr/bin' });
 const mkDeps = (extra: Record<string, string> = {}): HierarchyDeps =>
@@ -36,7 +38,8 @@ const mkDeps = (extra: Record<string, string> = {}): HierarchyDeps =>
     run: (cmd: string, args: string[]) => {
       calls.push([cmd, ...args].join(' '));
       if (failing.has('throw')) throw new Error('ENOENT');
-      return { status: failing.has(args[1] ?? '') ? 1 : 0, stdout: '', stderr: 'refused' };
+      const failed = failingOnce.delete(args[1] ?? '') || failing.has(args[1] ?? '');
+      return { status: failed ? 1 : 0, stdout: '', stderr: 'refused' };
     },
   }) as unknown as HierarchyDeps;
 
@@ -54,6 +57,7 @@ beforeEach(() => {
   calls = [];
   logs = [];
   failing = new Set();
+  failingOnce = new Set();
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -112,6 +116,51 @@ describe('service install on Linux', () => {
     expect(() => install()).toThrow(/NOT installed[\s\S]*refused/);
     expect(existsSync(unit())).toBe(false);
   });
+
+  const upgrade = () =>
+    installControlServiceJob(mkDeps(), { ...options, resolveMain: () => '/new/main.js' });
+  const thrown = (): string => {
+    try {
+      upgrade();
+    } catch (err) {
+      return (err as Error).message;
+    }
+    throw new Error('the upgrade did not fail');
+  };
+
+  it.each(['daemon-reload', 'enable', 'restart'])(
+    'keeps the earlier unit and starts it again when %s fails during an upgrade',
+    (verb) => {
+      install();
+      const earlier = readFileSync(unit(), 'utf8');
+      calls = [];
+      failingOnce.add(verb);
+      const message = thrown();
+      expect(readFileSync(unit(), 'utf8')).toBe(earlier);
+      expect(calls.slice(-3)).toEqual([
+        'systemctl --user daemon-reload',
+        'systemctl --user enable com.ai-sdlc.control-service.service',
+        'systemctl --user restart com.ai-sdlc.control-service.service',
+      ]);
+      expect(calls.some((c) => c.includes('disable'))).toBe(false);
+      expect(message).toMatch(/upgrade failed; the earlier service was started again/);
+      expect(message).toContain('refused');
+      expect(message).not.toContain('NOT installed');
+    },
+  );
+
+  it.each(['daemon-reload', 'restart'])(
+    'says the earlier service was not started again when %s keeps failing',
+    (verb) => {
+      install();
+      const earlier = readFileSync(unit(), 'utf8');
+      failing.add(verb);
+      const message = thrown();
+      expect(readFileSync(unit(), 'utf8')).toBe(earlier);
+      expect(message).toMatch(/upgrade failed; the earlier service was NOT started again/);
+      expect(message).not.toContain('NOT installed');
+    },
+  );
 
   it.each(['show-environment', 'throw'])(
     'prints the command and writes no unit without a user manager (%s)',
