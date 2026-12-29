@@ -96,17 +96,25 @@ export const DEFAULT_HEARTBEAT_STALE_MS = 30 * 60 * 1000;
 
 let boardWritesOff = false;
 
+/** Verdict files already read in the current {@link withoutBoardWrites} scope (AISDLC-1838). */
+let verdictMemo: Map<string, DispatchVerdict | undefined> | undefined;
+
 /**
  * Run a read with {@link ensureBoardDirs} turned into a no-op, so reading a board creates no
- * directory (RFC-0066). Synchronous only; the flag is restored when `fn` returns or throws.
+ * directory (RFC-0066), and with each verdict file read once: a board keeps hundreds of them and
+ * `status` asks for them several times (AISDLC-1838). Synchronous only; both are restored when
+ * `fn` returns or throws.
  */
 export function withoutBoardWrites<T>(fn: () => T): T {
   const prior = boardWritesOff;
+  const priorMemo = verdictMemo;
   boardWritesOff = true;
+  verdictMemo = priorMemo ?? new Map();
   try {
     return fn();
   } finally {
     boardWritesOff = prior;
+    verdictMemo = priorMemo;
   }
 }
 
@@ -345,13 +353,13 @@ export interface EligibilityContext {
 export type GraphSource = (workDir: string) => DependencyGraph;
 
 /** A {@link GraphSource} that builds each backlog's graph once, on first use (AISDLC-1781). */
-export function memoGraphSource(): GraphSource {
+export function memoGraphSource(opts: { completedByName?: boolean } = {}): GraphSource {
   const graphs = new Map<string, DependencyGraph>();
   return (workDir) => {
     const key = path.resolve(workDir);
     let graph = graphs.get(key);
     if (!graph) {
-      graph = buildDependencyGraph({ workDir });
+      graph = buildDependencyGraph({ workDir, ...opts });
       graphs.set(key, graph);
     }
     return graph;
@@ -1460,6 +1468,12 @@ export function collectVerdicts(
 
 /** Read one verdict; returns undefined on parse/io error. */
 function readVerdict(filePath: string): DispatchVerdict | undefined {
+  if (!verdictMemo) return parseVerdictFile(filePath);
+  if (!verdictMemo.has(filePath)) verdictMemo.set(filePath, parseVerdictFile(filePath));
+  return verdictMemo.get(filePath);
+}
+
+function parseVerdictFile(filePath: string): DispatchVerdict | undefined {
   let raw: string;
   try {
     raw = readFileSync(filePath, 'utf-8');

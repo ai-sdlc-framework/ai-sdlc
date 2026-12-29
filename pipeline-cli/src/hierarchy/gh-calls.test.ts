@@ -23,6 +23,7 @@ import {
   pruneGhCalls,
   readGhCalls,
   readGhCallsTail,
+  readGhCallsSince,
   callBuckets,
   ledgerQuota,
   type GhCall,
@@ -274,8 +275,64 @@ describe('gh call log (AISDLC-963)', () => {
     appendGhCall(log, { at: at(0.2), session: 'b', argv: [], exit: 0 });
     appendGhCall(log, { at: at(5), session: 'b', argv: [], exit: 0 });
     writeFileSync(log, `${readFileSync(log, 'utf-8')}garbage\n`);
-    expect(pruneGhCalls(log, now)).toBe(1);
+    // The expired line and the torn one.
+    expect(pruneGhCalls(log, now)).toBe(2);
     expect(callsPerSession(readGhCalls(log), now)).toEqual({ a: 1, b: 1 });
+  });
+
+  it('counts and quota from a tail read equal those of the whole log (AISDLC-1838)', () => {
+    const log = ghCallsPath(tmp());
+    const now = new Date('2026-10-20T12:00:00Z');
+    const at = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+    const reset = Math.floor(now.getTime() / 1000) + 600;
+    const lines: GhCall[] = [];
+    // Old traffic far larger than one chunk, with a quota reading that no longer applies.
+    for (let i = 0; i < 500; i++) {
+      lines.push({ at: at(3000 - i), session: 'old', argv: ['pr', 'view'], exit: 0 });
+    }
+    lines.push({
+      at: at(50),
+      session: 'a',
+      argv: ['api', 'rate_limit'],
+      exit: 0,
+      quota: { core: { remaining: 900, reset }, graphql: { remaining: 800, reset } },
+    });
+    for (let i = 0; i < 40; i++) {
+      lines.push({ at: at(40 - i), session: i % 2 ? 'a' : 'b', argv: ['pr', 'view'], exit: 0 });
+    }
+    for (const c of lines) appendGhCall(log, c);
+
+    const all = readGhCalls(log);
+    for (const chunk of [64, 700, 4096, 1 << 20]) {
+      const tail = readGhCallsSince(log, now.getTime() - 3 * 3_600_000, chunk);
+      expect(callsPerSession(tail, now)).toEqual(callsPerSession(all, now));
+      expect(ledgerQuota(tail, now)).toEqual(ledgerQuota(all, now));
+    }
+    expect(readGhCallsSince(log, now.getTime() - 3 * 3_600_000, 700).length).toBeLessThan(
+      all.length,
+    );
+    expect(callsPerSession(all, now)).toEqual({ a: 21, b: 20 });
+    expect(ledgerQuota(all, now)).toEqual({ core: 900, graphql: 760 });
+    expect(readGhCallsSince(path.join(tmp(), 'absent'), 0)).toEqual([]);
+  });
+
+  it('leaves the log alone until the oldest line passes the slack, then drops it (AISDLC-1838)', () => {
+    const log = ghCallsPath(tmp());
+    const now = new Date('2026-10-20T12:00:00Z');
+    const at = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+    const slack = 3_600_000;
+    appendGhCall(log, { at: at(8 * 24 + 0.5), session: 'a', argv: [], exit: 0 });
+    appendGhCall(log, { at: at(1), session: 'a', argv: [], exit: 0 });
+    expect(pruneGhCalls(log, now, slack)).toBe(0);
+    expect(readGhCalls(log)).toHaveLength(2);
+    expect(pruneGhCalls(log, new Date(now.getTime() + slack), slack)).toBe(1);
+    expect(readGhCalls(log).map((c) => c.at)).toEqual([at(1)]);
+    // A torn head line does not stop the expired lines behind it from leaving.
+    const stale = JSON.stringify({ at: at(8 * 24 + 2), session: 'a', argv: [], exit: 0 });
+    writeFileSync(log, `{"at":\n${stale}\n${readFileSync(log, 'utf-8')}`);
+    expect(pruneGhCalls(log, now, slack)).toBe(2);
+    expect(readGhCalls(log).map((c) => c.at)).toEqual([at(1)]);
+    expect(pruneGhCalls(path.join(tmp(), 'absent'), now, slack)).toBe(0);
   });
 
   it('parses headers and quota', () => {

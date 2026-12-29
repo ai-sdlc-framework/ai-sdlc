@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGitEnv,
   createGitRunner,
+  createSystemAsyncRunner,
   DEFAULT_GIT_PUSH_TIMEOUT_MS,
   DEFAULT_GIT_TIMEOUT_MS,
   type GitRunnerOptions,
@@ -125,5 +126,29 @@ describe('createGitRunner', () => {
       [-4242, 'SIGKILL'],
       [-4242, 'SIGKILL'],
     ]);
+  });
+});
+
+describe('createSystemAsyncRunner (AISDLC-1838)', () => {
+  const run = createSystemAsyncRunner();
+
+  it('returns the output and exit status of the command', async () => {
+    const ok = await run(process.execPath, ['-e', 'process.stdout.write("out")']);
+    expect(ok).toEqual({ status: 0, stdout: 'out', stderr: '' });
+    const bad = await run(process.execPath, ['-e', 'process.stderr.write("no");process.exit(3)']);
+    expect(bad).toEqual({ status: 3, stdout: '', stderr: 'no' });
+  });
+
+  it('reports a command that cannot start without throwing', async () => {
+    const r = await run('/nonexistent/binary', []);
+    expect(r.status).toBeNull();
+    expect(r.stderr).toContain('ENOENT');
+  });
+
+  it('kills a command past its timeout and says so', async () => {
+    const r = await run(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      timeoutMs: 200,
+    });
+    expect(r).toMatchObject({ status: 124, timedOut: true });
   });
 });

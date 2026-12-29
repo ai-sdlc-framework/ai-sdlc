@@ -7,7 +7,7 @@
 import { PR_HOLD_LABEL } from '../governance/merge-if-eligible.js';
 import { holdDates, holdIsFuture } from './hold-until.js';
 import { formatAge } from './status.js';
-import type { CommandRunner } from './types.js';
+import type { AsyncCommandRunner, CommandRunner } from './types.js';
 
 export interface HeldPr {
   pr: number;
@@ -32,10 +32,18 @@ export function heldPrsArgs(): string[] {
   ];
 }
 
-/** PRs carrying the hold label; `[]` when gh fails (status stays read-only and never throws). */
-export function listHeldPrs(run: CommandRunner, cwd: string, boardDir?: string): HeldPr[] {
+/**
+ * PRs carrying the hold label; `[]` when gh fails (status stays read-only and never throws).
+ * `run` is called before the first await, so with an async runner the read runs beside the
+ * caller's own work (AISDLC-1838).
+ */
+export async function listHeldPrs(
+  run: CommandRunner | AsyncCommandRunner,
+  cwd: string,
+  boardDir?: string,
+): Promise<HeldPr[]> {
   try {
-    const r = run('gh', heldPrsArgs(), { cwd });
+    const r = await run('gh', heldPrsArgs(), { cwd });
     if (r.status !== 0) return [];
     const rows = JSON.parse(r.stdout) as IssueRow[];
     // The dates come from every landing record, so they are read only when a PR is held.

@@ -151,7 +151,29 @@ export function loadPrLifecycleConfig(
   projectDir: string,
   baseRef = 'origin/main',
 ): PrLifecycleConfig {
-  return parsePrLifecycleConfig(readPrLifecycleFromBaseRef(projectDir, baseRef));
+  const key = `${projectDir}\0${baseRef}`;
+  let config = memo?.get(key);
+  if (!config) {
+    config = parsePrLifecycleConfig(readPrLifecycleFromBaseRef(projectDir, baseRef));
+    memo?.set(key, config);
+  }
+  return config;
+}
+
+let memo: Map<string, PrLifecycleConfig> | undefined;
+
+/**
+ * Read the committed file once for all of `fn`'s calls (AISDLC-1838): each read starts a `git`
+ * process. Synchronous only; the memo ends when `fn` returns or throws.
+ */
+export function withPrLifecycleMemo<T>(fn: () => T): T {
+  const prior = memo;
+  memo = prior ?? new Map();
+  try {
+    return fn();
+  } finally {
+    memo = prior;
+  }
 }
 
 /** The overrides the watchdog block holds: a positive number of seconds for a row that may be overridden. */

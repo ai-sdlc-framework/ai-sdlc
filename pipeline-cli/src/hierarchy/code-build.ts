@@ -6,6 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,20 +22,47 @@ const NOT_LOADED = /\.d\.ts$|\.test\.|__test/;
  * A hash of the code under `root` (by default the build this module was loaded from); undefined when
  * it cannot be read. Content, not modification time: a rebuild of the same source changes nothing.
  */
-export function buildIdOf(
-  root: string = path.dirname(path.dirname(fileURLToPath(import.meta.url))),
-): string | undefined {
+export function buildIdOf(root: string = BUILD_ROOT): string | undefined {
   try {
-    const files = (readdirSync(root, { recursive: true }) as string[])
-      .filter((f) => CODE_FILE.test(f) && !NOT_LOADED.test(f))
-      .sort();
-    if (files.length === 0) return undefined;
-    const hash = createHash('sha256');
-    for (const f of files) hash.update(f).update(readFileSync(path.join(root, f)));
-    return hash.digest('hex').slice(0, 16);
+    const files = codeFiles(root);
+    return idOf(
+      files,
+      files.map((f) => readFileSync(path.join(root, f))),
+    );
   } catch {
     return undefined;
   }
+}
+
+/** {@link buildIdOf} without blocking: `status` hashes while its other reads run (AISDLC-1838). */
+export async function buildIdOfAsync(root: string = BUILD_ROOT): Promise<string | undefined> {
+  try {
+    const files = codeFiles(root);
+    const bodies: Buffer[] = [];
+    // In batches, so a large build never runs out of file descriptors.
+    for (let i = 0; i < files.length; i += 64) {
+      const batch = files.slice(i, i + 64);
+      bodies.push(...(await Promise.all(batch.map((f) => readFile(path.join(root, f))))));
+    }
+    return idOf(files, bodies);
+  } catch {
+    return undefined;
+  }
+}
+
+const BUILD_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+function codeFiles(root: string): string[] {
+  return (readdirSync(root, { recursive: true }) as string[])
+    .filter((f) => CODE_FILE.test(f) && !NOT_LOADED.test(f))
+    .sort();
+}
+
+function idOf(files: string[], bodies: Buffer[]): string | undefined {
+  if (files.length === 0) return undefined;
+  const hash = createHash('sha256');
+  files.forEach((f, i) => hash.update(f).update(bodies[i]!));
+  return hash.digest('hex').slice(0, 16);
 }
 
 /** The fields a process writes into its state file when it starts. */

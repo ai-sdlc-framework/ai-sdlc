@@ -9,6 +9,7 @@ import { load as yamlLoad } from 'js-yaml';
 
 import {
   loadPrLifecycleConfig,
+  withPrLifecycleMemo,
   PR_LIFECYCLE_DEFAULTS,
   PR_LIFECYCLE_KEY_READERS,
 } from './pr-lifecycle-config.js';
@@ -43,6 +44,16 @@ describe('loadPrLifecycleConfig', () => {
   };
   afterEach(() => {
     for (const d of dirs.splice(0)) removeFixtureDir(d);
+  });
+
+  it('reads the committed file once inside withPrLifecycleMemo (AISDLC-1838)', () => {
+    const d = project('spec: {}\n');
+    const [first, second] = withPrLifecycleMemo(() => [
+      loadPrLifecycleConfig(d),
+      withPrLifecycleMemo(() => loadPrLifecycleConfig(d)),
+    ]);
+    expect(second).toBe(first);
+    expect(loadPrLifecycleConfig(d)).not.toBe(first);
   });
 
   it('defaults when the file or key is missing or invalid', () => {

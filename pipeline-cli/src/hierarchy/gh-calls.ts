@@ -263,23 +263,93 @@ function parseGhCallLines(text: string): GhCall[] {
   return calls;
 }
 
-/** Keep the last 24 hours; returns how many lines were dropped. */
-export function pruneGhCalls(logPath: string, now: Date): number {
-  const calls = readGhCalls(logPath);
-  return calls.length - dropExpiredGhCalls(logPath, calls, now).length;
+/**
+ * The calls from `sinceMs` on, read from the end of the log so its size does not matter
+ * (AISDLC-1838). Lines are appended in time order; a few older ones may be included.
+ */
+export function readGhCallsSince(
+  logPath: string,
+  sinceMs: number,
+  chunkBytes = 256 * 1024,
+): GhCall[] {
+  let fd: number | undefined;
+  try {
+    fd = openSync(logPath, 'r');
+    let start = fstatSync(fd).size;
+    const chunks: Buffer[] = [];
+    while (start > 0) {
+      const length = Math.min(chunkBytes, start);
+      start -= length;
+      const buf = Buffer.alloc(length);
+      readSync(fd, buf, 0, length, start);
+      chunks.unshift(buf);
+      // Stop once this chunk's first whole line is older than the window.
+      if (firstAtMs(buf.toString('utf-8'), start > 0) < sinceMs) break;
+    }
+    let text = Buffer.concat(chunks).toString('utf-8');
+    if (start > 0) text = text.slice(text.indexOf('\n') + 1);
+    return parseGhCallLines(text);
+  } catch {
+    return [];
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
 }
 
-/** Rewrite the log without the expired lines of `calls` (the log as just read); returns the rest. */
-export function dropExpiredGhCalls(logPath: string, calls: GhCall[], now: Date): GhCall[] {
+/** `at` of a ledger line without parsing it; a quoted `at` inside argv is escaped, so never matches. */
+const AT_RE = /"at":"([^"]*)"/;
+
+/** Time of the first stamped line of `text`, skipping the first line when it is torn; NaN if none. */
+function firstAtMs(text: string, torn: boolean): number {
+  const from = torn ? text.indexOf('\n') + 1 : 0;
+  if (torn && from === 0) return Number.NaN;
+  const m = AT_RE.exec(from === 0 ? text : text.slice(from));
+  return m ? Date.parse(m[1]!) : Number.NaN;
+}
+
+/** Time of the oldest (first) line, from the head of the log; NaN when it cannot be told. */
+function oldestAtMs(logPath: string): number {
+  let fd: number | undefined;
+  try {
+    fd = openSync(logPath, 'r');
+    const buf = Buffer.alloc(64 * 1024);
+    const n = readSync(fd, buf, 0, buf.length, 0);
+    return firstAtMs(buf.toString('utf-8', 0, n), false);
+  } catch {
+    return Number.NaN;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/**
+ * Drop the lines older than the retention; returns how many were dropped. With `slackMs`, the log
+ * is left alone until its oldest line is that far past the retention, so a frequent caller does
+ * not rewrite the whole log each time (AISDLC-1838).
+ */
+export function pruneGhCalls(logPath: string, now: Date, slackMs = 0): number {
   const cutoff = now.getTime() - RETENTION_MS;
-  const kept = calls.filter((c) => Date.parse(c.at) >= cutoff);
-  if (kept.length < calls.length) {
+  // A head with no readable time falls through to the full pass, which removes it.
+  if (oldestAtMs(logPath) >= cutoff - slackMs) return 0;
+  let text: string;
+  try {
+    text = readFileSync(logPath, 'utf-8');
+  } catch {
+    return 0;
+  }
+  const lines = text.split('\n').filter((l) => l.trim() !== '');
+  const kept = lines.filter((l) => {
+    const m = AT_RE.exec(l);
+    // A torn line (no closing brace) goes too.
+    return m !== null && l.endsWith('}') && Date.parse(m[1]!) >= cutoff;
+  });
+  if (kept.length < lines.length) {
     // Write beside the log and rename so a reader never sees a half-written file.
     const tmp = `${logPath}.${process.pid}.tmp`;
-    writeFileSync(tmp, kept.map((c) => `${JSON.stringify(c)}\n`).join(''));
+    writeFileSync(tmp, kept.map((l) => `${l}\n`).join(''));
     renameSync(tmp, logPath);
   }
-  return kept;
+  return lines.length - kept.length;
 }
 
 /** Calls in the last hour, by session. */

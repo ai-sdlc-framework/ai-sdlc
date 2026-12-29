@@ -40,6 +40,16 @@ afterEach(() => {
 });
 
 describe('buildDependencyGraph', () => {
+  it('completedByName takes completed ids from file names without reading them (AISDLC-1838)', () => {
+    writeTaskFile(tmp, { id: 'AISDLC-1', title: 'open one' });
+    writeTaskFile(tmp, { id: 'AISDLC-2.1', title: 'done - one', completed: true });
+    writeFileSync(join(tmp, 'backlog', 'completed', 'aisdlc-3 - unreadable.md'), 'no frontmatter');
+    const g = buildDependencyGraph({ workDir: tmp, completedByName: true });
+    expect(g.completedIds.sort()).toEqual(['aisdlc-2.1', 'aisdlc-3']);
+    expect(g.nodes.get('aisdlc-2.1')).toMatchObject({ id: 'AISDLC-2.1', status: 'completed' });
+    expect(g.nodes.get('aisdlc-1')?.status).toBe('open');
+  });
+
   it('empty graph — no task files', () => {
     const g = buildDependencyGraph({ workDir: tmp });
     expect(g.nodes.size).toBe(0);
