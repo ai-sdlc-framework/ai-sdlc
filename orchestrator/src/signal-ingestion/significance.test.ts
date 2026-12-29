@@ -538,6 +538,19 @@ describe('detectFlooding — z-score detector (AISDLC-433)', () => {
     expect(result.status).toBe('clean');
   });
 
+  it('floors a zero-variance baseline at a stddev of one signal', () => {
+    const detect = (count: number, perDay: number) =>
+      detectFlooding(withinWindow('source-a', 'a', count), {
+        asOf: baseAsOf,
+        perSourceBaselines: { 'source-a': Array<number>(7).fill(perDay) },
+      });
+    expect(detect(1, 0).status).toBe('clean'); // one entry after a quiet week
+    expect(detect(3, 0).status).toBe('clean');
+    expect(detect(4, 0).status).toBe('flooded');
+    expect(detect(2, 1).status).toBe('clean');
+    expect(detect(5, 1).decision!.flaggedSources[0]!.zScore).toBe(4);
+  });
+
   it('falls back from adapterName to sourceId prefix when metadata missing', () => {
     const signals: RawSignal[] = [];
     for (let i = 0; i < 100; i++) {

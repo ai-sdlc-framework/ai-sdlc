@@ -42,6 +42,35 @@ The schema is at
 
 ---
 
+## Running the pipeline from the command line
+
+Both switches must be on: `spec.enabled: true` in `.ai-sdlc/signal-ingestion.yaml` and
+`AI_SDLC_SIGNAL_INGESTION=1`. With either off, nothing is written.
+
+```bash
+ai-sdlc signals add "Search relevance dropped after the index migration" \
+  --customer acme-corp --tier enterprise --evidence-url https://example.com/call/abc123
+ai-sdlc signals run                        # add --did <name> when there are several Soul DIDs
+ai-sdlc signals unquarantine <decisionId>  # the flooding-... id printed by `run`
+```
+
+- `attestedBy` is `--attested-by`, else the git committer email. `attestedAt` is the git
+  committer timestamp. The daily cap counts entries across runs by wall-clock UTC day.
+- `run` uses the manual adapter only: residency check, classification, clustering, flooding and
+  quarantine, SA resonance, significance, D1 and the manual-share metric. It does not feed D1
+  into admission.
+- SA resonance is deterministic: the Soul DID scope gate, product anti-patterns and BM25 domain
+  relevance. A `core` out-of-scope match, or no shared vocabulary with the DID, scores 0 and the
+  cluster is out of scope. Without a DID every cluster is `pending` and none feeds D1.
+- With manual signals only, a cluster has one unique source, so it stays `monitored` under the
+  default `tier2SignificanceThreshold.minUniqueSources: 3`.
+- `compliance.yaml` cannot name allowed regions, so under a GDPR, HIPAA or PIPEDA regime a
+  signal entered with `--region` is refused.
+- Signals, quarantine entries and reports are stored in `.ai-sdlc/state/signals/`, which is
+  ignored by git. Findings go to the Decision Catalog, without signal text.
+
+---
+
 ## 1. Scaffold the config
 
 The signal-ingestion config is NOT scaffolded by default — it's an opt-in
@@ -293,7 +322,7 @@ channel with fabricated signals.
    source's signals when:
 
    ```
-   windowCount > (baselineMean + zScoreThreshold × baselineStddev)
+   windowCount > (baselineMean + zScoreThreshold × max(baselineStddev, 1))
      AND uniqueSources_in_window < minUniqueSourcesForSuspicion
    ```
 
@@ -305,8 +334,10 @@ For every distinct source observed in the detection window
 - Compute the per-source `{mean, stddev}` from the per-day signal-count
   samples over the rolling `baselineDays`-day baseline (default 7).
 - Compute the source's `windowCount` (signals in the detection window).
-- Compute `zScore = (windowCount - mean) / stddev` (z-score returns
-  `+Infinity` when `stddev = 0` and `windowCount > mean`).
+- Compute `zScore = (windowCount - mean) / max(stddev, 1)`. The floor of one
+  signal keeps a quiet or perfectly steady baseline from flagging ordinary
+  entry: after a week with no signals, the default threshold needs 4 signals in
+  one window.
 - Flag the source when `zScore > zScoreThreshold` (default 3.0σ).
 - Trigger condition adds a healthy-traffic guard:
   `uniqueSources_in_window < minUniqueSourcesForSuspicion` (default 3).
@@ -493,7 +524,7 @@ adapter.addSignal({
 });
 ```
 
-When the operator hits the daily cap, `addSignal()` throws `ManualSignalRateLimitExceeded`; the registry converts it into `Decision: manual-signal-rate-limit-exceeded` and the pipeline continues fetching from other adapters. The escalation path is operator-driven batch review (not yet wired to a CLI; tracked as a follow-up).
+When the operator hits the daily cap, `addSignal()` throws `ManualSignalRateLimitExceeded`; the registry converts it into `Decision: manual-signal-rate-limit-exceeded` and the pipeline continues fetching from other adapters. The escalation path is operator-driven batch review.
 
 The manual-share quality metric runs out-of-band. Wire it into your orchestrator tick to surface the warning Decision:
 
@@ -509,8 +540,6 @@ if (metric.elevated && metric.decision) {
   // Forward metric.decision to the RFC-0035 catalog as a warning event
 }
 ```
-
-A future CLI surface (`cli-signals add ...`) will provide a TTY-friendly wrapper that prompts for `attestedBy` + `evidenceUrl` if absent and assembles the RawSignal interactively. Tracked as a follow-up to AISDLC-348.
 
 ---
 
