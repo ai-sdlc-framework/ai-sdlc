@@ -206,6 +206,36 @@ export interface StartStagedOpts {
 }
 
 /**
+ * The `prepare` arguments for what this run already has: the developer's verification results
+ * (the machine verify run's, when one ran) and, in a repository with the patch-coverage gate,
+ * its report over the coverage data that run left behind.
+ */
+async function runResultArgs(ctx: NextStepContext, state: NextStepState): Promise<string[]> {
+  const args: string[] = [];
+  const verifications = state.developer?.verifications;
+  // All `skipped` means nothing ran (a resume with no developer run), so there is no result.
+  if (verifications && Object.values(verifications).some((v) => v !== 'skipped')) {
+    args.push(
+      '--verifications',
+      writeRunFile(ctx, 'staged-verifications.json', JSON.stringify(verifications)),
+    );
+  }
+  const gate = join(state.worktreePath, 'scripts', 'check-pr-patch-coverage.mjs');
+  if (ctx.exists(gate)) {
+    // Exit 1 means below the threshold; the report is still printed.
+    const r = await ctx.runner(
+      'node',
+      [gate, '--base', 'origin/main', '--head', 'HEAD', '--cwd', state.worktreePath, '--json'],
+      { cwd: state.worktreePath, allowFailure: true, timeout: PHASE_TIMEOUT_MS },
+    );
+    if (r.stdout.trim().startsWith('{')) {
+      args.push('--coverage-report', writeRunFile(ctx, 'staged-coverage.json', r.stdout));
+    }
+  }
+  return args;
+}
+
+/**
  * Start the staged round: `prepare`, then ask for the planner. Returns null when the staged
  * review cannot review this change (the caller falls back to the existing set).
  */
@@ -218,9 +248,11 @@ export async function startStagedRound(
     ctx.logger.warn('staged review: no security reviewer prompt; using the three-reviewer set');
     return null;
   }
+  const results = await runResultArgs(ctx, state);
   const prep = await stagedCli(ctx, state, opts.artifactsDir, 'prepare', [
     '--source-kind',
     'backlog',
+    ...results,
     ...(opts.diffFile ? ['--diff-file', opts.diffFile] : []),
   ]);
   if (prep.ok !== true || !prep.plannerPromptPath || !prep.seal) {

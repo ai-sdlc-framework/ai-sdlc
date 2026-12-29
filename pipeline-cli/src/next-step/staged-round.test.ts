@@ -7,7 +7,7 @@
  * three-reviewer set, and that the staged verdict aggregates with the same blocking rules.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail, ok } from '../__test-helpers/fake-runner.js';
@@ -111,6 +111,25 @@ describe('prepareReview with reviewerSet staged', () => {
     const prep = h.runner.calls.find((c) => c.args[1] === 'prepare');
     expect(prep?.args).toContain('--source-kind');
     expect(prep?.args).toContain('backlog');
+  });
+
+  it('hands prepare the developer results and the patch-coverage report', async () => {
+    mkdirSync(join(state.worktreePath, 'scripts'), { recursive: true });
+    writeFileSync(join(state.worktreePath, 'scripts', 'check-pr-patch-coverage.mjs'), '');
+    state.developer = {
+      verifications: { build: 'passed', test: 'passed', lint: 'passed', format: 'skipped' },
+    } as NextStepState['developer'];
+    // Exit 1 is a gate below its threshold: the report is still used.
+    h.runner.on(/check-pr-patch-coverage\.mjs/, {
+      ...fail('', 1),
+      stdout: '{"patchPct":10,"perFile":[]}',
+    });
+    h.runner.on(/cli-staged-review\.mjs/, fail('boom', 1));
+    await prepareReview(h.ctx, state, 1);
+    const args = h.runner.calls.find((c) => c.args[1] === 'prepare')!.args;
+    const fileOf = (flag: string) => readFileSync(args[args.indexOf(flag) + 1]!, 'utf8');
+    expect(JSON.parse(fileOf('--verifications'))).toMatchObject({ build: 'passed' });
+    expect(JSON.parse(fileOf('--coverage-report'))).toMatchObject({ patchPct: 10 });
   });
 
   it('fails closed: a refusal runs the existing reviewers and surfaces the rejections', async () => {

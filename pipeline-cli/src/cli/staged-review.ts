@@ -41,6 +41,11 @@ import {
   stagedRunDir,
   synthesizerPromptForRun,
 } from '../review-staged/index.js';
+import { parsePatchCoverage, parseVerifications } from '../review-risk-map/run-results.js';
+import {
+  TreeSitterStructuralProvider,
+  type TreeSitterProviderOptions,
+} from '../review-risk-map/tree-sitter-provider.js';
 
 function emitJson(value: unknown): void {
   process.stdout.write(JSON.stringify(value, null, 2) + '\n');
@@ -122,6 +127,8 @@ function dirs(args: Record<string, unknown>): { workDir: string; artifactsDir: s
 export interface StagedReviewCliDeps {
   /** Replaces the production probe adapters. For tests; the bin shim passes none. */
   spawner?: ProbeSpawner;
+  /** Overrides for the structural provider. For tests; the bin shim passes none. */
+  structural?: Pick<TreeSitterProviderOptions, 'git' | 'grammarPaths'>;
 }
 
 export function buildStagedReviewCli(
@@ -152,6 +159,14 @@ export function buildStagedReviewCli(
           .option('diff-file', {
             type: 'string',
             describe: 'A unified diff to review instead of reading <base-ref>...HEAD.',
+          })
+          .option('verifications', {
+            type: 'string',
+            describe: "JSON file with the developer's build, test, lint and format results.",
+          })
+          .option('coverage-report', {
+            type: 'string',
+            describe: 'JSON file holding the `--json` output of the patch-coverage gate.',
           }),
       async (args) => {
         const { workDir, artifactsDir } = dirs(args);
@@ -183,6 +198,16 @@ export function buildStagedReviewCli(
           return;
         }
 
+        const coverage = parsePatchCoverage(
+          readOptional(args['coverage-report'] as string | undefined),
+        );
+        const developer = parseVerifications(
+          readOptional(args['verifications'] as string | undefined),
+        );
+        const verifications =
+          coverage?.percent !== undefined
+            ? { ...developer, patchCoveragePercent: coverage.percent }
+            : developer;
         const result = await prepareStagedReview({
           taskId,
           worktreePath: workDir,
@@ -190,6 +215,13 @@ export function buildStagedReviewCli(
           artifactsDir,
           acceptanceCriteria: criteria,
           references,
+          // Reads the commit under review (HEAD); a failure there leaves facts `unavailable`.
+          structural: new TreeSitterStructuralProvider({
+            repoRoot: workDir,
+            ...(coverage ? { coverageLines: coverage.lines } : {}),
+            ...deps.structural,
+          }),
+          ...(verifications ? { verifications } : {}),
           baseRef: args['base-ref'] as string,
           judgment: buildJudgmentContext({ workDir, artifactsDir, sourceKind, taskId }),
           ...(readOptional(args['diff-file'] as string | undefined) !== undefined

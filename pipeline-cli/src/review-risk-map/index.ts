@@ -7,3 +7,4 @@ export * from './build.js';
 export * from './tree-sitter-languages.js';
 export * from './tree-sitter-extract.js';
 export * from './tree-sitter-provider.js';
+export * from './run-results.js';
