@@ -10,19 +10,31 @@ labels:
   - rfc-0070
 priority: medium
 dependencies: []
-assumes: [RFC-0070]
+assumes:
+  - RFC-0070
 references:
-  - spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md
+  - >-
+    spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md
   - pipeline-cli/src/knowledge/read-seam.ts
   - pipeline-cli/src/knowledge/retrieval/service.ts
   - pipeline-cli/src/knowledge/retrieval/sqlite-index.ts
   - pipeline-cli/src/knowledge/retrieval/types.ts
-  - pipeline-cli/src/knowledge/import-decisions.ts
   - pipeline-cli/src/knowledge/ingest-sources.ts
   - pipeline-cli/src/decisions/projection.ts
   - pipeline-cli/src/cli/context.ts
   - control-service/src/handlers.ts
-  - .ai-sdlc/knowledge/decisions
+drift_log:
+  - date: '2026-12-29'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/knowledge/import-decisions.ts
+    resolution: flagged
+  - date: '2026-12-29'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: .ai-sdlc/knowledge/decisions'
+    resolution: flagged
+drift_checked: '2026-12-29'
 ---
 
 ## Description
