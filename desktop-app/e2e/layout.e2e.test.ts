@@ -17,6 +17,9 @@ const SIZES = [
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ];
+/** AISDLC-1855: a review captures only the views its change affects. Unset or empty means all. */
+const ONLY = (process.env.AI_SDLC_LAYOUT_VIEWS ?? '').split(',').filter(Boolean);
+const wanted = (entry: string) => ONLY.length === 0 || ONLY.includes(entry);
 const SHOTS = fileURLToPath(new URL('../e2e-screenshots', import.meta.url));
 
 /** Faults that stay for now. Each names one view and one element (a CSS selector), with why. */
@@ -136,6 +139,7 @@ async function views(project: string, details: Record<string, Stop[]>): Promise<
   // The app's own menu, so a new view is opened without a change here.
   entries = await menu.allTextContents();
   for (const [i, entry] of entries.entries()) {
+    if (!wanted(entry)) continue;
     await menu.nth(i).click();
     await settled(main);
     await stop(project, entry, 'view');
@@ -154,19 +158,19 @@ describe('every view stays in its boxes', () => {
     await views(PROJECT, DETAILS);
     expect(entries.filter((e) => !(e in DETAILS))).toEqual([]);
     expect(Object.keys(DETAILS).filter((e) => !entries.includes(e))).toEqual([]);
-    expect(visited).toEqual(entries.map((e) => `${PROJECT} ${e}`));
+    expect(visited).toEqual(entries.filter(wanted).map((e) => `${PROJECT} ${e}`));
   }, 600_000);
 
   it('opens each menu entry in an empty project', async () => {
     visited.length = 0;
     await views(EMPTY_PROJECT, {});
-    expect(visited).toEqual(entries.map((e) => `${EMPTY_PROJECT} ${e}`));
+    expect(visited).toEqual(entries.filter(wanted).map((e) => `${EMPTY_PROJECT} ${e}`));
   }, 600_000);
 
   it('finds no layout fault and no page error', () => {
     expect(faults).toEqual([]);
     expect(app.errors).toEqual([]);
     // An exception that excuses nothing is removed from the list.
-    expect(EXCEPTIONS.filter((e) => !used.has(e))).toEqual([]);
+    expect(EXCEPTIONS.filter((e) => wanted(e.view) && !used.has(e))).toEqual([]);
   });
 });
