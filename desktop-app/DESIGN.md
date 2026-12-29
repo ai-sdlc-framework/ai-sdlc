@@ -409,6 +409,8 @@ zero.
 - **Overview (AISDLC-1843):** above the plan list, "n of m plans implemented", one bar split by
   stage, a legend entry per stage with its count that filters the list, and the next step. Retired
   plans are not counted. "Built, not closed" is hatched.
+- **Split (AISDLC-1853):** from 1200px the plan list and the plan detail have a splitter between
+  them, as in Decisions and Memories. Task rows in the detail wrap inside their box.
 - **Rows:** id, title, a small bar with landed/total tasks (or "no tasks"), and the next step under
   the title. A bar has its numbers as text and as its accessible name; color is never alone.
 
@@ -417,8 +419,8 @@ zero.
 - **Where (AISDLC-1816):** "Read the full plan" puts the document in the content area in place of
   the list. A bar at the top holds Back (also Esc), Contents and the plan id. Back returns to the
   same plan and list position.
-- **Text:** rendered Markdown at the reading measure; tables and code may use the full width and
-  scroll sideways in their own block. The frontmatter is not shown.
+- **Text:** rendered Markdown over the whole width of its column; tables and code scroll sideways
+  in their own block. The frontmatter is not shown.
 - **Outline:** the headings beside the text, in order. In a narrow pane it folds away and Contents
   opens it.
 - **Scrolling:** the content pane is the only vertical scroll area. The whole document is read at

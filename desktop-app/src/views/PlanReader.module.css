@@ -85,13 +85,9 @@
   scroll-margin-top: var(--space-7);
 }
 
-/* Prose keeps the reading measure; tables and code may take the whole width. */
+/* The document takes the whole column, prose included (AISDLC-1853). */
 .text [data-testid='markdown'] {
   max-width: none;
-}
-
-.text [data-testid='markdown'] > :not(pre, [role='region']) {
-  max-width: var(--size-measure);
 }
 
 @container (max-width: 48rem) {
