@@ -266,7 +266,7 @@ describe('human surface', () => {
     );
     const d = buildDashboard(entriesIn(t), DEFAULT_ONTOLOGY.trunks, new Date('2026-10-29'));
     const text = renderDashboard(d).join('\n');
-    expect(text).toContain("[owner] required trunk 'decisions' has no entries");
+    expect(text).toContain("[research] enriching trunk 'decisions' has no entries");
     expect(text).toContain("[research] enriching trunk 'products' has no entries");
     expect(text).toContain("[analysis] trunk 'systems' holds only inferred entries");
     expect(text).toContain('old freshness');
@@ -283,7 +283,7 @@ describe('human surface', () => {
     } finally {
       process.stdout.write = orig;
     }
-    expect(out.join('')).toContain('[owner]');
+    expect(out.join('')).toContain('[research]');
   });
 
   it('CLI confirm, correct, supersede work end to end and print the status', async () => {

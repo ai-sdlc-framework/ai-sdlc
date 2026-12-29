@@ -14,13 +14,13 @@ observed: '2026-12-15'
 decay: durable
 relations:
   - type: depends_on
-    target: dec-0052
+    target: DEC-0052
   - type: depends_on
-    target: dec-0066
+    target: DEC-0066
   - type: supports
-    target: dec-0209
+    target: DEC-0209
 contentHash: 1f01fd6e34bb37c7b5d9e3ef0c544ea74839a018f89cc7dcd8dc716544f6a3e1
-reverify: Re-check against the current CLAUDE.md and the cited decision entries.
+reverify: Re-check against the current CLAUDE.md and the cited decisions.
 writtenBy: agent
 ---
 

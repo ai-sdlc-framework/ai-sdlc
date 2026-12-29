@@ -7,6 +7,7 @@ import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { KnowledgeEntry } from '../entry.js';
+import { layerOf } from '../homes.js';
 import { tokenize } from './embedder.js';
 import {
   estimateTokens,
@@ -15,6 +16,7 @@ import {
   type QueryHit,
   type QueryOptions,
   type GraphEdge,
+  type LiveEdges,
   type RelatedHit,
   type RelatedOptions,
   type RetrievalIndex,
@@ -217,6 +219,7 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
         score: Math.round(score * 1e6) / 1e6,
         citations: [row.source],
         tokens: row.tokens,
+        layer: layerOf(row.id),
       });
     }
     return hits;
@@ -236,7 +239,7 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
     return rows.map((r) => r.id);
   }
 
-  relatedEdges(id: string, opts: RelatedOptions = {}): RelatedHit[] {
+  relatedEdges(id: string, opts: RelatedOptions = {}, live?: LiveEdges): RelatedHit[] {
     this.assertEmbedder();
     const maxDepth = opts.depth ?? 2;
     const direction = opts.direction ?? 'out';
@@ -247,15 +250,26 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
     const inQ = this.db.prepare(
       'SELECT type, src AS other FROM edges WHERE dst = ? ORDER BY type, src',
     );
+    type Step = { type: string; other: string };
+    const merged = (node: string, dir: RelatedHit['direction']): Step[] => {
+      const rows = (dir === 'out' ? outQ : inQ).all(node) as Step[];
+      if (!live) return rows;
+      const kept = rows.filter((r) => !live.owns(dir === 'out' ? node : r.other));
+      for (const e of live.edges) {
+        if ((dir === 'out' ? e.src : e.dst) !== node) continue;
+        kept.push({ type: e.type, other: dir === 'out' ? e.dst : e.src });
+      }
+      return kept.sort((a, b) => a.type.localeCompare(b.type) || a.other.localeCompare(b.other));
+    };
     const seen = new Set<string>([id]);
     const hits: RelatedHit[] = [];
     let frontier = [id];
     for (let depth = 1; depth <= maxDepth && frontier.length > 0; depth++) {
       const next: RelatedHit[] = [];
       for (const node of frontier) {
-        const steps: [RelatedHit['direction'], { type: string; other: string }[]][] = [];
-        if (direction !== 'in') steps.push(['out', outQ.all(node) as never]);
-        if (direction !== 'out') steps.push(['in', inQ.all(node) as never]);
+        const steps: [RelatedHit['direction'], Step[]][] = [];
+        if (direction !== 'in') steps.push(['out', merged(node, 'out')]);
+        if (direction !== 'out') steps.push(['in', merged(node, 'in')]);
         for (const [dir, rows] of steps) {
           for (const r of rows) {
             if (types.size > 0 && !types.has(r.type)) continue;
@@ -272,10 +286,20 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
     return hits;
   }
 
-  edgesAmong(ids: ReadonlySet<string>, types: readonly string[] = []): GraphEdge[] {
-    const rows = this.db
+  edgesAmong(
+    ids: ReadonlySet<string>,
+    types: readonly string[] = [],
+    live?: LiveEdges,
+  ): GraphEdge[] {
+    let rows = this.db
       .prepare('SELECT src, type, dst FROM edges ORDER BY src, type, dst')
       .all() as GraphEdge[];
+    if (live) {
+      rows = [...rows.filter((e) => !live.owns(e.src)), ...live.edges].sort(
+        (a, b) =>
+          a.src.localeCompare(b.src) || a.type.localeCompare(b.type) || a.dst.localeCompare(b.dst),
+      );
+    }
     return rows.filter(
       (e) => ids.has(e.src) && ids.has(e.dst) && (types.length === 0 || types.includes(e.type)),
     );

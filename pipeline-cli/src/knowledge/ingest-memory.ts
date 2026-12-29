@@ -207,7 +207,7 @@ export function harnessRecallHits(memoryDir: string, files: string[]): QueryHit[
   const wanted = new Set(files);
   return readMemoryFolder(memoryDir)
     .notes.filter((n) => wanted.has(n.file) && n.problems.length === 0)
-    .map((n) => ({ ...memoryNoteKey(n), score: 1, citations: [n.file] }));
+    .map((n) => ({ ...memoryNoteKey(n), score: 1, citations: [n.file], layer: 'preferences' }));
 }
 
 /** Resolve the protected root and ontology for a project and ingest `memoryDir`. */

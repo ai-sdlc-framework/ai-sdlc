@@ -18,6 +18,8 @@ import {
 import { loadKnowledgeConfig } from './config.js';
 import { openKnowledgeStore, storeOntology, toEntries } from './knowledge-store.js';
 import type { KnowledgeEntry } from './entry.js';
+import { layerOf } from './homes.js';
+import { layerRecords, listedEntries } from './layers.js';
 import {
   buildDistancedGraph,
   indexDistancedGraph,
@@ -134,15 +136,23 @@ interface Store {
 
 function loadStore(projectRoot: string): Store {
   const k = loadKnowledgeConfig(projectRoot);
-  const entries = toEntries(openKnowledgeStore(k, projectRoot).list('all')).sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
+  const records = layerRecords(projectRoot);
+  const entries = [
+    ...toEntries(openKnowledgeStore(k, projectRoot).list('all')),
+    ...listedEntries(records),
+  ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const replacedBy = new Map<string, string>();
   for (const e of entries) {
     if (e.supersedes) replacedBy.set(e.supersedes, e.id);
     for (const r of e.relations) if (r.type === 'supersedes') replacedBy.set(r.target, e.id);
   }
-  return { entries, byId: new Map(entries.map((e) => [e.id, e])), replacedBy };
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  // A record that is not listed still answers a lookup by its id.
+  for (const [id, record] of records) {
+    byId.set(id, record.entry);
+    if (record.supersededBy) replacedBy.set(id, record.supersededBy);
+  }
+  return { entries, byId, replacedBy };
 }
 
 function summarize(store: Store, id: string, distance = 0): NodeSummary {
@@ -325,6 +335,8 @@ export interface KnowledgeRelationRow extends NodeSummary {
 }
 
 export interface KnowledgeEntryDetail extends NodeSummary {
+  /** The home the entry was read from (RFC-0070). */
+  layer: string;
   value: string;
   scope: string;
   source: string;
@@ -361,6 +373,7 @@ export function knowledgeGet(projectRoot: string, id: string): KnowledgeEntryDet
   }
   return {
     ...summarize(store, id),
+    layer: layerOf(id),
     value: e.value,
     scope: e.scope,
     source: e.source,

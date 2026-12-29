@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1884
 title: 'feat(knowledge): read decisions from the catalog and delete the copied entries'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
