@@ -5409,6 +5409,82 @@ export const embeddingAdapterV1Schema = {
   },
 } as const;
 
+export const evalCaseV1Schema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'https://ai-sdlc.io/schemas/v1alpha1/eval-case.v1.schema.json',
+  title: 'AI-SDLC EvalCase',
+  description:
+    'The case.yaml of one agent eval case under evals/cases/<case-id>/ (RFC-0055 Part A).',
+  type: 'object',
+  required: ['id', 'origin', 'baseSha', 'paths', 'tags', 'budgetUsd', 'expect'],
+  additionalProperties: false,
+  properties: {
+    id: {
+      type: 'string',
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$',
+      not: { const: 'summary' },
+      description: 'Case id. Equals the case directory name.',
+    },
+    origin: {
+      type: 'object',
+      description: 'What the case was mined from.',
+      minProperties: 1,
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        verdict: { type: 'string', minLength: 1 },
+        incident: { type: 'string', minLength: 1 },
+      },
+    },
+    baseSha: {
+      type: 'string',
+      pattern: '^[0-9a-f]{7,40}$',
+      description: 'Commit the case is run against.',
+    },
+    paths: {
+      type: 'array',
+      items: { type: 'string', minLength: 1 },
+      description: 'Paths (files, directories or globs) this case is sensitive to.',
+    },
+    tags: {
+      type: 'array',
+      uniqueItems: true,
+      items: { type: 'string', enum: ['golden', 'mined', 'incident', 'quarantined'] },
+    },
+    budgetUsd: { type: 'number', exclusiveMinimum: 0 },
+    expect: {
+      type: 'object',
+      description: 'Grader expectations.',
+      additionalProperties: false,
+      properties: {
+        filesWithin: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          description: 'Allowlist added to the task references.',
+        },
+        maxFiles: { type: 'integer', minimum: 1 },
+        acceptanceCriteria: { type: 'string', enum: ['all'] },
+        firstPassApproved: { type: 'boolean' },
+        maxIterations: { type: 'integer', minimum: 1 },
+        judgment: {
+          type: 'array',
+          description:
+            'Judgment-layer questions. Recorded here; no deterministic grader reads them.',
+          items: {
+            type: 'object',
+            required: ['question', 'kind'],
+            additionalProperties: false,
+            properties: {
+              question: { type: 'string', minLength: 1 },
+              kind: { type: 'string', enum: ['yes-no'] },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
 export const governanceReportV1Schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://ai-sdlc.io/schemas/v1alpha1/governance-report.v1.schema.json',
@@ -12100,6 +12176,7 @@ export const SCHEMAS: Record<string, object> = {
   'dispatch-verdict.v1.schema.json': dispatchVerdictV1Schema,
   'dor-config.v1.schema.json': dorConfigV1Schema,
   'embedding-adapter.v1.schema.json': embeddingAdapterV1Schema,
+  'eval-case.v1.schema.json': evalCaseV1Schema,
   'governance-report.v1.schema.json': governanceReportV1Schema,
   'hierarchy-roster.v1.schema.json': hierarchyRosterV1Schema,
   'journey-config.v1.schema.json': journeyConfigV1Schema,
