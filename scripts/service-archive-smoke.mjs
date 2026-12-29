@@ -19,7 +19,8 @@ const fail = (message) => {
   process.exit(1);
 };
 
-for (const program of ['node', 'pnpm']) {
+const windows = process.platform === 'win32';
+for (const program of windows ? ['node.exe', 'pnpm.cmd', 'pnpm.exe'] : ['node', 'pnpm']) {
   const found = (process.env.PATH ?? '')
     .split(path.delimiter)
     .find((d) => d && existsSync(path.join(d, program)));
@@ -33,7 +34,11 @@ const fromService = createRequire(path.join(serviceDir, 'package.json'));
 const pty = fromService('node-pty');
 const output = await new Promise((resolve, reject) => {
   let text = '';
-  const term = pty.spawn('/bin/echo', ['pty-ok'], { env: {}, cwd: os.tmpdir() });
+  const [program, args] = windows
+    ? [path.join(process.env.SystemRoot, 'System32', 'cmd.exe'), ['/c', 'echo pty-ok']]
+    : ['/bin/echo', ['pty-ok']];
+  const env = windows ? { SystemRoot: process.env.SystemRoot } : {};
+  const term = pty.spawn(program, args, { env, cwd: os.tmpdir() });
   term.onData((d) => (text += d));
   term.onExit(() => setTimeout(() => resolve(text), 200));
   setTimeout(() => reject(new Error('the pseudo-terminal did not end')), 10_000).unref();
@@ -59,18 +64,22 @@ console.log('better-sqlite3: ok');
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'service-smoke-'));
 const tokenFile = path.join(tmp, 'token');
 const child = spawn(
-  path.join(root, 'node', 'bin', 'node'),
+  path.join(root, 'node', 'bin', windows ? 'node.exe' : 'node'),
   [
     path.join(serviceDir, 'dist', 'main.js'),
     ...['--registry', path.join(tmp, 'projects.json')],
     ...['--port', '0'],
     ...['--token-file', tokenFile],
   ],
-  { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, HOME: tmp } },
+  { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, HOME: tmp, USERPROFILE: tmp } },
 );
 const cleanup = () => {
   child.kill();
-  rmSync(tmp, { recursive: true, force: true });
+  try {
+    rmSync(tmp, { recursive: true, force: true });
+  } catch {
+    // Windows holds the files of a process that is still ending.
+  }
 };
 process.on('exit', cleanup);
 setTimeout(() => fail('no answer within 60 s'), 60_000).unref();

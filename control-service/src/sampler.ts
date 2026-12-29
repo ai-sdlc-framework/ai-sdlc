@@ -24,6 +24,9 @@ export const SAMPLE_INTERVAL_MS = 10_000;
 export const SAMPLES_KEPT = 360;
 const PS_TIMEOUT_MS = 5000;
 const PS_SLOW_MS = 2000;
+/** PowerShell takes longer to start than `ps` does to run. */
+const WINDOWS_LIST_TIMEOUT_MS = 9000;
+const WINDOWS_LIST_SLOW_MS = 5000;
 const READ_TIMEOUT_MS = 2000;
 const TOP_PROCESSES = 5;
 /** macOS gives out process ids 100 to 99998 and then starts again. */
@@ -37,6 +40,8 @@ export interface Listing {
   /** The pid of the listing process itself: on macOS, the process id counter. */
   pid?: number;
   stdout: string;
+  /** Used swap, where the listing reads it (Windows). */
+  swapBytes?: number | null;
   /** Why the listing failed; a short text of fixed words and a code. */
   error?: string;
 }
@@ -113,14 +118,41 @@ export interface Sampler {
   stop(): void;
 }
 
-const run = (file: string, args: string[]): Promise<Listing> =>
+/**
+ * One line `pid ppid rssKb cpuSeconds command` for each process, as `ps` prints them, then one line
+ * `swap <used MB of the page files>`. Process 0 is the idle time, not a process.
+ */
+export const WINDOWS_LIST_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+  '$c = [Globalization.CultureInfo]::InvariantCulture',
+  "Get-CimInstance Win32_Process -Filter 'ProcessId <> 0' | ForEach-Object {",
+  `  $cmd = if ($_.CommandLine) { $_.CommandLine -replace '[\\r\\n]+', ' ' } else { $_.Name }`,
+  "  $sec = (($_.KernelModeTime + $_.UserModeTime) / 1e7).ToString('F2', $c)",
+  "  '{0} {1} {2} {3} {4}' -f $_.ProcessId, $_.ParentProcessId, [long]($_.WorkingSetSize / 1024), $sec, $cmd",
+  '}',
+  "'swap {0}' -f [long](Get-CimInstance Win32_PageFileUsage | Measure-Object -Sum CurrentUsage).Sum",
+].join('\n');
+
+/** Takes the swap line out of a Windows listing, and the carriage returns out of its lines. */
+export function parseWindowsListing(listing: Listing): Listing {
+  const stdout = listing.stdout.replace(/\r\n/g, '\n');
+  const mbUsed = /^swap (\d+)$/m.exec(stdout)?.[1];
+  return {
+    ...listing,
+    stdout,
+    swapBytes: mbUsed === undefined ? null : Number(mbUsed) * 1024 ** 2,
+  };
+}
+
+const run = (file: string, args: string[], timeout = PS_TIMEOUT_MS): Promise<Listing> =>
   new Promise((resolve) => {
     const child = execFile(
       file,
       args,
-      { timeout: PS_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024 },
+      { timeout, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024, windowsHide: true },
       (err, stdout) => {
-        const name = file.split('/').pop()!;
+        const name = file.split(/[/\\]/).pop()!;
         const error = !err
           ? undefined
           : err.killed
@@ -165,37 +197,58 @@ async function readMemory(
   };
 }
 
-export const systemSampler: SamplerSystem = {
-  platform: process.platform,
-  list: () => run('/bin/ps', PS_ARGS),
-  async host() {
-    const cpus = os.cpus();
-    let busy = 0;
-    let total = 0;
-    for (const { times } of cpus) {
-      const all = times.user + times.nice + times.sys + times.idle + times.irq;
-      busy += all - times.idle;
-      total += all;
-    }
-    return {
-      load: os.loadavg(),
-      cores: cpus.length || 1,
-      busy,
-      total,
-      memBytes: os.totalmem(),
-      upSec: os.uptime(),
-      ...(await readMemory(process.platform)),
-    };
-  },
-  async diskFree(dir) {
-    try {
-      const s = await statfs(dir);
-      return s.bavail * s.bsize;
-    } catch {
-      return null;
-    }
-  },
+const listWindows = async (exec: typeof run): Promise<Listing> => {
+  const root = process.env.SystemRoot || 'C:\\Windows';
+  const encoded = Buffer.from(WINDOWS_LIST_SCRIPT, 'utf16le').toString('base64');
+  const listing = await exec(
+    `${root}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
+    ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+    WINDOWS_LIST_TIMEOUT_MS,
+  );
+  return parseWindowsListing(listing);
 };
+
+export function createSystemSampler(
+  platform: NodeJS.Platform = process.platform,
+  exec: typeof run = run,
+): SamplerSystem {
+  const windows = platform === 'win32';
+  return {
+    platform,
+    list: () => (windows ? listWindows(exec) : exec('/bin/ps', PS_ARGS)),
+    async host() {
+      const cpus = os.cpus();
+      let busy = 0;
+      let total = 0;
+      for (const { times } of cpus) {
+        const all = times.user + times.nice + times.sys + times.idle + times.irq;
+        busy += all - times.idle;
+        total += all;
+      }
+      return {
+        // Windows has no load average; Node reports zeros, which would read as an idle host.
+        load: windows ? [] : os.loadavg(),
+        cores: cpus.length || 1,
+        busy,
+        total,
+        memBytes: os.totalmem(),
+        upSec: os.uptime(),
+        // On Windows free memory is the available memory; swap comes with the listing.
+        ...(windows ? { availBytes: os.freemem(), swapBytes: null } : await readMemory(platform)),
+      };
+    },
+    async diskFree(dir) {
+      try {
+        const s = await statfs(dir);
+        return s.bavail * s.bsize;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+export const systemSampler: SamplerSystem = createSystemSampler();
 
 const round = (n: number, digits = 1): number => Number(n.toFixed(digits));
 const mb = (bytes: number): number => Math.round(bytes / 1024 ** 2);
@@ -347,10 +400,13 @@ export function startSampler(
       lastHost && elapsed > 0 ? round(((host.busy - lastHost.busy) / elapsed) * 100) : null;
     lastHost = { busy: host.busy, total: host.total, upSec: host.upSec };
     const linux = system.platform === 'linux';
+    const windows = system.platform === 'win32';
+    // Windows has no counter of started processes: a process id there says nothing about it.
     const launch = launches(
-      linux ? host.forks : listing.pid,
+      windows ? undefined : linux ? host.forks : listing.pid,
       linux ? LINUX_COUNTER_RANGE : DARWIN_PID_RANGE,
     );
+    const swapBytes = host.swapBytes ?? listing.swapBytes ?? null;
 
     const procs = listing.error ? [] : parsePs(listing.stdout);
     const error = listing.error ?? (procs.length === 0 ? 'ps listed no process' : undefined);
@@ -362,7 +418,7 @@ export function startSampler(
         cpu,
         memMb: mb(host.memBytes),
         availMb: host.availBytes === null ? null : mb(host.availBytes),
-        swapMb: host.swapBytes === null ? null : mb(host.swapBytes),
+        swapMb: swapBytes === null ? null : mb(swapBytes),
         procs: error ? null : procs.length,
         upSec: Math.round(host.upSec),
       },
@@ -378,7 +434,12 @@ export function startSampler(
       }),
       shared: groups?.rowsOf(undefined),
       top: groups?.top,
-      ps: { ms, ...(ms >= PS_SLOW_MS ? { slow: true } : {}) },
+      ps: {
+        ms,
+        ...(ms >= (system.platform === 'win32' ? WINDOWS_LIST_SLOW_MS : PS_SLOW_MS)
+          ? { slow: true }
+          : {}),
+      },
       error,
     };
   }

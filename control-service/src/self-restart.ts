@@ -1,7 +1,8 @@
 /**
  * Under the launchd job, the service ends once its own build has been replaced, and launchd (the
  * job keeps it alive) starts the new one (AISDLC-1768). Without the job nothing would start it
- * again, so it keeps running and `service status` says a newer build is waiting.
+ * again, so it keeps running and `service status` says a newer build is waiting. The Windows job
+ * starts it again too (AISDLC-1849).
  */
 
 import { CONTROL_SERVICE_LABEL } from '@ai-sdlc/pipeline-cli/control-registry';
@@ -23,8 +24,12 @@ export interface NewBuildOptions {
 
 /** Returns the function that ends the watch. */
 export function exitOnNewBuild(opts: NewBuildOptions): () => void {
-  // launchd names the job a process runs under in XPC_SERVICE_NAME.
-  if ((opts.env ?? process.env).XPC_SERVICE_NAME !== CONTROL_SERVICE_LABEL) return () => undefined;
+  // launchd names the job a process runs under in XPC_SERVICE_NAME; the Windows task's command
+  // line sets AI_SDLC_SERVICE_JOB.
+  const env = opts.env ?? process.env;
+  if (![env.XPC_SERVICE_NAME, env.AI_SDLC_SERVICE_JOB].includes(CONTROL_SERVICE_LABEL)) {
+    return () => undefined;
+  }
   const started = 'started' in opts ? opts.started : readBuildInfo(opts.infoFile)?.builtAt;
   const timer = setInterval(() => {
     // Missing while the output is being swapped: looked at again at the next turn.

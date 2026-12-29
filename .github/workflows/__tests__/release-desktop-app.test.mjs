@@ -111,9 +111,11 @@ describe('desktop bundle jobs', () => {
 
 describe('control service archives (AISDLC-1848)', () => {
   const service = load(read('.github/workflows/service-archive.yml'));
-  const platforms = ['linux-x64', 'macos-arm64', 'macos-x64'];
+  const platforms = ['linux-x64', 'macos-arm64', 'macos-x64', 'windows-x64'];
   const app = ['a_aarch64.dmg', 'a_x64.dmg', 'a.exe', 'a.AppImage', 'a.deb'];
-  const archives = platforms.map((p) => `ai-sdlc-service_1.2.3_${p}.tar.gz`);
+  const archives = platforms.map(
+    (p) => `ai-sdlc-service_1.2.3_${p}.${p.startsWith('windows') ? 'zip' : 'tar.gz'}`,
+  );
   const publish = workflow.jobs['desktop-publish'].steps.find((s) => /Checksum/.test(s.name));
 
   /** Runs the publish script over `files` with a `gh` that only records. */
@@ -144,7 +146,7 @@ describe('control service archives (AISDLC-1848)', () => {
     return { status: r.status, sums };
   }
 
-  it('attaches eight files and sums all of them', () => {
+  it('attaches nine files and sums all of them', () => {
     const { status, sums } = runPublish([...app, ...archives]);
     assert.equal(status, 0);
     const listed = sums
@@ -161,8 +163,8 @@ describe('control service archives (AISDLC-1848)', () => {
     }
   });
 
-  it('fails when a platform is missing although the count is eight', () => {
-    const other = [...app, archives[0], archives[1], 'ai-sdlc-service_1.2.3_other.tar.gz'];
+  it('fails when a platform is missing although the count is nine', () => {
+    const other = [...app, ...archives.slice(0, 3), 'ai-sdlc-service_1.2.3_other.tar.gz'];
     assert.notEqual(runPublish(other).status, 0);
   });
 

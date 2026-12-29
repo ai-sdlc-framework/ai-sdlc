@@ -62,6 +62,8 @@ export function serviceDataDir(env: Record<string, string | undefined>, home: st
 export function placeServiceRelease(
   release: ServiceRelease,
   dataDir: string,
+  /** Called before anything of an earlier copy is touched: Windows locks files in use. */
+  beforeReplace: () => void = () => undefined,
 ): { root: string; copied: boolean } {
   const root = path.join(dataDir, release.version);
   const there = readRelease(root);
@@ -71,11 +73,13 @@ export function placeServiceRelease(
   ) {
     return { root, copied: false };
   }
+  beforeReplace();
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const tmp = `${root}.${process.pid}.tmp`;
   rmSync(tmp, { recursive: true, force: true });
   cpSync(release.root, tmp, { recursive: true, verbatimSymlinks: true });
-  rmSync(root, { recursive: true, force: true });
+  // A process that was just ended can hold its files a moment longer on Windows.
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   renameSync(tmp, root);
   return { root, copied: true };
 }

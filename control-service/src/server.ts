@@ -187,7 +187,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   const log = opts.log ?? createFileLog('control-service', { projectRoot: null });
 
   const served = new Map<string, Served>();
-  const terminals = createTerminals(opts.terminal);
+  const terminals = createTerminals({ platform: opts.platform, ...opts.terminal });
 
   function canonical(root: string): string {
     const abs = path.resolve(root);

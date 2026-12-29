@@ -3,7 +3,8 @@
  * per machine runs `@ai-sdlc/control-service` for every registered project. `cli-hierarchy service install`
  * writes and loads it, `remove` unloads it and leaves the registry, `status` reads it back. `up` registers
  * the project with it when it is installed and never installs it. The job's working directory is the user's
- * home directory; nothing uses it to find a project.
+ * home directory; nothing uses it to find a project. On Windows the job is a scheduled task of the
+ * current user (AISDLC-1849, `control-service-windows.ts`).
  *
  * `@ai-sdlc/control-service` is found by resolving it; pipeline-cli has no dependency on it.
  */
@@ -11,7 +12,6 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +30,13 @@ import {
   registerProject,
   registryFilePath,
   serviceStateFilePath,
+  userHome,
 } from './control-registry.js';
+import {
+  disableWindowsTask,
+  installWindowsJob,
+  removeWindowsJob,
+} from './control-service-windows.js';
 import { updateView, type UpdateView } from './self-update-state.js';
 import {
   findServiceRelease,
@@ -46,7 +52,8 @@ const uid = (): number => (typeof process.getuid === 'function' ? process.getuid
 const xml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const homeOf = (deps: Pick<HierarchyDeps, 'env'>): string => deps.env.HOME || os.homedir();
+const homeOf = (deps: Pick<HierarchyDeps, 'env'>, platform?: NodeJS.Platform): string =>
+  userHome(deps.env, platform);
 
 /** The monorepo sibling `control-service/`, found by walking up from `startDir`. */
 function findCheckoutSibling(startDir: string): string | undefined {
@@ -191,17 +198,20 @@ export function installControlServiceJob(
   opts: ServiceJobOptions = {},
 ): ControlServiceInstall {
   const platform = opts.platform ?? process.platform;
-  const home = homeOf(deps);
+  const windows = platform === 'win32';
+  const home = homeOf(deps, platform);
   const release = (opts.findRelease ?? findServiceRelease)();
   let main: string | undefined;
   let node = process.execPath;
   let placed: { root: string; copied: boolean } | undefined;
   if (release) {
-    placed = placeServiceRelease(release, serviceDataDir(deps.env, home));
+    placed = placeServiceRelease(release, serviceDataDir(deps.env, home), () => {
+      if (windows) disableWindowsTask(deps, home);
+    });
     main = path.join(placed.root, 'control-service', 'dist', 'main.js');
-    node = path.join(placed.root, 'node', 'bin', 'node');
+    node = path.join(placed.root, 'node', 'bin', windows ? 'node.exe' : 'node');
     deps.log(
-      `control service ${release.version} is in ${placed.root}; the download can be deleted. Later: ${path.join(placed.root, 'ai-sdlc-service')} status|remove`,
+      `control service ${release.version} is in ${placed.root}; the download can be deleted. Later: ${path.join(placed.root, windows ? 'ai-sdlc-service.cmd' : 'ai-sdlc-service')} status|remove`,
     );
   } else {
     main = (opts.resolveMain ?? resolveControlServiceMain)();
@@ -215,6 +225,15 @@ export function installControlServiceJob(
   const args = controlServiceArgs(node, main, registryFilePath(configDir));
   const port = Number(deps.env.AI_SDLC_SERVICE_PORT);
   if (Number.isInteger(port) && port > 0 && port <= 65535) args.push('--port', String(port));
+  if (windows) {
+    return installWindowsJob(deps, {
+      args,
+      home,
+      configDir,
+      logPath: path.join(configDir, SERVICE_LOG_FILE),
+      copied: placed?.copied ?? false,
+    });
+  }
   if (platform !== 'darwin') {
     deps.log(controlServiceScheduleLine(args));
     return 'printed';
@@ -253,10 +272,18 @@ export function installControlServiceJob(
   return 'installed';
 }
 
-/** Unload the job and delete its plist; the registry stays. Returns whether a plist was there. */
-export function removeControlServiceJob(deps: HierarchyDeps): boolean {
-  const home = homeOf(deps);
+/** Unload the job and delete its file; the registry stays. Returns whether a job was there. */
+export function removeControlServiceJob(
+  deps: HierarchyDeps,
+  opts: ServiceJobOptions = {},
+): boolean {
+  const platform = opts.platform ?? process.platform;
+  const home = homeOf(deps, platform);
   const had = controlServiceJobInstalled(deps.env);
+  if (platform === 'win32') {
+    removeWindowsJob(deps, home);
+    return had;
+  }
   const label = controlServiceLabel(deps.env);
   deps.run('launchctl', ['bootout', `gui/${uid()}/${label}`], { cwd: home });
   rmSync(controlServicePlistPath(home, label), { force: true });

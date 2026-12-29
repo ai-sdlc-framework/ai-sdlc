@@ -91,6 +91,10 @@ export interface TerminalOptions {
   env?: NodeJS.ProcessEnv;
   /** Runs one tmux command for the size rule (tests); it must reach the server the client uses. */
   tmux?: (args: string[], env: Record<string, string>) => void;
+  /** The platform the service runs on (tests). */
+  platform?: NodeJS.Platform;
+  /** Whether tmux can be started; asked on Windows only, where it is normally missing. */
+  hasTmux?: () => boolean;
   /** Reads one tmux answer (tests); the default runs tmux and returns its output. */
   tmuxRead?: (args: string[], env: Record<string, string>) => string;
 }
@@ -100,6 +104,10 @@ function readTmux(args: string[], env: Record<string, string>): string {
   const r = spawnSync(TMUX_PROGRAM, args, { env, encoding: 'utf8', timeout: 5000 });
   return r.status === 0 ? r.stdout : '';
 }
+
+const NO_TMUX = 'the terminal is not available on this platform: tmux is not installed.';
+
+const tmuxStarts = (): boolean => !spawnSync(TMUX_PROGRAM, ['-V'], { timeout: 5000 }).error;
 
 export interface WindowState {
   cols: number;
@@ -248,6 +256,9 @@ export function createTerminals(opts: TerminalOptions = {}) {
     p: Params<'terminal.open'>,
     projectRoot: string,
   ) {
+    if ((opts.platform ?? process.platform) === 'win32' && !(opts.hasTmux ?? tmuxStarts)()) {
+      return { ok: false as const, unavailable: true as const, reason: NO_TMUX };
+    }
     if (!isLaunchableSessionName(p.session)) return refuse('not-a-roster-session');
     const entry = findEntry(
       (cursor) => readRoster({ projectRoot }, { cursor, limit: 200 }),

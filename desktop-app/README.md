@@ -4,7 +4,7 @@ The RFC-0066 desktop app: a React and Vite web client inside a Tauri shell (syst
 
 ## Install
 
-Download two things from the same `desktop-app-v<version>` release: the app for your platform and, on macOS or Linux, the control service archive `ai-sdlc-service_<version>_<platform>.tar.gz` (`macos-arm64`, `macos-x64` or `linux-x64`). The service first, run inside the project you want to see:
+Download two things from the same `desktop-app-v<version>` release: the app for your platform and the control service archive `ai-sdlc-service_<version>_<platform>.tar.gz` (`macos-arm64`, `macos-x64` or `linux-x64`) or, on Windows, `ai-sdlc-service_<version>_windows-x64.zip`. The service first, run inside the project you want to see:
 
 ```sh
 VERSION=<version>            # the number of the release
@@ -14,11 +14,20 @@ tar -xzf "ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
 "./ai-sdlc-service_${VERSION}_$PLATFORM/ai-sdlc-service" install
 ```
 
+On Windows, in PowerShell:
+
+```powershell
+$v = "<version>"              # the number of this release
+curl.exe -LO "https://github.com/ai-sdlc-framework/ai-sdlc/releases/download/desktop-app-v$v/ai-sdlc-service_${v}_windows-x64.zip"
+tar -xf "ai-sdlc-service_${v}_windows-x64.zip"
+& ".\ai-sdlc-service_${v}_windows-x64\ai-sdlc-service.cmd" install
+```
+
 Then install the app (next section). Details and the Linux case are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
 ## The app: an unsigned build
 
-Each `desktop-app-v<version>` GitHub release carries bundles built by `release.yml`: a macOS `.dmg` for Apple Silicon (`aarch64`) and one for Intel (`x64`), a Windows NSIS `.exe`, a Linux `.AppImage` and `.deb`, the three control service archives, and `SHA256SUMS.txt` over all eight files. The release is never marked Latest (the plugin release keeps that flag). The macOS app is ad-hoc signed (`bundle.macOS.signingIdentity` is `-`, [Tauri: ad-hoc signing](https://v2.tauri.app/distribute/sign/macos/#ad-hoc-signing)) and not notarized; no signing secret is read. Update feeds and a tray icon are out of scope. To rebuild the bundles for an existing tag, run the Release workflow with `desktop_app_tag` set to that tag.
+Each `desktop-app-v<version>` GitHub release carries bundles built by `release.yml`: a macOS `.dmg` for Apple Silicon (`aarch64`) and one for Intel (`x64`), a Windows NSIS `.exe`, a Linux `.AppImage` and `.deb`, the four control service archives, and `SHA256SUMS.txt` over all nine files. The release is never marked Latest (the plugin release keeps that flag). The macOS app is ad-hoc signed (`bundle.macOS.signingIdentity` is `-`, [Tauri: ad-hoc signing](https://v2.tauri.app/distribute/sign/macos/#ad-hoc-signing)) and not notarized; no signing secret is read. Update feeds and a tray icon are out of scope. To rebuild the bundles for an existing tag, run the Release workflow with `desktop_app_tag` set to that tag.
 
 The first-run steps for an unsigned app on each platform, with their sources, are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); the release workflow appends that file to the release body. In short: macOS needs System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine /Applications/AI-SDLC.app`); Windows SmartScreen needs More info, Run anyway; a Linux AppImage needs `chmod +x`. All of them need the control service installed first (above).
 

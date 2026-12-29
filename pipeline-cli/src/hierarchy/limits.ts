@@ -227,7 +227,8 @@ function executorRows(
       name: 'load against cores',
       value: resources?.cpus ?? os.cpus().length,
       unit: 'load',
-      ...use(resources?.loadAvg1),
+      // Windows has no load average: it reads as 0, which is not a measurement.
+      ...use(process.platform === 'win32' ? null : resources?.loadAvg1),
       default: null,
       ...code('hierarchy/preflight'),
       whenReached: 'with resourceGate on, `up` is refused',
