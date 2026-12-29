@@ -11,7 +11,7 @@
  * claims only.
  */
 
-import { collectVerdicts, peekQueueOrder } from '../dispatch/board.js';
+import { collectVerdicts, peekQueueOrder, readQueuedManifest } from '../dispatch/board.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
 import { clearDownFailure, DOWN_FAILURE_NOTICE_AT, recordDownFailure } from './down-failures.js';
 import { listInflight } from './inflight.js';
@@ -35,7 +35,7 @@ export interface EphemeralDeps {
 }
 
 /** Why the tick downed an executor: its verdict, surplus above the cap, or its session is gone. */
-export type DownReason = 'verdict' | 'surplus' | 'gone';
+export type DownReason = 'verdict' | 'requeued' | 'surplus' | 'gone';
 
 /** What the ephemeral steps did this tick. */
 export interface EphemeralReport {
@@ -139,9 +139,24 @@ function startedFinished(boardDir: string, entry: RosterEntry): boolean {
 }
 
 /**
+ * AISDLC-1852: true when `entry`'s task sits in `queue/` because it was sent back after the
+ * executor started: `reenter` (or any resume) stamps `resume.resumedAt`, a requeue of a failed
+ * task stamps `requeuedAt`. Both can remove the verdict before a tick reads it. A first enqueue
+ * carries neither, so an executor still waiting for its task is not matched.
+ */
+function requeuedSinceStart(boardDir: string, entry: RosterEntry): boolean {
+  const manifest = readQueuedManifest(boardDir, entry.taskId as string);
+  const startedAt = Date.parse(entry.startedAt);
+  return [manifest?.resume?.resumedAt, manifest?.requeuedAt].some(
+    (at) => Date.parse(at ?? '') > startedAt,
+  );
+}
+
+/**
  * AISDLC-1417: the one teardown owner. Down every rostered dynamic executor whose task has a
- * verdict newer than its start (or whose start found the task finished) and that holds no inflight claim (an `iterate-needed` verdict
- * keeps its claim, so its executor stays). Level-triggered: a down that fails this tick is
+ * verdict newer than its start (or whose start found the task finished, or whose task was requeued
+ * after its start) and that holds no inflight claim (an `iterate-needed` verdict keeps its claim,
+ * so its executor stays). Level-triggered: a down that fails this tick is
  * retried on the next. No grace delay: the verdict is the executor's last act.
  *
  * `seen` is the verdicts the tick read before the failure playbook ran: a `requeue` removes
@@ -162,6 +177,8 @@ export async function downFinishedExecutors(
     if (inflight.some((i) => i.workerId === entry.name || i.taskId === entry.taskId)) continue;
     if (finishedAt(entry, verdicts) !== undefined || startedFinished(boardDir, entry))
       await downOne(boardDir, deps, entry, 'verdict', out);
+    else if (requeuedSinceStart(boardDir, entry))
+      await downOne(boardDir, deps, entry, 'requeued', out);
   }
 }
 

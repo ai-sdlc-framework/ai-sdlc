@@ -4654,6 +4654,11 @@ export const dispatchManifestV1Schema = {
       pattern: '^[0-9a-f]{32}$',
       description: 'Trace id of the claim before this one.',
     },
+    requeuedAt: {
+      type: 'string',
+      format: 'date-time',
+      description: 'When a failed task was last returned to the queue (AISDLC-1852).',
+    },
     workerId: {
       type: 'string',
       minLength: 1,

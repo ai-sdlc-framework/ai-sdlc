@@ -1290,6 +1290,11 @@ The session ends with its task (one task per executor).
 **Termination rule (AISDLC-1417).** Teardown has one owner: every dispatch tick downs each rostered
 dynamic executor whose task has a verdict (in `done/` or `failed/`) written at or after its `startedAt`
 and that holds no inflight claim (an `iterate-needed` verdict keeps the claim, so its executor stays).
+It also downs an executor without a claim whose task was requeued after its `startedAt` (AISDLC-1852):
+the queued manifest carries a later `resume.resumedAt` (`reenter`, a red-main release) or `requeuedAt`
+(a requeue of a failed task). This covers a verdict moved away before a tick read it, for example to
+`landing/<pr>/history/`, also under a hold. The tick result lists it under `downed` with
+`why: 'requeued'`. An executor started after the requeue, or waiting for a first enqueue, is not matched.
 The rule is level-triggered from those durable facts, so a down that fails is retried on the next
 tick, and it has no grace delay. The verdicts the tick read before the failure playbook ran count
 too: a playbook `requeue` removes the failed verdict and re-queues the task, and its executor is

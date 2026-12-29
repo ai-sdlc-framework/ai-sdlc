@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { now } from '../clock.js';
 import { ensureBoardDirs, repoRootOfBoard, TASK_ID_RE, writeManifest } from './board.js';
 import { dependenciesOfTaskFile } from './enqueue.js';
 import { PARENT_DIRTY_CAUSE } from '../steps/parent-dirty.js';
@@ -157,7 +158,11 @@ export function requeueFailed(
     );
   }
 
-  const next: DispatchManifest = { ...manifest, retryCount };
+  const next: DispatchManifest = {
+    ...manifest,
+    retryCount,
+    requeuedAt: now().toISOString(),
+  };
   if (!next.after || next.after.length === 0) {
     const derived = dependenciesOfTaskFile(repoRootOfBoard(boardDir), manifest.spec.taskFile);
     if (derived.length > 0) next.after = derived;
