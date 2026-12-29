@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1896
 title: 'A failed Linux service upgrade keeps the earlier service unit'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
