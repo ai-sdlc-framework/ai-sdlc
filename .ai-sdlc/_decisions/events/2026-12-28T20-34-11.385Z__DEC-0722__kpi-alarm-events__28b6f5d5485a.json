@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"kpi-alarm-events","ts":"2026-12-28T20:34:11.385Z","decisionId":"DEC-0722","events":[{"kind":"board-hold","from":"2026-12-28T17:00:54.655Z","detail":"Operator 2026-12-28: no new executors; let the running ones finish, then restart the hierarchy"}],"closing":true,"by":"operator-dispatch"}
