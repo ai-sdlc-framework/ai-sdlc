@@ -92,7 +92,7 @@ describe('computeFlowKpis', () => {
     expect(r.reworkRounds.perCheckout).toBe(true);
     expect(r.timeBlocked.perCheckout).toBe(true);
     const text = renderFlowText(r);
-    expect(text.match(/\[per checkout\]/g)).toHaveLength(2);
+    expect(text.match(/\[per checkout\]/g)).toHaveLength(3);
     expect(text).toContain('time-to-land');
     expect(text).toContain('closed-unmerged');
   });

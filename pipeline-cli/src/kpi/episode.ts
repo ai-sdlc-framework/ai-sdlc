@@ -38,6 +38,7 @@ import { persistBoardDecisionLog } from '../hierarchy/decision-sync.js';
 import { readHold } from '../hierarchy/hold.js';
 import { classifyBlockedState, type FlowPr, type FlowReport } from './flow.js';
 import { classifyPr } from './pr-throughput.js';
+import { describeLargestStage } from './stages.js';
 import {
   BREACH_STATE_FILENAME,
   isAcknowledged,
@@ -308,6 +309,9 @@ function openRecord(
     `Target: ${JSON.stringify(target.target)}; owner ${target.owner}; closes after ${target.window} within target.`,
     ...(previous ? [`Reopen of ${previous.metadata.id}.`] : []),
     `Series: ${state.series.map((s) => `${s.at} ${s.value}`).join('; ')}.`,
+    ...(kpi === 'time-to-land' && deps.report.timeToLand.stages
+      ? [describeLargestStage(deps.report.timeToLand.stages)]
+      : []),
     `Driving PRs: ${prs.length ? prs.join('; ') : 'none'}.`,
   ].join('\n');
   // Allocate and append under one lock so two ticks cannot open two records.

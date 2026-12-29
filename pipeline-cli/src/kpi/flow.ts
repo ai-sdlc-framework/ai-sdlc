@@ -7,6 +7,20 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { repoIdFor } from '@ai-sdlc/reference/log';
+
+import { readSpans, timingsFiles, type TimingSpan } from '../telemetry/timings.js';
+import { taskIdOfBranch } from './late-pr-events.js';
+import {
+  computeStageReport,
+  foldStage,
+  isTaskWorking,
+  renderStageLines,
+  splitStages,
+  type StageRecord,
+  type StageReport,
+  type StageSample,
+} from './stages.js';
 import { classifyPr, latencyOf, percentile } from './pr-throughput.js';
 
 const DAY_MS = 86_400_000;
@@ -43,6 +57,8 @@ export interface PrObservation {
   lastSeen: string;
   /** Set once the PR left the open list and its last interval was credited (AISDLC-1594). */
   left?: boolean;
+  /** What the time to land per stage is computed from (AISDLC-1847). */
+  stages?: StageRecord;
 }
 
 export interface Observations {
@@ -59,7 +75,13 @@ export interface OpenSample {
 
 export interface FlowReport {
   generatedAt: string;
-  timeToLand: { windowDays: 7; count: number; p50Hours: number | null; p90Hours: number | null };
+  timeToLand: {
+    windowDays: 7;
+    count: number;
+    p50Hours: number | null;
+    p90Hours: number | null;
+    stages?: StageReport;
+  };
   openTaskPrs: { count: number; oldestAgeHours: number | null };
   landingRatio: { windowDays: 3; opened: number; landed: number; perDay: (number | null)[] };
   reworkRounds: { windowDays: 7; count: number; p90: number | null; perCheckout: true };
@@ -108,6 +130,7 @@ export function foldObservations(
   openPrs: readonly FlowPr[],
   snapshotAt: string,
   now: Date,
+  sample?: (pr: FlowPr) => Omit<StageSample, 'at' | 'isDraft'>,
 ): Observations {
   if (prev && prev.snapshotAt === snapshotAt) return prev;
   const out: Observations = { snapshotAt, prs: { ...(prev?.prs ?? {}) } };
@@ -117,6 +140,10 @@ export function foldObservations(
     const key = String(p.number);
     const state = classifyBlockedState(p);
     const old = out.prs[key];
+    const stages =
+      sample && Number.isFinite(t)
+        ? foldStage(old?.stages, { ...sample(p), at: t, isDraft: p.isDraft })
+        : old?.stages;
     if (!old) {
       out.prs[key] = {
         head: p.headRefOid ?? '',
@@ -125,6 +152,7 @@ export function foldObservations(
         at: snapshotAt,
         seconds: emptySeconds(),
         lastSeen: snapshotAt,
+        ...(stages ? { stages } : {}),
       };
       continue;
     }
@@ -143,6 +171,7 @@ export function foldObservations(
       at: snapshotAt,
       seconds,
       lastSeen: snapshotAt,
+      ...(stages ? { stages } : {}),
     };
   }
   // AISDLC-1594: a PR that left the open list (merged or closed) has its last interval credited.
@@ -214,6 +243,12 @@ export function computeFlowKpis(
       count: lat?.count ?? 0,
       p50Hours: lat ? lat.medianHours : null,
       p90Hours: lat ? lat.p90Hours : null,
+      stages: computeStageReport(
+        landed7.map((p) => {
+          const o = p.number === undefined ? undefined : observations?.prs[String(p.number)];
+          return splitStages(ms(p.createdAt), ms(p.mergedAt), o?.stages, o?.seconds.CI);
+        }),
+      ),
     },
     openTaskPrs: {
       count: open.length,
@@ -240,6 +275,7 @@ export function renderFlowText(r: FlowReport): string {
   return (
     [
       `time-to-land (7d, n=${r.timeToLand.count}): p50 ${f1(r.timeToLand.p50Hours)}h, p90 ${f1(r.timeToLand.p90Hours)}h`,
+      ...(r.timeToLand.stages ? renderStageLines(r.timeToLand.stages) : []),
       `open-task-prs (now): ${r.openTaskPrs.count}, oldest ${f1(r.openTaskPrs.oldestAgeHours)}h`,
       `landing-ratio (3d): ${r.landingRatio.landed}/${r.landingRatio.opened} (per day ${ratio})`,
       `rework-rounds (7d, n=${r.reworkRounds.count}): p90 ${f1(r.reworkRounds.p90)} [per checkout]`,
@@ -295,6 +331,32 @@ export function appendOpenSample(boardDir: string, sample: OpenSample, now: Date
   );
 }
 
+/** The session and timing records of one PR's task at the snapshot time. */
+function stageSampler(
+  boardDir: string,
+  at: number,
+): (pr: FlowPr) => Omit<StageSample, 'at' | 'isDraft'> {
+  let byTask: Map<string, TimingSpan[]> | undefined;
+  const load = (): Map<string, TimingSpan[]> => {
+    const project = repoIdFor(boardDir);
+    const out = new Map<string, TimingSpan[]>();
+    for (const s of readSpans(timingsFiles())) {
+      // The timing log is shared by every repository on the machine.
+      if (!s.taskId || (project && s.project && s.project !== project)) continue;
+      const list = out.get(s.taskId);
+      if (list) list.push(s);
+      else out.set(s.taskId, [s]);
+    }
+    return out;
+  };
+  return (p) => {
+    const taskId = taskIdOfBranch(p.headRefName);
+    if (!taskId) return { working: false, spans: [] };
+    byTask ??= load();
+    return { working: isTaskWorking(boardDir, taskId, at), spans: byTask.get(taskId) ?? [] };
+  };
+}
+
 /**
  * Tick hook: from the cached open-PR snapshot (`pr-snapshot.json`) and the already-read all-state
  * list, refresh observations and `kpi-flow.json`, and append one history sample per snapshot
@@ -313,7 +375,13 @@ export function refreshFlowKpis(
   }
   if (!Array.isArray(snap.prs) || !snap.fetchedAt) return undefined;
   const prev = readObservations(boardDir);
-  const obs = foldObservations(prev, snap.prs, snap.fetchedAt, now);
+  const obs = foldObservations(
+    prev,
+    snap.prs,
+    snap.fetchedAt,
+    now,
+    stageSampler(boardDir, ms(snap.fetchedAt)),
+  );
   if (obs !== prev) writeJson(path.join(boardDir, OBSERVATIONS_FILENAME), obs);
 
   const openTasks = snap.prs.filter(isTask);
