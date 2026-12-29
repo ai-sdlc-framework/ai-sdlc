@@ -101,6 +101,14 @@ export function deriveHcExplicit(input: Pick<AdmissionInput, 'labels' | 'backlog
   return (field === undefined ? undefined : score(field)) ?? 0;
 }
 
+/** True when a label or the priority field states a priority that `deriveHcExplicit` reads. */
+export function hasRecognisedPriority(
+  input: Pick<AdmissionInput, 'labels' | 'backlogContext'>,
+): boolean {
+  const field = input.backlogContext?.priorityField ?? input.backlogContext?.priority;
+  return [...input.labels, field ?? ''].some((v) => PRIORITY_SCORES.has(v.toLowerCase()));
+}
+
 export function deriveHcConsensus(
   input: Pick<AdmissionInput, 'reactionCount' | 'authorAssociation'>,
 ): number {

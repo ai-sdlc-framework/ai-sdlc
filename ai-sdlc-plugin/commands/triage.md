@@ -119,7 +119,16 @@ Parse `/tmp/admit.json` (the verdict) and `/tmp/admit-provenance.json`
   },
   "qualityFlags": [
     { "kind": "unchecked-acs-on-done", "detail": "...", "severity": "high" }
-  ]
+  ],
+  "diagnostics": {
+    "dimensionDefaults": {
+      "soulAlignment": { "value": 0.0, "isDefault": true, "reason": "..." }
+    },
+    "dimensionsWithInput": 0,
+    "signalCoverage": "0 of 7 dimensions have real input",
+    "priorityWarning": "...",
+    "recommendation": "..."
+  }
 }
 ```
 
@@ -138,12 +147,17 @@ AutonomyPolicy:         forge-autonomy
 Then in this order:
 
 1. **Verdict line** — admitted/rejected, composite, confidence
-2. **Dimensions table** — SA, D-π, M-φ, E-ρ, E-τ, HC, C-κ
+2. **Dimensions table** — SA, D-π, M-φ, E-ρ, E-τ, HC, C-κ, followed by the **diagnostics**: per dimension whether it is a default and why (from `diagnostics.dimensionDefaults`), then `signalCoverage`, `priorityWarning` when present, and `recommendation`
 3. **Pillar breakdown** — Product / Design / Engineering signals
 4. **Tensions** — each flag with type + interpretation
 5. **Quality concerns** — when `qualityFlags[]` is non-empty, list each with severity and the one-liner explanation of how it affected the score (e.g. zombie close → defectRiskFactor +0.15)
 6. **Reason** — the orchestrator's `reason` string
 7. **Suggested labels** — derived from the verdict (admitted + complexity ≤ 3 → `ai-eligible`; tension `PRODUCT_HIGH_DESIGN_LOW` → `needs-design-review`; rejected → `needs-more-info` or `out-of-scope`)
+
+To compare several Backlog tasks, put their ids one per line in a file and run
+`pnpm --filter @ai-sdlc/dogfood admit --report-batch <file> --config-root "$CONFIG_ROOT" --enrich-from-state`.
+It prints how many were scored, the default rate per dimension, the composite
+range and the skipped ids.
 
 ## Step 5 — Offer to apply labels
 
