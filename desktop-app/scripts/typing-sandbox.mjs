@@ -14,8 +14,8 @@ export const PROJECT = 'typing-check';
  */
 const ECHO = `while IFS= read -r line; do printf 'got:%s\\n' "$line"; done`;
 
-/** Starts the sandbox. `port` 0 picks a free one. */
-export async function startSandbox({ port = 0 } = {}) {
+/** Starts the sandbox. `port` 0 picks a free one; `service` adds options of the control service. */
+export async function startSandbox({ port = 0, service: more = {} } = {}) {
   // Short: a socket path has a small limit.
   const dir = realpathSync(mkdtempSync('/tmp/dat-'));
   const root = join(dir, PROJECT);
@@ -80,6 +80,7 @@ export async function startSandbox({ port = 0 } = {}) {
       // Absent until a check writes it; then the service serves those projects too.
       registryFile: join(config, 'projects.json'),
       operator: 'operator:typing-check',
+      ...more,
     });
   } catch (e) {
     await close();
