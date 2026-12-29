@@ -492,6 +492,9 @@ export interface DetectFloodingOptions {
   generateDecisionId?: () => string;
 }
 
+/** One signal: the smallest step a daily count can take. */
+const MIN_BASELINE_STDDEV = 1;
+
 /**
  * Z-score detector — RFC-0030 §13.5 v0.3 trigger condition is
  * `windowCount > (mean + zScoreThreshold × stddev) AND uniqueSources_in_window
@@ -500,6 +503,10 @@ export interface DetectFloodingOptions {
  * Returns a `FloodingDetectionResult` whose `status` discriminates the four
  * outcomes (flooded / clean / calibrating / empty-window). The caller routes
  * `result.decision` to the catalog when `status === 'flooded'`.
+ *
+ * The baseline stddev is floored at `MIN_BASELINE_STDDEV`: a quiet or perfectly
+ * steady baseline has stddev 0, which would make one extra signal an infinite
+ * z-score.
  *
  * Cold-start (AC #4): when the maximum per-source `baselineDays` observed
  * across all in-window sources is < `config.baselineDays`, the detector
@@ -585,7 +592,10 @@ export function detectFlooding(
     const samples = perSourceBaselines[src] ?? [];
     if (samples.length < config.baselineDays) continue; // skip cold per-source
     const stats = computeBaselineStat(samples);
-    const zScore = computeZScore(windowCount, stats);
+    const zScore = computeZScore(windowCount, {
+      ...stats,
+      stddev: Math.max(stats.stddev, MIN_BASELINE_STDDEV),
+    });
     if (zScore > config.zScoreThreshold) {
       flaggedSources.push({
         sourceId: src,

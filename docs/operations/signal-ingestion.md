@@ -322,7 +322,7 @@ channel with fabricated signals.
    source's signals when:
 
    ```
-   windowCount > (baselineMean + zScoreThreshold × baselineStddev)
+   windowCount > (baselineMean + zScoreThreshold × max(baselineStddev, 1))
      AND uniqueSources_in_window < minUniqueSourcesForSuspicion
    ```
 
@@ -334,8 +334,10 @@ For every distinct source observed in the detection window
 - Compute the per-source `{mean, stddev}` from the per-day signal-count
   samples over the rolling `baselineDays`-day baseline (default 7).
 - Compute the source's `windowCount` (signals in the detection window).
-- Compute `zScore = (windowCount - mean) / stddev` (z-score returns
-  `+Infinity` when `stddev = 0` and `windowCount > mean`).
+- Compute `zScore = (windowCount - mean) / max(stddev, 1)`. The floor of one
+  signal keeps a quiet or perfectly steady baseline from flagging ordinary
+  entry: after a week with no signals, the default threshold needs 4 signals in
+  one window.
 - Flag the source when `zScore > zScoreThreshold` (default 3.0σ).
 - Trigger condition adds a healthy-traffic guard:
   `uniqueSources_in_window < minUniqueSourcesForSuspicion` (default 3).

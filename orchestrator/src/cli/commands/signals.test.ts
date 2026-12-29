@@ -169,23 +169,32 @@ describe('ai-sdlc signals', () => {
       await signals('signals', 'add', TEXT, '--attested-by', 'op', '--observed-at', ago(day + 0.5));
     }
     const before = (await run()).clusters[0]!.d1Raw;
-    for (let i = 0; i < 4; i++) await signals('signals', 'add', TEXT, '--attested-by', 'op');
+    for (let i = 0; i < 5; i++) await signals('signals', 'add', TEXT, '--attested-by', 'op');
 
     const flooded = await run();
     expect(flooded.decisions.map((d) => d.decision)).toContain('signal-flooding-detected');
-    expect(flooded.clusters[0]!.quarantinedSignalIds).toHaveLength(4);
+    expect(flooded.clusters[0]!.quarantinedSignalIds).toHaveLength(5);
     expect(flooded.clusters[0]!.d1Raw).toBeCloseTo(before, 3);
 
     const later = await run();
-    expect(later.clusters[0]!.quarantinedSignalIds).toHaveLength(4);
+    expect(later.clusters[0]!.quarantinedSignalIds).toHaveLength(5);
     expect(later.decisions.map((d) => d.decision)).not.toContain('signal-flooding-detected');
 
     const id = later.quarantine[0]!.decisionId;
-    expect(await signals('signals', 'unquarantine', id)).toContain('released 4');
+    expect(await signals('signals', 'unquarantine', id)).toContain('released 5');
     const released = await run();
     expect(released.clusters[0]!.quarantinedSignalIds).toHaveLength(0);
     expect(released.clusters[0]!.d1Raw).toBeGreaterThan(before + 1);
     expect(await signals('signals', 'unquarantine', id)).toContain('no quarantine');
+  });
+
+  it('does not quarantine one entry after a quiet week', async () => {
+    const observedAt = new Date(Date.now() - 28 * 86_400_000).toISOString();
+    await signals('signals', 'add', TEXT, '--attested-by', 'op', '--observed-at', observedAt);
+    await signals('signals', 'add', TEXT, '--attested-by', 'op');
+    const report = await run();
+    expect(report.decisions.map((d) => d.decision)).not.toContain('signal-flooding-detected');
+    expect(report.clusters.flatMap((c) => c.quarantinedSignalIds)).toEqual([]);
   });
 
   it('excludes and lists an out-of-scope cluster, leaving none pending', async () => {
