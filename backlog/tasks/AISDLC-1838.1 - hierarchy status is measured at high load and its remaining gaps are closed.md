@@ -27,7 +27,7 @@ references:
 - Run the version without the change of AISDLC-1838 and the version with it in pairs at a load of 70 or more, at least 7 pairs, and record both times and the number of tmux reads that timed out.
 - When the new version has more timed-out reads, limit how many start at once. A timed-out read must not report a live session as `gone`.
 - When a run passes 20 seconds, reduce the slowest remaining read. A held-PR list from a cache needs a new decision, because it can be 5 minutes old.
-- Compare the status fields that the test added in #4365 does not cover.
+- Do this first: add the test that compares the status result with and without the parallel reads. DEC-0733 asked for it before landing, but #4365 merged without it, so nothing on main shows that the values are equal.
 
 ## Acceptance Criteria
 
