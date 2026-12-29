@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1856
 title: 'feat(desktop-app): an agent uses the app like an operator and reports what is broken'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -41,3 +41,31 @@ references:
 ## Context
 
 - **Origin.** The operator asked on 2026-12-28 for agents to find these faults by end-to-end testing.
+
+## Final Summary
+
+## Summary
+
+Addressed the security finding: the seeded app now serves `/__core.js`, which holds the control-service token, only to requests marked `Sec-Fetch-Site: same-origin`. It also sends `Cross-Origin-Resource-Policy: same-origin` and `X-Frame-Options: DENY`, and a new e2e test checks that cross-site, same-site, direct and unmarked requests are refused.
+
+## Changes
+
+- desktop-app/scripts/seeded-app.mjs
+- desktop-app/e2e/seeded-app.e2e.test.ts
+
+## Design decisions
+
+The fix is committed and pushed with a lease to the existing PR branch. `pnpm build`, the desktop-app e2e suite (20 passed) and cli-verify (build, affected tests, gates, lint, format) passed. The header check stops web pages, which is the reported attack. It does not stop another local process or user that sets the header itself with a tool such as curl; a random path segment would be needed for that. A browser that sends no Sec-Fetch headers is now refused. I did not repeat the two agent runs reported in the PR body after this change. The untracked `.ai-sdlc/reviews/aisdlc-1856.jsonl` in the worktree is not mine and was left uncommitted.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (908 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
