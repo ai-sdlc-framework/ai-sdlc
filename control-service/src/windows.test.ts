@@ -114,7 +114,8 @@ describe('the access list of the token file', () => {
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        `(Get-Acl -LiteralPath '${file}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`,
+        // Through .NET: `Get-Acl` does not load where PowerShell 7 set the module path.
+        `[IO.File]::GetAccessControl('${file}').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value }`,
       ],
       { encoding: 'utf8' },
     )
