@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1833
 title: 'fix(hierarchy): the reconciler does not check an unchanged pull request again for being superseded'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
