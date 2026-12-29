@@ -2,10 +2,10 @@
 id: RFC-0029
 title: Product Pillar — Architectural Vision (Design Principles, Framework Positions, Strategic Direction)
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Alexander Kline
 created: 2026-05-04
-updated: 2026-05-04
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 # AISDLC-311 audit (2026-05-24): re-classified from `requires:` to `assumes:`.
 # RFC-0029 is a non-normative standing-reference vision document with no
@@ -23,8 +23,8 @@ requiresDocs: []
 # RFC-0029: Product Pillar — Architectural Vision
 
 **Document type:** Standing reference (non-normative)
-**Status:** Draft v1 — Standing reference document. Cited by future Product-Authority RFC reviews rather than re-derived per RFC.
-**Lifecycle:** Draft
+**Status:** Ready for Review v1 — Standing reference document. Cited by future Product-Authority RFC reviews rather than re-derived per RFC.
+**Lifecycle:** Ready for Review
 **Author:** Alexander Kline (Head of Product Strategy / Product Authority; PPA v1.0/v1.1 author + RFC-0009 v3.2 author)
 **Audience:** Dom Legault (CTO / Engineering Authority) + Morgan Hirtle (Chief of Design / Design Authority)
 **Requires:** RFC-0005 (PPA), RFC-0008 (PPA Triad Integration), RFC-0009 (Tessellated DIDs)

@@ -2,10 +2,10 @@
 id: RFC-0033
 title: Governance Reporting Layer (Periodic Synthesis of the Admission Chain)
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Alexander Kline
 created: 2026-05-04
-updated: 2026-12-24
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires:
   - RFC-0005
@@ -22,8 +22,8 @@ requiresDocs: []
 # RFC-0033: Governance Reporting Layer
 
 **Document type:** Normative (draft)
-**Status:** Draft v2. All five Open Questions answered 2026-12-24 (DEC-0610 to DEC-0614), provisional until Product confirms (§9). Defines a `GovernanceReport` resource that aggregates telemetry from across the admission chain into periodic auditable summaries.
-**Lifecycle:** Draft
+**Status:** Ready for Review v2. All five Open Questions answered 2026-12-24 (DEC-0610 to DEC-0614), provisional until Product confirms (§9). Defines a `GovernanceReport` resource that aggregates telemetry from across the admission chain into periodic auditable summaries.
+**Lifecycle:** Ready for Review
 **Authors:** Alexander Kline (Head of Product Strategy / Product Authority; PPA v1.0/v1.1 author)
 **Requires:** RFC-0005 (PPA), RFC-0008 (PPA Triad Integration), RFC-0011 (DoR Gate), RFC-0014 (Dependency Graph Composition), RFC-0015 (Autonomous Pipeline Orchestrator), RFC-0022 (Compliance Posture + Audit Surface), RFC-0029 (Product Pillar Architectural Vision — Principle 5 governance by composition), RFC-0030 (Signal Ingestion Pipeline)
 

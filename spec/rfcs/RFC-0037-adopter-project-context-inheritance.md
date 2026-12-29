@@ -2,10 +2,10 @@
 id: RFC-0037
 title: Adopter Project Context Inheritance
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-12-26
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: [RFC-0010, RFC-0012, RFC-0036]
 requiresDocs: []
@@ -13,11 +13,11 @@ requiresDocs: []
 
 # RFC-0037: Adopter Project Context Inheritance
 
-**Status:** Draft
-**Lifecycle:** Draft
+**Status:** Ready for Review
+**Lifecycle:** Ready for Review
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-12-26
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 ---

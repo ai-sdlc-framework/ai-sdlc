@@ -2,10 +2,10 @@
 id: RFC-0070
 title: One home per fact; the knowledge store is the business ontology and every other context layer is read where it lives
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: 'Dominique Legault'
 created: 2026-12-15
-updated: 2026-12-25
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0053, RFC-0066]
@@ -18,11 +18,11 @@ deferredDocs: false
 
 # RFC-0070: One home per fact; the knowledge store is the business ontology and every other context layer is read where it lives
 
-**Status:** Draft (2026-12-15). Amends RFC-0053. OQ-1 to OQ-3 and OQ-5 answered 2026-12-24 (DEC-0632 to DEC-0635); OQ-4, personal data, answered 2026-12-24 by the operator (class c, DEC-0582), provisional until a privacy lawyer reviews it.
-**Lifecycle:** Draft
+**Status:** Ready for Review (2026-12-15). Amends RFC-0053. OQ-1 to OQ-3 and OQ-5 answered 2026-12-24 (DEC-0632 to DEC-0635); OQ-4, personal data, answered 2026-12-24 by the operator (class c, DEC-0582), provisional until a privacy lawyer reviews it.
+**Lifecycle:** Ready for Review
 **Author:** Dominique Legault
 **Created:** 2026-12-15
-**Updated:** 2026-12-25
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's direction of 2026-12-15, given in the planner session:

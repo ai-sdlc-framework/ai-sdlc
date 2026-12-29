@@ -2,10 +2,10 @@
 id: RFC-0040
 title: PPA Triage Diagnostic + Human Curve Signal Sources for Adopter Bootstrap
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-12-25
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requires: [RFC-0005, RFC-0008]
 relatedRFCs: [RFC-0037, RFC-0038, RFC-0039]
@@ -14,11 +14,11 @@ requiresDocs: []
 
 # RFC-0040: PPA Triage Diagnostic + Human Curve Signal Sources for Adopter Bootstrap
 
-**Status:** Draft
-**Lifecycle:** Draft
+**Status:** Ready for Review
+**Lifecycle:** Ready for Review
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-12-25
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 
 ---
