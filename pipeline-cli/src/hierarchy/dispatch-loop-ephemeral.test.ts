@@ -13,9 +13,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { writeHeartbeat, writeManifest, writeVerdict } from '../dispatch/board.js';
+import { collectVerdicts, writeHeartbeat, writeManifest, writeVerdict } from '../dispatch/board.js';
 import type { DispatchManifest } from '../dispatch/types.js';
 import { enqueueTasks } from '../dispatch/enqueue.js';
+import { resumeDone } from '../dispatch/resume.js';
 import { requeueFailed, snapshotFailedManifest } from '../dispatch/requeue.js';
 import { readLoopState, runDispatchTick, type LoopDeps } from './dispatch-loop.js';
 import { readRosterChecked, writeRoster } from './roster.js';
@@ -459,6 +460,74 @@ describe('ephemeral executors in the tick', () => {
         expect(readRosterChecked(board).roster.sessions).toHaveLength(2);
       },
     );
+
+    const finishThenResume = (taskId: string): void => {
+      verdictAt(taskId, clock - 2 * MIN);
+      resumeDone(
+        board,
+        taskId,
+        { note: 'fix the failing check' },
+        {
+          resumedBy: 'reconciler',
+          now: () => new Date(clock - MIN),
+          archiveDir: path.join(board, 'landing', '1', 'history'),
+          resolveTaskFile: () => 'backlog/tasks/x.md',
+          resolveBaseSha: () => 'abc1234',
+        },
+      );
+    };
+    const failThenRequeue = (taskId: string): void => {
+      claim(taskId, spawnedExecutorName(taskId), 2 * MIN);
+      const file = path.join(board, 'inflight', `${taskId}.dispatch.json`);
+      snapshotFailedManifest(board, JSON.parse(readFileSync(file, 'utf-8')) as DispatchManifest);
+      verdictAt(taskId, clock - MIN, 'failed');
+      requeueFailed(board, taskId);
+    };
+
+    describe.each([
+      ['no hold', async () => undefined],
+      ['a planner hold', () => hold()],
+    ])('a requeued task with no verdict left, %s (AISDLC-1852)', (_n, set) => {
+      it.each([
+        ['resumed', finishThenResume],
+        ['re-queued after a failure', failThenRequeue],
+      ])('downs the executor of a task %s after its start', async (_how, sendBack) => {
+        // requeueFailed stamps the real time, so the fixture clock follows it.
+        clock = Date.now() + MIN;
+        writeRoster(board, { schemaVersion: 'v1', sessions: [entry('AISDLC-71')] });
+        sendBack('AISDLC-71');
+        expect(collectVerdicts(board)).toEqual([]);
+        await set();
+        const r = await runDispatchTick(deps());
+        expect(downs).toEqual(['ai-sdlc-executor-aisdlc-71']);
+        expect(r.ephemeral?.downed[0]).toMatchObject({ why: 'requeued', ok: true });
+      });
+
+      it('keeps an executor started after the requeue and before its claim', async () => {
+        finishThenResume('AISDLC-71');
+        writeRoster(board, {
+          schemaVersion: 'v1',
+          sessions: [{ ...entry('AISDLC-71'), startedAt: new Date(clock).toISOString() }],
+        });
+        await set();
+        await runDispatchTick(deps());
+        expect(downs).toEqual([]);
+      });
+
+      it('never downs an executor with an inflight claim', async () => {
+        writeRoster(board, { schemaVersion: 'v1', sessions: [entry('AISDLC-71')] });
+        finishThenResume('AISDLC-71');
+        const name = '71.dispatch.json';
+        mkdirSync(path.join(board, 'inflight'), { recursive: true });
+        renameSync(
+          path.join(board, 'queue', `AISDLC-${name}`),
+          path.join(board, 'inflight', `AISDLC-${name}`),
+        );
+        await set();
+        await runDispatchTick(deps());
+        expect(downs).toEqual([]);
+      });
+    });
 
     it('reaps orphans and downs idle surplus while held', async () => {
       writeRoster(board, {

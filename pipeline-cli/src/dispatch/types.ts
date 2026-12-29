@@ -79,6 +79,8 @@ export interface DispatchManifest {
   block?: { blockedAt: string; blockedBy: string; reason: string };
   /** Times the reaper has returned this manifest to `queue/`. */
   retryCount?: number;
+  /** When a failed task was last returned to `queue/` (AISDLC-1852). */
+  requeuedAt?: string;
   /**
    * The claiming session's roster name, recorded when the manifest is claimed.
    * In a hierarchy it equals the roster `name` exactly, collision suffix included.
