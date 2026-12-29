@@ -6,11 +6,13 @@ import {
   List,
   ListRow,
   RowId,
+  Splitter,
   StateBadge,
   StatusBadge,
+  useSplitWidth,
   type Status,
 } from '../design/index.js';
-import styles from './Board.module.css';
+import styles from './RfcsView.module.css';
 import progress from './PlanProgress.module.css';
 import { nextTone, PlanOverview, TaskBar, type StageKey, type Stages } from './PlanProgress.js';
 import { useNavigate } from '../nav.js';
@@ -26,6 +28,15 @@ import {
 
 /** The most plans one call returns (the read seam's `MAX_PAGE_LIMIT`). */
 export const PLAN_LIMIT = 200;
+
+/** The list pane's width in rem; the values match the stylesheet's default and limits. */
+const SPLIT = {
+  storageKey: 'ai-sdlc.split.plans',
+  property: '--split-list',
+  defaultRem: 37.5,
+  minRem: 15,
+  restRem: 28.5,
+};
 
 /** The template is not an RFC. */
 const isTemplate = (id: string, title: string) => /^RFC-NNNN\b/i.test(`${id} ${title}`.trim());
@@ -155,8 +166,9 @@ function PlanDetail({
             const chip = taskChip(t, board.get(t.id));
             return (
               <ListRow key={t.id}>
-                <Button
-                  variant="ghost"
+                <button
+                  type="button"
+                  className={styles.taskRow}
                   data-nav
                   title={`Open ${t.id} in Tasks`}
                   onClick={() =>
@@ -169,7 +181,7 @@ function PlanDetail({
                   <RowId>{t.id}</RowId> <span>{t.title}</span>{' '}
                   <StatusBadge status={chip.status}>{chip.text}</StatusBadge>
                   <span aria-hidden="true"> ›</span>
-                </Button>
+                </button>
               </ListRow>
             );
           })}
@@ -198,6 +210,7 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
   const [filter, setFilter] = useState<StageKey | null>(null);
   const [reading, setReading] = useState<{ id: string; title: string } | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const split = useSplitWidth(SPLIT);
   /** Where the list was when the reader opened. */
   const left = useRef<{ top: number; focus: HTMLElement | null } | null>(null);
   const scroller = () => list.current?.closest<HTMLElement>('[data-pane="list"]');
@@ -251,8 +264,8 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
             )}
             {/* Kept while reading, so Back finds the same plan and rows. */}
             <div ref={list} hidden={reading !== null}>
-              <div className={styles.split}>
-                <section className={styles.groups} aria-label="Plan list">
+              <div className={styles.split} ref={split.ref}>
+                <section className={styles.list} aria-label="Plan list">
                   <h2>
                     Plans <span>{paged.total ?? items.length}</span>
                   </h2>
@@ -313,6 +326,7 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
                     ))}
                   </List>
                 </section>
+                <Splitter label="Width of the plan list" split={split} />
                 <aside className={styles.detail} aria-label="Plan detail">
                   {current ? (
                     <PlanDetail

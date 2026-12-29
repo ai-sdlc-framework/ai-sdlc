@@ -6,95 +6,23 @@
  * on an inactive macOS window and WKWebView's throttling of a hidden window are not tested. "The
  * window loses and regains focus" is the page's events only.
  */
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
-import { extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { webkit, type Browser, type BrowserContext, type Page } from 'playwright';
-import { build } from 'vite';
+import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { received } from '../scripts/focus-check-report.mjs';
-import { PROJECT, SESSION, startSandbox } from '../scripts/typing-sandbox.mjs';
+import { PROJECT, SESSION } from '../scripts/typing-sandbox.mjs';
+import { startApp, type App } from './__test-helpers/app.js';
 
-const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-};
-
-let sandbox: Awaited<ReturnType<typeof startSandbox>>;
-let out = '';
-let server: Server;
-let origin = '';
-let browser: Browser;
-let context: BrowserContext;
+let app: App;
+let sandbox: App['sandbox'];
 let main: Page;
-const records: string[] = [];
-const errors: string[] = [];
-
-/** The part of the Tauri core the page calls. */
-function invoke(command: string, args: Record<string, unknown>) {
-  if (command === 'read_token') return sandbox.service.token;
-  if (command === 'plugin:log|log') records.push(String(args.message));
-  return null;
-}
-
-async function open(url: string): Promise<Page> {
-  const page = await context.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(url);
-  return page;
-}
 
 beforeAll(async () => {
-  sandbox = await startSandbox();
-  out = await mkdtemp(join(tmpdir(), 'typing-e2e-'));
-  await build({ root: ROOT, logLevel: 'silent', build: { outDir: out, emptyOutDir: true } });
-  server = createServer((req, res) => {
-    const path = new URL(req.url!, 'http://x').pathname;
-    const file = join(out, path === '/' ? 'index.html' : path);
-    readFile(file).then(
-      (body) => {
-        res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-        res.end(body);
-      },
-      () => res.writeHead(404).end(),
-    );
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  browser = await webkit.launch();
-  context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
-  await context.exposeBinding('__core', (_source, command: string, args) => invoke(command, args));
-  await context.addInitScript((port) => {
-    const w = window as unknown as Record<string, unknown>;
-    const label = 'main';
-    w.__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label }, currentWebview: { label, windowLabel: label } },
-      transformCallback: () => 0,
-      invoke: (command: string, args: unknown) =>
-        (w.__core as (c: string, a: unknown) => Promise<unknown>)(command, args ?? {}),
-    };
-    // The app connects to a fixed port; here every socket goes to the sandbox's service only.
-    const Real = WebSocket;
-    w.WebSocket = class extends Real {
-      constructor(url: string, protocols?: string[]) {
-        const to = new URL(url);
-        to.port = String(port);
-        super(to.href, protocols);
-      }
-    };
-  }, sandbox.service.address.port);
-  main = await open(origin);
+  app = await startApp({ width: 1600, height: 1000 });
+  ({ sandbox, page: main } = app);
 });
 
 afterAll(async () => {
-  await browser?.close();
-  server?.close();
-  await sandbox?.close();
-  if (out) await rm(out, { recursive: true, force: true });
+  await app?.close();
 });
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -163,7 +91,7 @@ describe('a click then typing reaches the session', () => {
   });
 
   it('left the pointer and focus records, and no page error', () => {
-    expect(records.some((r) => r.startsWith('terminal-diag mousedown '))).toBe(true);
-    expect(errors).toEqual([]);
+    expect(app.records.some((r) => r.startsWith('terminal-diag mousedown '))).toBe(true);
+    expect(app.errors).toEqual([]);
   });
 });

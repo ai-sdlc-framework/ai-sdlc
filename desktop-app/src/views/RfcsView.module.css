@@ -1,0 +1,77 @@
+/* Below 1200px the detail stacks under the list; from 1200px a splitter sits between them. */
+.split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.split > [role='separator'] {
+  display: none;
+}
+
+.list {
+  min-width: 0;
+}
+
+.detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A task row wraps inside its box, however long its title or its badge. */
+.taskRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.taskRow > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.taskRow [data-status] {
+  white-space: normal;
+}
+
+@media (min-width: 1200px) {
+  .split {
+    display: grid;
+    /* --split-list is set only once the operator has moved the splitter. */
+    grid-template-columns:
+      clamp(
+        var(--size-sidebar),
+        var(--split-list, calc(var(--size-sidebar) * 2.5)),
+        calc(100% - var(--size-pane-min) - var(--space-2))
+      )
+      auto
+      minmax(0, 1fr);
+    align-items: start;
+    gap: 0;
+  }
+
+  .split > [role='separator'] {
+    display: block;
+    align-self: stretch;
+  }
+
+  .list {
+    padding-inline-end: var(--space-2);
+  }
+
+  .detail {
+    position: sticky;
+    top: var(--space-2);
+    padding-inline-start: var(--space-3);
+  }
+}
