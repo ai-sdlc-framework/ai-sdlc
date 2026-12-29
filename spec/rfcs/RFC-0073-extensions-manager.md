@@ -2,10 +2,10 @@
 id: RFC-0073
 title: Extensions manager, see and change what every agent session loads from the desktop app
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: 'Dominique Legault'
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 targetSpecVersion: v1alpha1
 requires: [RFC-0066]
 assumes: []
@@ -16,11 +16,11 @@ requiresDocs:
 
 # RFC-0073: Extensions manager, see and change what every agent session loads from the desktop app
 
-**Status:** Draft (v0.2, 2026-12-28). All five Open Questions answered by the planner (DEC-0743 to DEC-0747); not signed.
-**Lifecycle:** Draft
+**Status:** Ready for Review (v0.3, 2026-12-29). All five Open Questions answered by the planner (DEC-0743 to DEC-0747).
+**Lifecycle:** Ready for Review
 **Author:** Dominique Legault
 **Created:** 2026-12-28
-**Updated:** 2026-12-28
+**Updated:** 2026-12-29
 **Target Spec Version:** v1alpha1
 **Amends:** RFC-0066 (Non-Goals, "The app edits no files"; the closed write set of OQ-5)
 
@@ -272,3 +272,4 @@ AISDLC-1740, AISDLC-1815, AISDLC-1821, AISDLC-1822, AISDLC-1823, AISDLC-1824.
 |---|---|---|
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-28. |
 | 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |
+| 0.3 | 2026-12-29 | Draft to Ready for Review. |

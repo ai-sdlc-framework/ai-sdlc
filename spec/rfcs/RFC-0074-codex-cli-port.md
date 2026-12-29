@@ -2,10 +2,10 @@
 id: RFC-0074
 title: Codex CLI port, run the plugin and one task end to end in Codex
 status: Draft
-lifecycle: Draft
+lifecycle: Ready for Review
 author: 'Dominique Legault'
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0010, RFC-0012, RFC-0051, RFC-0058, RFC-0061]
@@ -16,11 +16,11 @@ requiresDocs:
 
 # RFC-0074: Codex CLI port, run the plugin and one task end to end in Codex
 
-**Status:** Draft (v0.2, 2026-12-28). Four of five Open Questions answered by the planner (DEC-0748, 0749, 0751, 0752); OQ-3, the review proof, is open for the operator with a recommendation (DEC-0750). Not signed.
-**Lifecycle:** Draft
+**Status:** Ready for Review (v0.3, 2026-12-29). All five Open Questions answered: four by the planner (DEC-0748, 0749, 0751, 0752) and OQ-3, the review proof, by the operator (DEC-0750).
+**Lifecycle:** Ready for Review
 **Author:** Dominique Legault
 **Created:** 2026-12-28
-**Updated:** 2026-12-28
+**Updated:** 2026-12-29
 **Target Spec Version:** v1alpha1
 
 ## Summary
@@ -201,10 +201,15 @@ Open: (a) the marker in the reviewer's own Codex transcript, plus the process re
 pipeline that started it; (b) the transcript alone; (c) the review always runs in the other CLI.
 Author's leaning: (a). (c) would require every user to have both subscriptions.
 
-The planner researched this and recommends option (a) of DEC-0750: the session file plus a start
-record, with nine required checks and a marker written by a Codex hook. It is left open because it
-decides which proof the merge gate would accept later. Until it is answered, no review from a
-Codex run counts at the gate.
+**Resolution (2026-12-29, operator; DEC-0750, ledger
+`.ai-sdlc/decisions/evidence/DEC-0750.json`):** **Option (a) of the record.** An independent review
+in Codex is proven by the Codex session file, a start record written by the pipeline that started it
+and a marker written by a Codex hook, with the nine required checks of the record. The strongest
+case against it: a program outside the sandbox, running as the same user, can forge all three files,
+and Codex records no reviewer role, so the role rests on the prompt. It survives because the Claude
+proof has the same limit on forgery, and because it is easy to undo: Codex reviews stop counting.
+No review from a Codex run counts at the merge gate until the security reviewer has accepted the
+reader.
 
 ### OQ-4: Which model each agent uses
 
@@ -267,3 +272,4 @@ DEC-0012, DEC-0013, `docs/operations/codex-execution-path.md`,
 |---|---|---|
 | 0.1 | 2026-12-28 | First draft, from the operator direction of 2026-12-28. |
 | 0.2 | 2026-12-28 | Open Questions answered by the planner; plan and tables follow the answers. |
+| 0.3 | 2026-12-29 | OQ-3 answered by the operator (DEC-0750). Draft to Ready for Review. |
