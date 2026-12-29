@@ -62,6 +62,7 @@ import {
 } from './types.js';
 import { mintTraceId } from '@ai-sdlc/reference/log';
 import { DEFAULT_BOARD_DIR, repoRootOfBoard } from './board-dir.js';
+import { recordClaim, recordRelease, recordVerdict } from '../runs/claim-events.js';
 import { BOARD_ID_SOURCE } from './work-item-id.js';
 
 export { DEFAULT_BOARD_DIR, repoRootOfBoard };
@@ -720,6 +721,7 @@ export function claimNext(
       throw err;
     }
     reportBoard(boardDir, 'live');
+    recordClaim(manifest, workerKind, repoRootOfBoard(boardDir));
     return { claimed: true, manifestPath: inflightPath, manifest };
   }
 
@@ -788,6 +790,7 @@ export function releaseInflight(boardDir: string, taskId: string): boolean {
   const src = manifestPathIn(boardDir, 'inflight', taskId);
   const dst = manifestPathIn(boardDir, 'queue', taskId);
   if (!existsSync(src)) return false;
+  const claim = readManifest(src);
   // Clear any stale heartbeat state — the next Worker starts fresh.
   const state = path.join(boardDir, 'inflight', `${taskId}${STATE_SUFFIX}`);
   if (existsSync(state)) {
@@ -810,6 +813,7 @@ export function releaseInflight(boardDir: string, taskId: string): boolean {
     }
   }
   renameSync(src, dst);
+  recordRelease(claim, 'released');
   return true;
 }
 
@@ -821,6 +825,8 @@ export function releaseInflight(boardDir: string, taskId: string): boolean {
 export function dropFinishedClaim(boardDir: string, taskId: string): boolean {
   const manifest = manifestPathIn(boardDir, 'inflight', taskId);
   if (!existsSync(manifest)) return false;
+  const claim = readManifest(manifest);
+  const verdict = readVerdict(boardFile(boardDir, 'done', taskId, VERDICT_SUFFIX));
   for (const f of [
     path.join(boardDir, 'inflight', `${taskId}${STATE_SUFFIX}`),
     path.join(boardDir, 'inflight', `${taskId}${RESUME_SIGNAL_SUFFIX}`),
@@ -828,6 +834,9 @@ export function dropFinishedClaim(boardDir: string, taskId: string): boolean {
   ]) {
     rmSync(f, { force: true });
   }
+  // A verdict of an earlier run says nothing about this claim.
+  if (verdict && verdict.runId === claim?.traceId) recordVerdict(claim, verdict, 'verdict');
+  else recordRelease(claim, 'finished');
   return true;
 }
 
@@ -861,6 +870,7 @@ export function parkInflight(boardDir: string, taskId: string, decisionId: strin
     if (existsSync(sidecar)) rmSync(sidecar, { force: true });
   }
   rmSync(src);
+  recordRelease(manifest, 'parked');
   return true;
 }
 
@@ -990,6 +1000,7 @@ export function requeueInflight(
   const position = enqueueTime(manifest) ?? seen.mtime;
   utimesSync(src, position, position);
   renameSync(src, dst);
+  recordRelease(manifest, 'requeued');
   return true;
 }
 
@@ -1515,12 +1526,15 @@ export function writeVerdict(boardDir: string, verdict: DispatchVerdict): string
     verdict.outcome === 'success' || verdict.outcome === 'iterate-needed' ? 'done' : 'failed';
   const verdictPath = boardFile(boardDir, targetSubdir, verdict.taskId, VERDICT_SUFFIX);
   // AISDLC-1717: read before the manifest is cleared below.
-  const fixesPr =
-    verdict.outcome === 'success'
-      ? readInflightManifest(boardDir, verdict.taskId)?.fixesPr
-      : undefined;
+  const claim = readInflightManifest(boardDir, verdict.taskId);
+  const fixesPr = verdict.outcome === 'success' ? claim?.fixesPr : undefined;
+  const runId = claim?.traceId;
   try {
-    writeJsonAtomic(verdictPath, fixesPr === undefined ? verdict : { ...verdict, fixesPr });
+    writeJsonAtomic(verdictPath, {
+      ...verdict,
+      ...(fixesPr === undefined ? {} : { fixesPr }),
+      ...(runId ? { runId } : {}),
+    });
   } catch (err) {
     reportBoard(boardDir, 'degraded', degradedReason('verdict write failed', err));
     throw err;
@@ -1528,6 +1542,7 @@ export function writeVerdict(boardDir: string, verdict: DispatchVerdict): string
   reportBoard(boardDir, 'live');
 
   const isIteratePending = verdict.outcome === 'iterate-needed';
+  if (!isIteratePending) recordVerdict(claim, verdict, 'verdict');
 
   // For iterate-needed, the Worker is holding the slot across the iteration
   // — leave inflight artifacts in place. For every other outcome the
@@ -1549,7 +1564,7 @@ export function writeVerdict(boardDir: string, verdict: DispatchVerdict): string
         /* ignore */
       }
     }
-  } else if (typeof verdict.iterationsAttempted === 'number') {
+  } else {
     // Phase 1.5 (AISDLC-377.2) — MAJOR #1 close-out (iteration-2 review). When
     // a Worker writes an iterate-needed verdict, the manifest is the canonical
     // record the Conductor's `probeIterationBudget` reads from. If we leave
@@ -1563,7 +1578,11 @@ export function writeVerdict(boardDir: string, verdict: DispatchVerdict): string
     const inflightManifestPath = manifestPathIn(boardDir, 'inflight', verdict.taskId);
     const manifest = readManifest(inflightManifestPath);
     if (manifest) {
-      manifest.iterationsAttempted = verdict.iterationsAttempted;
+      if (typeof verdict.iterationsAttempted === 'number') {
+        manifest.iterationsAttempted = verdict.iterationsAttempted;
+      }
+      // The run stays open; the release that ends it reads this (AISDLC-1901).
+      if (manifest.traceId) manifest.iterateRunId = manifest.traceId;
       const tmpM = `${inflightManifestPath}.tmp-${process.pid}-${Date.now()}`;
       writeFileSync(tmpM, JSON.stringify(manifest, null, 2) + '\n', 'utf-8');
       renameSync(tmpM, inflightManifestPath);
@@ -1739,9 +1758,12 @@ export function writeDiagnostic(boardDir: string, verdict: DispatchVerdict): str
   assertTaskId(verdict.taskId);
   ensureBoardDirs(boardDir);
   const target = boardFile(boardDir, 'failed', verdict.taskId, DIAGNOSTIC_SUFFIX);
+  const claim = readInflightManifest(boardDir, verdict.taskId);
   const tmp = `${target}.tmp-${process.pid}-${Date.now()}`;
-  writeFileSync(tmp, JSON.stringify(verdict, null, 2) + '\n', 'utf-8');
+  const body = claim?.traceId ? { ...verdict, runId: claim.traceId } : verdict;
+  writeFileSync(tmp, JSON.stringify(body, null, 2) + '\n', 'utf-8');
   renameSync(tmp, target);
+  recordVerdict(claim, verdict, 'diagnostic');
 
   // Clear any lingering inflight artifacts (manifest + heartbeat + resume
   // signal). The Conductor's iteration-exhausted path is the canonical

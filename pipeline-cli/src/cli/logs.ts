@@ -108,7 +108,7 @@ export function parseArgs(argv: readonly string[], now: Date): Args | string {
 }
 
 /** The main checkout of `cwd` (where the board lives, also from a worktree), else `cwd`. */
-function mainCheckout(cwd: string): string {
+export function mainCheckout(cwd: string): string {
   try {
     const common = execFileSync(
       'git',

@@ -22,6 +22,11 @@ import { join } from 'node:path';
 process.env.AI_SDLC_LOG_DIR = join(tmpdir(), 'ai-sdlc-test-logs');
 delete process.env.AI_SDLC_LOG_LEVEL;
 
+// AISDLC-1901: tests never write to the operator's run record (~/.ai-sdlc/runs), and a claim made
+// by a test never records the session that runs it.
+process.env.AI_SDLC_RUNS_DIR = join(tmpdir(), 'ai-sdlc-test-runs');
+delete process.env.CLAUDE_CODE_SESSION_ID;
+
 for (const k of [
   'GIT_DIR',
   'GIT_WORK_TREE',
