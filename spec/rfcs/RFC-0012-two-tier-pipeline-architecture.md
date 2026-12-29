@@ -5,7 +5,7 @@ status: Implemented
 lifecycle: Implemented
 author: Dominique Legault
 created: 2026-04-30
-updated: 2026-05-13
+updated: 2026-12-28
 targetSpecVersion: v1alpha1
 requiresDocs: []
 ---
@@ -16,7 +16,7 @@ requiresDocs: []
 **Lifecycle:** Implemented (lifecycle audit 2026-05-13 promoted Signed Off → Implemented; the two-tier slash-command + library contract runs every `/ai-sdlc execute` invocation today)
 **Author:** Dominique Legault (with Claude assist)
 **Created:** 2026-04-30
-**Updated:** 2026-05-13
+**Updated:** 2026-12-28
 **Target Spec Version:** v1alpha1
 **Supersedes:** AISDLC-82 (execute-orchestrator-as-subagent — empirically unimplementable)
 
@@ -35,6 +35,7 @@ requiresDocs: []
 |---|---|---|---|
 | v1 | 2026-04-30 | dominique | Initial draft after AISDLC-82's empirical failure surfaced the need for a different architecture. All 4 open questions from the design conversation resolved inline. |
 | v2 | 2026-05-09 | dominique | Codex CLI is now a supported harness option. Operator-led pilot validated 2026-05-09 via PR #415 code review: `code-reviewer-codex` (o4-mini, `-s read-only`) caught 2 real bugs (shell injection + logic gap) in 19s using ~32K tokens. The full `CodexHarnessAdapter` (`--spawner codex`) ships in AISDLC-202.2; attestation harness context in AISDLC-202.3; cross-harness review agents (`code-reviewer-codex`, `test-reviewer-codex`) in AISDLC-247. See `docs/operations/cross-harness-review.md` for the bidirectional review convention and pilot procedure. |
+| v3 | 2026-12-28 | planner | Closed Q5 to Q8 as built (DEC-0754) and corrected the `ShellClaudePSpawner` sample in section 8.2. No change to the architecture. |
 
 ## Table of Contents
 
@@ -589,15 +590,15 @@ import { promisify } from 'node:util';
 
 export class ShellClaudePSpawner implements SubagentSpawner {
   async spawn(opts: SpawnOpts): Promise<SubagentResult> {
-    // Shells out to: claude -p "<prompt>" --cwd <opts.cwd>
+    // Shells out to: claude -p --agent <opts.type> "<prompt>" in the directory opts.cwd
     // Uses operator's logged-in Claude Code session (subscription auth)
     const start = Date.now();
     try {
       const { stdout } = await promisify(execFile)('claude', [
-        '-p', opts.prompt,
-        '--cwd', opts.cwd,
-        '--subagent', opts.type,  // hint to load the right system prompt
-      ], { timeout: opts.timeout ?? 30 * 60 * 1000 });
+        '-p',
+        '--agent', opts.type,  // selects the plugin agent (Q5, section 15)
+        opts.prompt,
+      ], { cwd: opts.cwd, timeout: opts.timeout ?? 30 * 60 * 1000 });
       return {
         type: opts.type,
         output: stdout,
@@ -862,12 +863,27 @@ The 4 design questions raised in the architecture conversation were resolved inl
 3. ✅ **MCP tool wrapping?** YES — every step exposed as an MCP tool too. Lets agents in any session use individual steps as building blocks.
 4. ✅ **Pipeline versioning?** YES — `pipelineVersion` added to attestation envelope. SemVer per package version.
 
-Remaining open questions for implementation:
+The four questions left for the implementation were closed as built on 2026-12-28 (planner; DEC-0754,
+ledger `.ai-sdlc/decisions/evidence/DEC-0754.json`):
 
-- **Q5: How does `claude -p` know which subagent to invoke?** — `--subagent <type>` flag is a hypothetical; need to confirm it exists OR design an alternative (prompt prefix?).
-- **Q6: Per-tenant spawner config (Forge future)?** — When Forge ships, each tenant may have a different spawner (their own API key, their own subscription account). Design the spawner-selection mechanism with this in mind even if we don't build it for v1.
-- **Q7: How to test `claude -p` integration without burning subscription quota?** — Mock spawner for unit tests. For integration tests, run against a single safe task. Document a test budget.
-- **Q8: Plugin install path for the CLI binary?** — When `/plugin install ai-sdlc` runs, does it auto-install `@ai-sdlc/pipeline-cli` globally, or as a peer dep? Need to decide and document.
+5. ✅ **How does `claude -p` know which subagent to invoke?** With `--agent <type>`; the
+   `--subagent` flag of the first draft does not exist. `ShellClaudePSpawner` passes it.
+6. ✅ **Per-tenant spawner config?** Nothing is built for tenants. The caller chooses the spawner per
+   run (the `--spawner` flag, an environment variable or automatic detection), and code that builds
+   the API-key spawner can pass it one key per tenant. A hosted product with tenants needs its own RFC.
+7. ✅ **How to test `claude -p` without using the subscription quota?** With the mock spawner for the
+   pipeline and a fake child process for the spawner. There is no live test and no test budget. The
+   strongest case against this: a fake process cannot notice when a new version of the Claude program
+   renames a flag or changes its output. It is accepted because no regular run of this spawner is
+   known in this repository (the GitHub issue path can use it); if it comes into regular use, the
+   first step is a check of the program's help text, which needs no credential.
+8. ✅ **Plugin install path for the CLI binary?** Neither a global install nor a peer dependency. The
+   plugin manifest pins `@ai-sdlc/pipeline-cli` under `runtimeDependencies`, and the session start
+   hook installs it inside the plugin folder.
+
+**Check:** nobody relies on unattended runs of the `claude -p` spawner today, and nobody needs a spawner
+chosen per tenant. The first is false if an adopter reports running it on a schedule, the second if an
+adopter asks to run two tenants with different accounts from one pipeline.
 
 ## 16. References
 
