@@ -607,7 +607,9 @@ async function runAll(
       allowFailure: true,
       env: { ...strippedSessionEnv(), ...env },
     });
-    const timedOut = r.code !== 0 && now().getTime() - started >= timeout;
+    // A child that traps SIGTERM exits 0 although the timeout cut it off (AISDLC-1830.1).
+    const timedOut = now().getTime() - started >= timeout;
+    const passed = r.code === 0 && !timedOut;
     const output = `${r.stdout}${r.stderr ? '\n' + r.stderr : ''}`;
     const tail = tailOf(output, VERIFY_TAIL_LINES);
     const testCounts = isTestCommand(command) ? parseTestCounts(output) : undefined;
@@ -618,15 +620,15 @@ async function runAll(
       exitCode: r.code,
       timedOut,
       tail,
-      summary: summaryOf(r.code === 0 ? 'passed' : 'failed', testCounts),
+      summary: summaryOf(passed ? 'passed' : 'failed', testCounts),
       ...(testCounts ? { testCounts } : {}),
       ...(failingItems ? { failingItems } : {}),
-      failures: r.code !== 0 && isTestCommand(command) ? parseTestFailures(output) : [],
+      failures: !passed && isTestCommand(command) ? parseTestFailures(output) : [],
     };
     results.push(res);
     const key = verifyKeyFor(command);
-    if (key) verifications[key] = r.code === 0 ? 'passed' : 'failed';
-    if (r.code !== 0) {
+    if (key) verifications[key] = passed ? 'passed' : 'failed';
+    if (!passed) {
       if (stageOf === undefined) {
         return { ok: false, results, verifications, failing: res, ...base };
       }
