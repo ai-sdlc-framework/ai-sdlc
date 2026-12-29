@@ -21,11 +21,15 @@ references:
 
 **Evidence.** On 2026-12-29 at about 06:20Z the planner of this repository got five such items. Four of the five processes had exited when it looked a few minutes later. The fifth was the webhook receiver of another project (arcana-website), which was running. Following the visible advice here would have restarted the sessions of five running tasks and changed nothing about that receiver.
 
+**Second evidence, wrong version (2026-12-29 at about 06:37Z).** Report 1798526251003-p44yc1 named eight processes as older than "installed 0.58.0". Four had exited. Two of the other four belong to ai-sdlc-enterprise, which has no install of its own and uses the user install, version 0.57.0. They run exactly the version their project has, so a restart changes nothing. The cause is in `disk-report.ts`: each process is compared with the newest version installed for any project on the machine. The same report counted four plugin cache versions against a limit of 3, but did not say that each one is installed somewhere or in use, so nothing could be removed.
+
 ## Fix
 
 **Five-step review (requirements first).** 1. Requirement questioned: a process that keeps old code for days is worth a report, because old code causes faults that look like new ones. That holds only for a process that stays. 2. Deleted: items for processes that end by themselves. 3. Simplified: one line per project and not one per process. 4. Accelerated: nothing. 5. Automated last: nothing; no session or receiver is restarted by this task.
 
 - A process is reported only when it was started before the newer version was installed, and at least 10 minutes ago. A command that runs for seconds is never reported.
+- A process is compared with the version installed for its own project: the project or local install whose path holds the process's board, else the user install. When no install can be found, the line says so and gives no restart advice.
+- The plugin cache item says for each version whether it is installed, in use (with the project) or removable.
 - The items of one project are one line, which starts with the project folder and then gives the count, the versions and the command.
 - A process of another project is reported on that project's board when it has one. Otherwise the line says that the process belongs to another project.
 
@@ -35,7 +39,10 @@ references:
 - [ ] #2 A process that has run for a day on an older version gives an item (test).
 - [ ] #3 Three old processes of one project give one item, and the project folder is in the first 80 characters (test).
 - [ ] #4 A process of another project does not appear as an item of this board without the words that say so (test).
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [ ] #5 A process on 0.57.0 whose project uses the 0.57.0 user install gives no item, while another project has 0.58.0 (test).
+- [ ] #6 A process on 0.57.0 whose project has 0.58.0 installed gives an item that names 0.58.0 (test).
+- [ ] #7 The plugin cache item marks an installed, an in-use and a removable version (test).
+- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
