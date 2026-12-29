@@ -9,6 +9,7 @@
  * Subcommands:
  *   analyze [--repo-root ...] [--json]  — compute + print the analysis
  *   compare [--bar] [--json]            — staged (shadow) vs gating reviewers, per case
+ *   check-config [--ref <ref>]          — validate `.ai-sdlc/reviewers.yaml` (RFC-0038)
  *
  * `--repo-root` may be repeated to aggregate a ledger corpus across multiple
  * checkouts (e.g. this repo + a sibling dogfood repo) — see
@@ -18,6 +19,7 @@
  * @module cli/reviews
  */
 
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import yargs, { type Argv } from 'yargs';
@@ -37,6 +39,7 @@ import {
 import { analyzeReviewLedger, formatReviewAnalysis } from '../attestation/reviews-analysis.js';
 import { compareStagedToGating, formatComparison } from '../attestation/reviews-compare.js';
 import { writeEvent, type OrchestratorEvent } from '../orchestrator/events.js';
+import { loadReviewerRegistry, REVIEWERS_CONFIG_PATH } from '../steps/reviewer-registry.js';
 
 function emitText(text: string): void {
   process.stdout.write(text.endsWith('\n') ? text : text + '\n');
@@ -57,6 +60,41 @@ export function loadCorpus(repoRoots: string[]): ReviewLedgerRecord[] {
     records.push(...loadAllReviewLedgers(resolve(root)));
   }
   return records;
+}
+
+/**
+ * `check-config`: print every fault in the added-reviewer file and set exit code 1.
+ * Without `repoRoot` the repository holding the current directory is checked.
+ */
+function checkReviewersConfig(opts: { repoRoot?: string; ref?: string }): void {
+  let workDir: string;
+  try {
+    workDir = resolve(
+      opts.repoRoot ??
+        execFileSync('git', ['rev-parse', '--show-toplevel'], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }).trim(),
+    );
+  } catch {
+    process.stderr.write('not inside a git repository; pass --repo-root\n');
+    process.exitCode = 1;
+    return;
+  }
+  const result = loadReviewerRegistry({
+    workDir,
+    ...(opts.ref !== undefined ? { ref: opts.ref } : {}),
+  });
+  if (result.ok) {
+    emitText(`${REVIEWERS_CONFIG_PATH}: ok, ${result.reviewers.length} added reviewer(s)`);
+    for (const r of result.reviewers) {
+      emitText(`  ${r.id} (${r.gating ? 'gating' : 'advisory'}): ${r.agentDefinition}`);
+    }
+  } else {
+    for (const error of result.errors) process.stderr.write(`error: ${error}\n`);
+    process.exitCode = 1;
+  }
+  emitText('Note: review runs do not use this file yet.');
 }
 
 /** Records one orchestrator event; a no-op unless the orchestrator events stream is enabled. */
@@ -175,6 +213,26 @@ export function buildReviewsCli(
         const report = summarizeRounds(records);
         if (args['json']) emitJson(report);
         else emitText(formatRoundReport(report));
+      },
+    )
+    .command(
+      'check-config',
+      `Validate ${REVIEWERS_CONFIG_PATH} (added reviewers, RFC-0038). Exits non-zero on any fault.`,
+      (y: Argv) =>
+        y
+          .option('repo-root', {
+            type: 'string',
+            describe: 'Repository root. Defaults to the repository holding the cwd.',
+          })
+          .option('ref', {
+            type: 'string',
+            describe: 'Check the files as committed at this git ref instead of the checkout.',
+          }),
+      (args) => {
+        checkReviewersConfig({
+          repoRoot: args['repo-root'] as string | undefined,
+          ref: args['ref'] as string | undefined,
+        });
       },
     )
     .command(

@@ -8,6 +8,7 @@
  *
  * Subcommands:
  *   analyze [--repo-root ...] [--json]
+ *   check-config [--repo-root <path>] [--ref <ref>]
  *
  * Compiled entry lives in `dist/cli/reviews.js` after `pnpm build`.
  */

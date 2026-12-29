@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-sdlc.io/schemas/v1alpha1/reviewers.schema.json",
+  "title": "AI-SDLC Added Reviewers",
+  "description": "`.ai-sdlc/reviewers.yaml` (RFC-0038 section 4.1): the reviewers a project adds beside the built-in ones. The loader also refuses duplicate and reserved ids, missing or empty definitions, paths outside the repository and more entries than the review fan-out cap leaves room for.",
+  "type": "object",
+  "required": ["adopterReviewers"],
+  "additionalProperties": false,
+  "properties": {
+    "adopterReviewers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "agentDefinition", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$",
+            "description": "Unique; must not start with the name of a built-in or staged reviewer."
+          },
+          "agentDefinition": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Repository-relative path of the agent definition file."
+          },
+          "description": { "type": "string", "minLength": 1 },
+          "gating": {
+            "type": "boolean",
+            "default": true,
+            "description": "False makes the reviewer advisory (DEC-0667)."
+          }
+        }
+      }
+    }
+  }
+}

@@ -9797,6 +9797,45 @@ export const reviewRiskMapV1Schema = {
   },
 } as const;
 
+export const reviewersSchema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'https://ai-sdlc.io/schemas/v1alpha1/reviewers.schema.json',
+  title: 'AI-SDLC Added Reviewers',
+  description:
+    '`.ai-sdlc/reviewers.yaml` (RFC-0038 section 4.1): the reviewers a project adds beside the built-in ones. The loader also refuses duplicate and reserved ids, missing or empty definitions, paths outside the repository and more entries than the review fan-out cap leaves room for.',
+  type: 'object',
+  required: ['adopterReviewers'],
+  additionalProperties: false,
+  properties: {
+    adopterReviewers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'agentDefinition', 'description'],
+        additionalProperties: false,
+        properties: {
+          id: {
+            type: 'string',
+            pattern: '^[a-z0-9-]+$',
+            description: 'Unique; must not start with the name of a built-in or staged reviewer.',
+          },
+          agentDefinition: {
+            type: 'string',
+            minLength: 1,
+            description: 'Repository-relative path of the agent definition file.',
+          },
+          description: { type: 'string', minLength: 1 },
+          gating: {
+            type: 'boolean',
+            default: true,
+            description: 'False makes the reviewer advisory (DEC-0667).',
+          },
+        },
+      },
+    },
+  },
+} as const;
+
 export const rfcSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://ai-sdlc.io/schemas/v1alpha1/rfc.schema.json',
@@ -11796,6 +11835,7 @@ export const SCHEMAS: Record<string, object> = {
   'review-evidence.v1.schema.json': reviewEvidenceV1Schema,
   'review-plan.v1.schema.json': reviewPlanV1Schema,
   'review-risk-map.v1.schema.json': reviewRiskMapV1Schema,
+  'reviewers.schema.json': reviewersSchema,
   'rfc.schema.json': rfcSchema,
   'sa-exemplar.schema.json': saExemplarSchema,
   'signal-ingestion-config.v1.schema.json': signalIngestionConfigV1Schema,
