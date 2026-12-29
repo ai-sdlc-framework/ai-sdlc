@@ -152,7 +152,9 @@ try {
   if (registered.status !== 0) throw new Error(`the task is not registered: ${registered.stderr}`);
   console.log(registered.stdout);
   expect(registered.stdout, '<LogonTrigger>');
-  expect(registered.stdout, 'LeastPrivilege');
+  // Task Scheduler leaves the default run level (least privilege) out of what it returns.
+  if (registered.stdout.includes('HighestAvailable'))
+    throw new Error('the task asks for elevation');
 
   const version = JSON.parse(readFileSync(path.join(unpacked, 'service-release.json'), 'utf8'));
   const installed = path.join(versions, version.version);
