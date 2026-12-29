@@ -155,11 +155,21 @@ export function controlServiceTaskFile(env: Record<string, string | undefined>):
   return path.join(controlConfigDir(env), `${controlServiceLabel(env)}.task.xml`);
 }
 
-/** Whether the job is installed: its plist (macOS) or its task file (Windows) exists. Read-only. */
+/** Where the systemd user unit lives (Linux): beside the configuration folder. */
+export function controlServiceUnitPath(env: Record<string, string | undefined>): string {
+  const base = path.dirname(controlConfigDir(env));
+  return path.join(base, 'systemd', 'user', `${controlServiceLabel(env)}.service`);
+}
+
+/**
+ * Whether the job is installed: its plist (macOS), its task file (Windows) or its unit (Linux)
+ * exists. Read-only.
+ */
 export function controlServiceJobInstalled(env: Record<string, string | undefined>): boolean {
   return (
     existsSync(controlServicePlistPath(env.HOME || os.homedir(), controlServiceLabel(env))) ||
-    existsSync(controlServiceTaskFile(env))
+    existsSync(controlServiceTaskFile(env)) ||
+    existsSync(controlServiceUnitPath(env))
   );
 }
 

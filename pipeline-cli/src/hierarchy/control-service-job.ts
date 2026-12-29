@@ -4,7 +4,8 @@
  * writes and loads it, `remove` unloads it and leaves the registry, `status` reads it back. `up` registers
  * the project with it when it is installed and never installs it. The job's working directory is the user's
  * home directory; nothing uses it to find a project. On Windows the job is a scheduled task of the
- * current user (AISDLC-1849, `control-service-windows.ts`).
+ * current user (AISDLC-1849, `control-service-windows.ts`); on Linux it is a systemd user unit
+ * (AISDLC-1850, `control-service-systemd.ts`).
  *
  * `@ai-sdlc/control-service` is found by resolving it; pipeline-cli has no dependency on it.
  */
@@ -24,6 +25,7 @@ import {
   controlServiceJobInstalled,
   controlServiceLabel,
   controlServicePlistPath,
+  controlServiceUnitPath,
   projectAvailable,
   readRegistry,
   readServiceState,
@@ -32,6 +34,11 @@ import {
   serviceStateFilePath,
   userHome,
 } from './control-registry.js';
+import {
+  installSystemdJob,
+  removeSystemdJob,
+  userManagerAnswers,
+} from './control-service-systemd.js';
 import {
   disableWindowsTask,
   installWindowsJob,
@@ -161,9 +168,9 @@ ${argv}
 `;
 }
 
-/** The line to schedule on a platform without launchd. */
+/** The line to schedule where no service manager this command knows is there. */
 export function controlServiceScheduleLine(args: string[]): string {
-  return `no launchd here: run the control service under your own supervisor (systemd user unit, a login script):\n  ${args.join(' ')}`;
+  return `no launchd and no systemd user manager here, so nothing was installed. Run the control service under your own supervisor (a login script, another init system):\n  ${args.join(' ')}`;
 }
 
 export type ControlServiceInstall = 'installed' | 'unchanged' | 'printed';
@@ -234,6 +241,27 @@ export function installControlServiceJob(
       copied: placed?.copied ?? false,
     });
   }
+  // The archive's node comes last: it is only for a machine that has none of its own.
+  const withRuntime = (userPath: string): string =>
+    release ? `${userPath}:${path.dirname(node)}` : userPath;
+  if (platform === 'linux' && userManagerAnswers(deps, home)) {
+    const xdg = deps.env.XDG_CONFIG_HOME;
+    return installSystemdJob(deps, {
+      args,
+      env: {
+        HOME: home,
+        PATH: withRuntime(deps.env.PATH || '/usr/local/bin:/usr/bin:/bin'),
+        // The service and this command must use the same configuration folder.
+        ...(xdg && path.isAbsolute(xdg) ? { XDG_CONFIG_HOME: xdg } : {}),
+        // Says that something starts it again, so it stops for a new build.
+        AI_SDLC_SERVICE_JOB: controlServiceLabel(deps.env),
+      },
+      home,
+      configDir,
+      logPath: path.join(configDir, SERVICE_LOG_FILE),
+      copied: placed?.copied ?? false,
+    });
+  }
   if (platform !== 'darwin') {
     deps.log(controlServiceScheduleLine(args));
     return 'printed';
@@ -243,8 +271,7 @@ export function installControlServiceJob(
   const body = renderControlServicePlist(
     args,
     path.join(configDir, SERVICE_LOG_FILE),
-    // The archive's node comes last: it is only for a machine that has none of its own.
-    release ? `${userPath}:${path.dirname(node)}` : userPath,
+    withRuntime(userPath),
     home,
     label,
   );
@@ -282,6 +309,10 @@ export function removeControlServiceJob(
   const had = controlServiceJobInstalled(deps.env);
   if (platform === 'win32') {
     removeWindowsJob(deps, home);
+    return had;
+  }
+  if (existsSync(controlServiceUnitPath(deps.env))) {
+    removeSystemdJob(deps, home);
     return had;
   }
   const label = controlServiceLabel(deps.env);
