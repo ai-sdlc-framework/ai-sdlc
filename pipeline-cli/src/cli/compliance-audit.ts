@@ -90,7 +90,7 @@ export interface DryRunResult {
 
 // ── SHA-256 helpers ───────────────────────────────────────────────────────
 
-function sha256Hex(content: Buffer | string): string {
+export function sha256Hex(content: Buffer | string): string {
   const h = createHash('sha256');
   h.update(typeof content === 'string' ? Buffer.from(content, 'utf8') : content);
   return h.digest('hex');

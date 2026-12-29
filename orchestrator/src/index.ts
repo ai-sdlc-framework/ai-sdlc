@@ -1282,3 +1282,11 @@ export type {
   SharedMemory,
   EpisodicMemory,
 } from './types.js';
+
+// RFC-0033 — governance report
+export {
+  compareReports,
+  generateGovernanceReport,
+  type GenerateOptions,
+  type GovernanceReport,
+} from './governance-report/index.js';

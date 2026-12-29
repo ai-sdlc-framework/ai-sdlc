@@ -25,6 +25,7 @@ import { validateCommand } from './commands/validate.js';
 import { doctorCommand } from './commands/doctor.js';
 import { setupCommand } from './commands/setup.js';
 import { signalsCommand } from './commands/signals.js';
+import { governanceReportCommand } from './commands/governance-report.js';
 import {
   resolveVersions,
   formatVersionBlock,
@@ -90,6 +91,7 @@ export function buildProgram(versions: VersionTriple): Command {
   program.addCommand(doctorCommand);
   program.addCommand(setupCommand);
   program.addCommand(signalsCommand);
+  program.addCommand(governanceReportCommand);
 
   // Unknown-subcommand handler (AC #9): hint at version drift / upgrade so
   // users who installed an outdated CLI find out fast.

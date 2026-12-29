@@ -23,3 +23,6 @@ desktop-app/.impeccable/
 # Local desktop app build output (AISDLC-1693)
 desktop-app/src-tauri/target/
 desktop-app/src-tauri/gen/
+
+# Committed governance reports keep the bytes the generator wrote (RFC-0033)
+.ai-sdlc/governance-reports/

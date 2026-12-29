@@ -5409,6 +5409,286 @@ export const embeddingAdapterV1Schema = {
   },
 } as const;
 
+export const governanceReportV1Schema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'https://ai-sdlc.io/schemas/v1alpha1/governance-report.v1.schema.json',
+  title: 'AI-SDLC GovernanceReport v1',
+  description:
+    "Periodic read-only summary of governance telemetry (RFC-0033). Aggregate figures only. A figure with no recorded source reads 'no data', never 0.",
+  type: 'object',
+  additionalProperties: false,
+  required: ['apiVersion', 'kind', 'metadata', 'spec', 'status'],
+  properties: {
+    apiVersion: {
+      const: 'ai-sdlc.io/v1alpha1',
+    },
+    kind: {
+      const: 'GovernanceReport',
+    },
+    metadata: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['name'],
+      properties: {
+        name: {
+          type: 'string',
+          minLength: 1,
+        },
+      },
+    },
+    spec: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'project',
+        'formatVersion',
+        'period',
+        'startedAt',
+        'endedAt',
+        'format',
+        'sections',
+        'shardScope',
+      ],
+      properties: {
+        project: {
+          type: 'string',
+          minLength: 1,
+        },
+        formatVersion: {
+          const: 'v1',
+        },
+        period: {
+          enum: ['P1W', 'P2W', 'P3M', 'P1Y'],
+        },
+        startedAt: {
+          type: 'string',
+          format: 'date-time',
+        },
+        endedAt: {
+          type: 'string',
+          format: 'date-time',
+          description: 'Exclusive end of the period.',
+        },
+        format: {
+          const: 'structured-json+markdown',
+        },
+        sections: {
+          type: 'array',
+          uniqueItems: true,
+          minItems: 1,
+          items: {
+            enum: ['quality', 'cost'],
+          },
+        },
+        shardScope: {
+          const: 'all-shards',
+        },
+      },
+    },
+    quality: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'dorPassRate',
+        'dorRoundsToReady',
+        'dorCommonFailures',
+        'reviewerOverrideRate',
+        'postShipDefectsAttributed',
+      ],
+      properties: {
+        dorPassRate: {
+          anyOf: [
+            {
+              type: 'number',
+              minimum: 0,
+              maximum: 1,
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        dorRoundsToReady: {
+          anyOf: [
+            {
+              type: 'object',
+              propertyNames: {
+                pattern: '^[1-9][0-9]*$',
+              },
+              additionalProperties: {
+                type: 'integer',
+                minimum: 1,
+              },
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        dorCommonFailures: {
+          anyOf: [
+            {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['gate', 'count', 'pattern'],
+                properties: {
+                  gate: {
+                    type: 'integer',
+                    minimum: 1,
+                    maximum: 7,
+                  },
+                  count: {
+                    type: 'integer',
+                    minimum: 1,
+                  },
+                  pattern: {
+                    type: 'string',
+                  },
+                },
+              },
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        reviewerOverrideRate: {
+          anyOf: [
+            {
+              type: 'number',
+              minimum: 0,
+              maximum: 1,
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        postShipDefectsAttributed: {
+          anyOf: [
+            {
+              type: 'integer',
+              minimum: 0,
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+      },
+    },
+    cost: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'subscriptionUtilization',
+        'spilloverSpend',
+        'meanERCostEffortAtAdmission',
+        'tierRecommendation',
+      ],
+      properties: {
+        subscriptionUtilization: {
+          anyOf: [
+            {
+              type: 'number',
+              minimum: 0,
+              maximum: 1,
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        spilloverSpend: {
+          anyOf: [
+            {
+              type: 'number',
+              minimum: 0,
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        meanERCostEffortAtAdmission: {
+          anyOf: [
+            {
+              type: 'number',
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        tierRecommendation: {
+          enum: ['upgrade', 'current', 'downgrade', 'no data'],
+        },
+      },
+    },
+    status: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['generatedAt', 'contentHash', 'sources', 'outputPath'],
+      properties: {
+        generatedAt: {
+          type: 'string',
+          format: 'date-time',
+        },
+        contentHash: {
+          type: 'string',
+          pattern: '^sha256:[0-9a-f]{64}$',
+        },
+        sources: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['name', 'newestRecordAt', 'recordCount', 'state', 'digest'],
+            properties: {
+              name: {
+                enum: [
+                  'dor-calibration',
+                  'review-ledger',
+                  'review-overrides',
+                  'usage-ledger',
+                  'usage-snapshots',
+                ],
+              },
+              newestRecordAt: {
+                anyOf: [
+                  {
+                    type: 'string',
+                    format: 'date-time',
+                  },
+                  {
+                    type: 'null',
+                  },
+                ],
+              },
+              recordCount: {
+                type: 'integer',
+                minimum: 0,
+              },
+              state: {
+                enum: ['present', 'empty', 'missing'],
+              },
+              digest: {
+                type: 'string',
+                pattern: '^sha256:[0-9a-f]{64}$',
+              },
+            },
+          },
+        },
+        outputPath: {
+          type: 'string',
+        },
+      },
+    },
+  },
+} as const;
+
 export const hierarchyRosterV1Schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://ai-sdlc.io/schemas/v1alpha1/hierarchy-roster.v1.schema.json',
@@ -11820,6 +12100,7 @@ export const SCHEMAS: Record<string, object> = {
   'dispatch-verdict.v1.schema.json': dispatchVerdictV1Schema,
   'dor-config.v1.schema.json': dorConfigV1Schema,
   'embedding-adapter.v1.schema.json': embeddingAdapterV1Schema,
+  'governance-report.v1.schema.json': governanceReportV1Schema,
   'hierarchy-roster.v1.schema.json': hierarchyRosterV1Schema,
   'journey-config.v1.schema.json': journeyConfigV1Schema,
   'journey.v1.schema.json': journeyV1Schema,
