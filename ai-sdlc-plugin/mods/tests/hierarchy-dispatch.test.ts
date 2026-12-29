@@ -359,6 +359,45 @@ describe('dispatch host (AISDLC-1035)', () => {
     expect(s.runs.some((a) => a[1] === 'escalation-file' && a.includes('AISDLC-3'))).toBe(true);
   });
 
+  it.each(['what is the working directory', 'what is AISDLC-3 doing'])(
+    'replies to an unclassified planner message and writes no file: %s (AISDLC-1831)',
+    async (text) => {
+      const s = setup();
+      await s.start();
+      await flush();
+      s.$.session.send.mockClear();
+      expect(await s.receive('planner', text)).toEqual({ consumed: 'hierarchy:unknown' });
+      expect(sends(s)).toEqual([{ to: 'planner', text: expect.stringMatching(/^not acted on:/) }]);
+      expect(s.runs.some((a) => a[1] === 'escalation-file')).toBe(false);
+      expect((await s.render()).text).toContain('unclassified message from planner not acted on');
+    },
+  );
+
+  it('writes the file when the reply to the planner fails (AISDLC-1831)', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    s.$.session.send.mockRejectedValueOnce(new Error('no such session'));
+    await s.receive('planner', 'what is the working directory');
+    const esc = s.runs.filter((a) => a[1] === 'escalation-file');
+    expect(esc).toHaveLength(1);
+    expect(esc[0]).toContain('unclassified message from planner: what is the working directory');
+  });
+
+  it.each(['executor-alpha', 'someone'])(
+    'writes the file for an unclassified message from %s (AISDLC-1831)',
+    async (from) => {
+      const s = setup();
+      await s.start();
+      await flush();
+      s.$.session.send.mockClear();
+      await s.receive(from, 'what is the working directory');
+      expect(s.runs.filter((a) => a[1] === 'escalation-file')).toHaveLength(1);
+      expect(sends(s).some((a: any) => a.text.startsWith('not acted on'))).toBe(false);
+    },
+  );
+
   it('names the exit code or signal and the duration of a failed tick (AISDLC-1382)', async () => {
     const s = setup();
     await s.start();
@@ -1157,16 +1196,15 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
     await pending;
   });
 
-  it('tells the planner an unclassified message was not acted on, besides the escalation file', async () => {
+  it('tells the planner an unclassified message was not acted on, with the accepted shapes', async () => {
     const s = setup();
     await s.start();
     await flush();
     s.$.session.send.mockClear();
     await s.receive('planner', 'please reenter 3219 with an executor round');
-    expect(s.runs.some((a) => a[1] === 'escalation-file')).toBe(true);
     const out = sends(s);
-    expect(out).toHaveLength(2);
-    expect(out[1]).toEqual({
+    expect(out).toHaveLength(1);
+    expect(out[0]).toEqual({
       to: 'planner',
       text: `not acted on: the dispatch host runs only these message shapes: ${ACCEPTED_SHAPES}`,
     });

@@ -646,6 +646,7 @@ export async function tellPlanner(p: DispatchPorts, state: DispatchState, text: 
 async function notify(p: DispatchPorts, state: DispatchState, to: string, text: string) {
   const outcome = await postNotice(p, state, recorder(p, state), to, { text });
   if (outcome === 'refused') await log(p, `send to ${to} failed`);
+  return outcome;
 }
 
 /** Write a board escalation file for a result the policy tables cannot classify; announce it once. */
@@ -1042,7 +1043,7 @@ export function stripSenderPrefix(text: string, sender: string): string {
 
 /** Send one line to a session by name or address; never throws. */
 async function replyTo(p: DispatchPorts, state: DispatchState, to: string, text: string) {
-  await notify(p, state, to, text);
+  return notify(p, state, to, text);
 }
 
 /** AISDLC-1488: true when `sender` is the planner: the configured planner name or a planner entry of the roster. */
@@ -1275,18 +1276,23 @@ export async function handleMessage(
       await handleReenter(p, state, sender, c);
       break;
     default: {
-      // Not a shape the tables know: write it for the planner instead of prompting the model.
-      const id = TASK_ID.exec(text)?.[0] ?? 'UNKNOWN';
-      await escalate(p, state, id, `unclassified message from ${sender}: ${text.slice(0, 300)}`);
-      // AISDLC-1488: tell the planner at once that nothing ran, and what the host would have run.
+      // AISDLC-1831: the planner is not asked to answer its own message. The AISDLC-1488 reply tells it that
+      // nothing ran and what the host would have run; only a reply that fails leaves a file.
       if (await isPlannerSender(p, state, sender)) {
-        await replyTo(
+        const outcome = await replyTo(
           p,
           state,
           sender,
           `not acted on: the dispatch host runs only these message shapes: ${ACCEPTED_SHAPES}`,
         );
+        if (outcome !== 'refused') {
+          note(state, `unclassified message from ${sender} not acted on`);
+          break;
+        }
       }
+      // Not a shape the tables know: write it for the planner instead of prompting the model.
+      const id = TASK_ID.exec(text)?.[0] ?? 'UNKNOWN';
+      await escalate(p, state, id, `unclassified message from ${sender}: ${text.slice(0, 300)}`);
     }
   }
   await refreshPane(p, state);

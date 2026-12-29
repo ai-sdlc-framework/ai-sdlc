@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createPlannerNotifier } from './planner-notify.js';
-import { notifyEscalation, writeEscalationFile } from './escalation-file.js';
+import { closeEscalationFiles, notifyEscalation, writeEscalationFile } from './escalation-file.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let board: string;
@@ -259,5 +259,56 @@ describe('notifyEscalation (AISDLC-1190)', () => {
     expect(sock.mock.calls[0]![0]).toBe('uds:/tmp/cc-socks/4242.sock');
     expect(sock.mock.calls[0]![1]).toContain('Escalation for T');
     expect(pane).not.toHaveBeenCalled();
+  });
+});
+
+describe('closeEscalationFiles and the planner (AISDLC-1831)', () => {
+  const put = (name: string, message: string) => {
+    mkdirSync(path.join(board, 'escalations'), { recursive: true });
+    writeFileSync(path.join(board, 'escalations', `${name}.json`), JSON.stringify({ message }));
+  };
+  const markers = () =>
+    readdirSync(path.join(board, 'escalations'))
+      .filter((f) => f.endsWith('.answered'))
+      .sort();
+
+  it('closes the newest UNKNOWN file from the planner and keeps one from an executor', () => {
+    put('UNKNOWN-1000', 'unclassified message from executor-alpha: help');
+    put('UNKNOWN-2000', 'unclassified message from planner: wrong directory');
+    const dry = closeEscalationFiles(board, now, { dryRun: true });
+    expect(dry.closed.map((c) => c.file)).toEqual(['UNKNOWN-2000.json']);
+    expect(markers()).toEqual([]);
+    expect(closeEscalationFiles(board, now).closed).toEqual(dry.closed);
+    expect(markers()).toEqual(['UNKNOWN-2000.answered']);
+  });
+
+  it('knows the planner by its roster name, and keeps files of other kinds', () => {
+    writeFileSync(
+      path.join(board, 'hierarchy.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        sessions: [
+          {
+            role: 'planner',
+            name: 'proj-planner',
+            pid: 1,
+            startedAt: now.toISOString(),
+            status: 'running',
+          },
+        ],
+      }),
+    );
+    put('UNKNOWN-1000', 'message from proj-planner failed in the dispatch host: boom');
+    put('UNKNOWN-2000', 'unclassified message from proj-planner: wrong directory');
+    put('AISDLC-1-1000', 'unclassified message from proj-planner: about a task');
+    expect(closeEscalationFiles(board, now).closed.map((c) => c.file)).toEqual([
+      'UNKNOWN-2000.json',
+    ]);
+  });
+
+  it('still knows the default planner name when the roster is unreadable', () => {
+    writeFileSync(path.join(board, 'hierarchy.json'), '{');
+    put('UNKNOWN-1000', 'unclassified message from planner: hello');
+    expect(closeEscalationFiles(board, now).closed).toHaveLength(1);
   });
 });
