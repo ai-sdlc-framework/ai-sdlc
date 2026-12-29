@@ -15,6 +15,7 @@
 }
 
 .left {
+  container-type: inline-size;
   overflow: auto;
   min-width: 0;
   padding: var(--space-3) var(--space-4);
@@ -46,7 +47,8 @@
   grid-row: 1;
 }
 
-.split[data-wide='true'] > [role='separator'] {
+.split[data-wide='true'] > [role='separator'],
+.split[data-wide='true'] > [data-splitter] {
   display: none;
 }
 
@@ -149,6 +151,24 @@
   flex: 1 1 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* A narrow list puts state, id and age above the summary, which then has the whole row. */
+@container (max-width: 24rem) {
+  .row {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .meta {
+    flex: none;
+    flex-flow: row wrap;
+  }
+
+  .summary {
+    flex: none;
+    width: 100%;
+  }
 }
 
 .mono {

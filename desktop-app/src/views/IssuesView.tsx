@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import {
   Button,
@@ -134,6 +134,19 @@ function Board({ api, project, focusId }: ViewProps) {
     ]);
     return { queued, inflight, done, failed, heldPrs };
   }, [api, project, version]);
+  // Where the detail is stacked under the board, a choice brings it into view.
+  const detail = useRef<HTMLElement>(null);
+  const [picks, setPicks] = useState(0);
+  const select = (id: string) => {
+    setSelected(id);
+    setPicks((n) => n + 1);
+  };
+  useEffect(() => {
+    const el = detail.current;
+    if (!el || !(picks > 0 || focusId)) return;
+    const { top } = el.getBoundingClientRect();
+    if (top < 0 || top > window.innerHeight / 2) el.scrollIntoView?.({ block: 'start' });
+  }, [picks, focusId, loaded.kind]);
   return (
     <LoadedBody loaded={loaded} what="the board">
       {({ queued, inflight, done, failed, heldPrs }) => {
@@ -178,7 +191,7 @@ function Board({ api, project, focusId }: ViewProps) {
               pr: h.pr,
               title: `Pull request #${h.pr} (${h.state}), held until ${h.holdUntil}`,
               age: ageOf(h.updatedAt),
-              onSelect: () => setSelected(heldPrFocusId(h.pr)),
+              onSelect: () => select(heldPrFocusId(h.pr)),
             })),
           },
           {
@@ -239,7 +252,7 @@ function Board({ api, project, focusId }: ViewProps) {
                           item={item}
                           group={g.group}
                           selected={item.taskId === selected}
-                          onSelect={() => setSelected(item.taskId)}
+                          onSelect={() => select(item.taskId)}
                         />
                       ))}
                       {g.extra?.map((t) => (
@@ -267,7 +280,7 @@ function Board({ api, project, focusId }: ViewProps) {
                 </Card>
               ))}
             </div>
-            <aside className={styles.detail} aria-label="Detail">
+            <aside ref={detail} className={styles.detail} aria-label="Detail">
               <DetailBack />
               {heldPr ? (
                 <Card title={`PR #${heldPr.pr}`}>

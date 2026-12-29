@@ -152,6 +152,31 @@
   cursor: pointer;
 }
 
+/* A narrow list gives the title a line of its own, wrapped; the bar and count go under it. */
+@container (max-width: 24rem) {
+  .planRow {
+    grid-template-columns: minmax(0, 1fr) var(--space-7) var(--space-7);
+  }
+
+  .planRow > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .planRow > .title {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .planRow > .step {
+    grid-column: 1 / -1;
+  }
+
+  .planRow > .count {
+    grid-column: 3;
+  }
+}
+
 .count {
   grid-column: 4;
   color: var(--color-text-muted);
