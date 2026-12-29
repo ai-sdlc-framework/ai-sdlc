@@ -93,6 +93,30 @@ describe('runVerifyCommands', () => {
     expect(formatVerifyFeedback(run)).toContain('timed out');
   });
 
+  it('records a timed-out command as not passed when it exits 0 on SIGTERM', async () => {
+    const run = await runVerifyCommands({
+      commands: ["trap 'exit 0' TERM; sleep 2 & wait; : build", 'echo lint'],
+      cwd: tmpdir(),
+      timeoutMs: 500,
+    });
+    expect(run.ok).toBe(false);
+    expect(run.results).toHaveLength(1);
+    expect(run.failing).toMatchObject({ exitCode: 0, timedOut: true, summary: 'failed' });
+    expect(run.verifications.build).toBe('failed');
+    expect(formatVerifyFeedback(run)).toContain('it timed out');
+  });
+
+  it('records a command that exits 0 before its timeout as passed', async () => {
+    const run = await runVerifyCommands({
+      commands: ['echo build'],
+      cwd: tmpdir(),
+      timeoutMs: 30_000,
+    });
+    expect(run.ok).toBe(true);
+    expect(run.results[0]).toMatchObject({ timedOut: false, summary: 'passed' });
+    expect(run.verifications.build).toBe('passed');
+  });
+
   it('maps commands to keys', () => {
     expect(verifyKeyFor('pnpm format:check')).toBe('format');
     expect(verifyKeyFor('echo hi')).toBeUndefined();
