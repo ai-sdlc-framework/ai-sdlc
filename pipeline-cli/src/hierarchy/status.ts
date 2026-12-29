@@ -29,7 +29,7 @@ import { healStaleExecutorPane } from './pane-heal.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SWEEP_STATUS_FILE, type SweepStatusRecord } from '../steps/00-sweep.js';
-import { loadPrLifecycleConfig } from './pr-lifecycle-config.js';
+import { loadPrLifecycleConfig, withPrLifecycleMemo } from './pr-lifecycle-config.js';
 import { AGING_WINDOW_MS, listLanding, readDocsSitePin, recordLastActionAt } from './reconcile.js';
 import { formatPrTable } from './pr-rows.js';
 import { paneNodeVersion, readNvmrc, versionMatches } from './node-pin.js';
@@ -41,8 +41,8 @@ import {
   callsPerSession,
   ghCallsPath,
   ledgerQuota,
-  dropExpiredGhCalls,
-  readGhCalls,
+  pruneGhCalls,
+  readGhCallsSince,
   type GhCall,
   type Quota,
 } from './gh-calls.js';
@@ -107,6 +107,19 @@ import type { HierarchyDeps, HierarchyRole, RosterEntry } from './types.js';
 
 /** A rostered dynamic executor whose verdict is older than this is flagged `finished, not stopped` (AISDLC-1417). */
 export const FINISHED_NOT_STOPPED_MS = 10 * 60 * 1000;
+
+/**
+ * How much of the call log `status` reads: the counts cover one hour, and a quota reading older
+ * than an hour is never live, so two hours of margin give the values of the whole log.
+ */
+const GH_CALLS_WINDOW_MS = 3 * 3_600_000;
+/** An expired line stays in the call log at most this long before `status` rewrites it. */
+const GH_CALLS_PRUNE_SLACK_MS = 3_600_000;
+
+/** The calls `status` counts; a caller that starts its own `gh` read takes them first. */
+export function recentGhCalls(deps: HierarchyDeps): GhCall[] {
+  return readGhCallsSince(ghCallsPath(deps.boardDir), deps.now().getTime() - GH_CALLS_WINDOW_MS);
+}
 
 /** Live state of one roster entry. */
 export type LiveState = 'busy' | 'idle' | 'starting' | 'gone' | 'unknown';
@@ -323,8 +336,8 @@ export function repairHierarchy(deps: HierarchyDeps): void {
   repair(deps);
 }
 
-/** {@link repairHierarchy}; returns the pruned gh call log so `status` reads it once. */
-function repair(deps: HierarchyDeps): GhCall[] | undefined {
+/** {@link repairHierarchy}. */
+function repair(deps: HierarchyDeps): void {
   const { rejected, roster } = readRosterChecked(deps.boardDir);
   const registry = readSessionRegistry(deps.registryDir);
   const reconciled = reconcileStartingEntries(roster.sessions, registry);
@@ -358,24 +371,23 @@ function repair(deps: HierarchyDeps): GhCall[] | undefined {
       }
     }
   }
-  let calls: GhCall[] | undefined;
   try {
-    const log = ghCallsPath(deps.boardDir);
-    calls = readGhCalls(log);
-    calls = dropExpiredGhCalls(log, calls, deps.now());
+    pruneGhCalls(ghCallsPath(deps.boardDir), deps.now(), GH_CALLS_PRUNE_SLACK_MS);
   } catch {
-    /* an unreadable call log is left alone */
+    /* an unwritable call log is left alone */
   }
-  return calls;
 }
 
 /** The repair, then the read: what `cli-hierarchy status` runs. */
 export function hierarchyStatus(
   deps: HierarchyDeps,
-  _opts: { rosterOnly?: boolean } = {},
+  opts: { rosterOnly?: boolean; ghCalls?: GhCall[] } = {},
 ): StatusResult {
-  const ghCalls = repair(deps);
-  return withoutBoardWrites(() => readHierarchyStatusUnscoped(deps, false, ghCalls));
+  const ghCalls = opts.ghCalls ?? recentGhCalls(deps);
+  repair(deps);
+  return withPrLifecycleMemo(() =>
+    withoutBoardWrites(() => readHierarchyStatusUnscoped(deps, false, ghCalls)),
+  );
 }
 
 /**
@@ -582,8 +594,9 @@ function readHierarchyStatusUnscoped(
     ...(resourcesNow ? { resources: resourcesNow } : {}),
     live: dynamicExecutors(deps.boardDir).length,
   });
-  // One graph for the whole run: parsing the backlog is the costliest read here.
-  const graphOf = memoGraphSource();
+  // One graph for the whole run. Status only asks whether a task is completed, so the completed
+  // files are not read (AISDLC-1838): there are thousands.
+  const graphOf = memoGraphSource({ completedByName: true });
   let unbriefed: string[] = [];
   let unbriefedWaiting: UnbriefedScan['waiting'] = [];
   try {
@@ -629,7 +642,7 @@ function readHierarchyStatusUnscoped(
   let ghCallsPerHour: Record<string, number> = {};
   let quota: Quota | undefined;
   try {
-    const calls = ghCalls ?? readGhCalls(ghCallsPath(deps.boardDir));
+    const calls = ghCalls ?? recentGhCalls(deps);
     ghCallsPerHour = callsPerSession(calls, deps.now());
     // AISDLC-1440: the quota is the ledger's latest reading; status never polls `gh api rate_limit`.
     quota = ledgerQuota(calls, deps.now());

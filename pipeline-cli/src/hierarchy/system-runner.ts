@@ -4,7 +4,7 @@
  * recording runner instead.
  */
 
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 
 import { stripGitRedirects } from './git-env.js';
 import type { AsyncCommandRunner, CommandResult, CommandRunner } from './types.js';
@@ -31,6 +31,35 @@ export function createSystemRunner(): CommandRunner {
       ...(timedOut ? { timedOut: true } : {}),
     };
   };
+}
+
+/** {@link createSystemRunner} without blocking: the command runs while the caller works. */
+export function createSystemAsyncRunner(): AsyncCommandRunner {
+  return (file, args, options) =>
+    new Promise<CommandResult>((resolve) => {
+      execFile(
+        file,
+        [...args],
+        {
+          cwd: options?.cwd,
+          encoding: 'utf-8',
+          maxBuffer: MAX_BUFFER,
+          timeout: options?.timeoutMs ?? 0,
+          killSignal: 'SIGKILL',
+        },
+        (error, stdout, stderr) => {
+          // `killed` is set only when this process killed the child, here on the timeout.
+          const timedOut = error?.killed === true && options?.timeoutMs !== undefined;
+          const code = error ? (typeof error.code === 'number' ? error.code : null) : 0;
+          resolve({
+            status: timedOut ? 124 : code,
+            stdout,
+            stderr: stderr || (error?.message ?? ''),
+            ...(timedOut ? { timedOut: true } : {}),
+          });
+        },
+      );
+    });
 }
 
 /** Default time allowed for one git command, a push or rebase included. */

@@ -20,35 +20,35 @@ const ok =
   () => ({ status: 0, stdout: out, stderr: '' });
 
 describe('held PRs in status', () => {
-  it('reads the label through the REST issues API', () => {
+  it('reads the label through the REST issues API', async () => {
     expect(heldPrsArgs()).toEqual([
       'api',
       'repos/{owner}/{repo}/issues?labels=ai-sdlc%2Fhold&state=all&per_page=100',
     ]);
   });
 
-  it('classifies open, merged and closed PRs and skips plain issues', () => {
-    expect(listHeldPrs(ok(JSON.stringify(rows)), '/').map((h) => [h.pr, h.state])).toEqual([
+  it('classifies open, merged and closed PRs and skips plain issues', async () => {
+    expect((await listHeldPrs(ok(JSON.stringify(rows)), '/')).map((h) => [h.pr, h.state])).toEqual([
       [1, 'open'],
       [2, 'merged'],
       [3, 'closed'],
     ]);
   });
 
-  it('returns nothing when gh fails or prints junk', () => {
-    expect(listHeldPrs(() => ({ status: 1, stdout: '', stderr: 'x' }), '/')).toEqual([]);
-    expect(listHeldPrs(ok('not json'), '/')).toEqual([]);
+  it('returns nothing when gh fails or prints junk', async () => {
+    expect(await listHeldPrs(() => ({ status: 1, stdout: '', stderr: 'x' }), '/')).toEqual([]);
+    expect(await listHeldPrs(ok('not json'), '/')).toEqual([]);
   });
 
-  it('prints one line per PR with its age and flags merged or closed as stale', () => {
-    const held = listHeldPrs(ok(JSON.stringify(rows)), '/');
+  it('prints one line per PR with its age and flags merged or closed as stale', async () => {
+    const held = await listHeldPrs(ok(JSON.stringify(rows)), '/');
     const lines = formatHeldPrs(held, Date.parse('2026-12-06T11:00:00Z'));
     expect(lines[0]).toBe('HELD PR #1 (ai-sdlc/hold) age 1h0m, no date');
     expect(lines[1]).toMatch(/#2 .* age 2h0m, no date: STALE, PR is merged/);
     expect(lines[2]).toMatch(/STALE, PR is closed.*pr-hold 3 --clear/);
   });
 
-  it('prints the hold date, or no date, and marks an expired one', () => {
+  it('prints the hold date, or no date, and marks an expired one', async () => {
     const now = Date.parse('2026-12-06T11:00:00Z');
     const lines = formatHeldPrs(
       [

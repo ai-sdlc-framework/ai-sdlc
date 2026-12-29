@@ -134,6 +134,7 @@ import {
 import {
   attachTmuxSession,
   createGitRunner,
+  createSystemAsyncRunner,
   createSystemRunner,
 } from '../hierarchy/system-runner.js';
 import type { DispatchCallerInputs } from '../hierarchy/dispatch-caller.js';
@@ -968,8 +969,9 @@ export async function runHierarchyCli(
         const { watchdogJobInstalled, watchdogStaleLine } =
           await import('../hierarchy/watchdog-job.js');
         const { formatChannelStatus } = await import('../hierarchy/watchdog-channel.js');
-        const { formatStatus, hasStuckViolation, hierarchyStatus } =
+        const { formatStatus, hasStuckViolation, hierarchyStatus, recentGhCalls } =
           await import('../hierarchy/status.js');
+        const { prefetchStatusReads } = await import('../hierarchy/status-prefetch.js');
         const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
         const { formatScheduledRestartStatus, readLastScheduledRun } =
           await import('../hierarchy/scheduled-restart.js');
@@ -979,11 +981,26 @@ export async function runHierarchyCli(
             `cli-hierarchy: dispatch board not found; searched ${deps.boardDir}\n`,
           );
         }
-        const result = hierarchyStatus(deps);
+        // AISDLC-1838: the reads that start a process run beside each other, unless a test
+        // replaces the runner.
+        const concurrent =
+          overrides.run === undefined && extras.ghRun === undefined
+            ? createSystemAsyncRunner()
+            : undefined;
+        // Read before this run's own `gh` call starts, so the report does not count it.
+        const ghCalls = recentGhCalls(deps);
+        // AISDLC-1503: PRs carrying `ai-sdlc/hold`, merged or closed ones flagged stale.
+        // Started first: GitHub is the slowest read of all.
+        const heldPrsRead = listHeldPrs(
+          concurrent ?? extras.ghRun ?? deps.run,
+          deps.cwd,
+          deps.boardDir,
+        );
+        const statusDeps = concurrent ? await prefetchStatusReads(deps, concurrent) : deps;
+        const result = hierarchyStatus(statusDeps, { ghCalls });
+        const heldPrs = await heldPrsRead;
         // AISDLC-1523: the latest gap-watchdog report, when one was written
         const watchdogReport = readWatchdogReport(deps.boardDir);
-        // AISDLC-1503: PRs carrying `ai-sdlc/hold`, merged or closed ones flagged stale
-        const heldPrs = listHeldPrs(extras.ghRun ?? deps.run, deps.cwd, deps.boardDir);
         // AISDLC-1413: every slot and the exclusive marker, flagging stale and reused pids
         const slots = inspectVerifySlots(verifySlotsRoot(), { now: () => deps.now().getTime() });
         // AISDLC-1414: commands, gates and waits over the slow threshold in the last hour

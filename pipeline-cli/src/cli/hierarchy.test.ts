@@ -338,6 +338,23 @@ describe('runHierarchyCli', () => {
     expect(JSON.parse(logs[0] as string).rows).toEqual([]);
   });
 
+  it('status --json carries the held PRs read beside the rest (AISDLC-1838)', async () => {
+    const run: CommandRunner = (file, args) =>
+      file === 'gh' && String(args[1]).includes('ai-sdlc%2Fhold')
+        ? {
+            status: 0,
+            stdout: JSON.stringify([
+              { number: 5, state: 'open', updated_at: '2026-12-06T10:00:00Z', pull_request: {} },
+            ]),
+            stderr: '',
+          }
+        : { status: 1, stdout: '', stderr: '' };
+    expect(await runHierarchyCli(['status', '--json'], overrides({ cwd: tmp, run }))).toBe(0);
+    expect(JSON.parse(logs[0] as string).heldPrs).toEqual([
+      { pr: 5, state: 'open', updatedAt: '2026-12-06T10:00:00Z' },
+    ]);
+  });
+
   it('status shows the KPI line of an open episode in the project of the cwd', async () => {
     vi.stubEnv('ARTIFACTS_DIR', path.join(tmp, 'artifacts'));
     appendDecisionEvent(

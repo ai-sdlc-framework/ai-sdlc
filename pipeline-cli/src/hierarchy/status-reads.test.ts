@@ -43,7 +43,7 @@ vi.mock('../dispatch/board.js', async (original) => {
 });
 
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { ghCallsPath } from './gh-calls.js';
+import { callsPerSession, ghCallsPath, ledgerQuota, readGhCalls } from './gh-calls.js';
 import { writeRoster } from './roster.js';
 import { hierarchyStatus } from './status.js';
 import type { HierarchyDeps } from './types.js';
@@ -166,6 +166,23 @@ describe('one status run', () => {
     expect(result.ghCallsPerHour).toEqual({ planner: 1 });
     // The expired line is still pruned from the log.
     expect(readFileSync(ghCallsPath(board), 'utf-8').trim().split('\n')).toHaveLength(1);
+  });
+
+  it('gives the counts and quota of the whole call log when it reads only the end (AISDLC-1838)', () => {
+    const at = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString();
+    const line = (min: number, extra: object = {}) =>
+      JSON.stringify({ at: at(min), session: 'planner', argv: ['pr', 'view'], exit: 0, ...extra });
+    const reset = Math.floor(NOW.getTime() / 1000) + 600;
+    const old = Array.from({ length: 5000 }, (_, i) => line(9000 - i));
+    put(
+      ghCallsPath(board),
+      `${[...old, line(30, { quota: { core: { remaining: 500, reset } } }), line(20), line(10, { argv: ['api', 'x'] })].join('\n')}\n`,
+    );
+    const whole = readGhCalls(ghCallsPath(board));
+    const result = hierarchyStatus(deps);
+    expect(result.ghCallsPerHour).toEqual(callsPerSession(whole, NOW));
+    expect(result.quota).toEqual(ledgerQuota(whole, NOW));
+    expect(result.quota).toEqual({ core: 499 });
   });
 
   it('keeps the rest of the report when the board cannot be listed', () => {

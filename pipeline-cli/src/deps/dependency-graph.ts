@@ -110,6 +110,11 @@ export interface DependencyGraph {
 
 export interface BuildOptions {
   workDir: string;
+  /**
+   * AISDLC-1838: take each completed task's id from its file name and read none of those files,
+   * for a caller that only asks whether a task is completed. Their other fields are empty.
+   */
+  completedByName?: boolean;
 }
 
 /**
@@ -153,7 +158,10 @@ export function buildDependencyGraph(
       openIds.push(key);
     }
   }
-  for (const node of readDir(completedDir, 'completed', onWarn)) {
+  const completed = opts.completedByName
+    ? namedNodes(completedDir)
+    : readDir(completedDir, 'completed', onWarn);
+  for (const node of completed) {
     const key = node.id.toLowerCase();
     // If a duplicate ID exists in BOTH directories (rare data bug), prefer the
     // completed entry as the canonical source — this matches dispatch intent
@@ -179,6 +187,26 @@ export function buildDependencyGraph(
 function isDoneStatus(status: string): boolean {
   const s = status.trim().toLowerCase();
   return s === 'done' || s === 'completed' || s === 'shipped';
+}
+
+/** Completed nodes from `<id> - <title>.md` names alone (see `completedByName`). */
+function namedNodes(dir: string): DependencyNode[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => ({
+      id: name.replace(/( - .*)?\.md$/, '').toUpperCase(),
+      status: 'completed',
+      fileLocation: 'completed',
+      frontmatterStatus: '',
+      priority: '',
+      title: '',
+      dependencies: [],
+      externalDependencies: [],
+      lastModified: '',
+      filePath: join(dir, name),
+      parentTaskId: '',
+    }));
 }
 
 function readDir(
