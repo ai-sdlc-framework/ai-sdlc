@@ -86,6 +86,8 @@ export interface DispatchManifest {
    * In a hierarchy it equals the roster `name` exactly, collision suffix included.
    */
   workerId?: string;
+  /** `traceId` of the claim that last wrote an `iterate-needed` verdict (AISDLC-1901). */
+  iterateRunId?: string;
   /** W3C trace id of this run, minted by the claim (AISDLC-1694). */
   traceId?: string;
   /** Trace id of the claim before this one, on a resumed or re-entered run. */
@@ -186,6 +188,8 @@ export interface ResumeFeedback {
 export interface DispatchVerdict {
   schemaVersion: 'v1';
   taskId: string;
+  /** The run this verdict ended: the claim's `traceId` (AISDLC-1901). */
+  runId?: string;
   outcome: VerdictOutcome;
   commitSha?: string | null;
   pushedBranch?: string | null;

@@ -76,7 +76,7 @@ const KINDS = new Set<SpanKind>(['command', 'gate', 'wait']);
 const TASK_ID = new RegExp(`^${WORK_ITEM_ID_SOURCE}$`, 'i');
 const PROJECT = /^[A-Za-z0-9._~:/%-]{1,250}#[0-9a-f]{40,64}$/;
 /** Commands that only read what they would otherwise write to: they record nothing. */
-export const READ_ONLY_COMMANDS = new Set(['cli-logs']);
+export const READ_ONLY_COMMANDS = new Set(['cli-logs', 'cli-runs']);
 
 /**
  * A span holding only whitelisted fields with checked values; null when the kind is unknown.

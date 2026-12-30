@@ -5,6 +5,7 @@
  * Uses Node.js built-in test runner (no Vitest needed).
  */
 
+import './__test-helpers/isolate-run-record.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -57,7 +58,11 @@ function runHook(projectDir, inputOverride) {
     const output = execFileSync('node', [hookScript], {
       input,
       encoding: 'utf-8',
-      env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: projectDir,
+        AI_SDLC_DISPATCH_BOARD_DIR: join(projectDir, '.ai-sdlc', 'dispatch'),
+      },
       timeout: 5000,
     });
     return { output: output.trim(), exitCode: 0 };

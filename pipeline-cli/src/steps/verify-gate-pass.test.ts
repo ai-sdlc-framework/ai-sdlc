@@ -92,6 +92,9 @@ beforeEach(() => {
   env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_') && !k.startsWith('AI_SDLC_')),
   );
+  // AISDLC-1901: the scrub must not point the child at the operator's record or logs.
+  env['AI_SDLC_RUNS_DIR'] = join(dir, 'runs');
+  env['AI_SDLC_LOG_DIR'] = join(dir, 'logs');
   env['PATH'] = `${bin}${delimiter}${env['PATH']}`;
   write('.gitignore', 'coverage/\ndist/\n');
   // the gate refuses to run unslotted; this slot is always free

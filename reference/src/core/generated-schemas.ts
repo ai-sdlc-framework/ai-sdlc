@@ -4654,6 +4654,11 @@ export const dispatchManifestV1Schema = {
       pattern: '^[0-9a-f]{32}$',
       description: 'Trace id of the claim before this one.',
     },
+    iterateRunId: {
+      type: 'string',
+      pattern: '^[0-9a-f]{32}$',
+      description: 'traceId of the claim that last wrote an iterate-needed verdict (AISDLC-1901).',
+    },
     requeuedAt: {
       type: 'string',
       format: 'date-time',
@@ -4906,6 +4911,12 @@ export const dispatchVerdictV1Schema = {
       minLength: 1,
       pattern: '^[A-Z][A-Z0-9-]*-[0-9]+(\\.[0-9]+)*$',
       description: "Backlog task identifier — MUST match the manifest's taskId.",
+    },
+    runId: {
+      type: 'string',
+      pattern: '^[0-9a-f]{32}$',
+      description:
+        "The run this verdict ended: the claim's traceId, stamped by the board (AISDLC-1901).",
     },
     outcome: {
       type: 'string',

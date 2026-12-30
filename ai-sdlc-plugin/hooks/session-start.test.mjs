@@ -5,6 +5,7 @@
  * Uses Node.js built-in test runner (no Vitest needed).
  */
 
+import './__test-helpers/isolate-run-record.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -69,7 +70,11 @@ function runHook(projectDir, extraEnv = {}) {
   // default so tests stay hermetic regardless of what the ambient shell
   // running the suite happens to have set — the hook itself is the only
   // thing that's supposed to set this var (on a real self-heal failure).
-  const env = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
+  const env = {
+    ...process.env,
+    CLAUDE_PROJECT_DIR: projectDir,
+    AI_SDLC_DISPATCH_BOARD_DIR: join(projectDir, '.ai-sdlc', 'dispatch'),
+  };
   delete env.__AI_SDLC_INSTALL_RUNTIME_DEPS_ERROR;
   // AISDLC-557 round-3 review: CLAUDE_PLUGIN_ROOT/DIR must go too. The hook's
   // real self-heal block fires on CLAUDE_PLUGIN_ROOT + a plugin.json at that

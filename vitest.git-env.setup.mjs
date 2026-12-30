@@ -18,9 +18,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 // AISDLC-1691: tests never write to the operator's log folder (~/.ai-sdlc/logs). Spawned bins
-// inherit the temporary folder. Loaded by every vitest worker and `node --test` gate.
+// inherit the temporary folder. Loaded by every vitest worker, and by each `node --test` gate run
+// from a package.json script or scripts/run-gate-tests.mjs. A direct `node --test <file>` does not
+// load it: the hook suites import hooks/__test-helpers/isolate-run-record.mjs for that case.
 process.env.AI_SDLC_LOG_DIR = join(tmpdir(), 'ai-sdlc-test-logs');
 delete process.env.AI_SDLC_LOG_LEVEL;
+
+// AISDLC-1901: tests never write to the operator's run record (~/.ai-sdlc/runs), and a claim made
+// by a test never records the session that runs it. One folder per worker: every claim reads the
+// whole record, so a shared folder would slow claim tests more with each run.
+process.env.AI_SDLC_RUNS_DIR = join(tmpdir(), 'ai-sdlc-test-runs', String(process.pid));
+delete process.env.CLAUDE_CODE_SESSION_ID;
 
 for (const k of [
   'GIT_DIR',

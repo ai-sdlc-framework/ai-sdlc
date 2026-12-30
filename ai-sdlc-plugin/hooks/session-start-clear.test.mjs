@@ -9,6 +9,7 @@
  * session". Everything lives in a temp directory; no real roster is read.
  */
 
+import './__test-helpers/isolate-run-record.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -61,7 +62,7 @@ function runHook(projectDir, source) {
   delete env.__AI_SDLC_INSTALL_RUNTIME_DEPS_ERROR;
   delete env.CLAUDE_PLUGIN_ROOT;
   delete env.CLAUDE_PLUGIN_DIR;
-  delete env.AI_SDLC_DISPATCH_BOARD_DIR;
+  env.AI_SDLC_DISPATCH_BOARD_DIR = join(projectDir, '.ai-sdlc', 'dispatch');
   delete env.HIERARCHY_ROLE;
   delete env.AI_SDLC_HIERARCHY_ROLE;
   const input = JSON.stringify({ session_id: 's', ...(source ? { source } : {}) });
@@ -107,8 +108,8 @@ const [dir, source, raw] = process.argv.slice(2);
 const sessions = JSON.parse(raw).map((s) => (s.pid === 'SELF' ? { ...s, pid: process.pid } : s));
 mkdirSync(join(dir, '.ai-sdlc', 'dispatch'), { recursive: true });
 writeFileSync(join(dir, '.ai-sdlc', 'dispatch', 'hierarchy.json'), JSON.stringify({ schemaVersion: 'v1', sessions }));
-const env = { ...process.env, CLAUDE_PROJECT_DIR: dir };
-for (const k of ['__AI_SDLC_INSTALL_RUNTIME_DEPS_ERROR', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PLUGIN_DIR', 'AI_SDLC_DISPATCH_BOARD_DIR', 'HIERARCHY_ROLE', 'AI_SDLC_HIERARCHY_ROLE']) delete env[k];
+const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, AI_SDLC_DISPATCH_BOARD_DIR: join(dir, '.ai-sdlc', 'dispatch') };
+for (const k of ['__AI_SDLC_INSTALL_RUNTIME_DEPS_ERROR', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PLUGIN_DIR', 'HIERARCHY_ROLE', 'AI_SDLC_HIERARCHY_ROLE']) delete env[k];
 process.stdout.write(execFileSync('node', [${JSON.stringify(hookScript)}], { input: JSON.stringify({ session_id: 's', source }), encoding: 'utf-8', env }));
 `,
   );

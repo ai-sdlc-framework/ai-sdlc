@@ -76,6 +76,13 @@ try {
   process.exit(0);
 }
 
+// AISDLC-1901: a session that holds a claim is recorded on its run.
+try {
+  require('./lib/run-record').recordSessionStart(input);
+} catch {
+  // never fails the hook
+}
+
 // ── AISDLC-441: Self-heal runtime dependencies on first load ─────────
 //
 // Claude Code's local marketplace installer copies the plugin cache layer

@@ -153,6 +153,11 @@
       "pattern": "^[0-9a-f]{32}$",
       "description": "Trace id of the claim before this one."
     },
+    "iterateRunId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "traceId of the claim that last wrote an iterate-needed verdict (AISDLC-1901)."
+    },
     "requeuedAt": {
       "type": "string",
       "format": "date-time",

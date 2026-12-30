@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runDispatchCli, type DispatchCliDeps } from '../cli/dispatch.js';
 import type { IdentityDeps } from '../hierarchy/index.js';
 import type { CommandRunner } from '../hierarchy/types.js';
+import { readRunEvents } from '../runs/record.js';
 import { claimNext, ensureBoardDirs, readInflightManifest, writeManifest } from './board.js';
 import { completeTask } from './complete.js';
 import {
@@ -115,6 +116,24 @@ function ghFor(
 const opts = { resumedBy: 'dispatch', now: () => new Date('2026-10-09T10:00:00.000Z') };
 
 describe('resumeDone', () => {
+  it('closes the run of an iterate-needed claim once, on re-entry (AISDLC-1901)', () => {
+    const runs = path.join(root, 'runs');
+    vi.stubEnv('AI_SDLC_RUNS_DIR', runs);
+    writeManifest(board, mkManifest('AISDLC-907'));
+    const runId = claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-a' }).manifest!
+      .traceId;
+    completeTask(board, {
+      taskId: 'AISDLC-907',
+      outcome: 'iterate-needed',
+      workerId: 'exec-a',
+      prNumber: 7,
+    });
+    const closed = () => readRunEvents(runs).filter((e) => e.event === 'closed');
+    expect(closed()).toEqual([]);
+    resumeDone(board, 'AISDLC-907', { note: 'again' }, opts);
+    expect(closed()).toMatchObject([{ runId, outcome: 'iterate-needed', reason: 'reentered' }]);
+  });
+
   it('appends the push instruction to the note (AISDLC-905)', () => {
     finish('AISDLC-905');
     const r = resumeDone(board, 'AISDLC-905', { note: 'fix it' }, opts);

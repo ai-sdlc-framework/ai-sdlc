@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import path from 'node:path';
 
 import { now } from '../clock.js';
+import { recordRelease } from '../runs/claim-events.js';
 import {
   createSystemIdentity,
   resolveCaller,
@@ -423,6 +424,7 @@ export function resumeDone(
   // writeManifest refuses while inflight/ holds the id, so park the claim and put it back on failure.
   const parked =
     holdsIterateClaim && existsSync(inflightManifest) ? `${inflightManifest}.resuming` : '';
+  const claim = parked ? readInflightManifest(boardDir, taskId) : undefined;
   if (parked) renameSync(inflightManifest, parked);
   const parkedQueue = plainQueueCopy ? `${queueManifest}.resuming` : '';
   if (parkedQueue) renameSync(queueManifest, parkedQueue);
@@ -435,6 +437,8 @@ export function resumeDone(
     throw err;
   }
   if (parked) rmSync(parked, { force: true });
+  // AISDLC-1901: re-entering an `iterate-needed` task ends the claim it held.
+  recordRelease(claim, 'reentered');
   if (parkedQueue) {
     if (opts.archiveDir) {
       mkdirSync(opts.archiveDir, { recursive: true });

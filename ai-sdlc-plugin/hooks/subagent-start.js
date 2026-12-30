@@ -87,6 +87,13 @@ const projectDir =
 
 writeSubagentSessionMarker(resolveMarkerRoot(projectDir), stdinRaw);
 
+// AISDLC-1901: a subagent of a claimed task is recorded on its run.
+try {
+  require('./lib/run-record').recordAgentStart(JSON.parse(stdinRaw));
+} catch {
+  // never fails the hook
+}
+
 // ── Load agent-role.yaml ─────────────────────────────────────────────
 
 const agentRolePath = join(projectDir, '.ai-sdlc', 'agent-role.yaml');
