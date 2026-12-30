@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -74,6 +74,49 @@ describe('cli-evals', () => {
     const yaml = readFileSync(path.join(root, 'evals', 'cases', 'a', 'case.yaml'), 'utf8');
     expect(yaml).toContain('quarantined');
     expect(cli(['summarize', '--run', 'r1'])).toBe(0);
+  });
+
+  const commitAll = (): string => {
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'c', '--allow-empty');
+    return git('rev-parse', 'HEAD');
+  };
+  const agentFile = 'ai-sdlc-plugin/agents/developer.md';
+
+  it.each([
+    ['touches an agent-shaping file', () => writeFileSync(path.join(root, agentFile), 'new\n'), []],
+    ['touches no agent-shaping file', () => writeFileSync(path.join(root, 'x.md'), 'x\n'), ['a']],
+    ['moves a file out of an agent-shaping directory', () => git('mv', agentFile, 'moved.md'), []],
+  ])('quarantines by the real diff when the change %s', (_name, change, quarantined) => {
+    git('init', '-q');
+    git('config', 'diff.renames', 'true');
+    mkdirSync(path.join(root, path.dirname(agentFile)), { recursive: true });
+    writeFileSync(path.join(root, agentFile), 'one\ntwo\nthree\n');
+    const first = commitAll();
+    change();
+    const second = commitAll();
+    grade('r1', { commit: first, prBody: null });
+    grade('r2', { commit: second, prBody: null, startedAt: '2026-12-02T00:00:00Z' });
+    lines = [];
+    expect(cli(['summarize', '--run', 'r2'])).toBe(0);
+    expect(JSON.parse(lines.join('\n')).quarantined).toEqual(quarantined);
+  });
+
+  it.each(['r1', 'r2'])('refuses a stored commit that is a git option (run %s)', (bad) => {
+    git('init', '-q');
+    const commit = commitAll();
+    grade('r1', { commit, prBody: null });
+    grade('r2', { commit, prBody: null, startedAt: '2026-12-02T00:00:00Z' });
+    const file = path.join(root, 'evals', 'results', bad, 'a.json');
+    const result = JSON.parse(readFileSync(file, 'utf8')) as object;
+    writeFileSync(file, JSON.stringify({ ...result, commit: '--output=x' }));
+    const yamlPath = path.join(root, 'evals', 'cases', 'a', 'case.yaml');
+    const yaml = readFileSync(yamlPath, 'utf8');
+    expect(cli(['summarize', '--run', 'r2'])).toBe(1);
+    expect(errors.at(-1)).toContain('commit');
+    expect(existsSync(path.join(root, 'x'))).toBe(false);
+    expect(existsSync(path.join(root, 'evals', 'results', 'r2', 'summary.json'))).toBe(false);
+    expect(readFileSync(yamlPath, 'utf8')).toBe(yaml);
   });
 
   it('does not quarantine when the commits cannot be compared', () => {

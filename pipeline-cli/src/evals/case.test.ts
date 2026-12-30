@@ -99,6 +99,18 @@ describe('tagQuarantined', () => {
     expect(tagged(`tags:\n  - mined\n${base}`)).toContain('tags: [mined, quarantined]');
   });
 
+  it.each([
+    'tags:\n  - mined\n  # why\n',
+    'tags:\n\n  # why\n\n  - mined\n',
+    'tags: # note\r\n  - mined\r\n\r\n',
+  ])('edits a block list holding comment or blank lines: %j', (tags) => {
+    expect(tagged(`${tags}${base}`)).toContain('tags: [mined, quarantined]');
+  });
+
+  it('rewrites the document when the in-place edit would not parse', () => {
+    tagged(`${base}tags: [ # a ] bracket\n  mined]\n`);
+  });
+
   it('rewrites the document when the tags line has another form', () => {
     tagged(`${base}"tags": [mined]\n`);
   });

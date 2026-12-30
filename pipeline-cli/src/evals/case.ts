@@ -107,7 +107,17 @@ export function selectSubset(cases: readonly EvalCase[], changed: readonly strin
   return cases.filter((c) => c.paths.some((p) => changed.some((f) => matchesPath(f, p))));
 }
 
-const TAGS_RE = /^tags:[ \t]*(?:\[[^\]]*\][^\n]*|(?:#[^\n]*)?(?:\n[ \t]*-[^\n]*)+)/m;
+/** A flow list, or a block list that may hold blank and comment lines between its items. */
+const TAGS_RE =
+  /^tags:[ \t]*(?:\[[^\]]*\][^\n]*|(?:#[^\n]*)?(?:(?:\n[ \t\r]*(?:#[^\n]*)?)*\n[ \t]*-[^\n]*)+)/m;
+
+function holdsTags(yaml: string, tags: readonly CaseTag[]): boolean {
+  try {
+    return String((load(yaml) as Partial<CaseSpec>).tags) === String(tags);
+  } catch {
+    return false;
+  }
+}
 
 /** Add the `quarantined` tag to a case's `case.yaml`, leaving the other lines as written. */
 export function tagQuarantined(c: EvalCase): void {
@@ -115,9 +125,11 @@ export function tagQuarantined(c: EvalCase): void {
   const file = path.join(c.dir, 'case.yaml');
   const raw = readFileSync(file, 'utf8');
   const tags: CaseTag[] = [...c.tags, 'quarantined'];
-  const next = TAGS_RE.test(raw)
-    ? raw.replace(TAGS_RE, `tags: [${tags.join(', ')}]`)
-    : dump({ ...(load(raw) as object), tags });
-  writeFileSync(file, next);
+  const inPlace = raw.replace(TAGS_RE, `tags: [${tags.join(', ')}]`);
+  // Any form the pattern cannot edit is rewritten whole rather than left broken.
+  writeFileSync(
+    file,
+    holdsTags(inPlace, tags) ? inPlace : dump({ ...(load(raw) as object), tags }),
+  );
   c.tags = tags;
 }
