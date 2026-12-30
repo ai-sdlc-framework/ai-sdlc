@@ -623,6 +623,17 @@ describe('file content validation', () => {
     ).toMatch(/other than the "version" key/);
   });
 
+  it('generated Codex manifests: only the version and the release pins may change', () => {
+    const doc = (version: string, pin: string, hooks = './hooks/hooks.json') =>
+      JSON.stringify({ version, hooks, runtimeDependencies: { '@ai-sdlc/pipeline-cli': pin } });
+    for (const f of ['codex-plugin/plugin.json', 'codex-plugin/.codex-plugin/plugin.json']) {
+      expect(jsonContentRefusal(f, doc('0.1.0', '0.1.0'), doc('0.2.0', '0.2.0'))).toBeNull();
+      expect(
+        jsonContentRefusal(f, doc('0.1.0', '0.1.0'), doc('0.2.0', '0.2.0', './evil.json')),
+      ).toMatch(/key "hooks" changed/);
+    }
+  });
+
   it('jsonDiffPaths flags array length and structural changes', () => {
     expect(jsonDiffPaths({ a: [1] }, { a: [1, 2] }).map((d) => d.path.join('.'))).toEqual(['a']);
     expect(jsonContentRefusal('package/package.json', '{"a":1}', '{"a":1,"b":2}')).toMatch(/"b"/);

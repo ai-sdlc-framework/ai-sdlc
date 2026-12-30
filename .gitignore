@@ -144,8 +144,6 @@ orchestrator/.gitignore
 .ai-sdlc/dispatch/
 .agents/
 .codex/
-# Codex-side copy of CLAUDE.md; no reader in ai-sdlc-plugin/agents or orchestrator (AISDLC-811)
-AGENTS.md
 
 # AISDLC-773 / RFC-0053: protected-scope knowledge (client and data-room material)
 # never enters the repository or a PR body.
@@ -185,6 +183,8 @@ ai-sdlc-plugin/.stale-runtime-cache.json
 .claude/settings.local.json
 # AISDLC-1136: project MCP config points at per-machine sibling checkouts; copy .mcp.json.example
 .mcp.json
+# AISDLC-1915: generated, and part of the committed Codex plugin
+!codex-plugin/.mcp.json
 
 # AISDLC-778 / RFC-0053: evaluator-only quarantine (mined and synthetic questions)
 .ai-sdlc/context/eval-quarantine/

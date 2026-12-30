@@ -33,6 +33,8 @@ export default tseslint.config(
       'ai-sdlc-plugin/agents/',
       'ai-sdlc-plugin/commands/',
       'ai-sdlc-plugin/skills/',
+      // AISDLC-1915: generated copy of the plugin; its sources are linted as above.
+      'codex-plugin/',
       '**/coverage/',
       'pipeline-cli/bin/',
       // AISDLC-575: single-sourced attestation verifier core — plain,

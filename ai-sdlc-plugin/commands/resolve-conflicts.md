@@ -16,6 +16,7 @@ state machine will pick it up on a later tick anyway, but the operator sometimes
 wants to drive the rebase + re-arm immediately (e.g. an auto-merge-armed
 PR is stuck and you want it cleared before walking away).
 
+<!-- claude-code -->
 ## Why this lives in a slash command (not the agent directly)
 
 Plugin subagents cannot use the `Agent` tool (the harness filters it
@@ -23,6 +24,8 @@ out one level deep — empirical proof in AISDLC-69.2 / AISDLC-98). The
 slash command body runs in the main Claude Code session which DOES have
 `Agent`, so it can spawn `ci-conflict-resolver` directly. This is the
 same architecture pattern as `/ai-sdlc rebase` and `/ai-sdlc execute`.
+
+<!-- /claude-code -->
 
 ## Hard rules (NEVER violate)
 
@@ -152,7 +155,7 @@ or iteration-cap-exceeded per your agent definition.
 }
 ```
 
-Invoke `Agent(ci-conflict-resolver)` with the prompt. Surface
+Start the `ci-conflict-resolver` agent<!-- claude-code --> (`Agent(ci-conflict-resolver)`)<!-- /claude-code --> with the prompt. Surface
 `[ai-sdlc-progress]` lines from the agent as they appear.
 
 ## Step 4 — Parse return + cool-down on escalation

@@ -25,7 +25,7 @@ the keyring.
 If `$ARGUMENTS` already holds `--agent-merge yes` or `--agent-merge no`, use it
 and do not ask. If `.ai-sdlc/agent-role.yaml` already exists, do not ask either:
 setup never changes an existing merge block, and the report prints its current
-values. Otherwise ask exactly once, with AskUserQuestion, before running setup,
+values. Otherwise ask exactly once, with your question tool<!-- claude-code --> (`AskUserQuestion`)<!-- /claude-code --> or in a plain message where there is none, before running setup,
 with the header `Agent merge` and exactly this question text, on one line:
 
 > Let agents merge pull requests that pass every gate (green checks, clean merge state, review verdict)?

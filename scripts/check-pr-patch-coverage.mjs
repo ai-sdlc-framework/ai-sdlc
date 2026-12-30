@@ -176,6 +176,11 @@ const NON_INSTRUMENTED_PATTERNS = [
   // hermetic + integration tests (e.g. AC-2 real-hook test). Vitest can't
   // instrument them. Same rationale as bin/*.mjs above.
   /(^|\/)ai-sdlc-plugin\/hooks\/.+\.(?:js|mjs|cjs)$/,
+  // codex-plugin/ (AISDLC-1915): generated from ai-sdlc-plugin/ by
+  // generate-codex-plugin.mjs, whose --check test fails on any byte that differs
+  // from the sources. Coverage is asked of the source file, never of the copy.
+  // Anchored: only the root folder.
+  /^codex-plugin\//,
   // attestation-core/*.mjs — the single-sourced, dependency-free ESM DSSE
   // verifier (`verify-core.mjs`, AISDLC-575). Consumed by three drivers (the
   // cli-attestation verify subcommand, the plugin wrapper, and the repo CI

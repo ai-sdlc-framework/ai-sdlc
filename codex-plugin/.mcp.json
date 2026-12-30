@@ -1,0 +1,17 @@
+{
+  "_generated": "Generated from ai-sdlc-plugin/plugin.json by ai-sdlc-plugin/scripts/generate-codex-plugin.mjs. Do not edit.",
+  "mcpServers": {
+    "ai-sdlc": {
+      "command": "bash",
+      "args": [
+        "./scripts/mcp-server-launcher.sh"
+      ],
+      "cwd": ".",
+      "env_vars": [
+        "AI_SDLC_PROJECT_ROOT",
+        "AI_SDLC_ACTIVE_TASK_ID"
+      ],
+      "startup_timeout_sec": 300
+    }
+  }
+}
