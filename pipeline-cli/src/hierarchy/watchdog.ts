@@ -23,12 +23,8 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { holdIsFuture } from './hold-until.js';
-import {
-  runRepairs,
-  WATCHDOG_LOG_FILE,
-  type RepairActuators,
-  type RepairAttempt,
-} from './watchdog-repairs.js';
+import { runRepairs, type RepairActuators, type RepairAttempt } from './watchdog-repairs.js';
+import { slowRuns, SLOW_RUN_MS, trimWatchdogLog, WATCHDOG_LOG_FILE } from './watchdog-log.js';
 import type { ComponentOutcome } from './watchdog-restarts.js';
 import { listLanding } from './reconcile.js';
 import { HANDOFF_ROWS, resolveLimit, type HandoffRow } from './handoff-table.js';
@@ -211,6 +207,7 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
     env: deps.env ?? process.env,
   };
   const previous = readWatchdogReport(boardDir);
+  ctx.previousItems = (rowId) => previous?.rows.find((r) => r.id === rowId)?.pending ?? [];
   const firstSeen = (rowId: string, itemId: string): string | undefined =>
     previous?.rows.find((r) => r.id === rowId)?.pending.find((i) => i.id === itemId)?.since;
 
@@ -333,6 +330,7 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
     }) + '\n',
     'utf8',
   );
+  trimWatchdogLog(boardDir, startedAt, new Set(rows.flatMap((r) => r.pending.map((i) => i.id))));
   return report;
 }
 
@@ -426,8 +424,14 @@ export function formatWatchdogStatus(boardDir: string, now: Date): string[] {
   const report = readWatchdogReport(boardDir);
   if (!report) return [];
   const ageSec = Math.max(0, Math.round((now.getTime() - Date.parse(report.startedAt)) / 1000));
+  const slow = slowRuns(boardDir);
   return [
     `watchdog: report ${ageSec}s old, ${report.openGaps} open gap(s)`,
+    ...(slow
+      ? [
+          `watchdog slow: ${slow.slow} of the last ${slow.runs} runs took over ${SLOW_RUN_MS / 1000}s (median ${(slow.medianMs / 1000).toFixed(1)}s)`,
+        ]
+      : []),
     ...openGapLines(report),
   ];
 }

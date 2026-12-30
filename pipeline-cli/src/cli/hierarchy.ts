@@ -1004,6 +1004,8 @@ export async function runHierarchyCli(
         const heldPrs = await heldPrsRead;
         // AISDLC-1523: the latest gap-watchdog report, when one was written
         const watchdogReport = readWatchdogReport(deps.boardDir);
+        const { slowRuns } = await import('../hierarchy/watchdog-log.js');
+        const slowWatchdog = watchdogReport ? slowRuns(deps.boardDir) : undefined;
         // AISDLC-1413: every slot and the exclusive marker, flagging stale and reused pids
         const slots = inspectVerifySlots(verifySlotsRoot(), { now: () => deps.now().getTime() });
         // AISDLC-1414: commands, gates and waits over the slow threshold in the last hour
@@ -1019,6 +1021,7 @@ export async function runHierarchyCli(
               ...(lastScheduledRun ? { scheduledRestart: lastScheduledRun } : {}),
               ...(heldPrs.length > 0 ? { heldPrs } : {}),
               ...(watchdogReport ? { watchdog: boundWatchdogReport(watchdogReport) } : {}),
+              ...(slowWatchdog ? { watchdogSlowRuns: slowWatchdog } : {}),
               ...(slots.length > 0 ? { verifySlots: slots } : {}),
               ...(slow.length > 0 ? { slowSpans: slow } : {}),
             }),

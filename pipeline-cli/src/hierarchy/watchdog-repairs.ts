@@ -12,13 +12,14 @@
  * {@link MAX_REPAIR_FAILURES} times in a row; after that the item is a report and nothing retries it.
  */
 
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { readHold } from './hold.js';
+import { WATCHDOG_LOG_FILE, watchdogLogLines } from './watchdog-log.js';
 import type { ReportRow } from './watchdog.js';
 
-export const WATCHDOG_LOG_FILE = 'watchdog.jsonl';
+export { WATCHDOG_LOG_FILE };
 
 /** The closed catalogue. Do not add an id without a decision record. */
 export const REPAIR_IDS = [
@@ -74,22 +75,16 @@ export function recordRepairAttempt(boardDir: string, attempt: RepairAttempt): v
   );
 }
 
-/** The attempts of one repair on one item, oldest first (the tail of the log is enough). */
+/** The attempts of one repair on one item, oldest first. */
 function attemptsFor(boardDir: string, repair: RepairId, item: string): RepairAttempt[] {
-  let text: string;
-  try {
-    text = readFileSync(path.join(boardDir, WATCHDOG_LOG_FILE), 'utf8').slice(-400_000);
-  } catch {
-    return [];
-  }
   const out: RepairAttempt[] = [];
-  for (const line of text.split('\n')) {
+  for (const line of watchdogLogLines(boardDir)) {
     if (!line.includes('"repairAttempt"')) continue;
     try {
       const a = (JSON.parse(line) as { repairAttempt?: RepairAttempt }).repairAttempt;
       if (a && a.repair === repair && a.item === item) out.push(a);
     } catch {
-      /* a cut first line or a bad line contributes nothing */
+      /* a bad line contributes nothing */
     }
   }
   return out;

@@ -76,6 +76,8 @@ export interface WatchdogContext {
   resources: () => ResourceSnapshot;
   isAlive: (pid: number) => boolean;
   env: Record<string, string | undefined>;
+  /** The pending items the previous run reported for a row (AISDLC-1931). */
+  previousItems?: (rowId: string) => readonly PendingItem[];
 }
 
 /** The cap input the report names, and the account usage state. */
@@ -211,6 +213,7 @@ function openEscalations(
   const present = new Set(all);
   // AISDLC-1770: read once, and only when a file names a decision.
   let closed: Map<string, string> | undefined;
+  const completed = root ? completedOnDisk(root) : undefined;
   for (const f of all.filter((n) => n.endsWith('.json') && !n.startsWith('.'))) {
     // AISDLC-1697: the marker is checked first; answered files pile up and reading them is slow.
     if (present.has(`${f.slice(0, -'.json'.length)}.answered`)) continue;
@@ -222,7 +225,7 @@ function openEscalations(
     if (root && /^DEC-\d+$/.test(id)) {
       const lifecycle = (closed ??= closedDecisions(root)).get(id);
       if (lifecycle) moot = `decision ${id} is closed (${lifecycle})`;
-    } else if (root && isValidTaskId(id) && completedOnDisk(root, taskId)) {
+    } else if (root && isValidTaskId(id) && completed!(taskId)) {
       // AISDLC-1551: the task is completed on main.
       moot = `task ${taskId} is completed on main (backlog/completed)`;
     }
@@ -417,7 +420,22 @@ const QUOTED_ITEMS = 10;
 export function readFailedVerdict(ctx: WatchdogContext): PendingItem[] {
   const items = failedHandled(ctx);
   if (!ctx.repoRoot || items.length === 0) return items;
-  const quoted = items.slice(0, QUOTED_ITEMS);
+  // AISDLC-1931: reading the logs takes seconds, and the errors of a failure already looked up do
+  // not change, so the previous run's detail is kept.
+  const known = new Map<string, string>();
+  const previous = ctx.previousItems?.('failed-verdict').slice(0, QUOTED_ITEMS) ?? [];
+  for (const i of items) {
+    const p = previous.find((x) => x.id === i.id && x.since === i.since);
+    if (p?.detail === i.detail || p?.detail?.startsWith(`${i.detail}; last error: `)) {
+      known.set(i.id, p!.detail!);
+    }
+  }
+  const withKnown = (i: PendingItem): PendingItem => {
+    const detail = known.get(i.id);
+    return detail ? { ...i, detail } : i;
+  };
+  const quoted = items.slice(0, QUOTED_ITEMS).filter((i) => !known.has(i.id));
+  if (quoted.length === 0) return items.map(withKnown);
   const times = quoted.map((i) => Date.parse(i.since ?? '')).filter(Number.isFinite);
   const errors = lastErrors(
     quoted.map((i) => i.id),
@@ -431,7 +449,7 @@ export function readFailedVerdict(ctx: WatchdogContext): PendingItem[] {
   );
   return items.map((i) => {
     const [line] = errors.get(i.id) ?? [];
-    return line ? { ...i, detail: `${i.detail}; last error: ${line}` } : i;
+    return line ? { ...i, detail: `${i.detail}; last error: ${line}` } : withKnown(i);
   });
 }
 
@@ -501,12 +519,16 @@ export function heldPrs(
     });
 }
 
-/** AISDLC-1551: completed files are named in lower case (`aisdlc-940 - x.md`); compare without case. */
-function completedOnDisk(root: string, taskId: string): boolean {
-  const prefix = `${taskId} - `.toLowerCase();
-  return names(path.join(root, 'backlog', 'completed')).some((f) =>
-    f.toLowerCase().startsWith(prefix),
-  );
+/**
+ * AISDLC-1551: completed files are named in lower case (`aisdlc-940 - x.md`); compare without case.
+ * The directory is listed once, on first use, however many tasks are asked about (AISDLC-1931).
+ */
+function completedOnDisk(root: string): (taskId: string) => boolean {
+  let done: Set<string> | undefined;
+  return (taskId) =>
+    (done ??= new Set(
+      names(path.join(root, 'backlog', 'completed')).map((f) => f.toLowerCase().split(' - ')[0]!),
+    )).has(taskId.toLowerCase());
 }
 
 /** Decision and RFC ids name records, not tasks: no task file ever exists for them. */
@@ -519,13 +541,14 @@ const NON_TASK_ID_RE = /^(DEC|RFC)-/i;
 export function readMergeToLanded(ctx: WatchdogContext): PendingItem[] {
   const root = ctx.repoRoot;
   if (!root) return [];
+  const completed = completedOnDisk(root);
   return (
     listLanding(ctx.boardDir)
       .filter((r) => (r.state === 'merged' || r.landed !== undefined) && r.taskId)
       .filter((r) => isValidTaskId(r.taskId!) && !NON_TASK_ID_RE.test(r.taskId!))
       // a PR that files, updates or closes a task does not land it
       .filter((r) => r.kind === 'task' && !isFilingBranch(r.headBranch))
-      .filter((r) => !completedOnDisk(root, r.taskId!))
+      .filter((r) => !completed(r.taskId!))
       .map((r) => ({
         id: `pr-${r.pr}`,
         since: r.landed ?? landingSince(r),
