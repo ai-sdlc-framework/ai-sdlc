@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1971
 title: 'chore(review): pause the staged shadow review until its evidence fixes land'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-30'
 labels:
