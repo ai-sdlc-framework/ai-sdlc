@@ -444,3 +444,28 @@ describe('approval-fence', () => {
     }
   });
 });
+
+describe('a body file is read only when the call is the whole command', () => {
+  const send = `gh api ${REVIEWS} --input comment.json`;
+  const post = `curl https://api.github.com/${REVIEWS} -d @comment.json`;
+
+  it('allows the call on its own, with or without an assignment', () => {
+    for (const c of [send, `GH_HOST=github.com ${send}`, post]) assert.equal(d(c), 'none', c);
+  });
+
+  it('denies it beside anything that can change the directory or the file', () => {
+    for (const c of [
+      `cd sub && ${send}`,
+      `cp x comment.json; ${send}`,
+      `${send} | tee comment.json`,
+      `${send} > comment.json`,
+      `${send} -H "X: $(cp x comment.json)"`,
+      `env -C sub ${send}`,
+      `cd sub && ${post}`,
+      `curl -o comment.json https://example.com/x ${post.slice(5)}`,
+      `gh api ${REVIEWS} --input ~/comment.json`,
+    ]) {
+      assert.equal(d(c), 'deny', c);
+    }
+  });
+});

@@ -375,6 +375,22 @@ describe('the action guard on its own', () => {
       assert.equal(verdict(codexInput(plain, 'Bash', { command })), expected, `Codex ${event}`);
     }
   });
+
+  it('does not trust a body file that the command can change before it is sent', () => {
+    mkdirSync(join(plain, 'sub'), { recursive: true });
+    writeFileSync(join(plain, 'r.json'), JSON.stringify({ event: 'COMMENT' }));
+    writeFileSync(join(plain, 'sub', 'r.json'), JSON.stringify({ event: 'APPROVE' }));
+    const send = 'gh api repos/o/r/pulls/1/reviews --input r.json';
+    for (const command of [
+      `cd sub && ${send}`,
+      `cp sub/r.json r.json && ${send}`,
+      `echo '{"event":"APPROVE"}' > r.json; ${send}`,
+      `env -C sub ${send}`,
+    ]) {
+      assert.equal(verdict(claudeInput(plain, 'Bash', { command })), 'deny', command);
+    }
+    assert.equal(verdict(claudeInput(plain, 'Bash', { command: send })), 'allow');
+  });
 });
 
 describe('the Codex role', () => {
