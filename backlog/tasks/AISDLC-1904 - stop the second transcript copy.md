@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1904
 title: 'chore: transcript recall reads the originals and the second transcript copy stops'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -15,8 +15,6 @@ dependencies:
 assumes: [RFC-0072]
 references:
   - spec/rfcs/RFC-0072-agent-run-history.md
-  - .claude/hooks/archive-transcript.sh
-  - .claude/hooks/archive-transcript.test.js
   - .claude/settings.json
   - pipeline-cli/src/hierarchy/transcript-recall.ts
   - pipeline-cli/src/cli/hierarchy.ts

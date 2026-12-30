@@ -64,7 +64,7 @@ Everything stays on the operator's machine.
 | Round counters disagree or restart: `iteration`, `round`, `retryCount`, `iterationsAttempted` | `next-step.ts`, `review-rounds.ts`, `dispatch/types.ts` |
 | `CLAUDE_CODE_SESSION_ID` is set in the shell of a Claude Code session | observed in one session, 2026-12-28 |
 | The `SubagentStart` hook receives the parent session id, the agent id and the agent type | `ai-sdlc-plugin/hooks/subagent-start.js` |
-| Transcripts are stored twice in this checkout: 6.5 GB in `~/.claude/projects` (all projects), 5.5 GB of copies in `.claude/transcripts`, which has no pruning | `du`, `.claude/hooks/archive-transcript.sh` |
+| Transcripts are stored twice in this checkout: 6.5 GB in `~/.claude/projects` (all projects), 5.5 GB of copies in `.claude/transcripts`, which has no pruning | `du` on 2026-12-28; the copy hook was removed by AISDLC-1904 |
 | `transcript-recall.ts` makes a text digest of a transcript, without secret redaction | `pipeline-cli/src/hierarchy/transcript-recall.ts` |
 | `redactSecrets` (known secret shapes and key names) exists and is not applied to transcripts | `reference/src/security/secret-redact.ts` |
 | The control service has no run or transcript-content call | `control-contract/src/calls.ts` |
