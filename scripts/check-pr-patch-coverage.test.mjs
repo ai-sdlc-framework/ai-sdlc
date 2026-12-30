@@ -1082,6 +1082,17 @@ describe('check-pr-patch-coverage — AISDLC-726', () => {
     }
   });
 
+  it('skips the generated Codex plugin at the repository root only', () => {
+    for (const f of [
+      'codex-plugin/hooks/session-start.js',
+      'codex-plugin/hooks/lib/tool-call.js',
+      'codex-plugin/hooks/hierarchy/work-item-id.ts',
+    ]) {
+      assert.equal(isInstrumentableFile(f), false, `${f} must not be instrumentable`);
+    }
+    assert.equal(isInstrumentableFile('pkg/src/codex-plugin/feature.ts'), true);
+  });
+
   it('still treats ordinary source files as instrumentable', () => {
     for (const f of [
       'pkg/src/feature.ts',
