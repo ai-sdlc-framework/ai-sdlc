@@ -17,6 +17,7 @@ import { load } from 'js-yaml';
 import { loadCases, selectSubset, tagQuarantined } from '../evals/case.js';
 import type { RunRecord } from '../evals/graders.js';
 import {
+  COMMIT_RE,
   earlierRuns,
   findQuarantined,
   gradeRun,
@@ -64,7 +65,7 @@ function parseArgs(argv: readonly string[]): Map<string, string[]> | string {
 
 const RECORD_FIELDS: Record<string, (v: unknown) => boolean> = {
   caseId: (v) => typeof v === 'string',
-  commit: (v) => typeof v === 'string' && /^[0-9a-f]{7,40}$/.test(v),
+  commit: (v) => typeof v === 'string' && COMMIT_RE.test(v),
   startedAt: (v) => typeof v === 'string',
   verifications: (v) => typeof v === 'object' && v !== null,
   changedFiles: Array.isArray,
@@ -166,7 +167,9 @@ export function runEvalsCli(
         deps.changedBetween ??
         ((from, to) => {
           try {
-            return git(root, ['diff', '--name-only', from, to, '--']).split('\n').filter(Boolean);
+            // A rename must list its old path too: a file moved out of an agent-shaping directory.
+            const diff = git(root, ['diff', '--name-only', '--no-renames', from, to, '--']);
+            return diff.split('\n').filter(Boolean);
           } catch {
             return null;
           }

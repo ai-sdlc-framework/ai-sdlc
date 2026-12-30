@@ -91,6 +91,37 @@ export function gradeRun(runId: string, run: RunRecord, ctx: GradeContext): Case
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+/** An abbreviated or full object id. Anything else must never reach a git command line. */
+export const COMMIT_RE = /^[0-9a-f]{7,40}$/;
+
+const isString = (v: unknown): boolean => typeof v === 'string';
+const orNull =
+  (type: 'boolean' | 'number') =>
+  (v: unknown): boolean =>
+    v === null || typeof v === type;
+
+const RESULT_FIELDS: Record<keyof CaseResult, (v: unknown) => boolean> = {
+  runId: isString,
+  caseId: isString,
+  commit: (v) => typeof v === 'string' && COMMIT_RE.test(v),
+  startedAt: isString,
+  passed: (v) => typeof v === 'boolean',
+  firstPassApproved: orNull('boolean'),
+  iterations: orNull('number'),
+  costUsd: orNull('number'),
+  graders: Array.isArray,
+};
+
+/** Result files are committed to the repository, so their content is checked before use. */
+function readResult(file: string): CaseResult {
+  const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> | null;
+  const bad = Object.entries(RESULT_FIELDS)
+    .filter(([name, ok]) => !ok(doc?.[name]))
+    .map(([name]) => name);
+  if (bad.length) throw new Error(`invalid result ${file}, bad field(s): ${bad.join(', ')}`);
+  return doc as unknown as CaseResult;
+}
+
 function runDir(resultsDir: string, runId: string): string {
   if (!ID_RE.test(runId)) throw new Error(`invalid run id: ${runId}`);
   return path.join(resultsDir, runId);
@@ -116,7 +147,7 @@ export function readRun(resultsDir: string, runId: string): EvalRun {
   const results = readdirSync(dir)
     .filter((f) => f.endsWith('.json') && f !== SUMMARY_FILE)
     .sort()
-    .map((f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as CaseResult);
+    .map((f) => readResult(path.join(dir, f)));
   return { runId, results };
 }
 
