@@ -427,6 +427,47 @@ describe('action table (AC2)', () => {
   });
 });
 
+describe('arming a head with a replaced gate run (AISDLC-1968)', () => {
+  type Conclusion = 'success' | 'failure' | 'cancelled';
+  const row = (name: string, conclusion: Conclusion, runId: number) => ({
+    name,
+    conclusion,
+    runId,
+    workflowName: 'AI-SDLC PR Ready Gate',
+  });
+  const cancelled = [
+    row('Detect Changes', 'cancelled', 1),
+    row('Integration Tests', 'cancelled', 1),
+    row('ai-sdlc/pr-ready', 'failure', 1),
+  ];
+  const job = row('Integration Tests (pipeline-cli)', 'success', 2);
+  const passed = [job, row('ai-sdlc/pr-ready', 'success', 2)];
+  const lanes = [
+    ['task', taskPr],
+    ['docs', docsPr],
+  ] as const;
+
+  it.each(lanes)('arms a green CLEAN %s PR', (kind, pr) => {
+    expect(decide(pr({ checks: [...cancelled, ...passed] }))).toMatchObject({
+      kind,
+      action: 'arm',
+    });
+  });
+
+  it.each(lanes)('does not arm a %s PR when the replacing run failed', (_kind, pr) => {
+    const red = [job, row('ai-sdlc/pr-ready', 'failure', 2)];
+    expect(decide(pr({ checks: [...cancelled, ...red] })).action).not.toBe('arm');
+    const redJob = [...passed, row('Lint', 'failure', 2)];
+    expect(decide(pr({ checks: [...cancelled, ...redJob] })).action).not.toBe('arm');
+  });
+
+  it.each(lanes)('does not arm a %s PR when no run replaced the cancelled one', (_kind, pr) => {
+    expect(decide(pr({ checks: cancelled })).action).not.toBe('arm');
+    const other = { ...row('Service archive', 'cancelled', 3), workflowName: 'Service archive' };
+    expect(decide(pr({ checks: [...passed, other] })).action).not.toBe('arm');
+  });
+});
+
 describe('ownership (AC4)', () => {
   it('a filing PR is machine-owned at first sight; a task PR flips to machine when delivered', () => {
     const execute = () => ({ ran: false });
