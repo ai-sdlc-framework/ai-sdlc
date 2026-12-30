@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1898
 title: 'fix(desktop-app): opening a task and going back keeps the focus and the place'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
