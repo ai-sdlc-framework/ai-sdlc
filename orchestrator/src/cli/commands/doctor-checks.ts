@@ -4291,10 +4291,6 @@ export function checkDiskMachine(ctx: DoctorRunContext): DoctorCheckResult[] {
   return results;
 }
 
-/**
- * The check registry. See the module docstring for the extension
- * contract. Order here is also render order.
- */
 /** The ai-sdlc plugins Codex holds; `generated` is false for an import of the Claude Code one. */
 function codexPlugins(ctx: DoctorRunContext): { name: string; generated: boolean }[] {
   const { env, homeDir, listDir } = ctx.adapters;
@@ -4308,10 +4304,16 @@ function codexPlugins(ctx: DoctorRunContext): { name: string; generated: boolean
   );
 }
 
-/** AISDLC-1918 (RFC-0074): what stops a Codex run, one result per check. Empty without Codex. */
+/**
+ * AISDLC-1918 (RFC-0074): what stops a Codex run, one result per preflight check.
+ * Every result carries the registry id `codex`; without Codex there is one `pass` that says so.
+ */
 export function checkCodex(ctx: DoctorRunContext): DoctorCheckResult[] {
   const { codexBin, env } = ctx.adapters;
-  if (!codexBin) return [];
+  const absent: DoctorCheckResult[] = [
+    { id: 'codex', severity: 'pass', title: 'codex is not installed: Codex checks skipped' },
+  ];
+  if (!codexBin) return absent;
   const table = codexModelsNeeded(ctx.projectDir);
   const { installed, checks } = codexPreflight({
     projectDir: ctx.projectDir,
@@ -4321,7 +4323,7 @@ export function checkCodex(ctx: DoctorRunContext): DoctorCheckResult[] {
     deniedCall: ctx.codexDeniedCall === true,
     stopAtFailure: false,
   });
-  if (!installed) return [];
+  if (!installed) return absent;
   const plugins = codexPlugins(ctx);
   // A user who never installed the plugin in Codex gets a warning, not a failed `doctor`.
   const notInstalled = !plugins.some((p) => p.generated);
@@ -4331,7 +4333,7 @@ export function checkCodex(ctx: DoctorRunContext): DoctorCheckResult[] {
       c.name === 'models' && !table.ok && ['no-table', 'no-codex-table'].includes(table.reason);
     const unused = notInstalled && c.name === 'hooks' && c.status === 'fail';
     return {
-      id: `codex-${c.name}`,
+      id: 'codex',
       severity: noOptIn || unused ? 'warn' : c.status,
       title: `Codex ${c.name}: ${c.detail}${table.ok || c.name !== 'models' ? '' : ` (${table.reason})`}`,
       ...(c.nextStep ? { remediation: c.nextStep } : {}),
@@ -4339,7 +4341,7 @@ export function checkCodex(ctx: DoctorRunContext): DoctorCheckResult[] {
   });
   for (const { name: plugin } of plugins.filter((p) => !p.generated)) {
     results.push({
-      id: 'codex-imported-plugin',
+      id: 'codex',
       severity: 'warn',
       title: `Codex holds an old imported ai-sdlc plugin (${plugin})`,
       remediation: `run \`codex plugin remove ${plugin.split(' ')[0]}\`, then install the generated plugin (docs/operations/codex-execution-path.md)`,
@@ -4348,6 +4350,10 @@ export function checkCodex(ctx: DoctorRunContext): DoctorCheckResult[] {
   return results;
 }
 
+/**
+ * The check registry. See the module docstring for the extension
+ * contract. Order here is also render order.
+ */
 export const DOCTOR_CHECKS: DoctorCheck[] = [
   {
     id: 'codex',

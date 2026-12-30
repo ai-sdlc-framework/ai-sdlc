@@ -56,7 +56,11 @@ function doctor(
   return { results, calls };
 }
 
-const severities = (r: ReturnType<typeof doctor>) => r.results.map((x) => [x.id, x.severity]);
+/** `Codex hooks: ...` -> `hooks`: every result shares the registry id, the title names the check. */
+const nameOf = (title: string) => /^Codex ([a-z-]+):/.exec(title)?.[1];
+
+const severities = (r: ReturnType<typeof doctor>) =>
+  r.results.map((x) => [nameOf(x.title), x.severity]);
 
 function installPlugin(marketplace: string, version: string, manifest?: object) {
   const root = join(dir, 'codex-home/plugins/cache', marketplace, 'ai-sdlc', version);
@@ -70,37 +74,41 @@ describe('doctor: codex', () => {
     expect(DOCTOR_CHECKS.map((c) => c.id)).toContain('codex');
   });
 
-  it('reports nothing without Codex', () => {
-    expect(doctor({}, { codexBin: join(dir, 'no-codex') }).results).toEqual([]);
-    expect(doctor({}, { codexBin: undefined }).results).toEqual([]);
+  it('reports one skipped pass without Codex', () => {
+    for (const codexBin of [join(dir, 'no-codex'), undefined]) {
+      expect(doctor({}, { codexBin }).results).toEqual([
+        { id: 'codex', severity: 'pass', title: 'codex is not installed: Codex checks skipped' },
+      ]);
+    }
   });
 
   it('reports a healthy install and calls no model by default', () => {
     installPlugin('ai-sdlc-codex', '1.0.0', { _generated: 'yes' });
     const r = doctor();
     expect(severities(r)).toEqual([
-      ['codex-version', 'pass'],
-      ['codex-hooks', 'pass'],
-      ['codex-models', 'pass'],
+      ['version', 'pass'],
+      ['hooks', 'pass'],
+      ['models', 'pass'],
     ]);
+    expect(r.results.every((x) => x.id === 'codex')).toBe(true);
     expect(r.calls).not.toContain('"exec"');
   });
 
   it('makes the denied call only on request', () => {
     const r = doctor({}, {}, true);
-    expect(severities(r).at(-1)).toEqual(['codex-denied-call', 'pass']);
+    expect(severities(r).at(-1)).toEqual(['denied-call', 'pass']);
     expect(r.calls).toContain('"exec"');
   });
 
   it('only warns about guards where the plugin was never installed in Codex', () => {
     const r = doctor({ guards: { 'enforce-role-tools.sh': 'missing' } });
-    expect(severities(r)).toContainEqual(['codex-hooks', 'warn']);
+    expect(severities(r)).toContainEqual(['hooks', 'warn']);
   });
 
   it('fails untrusted hooks and names the missing step', () => {
     installPlugin('ai-sdlc-codex', '1.0.0', { _generated: 'yes' });
     const r = doctor({ guards: { 'enforce-role-tools.sh': 'untrusted' } });
-    const hooks = r.results.find((x) => x.id === 'codex-hooks');
+    const hooks = r.results.find((x) => nameOf(x.title) === 'hooks');
     expect(hooks?.severity).toBe('fail');
     expect(hooks?.title).toContain('enforce-role-tools.sh is untrusted');
     expect(hooks?.remediation).toContain('Trust all and continue');
@@ -108,7 +116,7 @@ describe('doctor: codex', () => {
 
   it('warns about an old imported plugin', () => {
     installPlugin('ai-sdlc-local', '0.29.0');
-    const found = doctor().results.find((x) => x.id === 'codex-imported-plugin');
+    const found = doctor().results.find((x) => x.title.includes('old imported'));
     expect(found?.severity).toBe('warn');
     expect(found?.title).toContain('ai-sdlc@ai-sdlc-local 0.29.0');
     expect(found?.remediation).toContain('codex plugin remove ai-sdlc@ai-sdlc-local');
@@ -116,7 +124,7 @@ describe('doctor: codex', () => {
 
   it('warns, not fails, on models where the project has no Codex table', () => {
     execFileSync('git', ['-C', dir, 'update-ref', '-d', 'refs/remotes/origin/main']);
-    const models = doctor().results.find((x) => x.id === 'codex-models');
+    const models = doctor().results.find((x) => nameOf(x.title) === 'models');
     expect(models?.severity).toBe('warn');
     expect(models?.title).toContain('no-table');
   });
