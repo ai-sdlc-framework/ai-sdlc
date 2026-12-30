@@ -202,6 +202,7 @@ Commands:
   clear      Empty an executor's context between tasks and restart its loop
   model-unavailable  Mark a model unusable until a time so the planner steps down (model-unavailable <model> --until <ISO> [--reason <t>] | <model> --clear)
   loadout    Show or change the MCP servers, plugins and connectors each role loads: loadout [set <role>]
+  extensions List every extension a session of this project can load: extensions [show <kind> <id>]
   restart    Stop and start one session or all of them, updating the roster (restart <name>|--all)
   scheduled-restart  The OS job that runs restart --all on a schedule: scheduled-restart install|remove|show
   register   Re-record an executor whose process was restarted by hand (register <executor>)
@@ -1560,6 +1561,10 @@ export async function runHierarchyCli(
         });
         deps.log(JSON.stringify(result));
         return 0;
+      }
+      case 'extensions': {
+        const { runExtensionsCommand } = await import('./hierarchy-extensions.js');
+        return runExtensionsCommand(argv.slice(1), deps);
       }
       case 'loadout': {
         const { createSystemIdentity, resolveCaller } =

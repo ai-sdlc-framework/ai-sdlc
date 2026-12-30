@@ -953,6 +953,52 @@ Memory is the peak resident size summed over the process tree.
 | planner (unchanged)         | 44.6k, 44.6k tokens                  | 1.2 GB, 1.2 GB                | 14, 14    |
 | operator-dispatch, executor | 44.6k, 37.0k tokens                  | 1.2 GB, 0.6 GB                | 14-16, 7  |
 
+### `extensions`
+
+Lists everything a session of this project can load, and reads one item (AISDLC-1908,
+[RFC-0073](../../spec/rfcs/RFC-0073-extensions-manager.md) phase 1). Both commands print JSON and
+write no file.
+
+```bash
+cli-hierarchy extensions                      # every item, and the files that could not be read
+cli-hierarchy extensions show <kind> <id>     # one item with its text
+```
+
+Kinds: `plugin`, `agent`, `skill`, `command`, `hook`, `rule` (`CLAUDE.md` files and
+`.claude/rules/`), `mcp`. Items come from the project, the user folder and installed plugins.
+Each has an `id`, `kind`, `name`, `source` (`project`, `user` or `plugin`), `file`, `route`,
+`mark`, and for a plugin's item `plugin`. A plugin itself has the source of its install record.
+
+| `route`        | When                                                               |
+| -------------- | ------------------------------------------------------------------ |
+| `pull-request` | A project file that git tracks: change it by a draft pull request. |
+| `user-file`    | A file whose real place is inside `~/.claude`.                     |
+| `read-only`    | Everything else; `reason` says why.                                |
+
+Read-only are plugin files, project files that git ignores or does not track, and items whose real
+place (links resolved) is outside the project or `~/.claude`. That includes the MCP servers kept in
+`~/.claude.json`, which is outside `~/.claude`.
+
+Every copy of a name is listed. `mark` is `switched off` when a settings file turns the item off
+(a plugin that is not enabled, `skillOverrides`, `disableAllHooks`, a disabled MCP server), else
+`not known`: which copy a session uses is not yet decided here (AISDLC-1909).
+
+`show` takes a kind and an id from the list, never a path. The text is cut at 64 KiB
+(`truncated`) and passes the secret redaction:
+
+- Markdown items: the file (for a skill, its `SKILL.md`). No text for a project or plugin file that
+  links outside its folder.
+- A hook: its own event, matcher and entry, never the rest of the settings file. Addresses in a
+  command keep the host only; `headers`, `env`, `args` and `url` are left out.
+- An MCP server: name, transport, program, and the names of its variables and headers. Arguments,
+  addresses and values are left out.
+
+A hook's `command` and `prompt` are shown as written after redaction, which knows common secret
+shapes only. Keep credentials out of them.
+
+Not listed: items built into Claude Code, claude.ai connectors, hooks inside the front matter of an
+agent or skill, and rule files a `CLAUDE.md` imports with `@`.
+
 ### `restart`
 
 Stop and start one session, or dispatch plus every executor, without `down` and `up`.
@@ -2228,14 +2274,14 @@ The `decision-to-research` row reminds the planner of work waiting at its tier. 
 
 The control service checks each resource sample (every 10 seconds) and raises a warning when a condition below holds. It raises them itself because it keeps running when launchd jobs do not.
 
-| Warning    | Condition                                                                                                                            | For                     | Closes when              | Next step in the text                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ------------------------ | ------------------------------------------------------------------------------- |
-| `disk`     | free disk under 10% on the volume of a served project                                                                                | 5 min                   | free disk is 10% or more | free space (`sweep-worktrees`, `ai-sdlc doctor`)                                |
-| `memory`   | swap in use and available memory under the 4 GiB floor                                                                               | 5 min                   | one sample without it    | stop executors or close programs                                                |
-| `load`     | one-minute load over twice the core count                                                                                            | 15 min                  | one sample without it    | check the busiest processes, lower the executor count                           |
-| `launches` | estimated process launches since the last restart over 1.5 billion                                                                   | at once                 | the host restarted       | restart when convenient; the limit is suspected, not proven                     |
-| `launchd`  | a `com.ai-sdlc.*` launchd job has last exit code 78, or the watchdog job of a served project has not completed for 5 minutes (macOS) | 78: at once; else 5 min | neither holds            | new processes may be failing on the whole host: try a command, restart the host |
-| `transcripts` | agent transcripts at 80% of their size limit, or expected to pass it ([runbook](control-service-runbook.md#15-transcript-retention-and-disk-use-contract-1200)) | at once | neither holds | keep fewer days or raise the limit; nothing is deleted |
+| Warning       | Condition                                                                                                                                                       | For                     | Closes when              | Next step in the text                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `disk`        | free disk under 10% on the volume of a served project                                                                                                           | 5 min                   | free disk is 10% or more | free space (`sweep-worktrees`, `ai-sdlc doctor`)                                |
+| `memory`      | swap in use and available memory under the 4 GiB floor                                                                                                          | 5 min                   | one sample without it    | stop executors or close programs                                                |
+| `load`        | one-minute load over twice the core count                                                                                                                       | 15 min                  | one sample without it    | check the busiest processes, lower the executor count                           |
+| `launches`    | estimated process launches since the last restart over 1.5 billion                                                                                              | at once                 | the host restarted       | restart when convenient; the limit is suspected, not proven                     |
+| `launchd`     | a `com.ai-sdlc.*` launchd job has last exit code 78, or the watchdog job of a served project has not completed for 5 minutes (macOS)                            | 78: at once; else 5 min | neither holds            | new processes may be failing on the whole host: try a command, restart the host |
+| `transcripts` | agent transcripts at 80% of their size limit, or expected to pass it ([runbook](control-service-runbook.md#15-transcript-retention-and-disk-use-contract-1200)) | at once                 | neither holds            | keep fewer days or raise the limit; nothing is deleted                          |
 
 Only the watchdog job records its completed runs, so the 5-minute check covers that job; exit code 78 is checked for every loaded job. A pause of more than 2 minutes between samples (a sleeping host) starts a duration again. A reading that fails changes nothing. The thresholds are `HOST_WARNING_THRESHOLDS` in `pipeline-cli/src/hierarchy/host-warnings.ts` and appear as the `warning.*` rows of `resources.limits`.
 
@@ -2545,7 +2591,7 @@ the action is `none`, except stale claims and takeover after executor death post
 | `behind-or-dirty`          | `land-prep`                 | `land-prep` (AISDLC-881) is not built yet and is served by `reenter` (`reconcile.ts` `TASK_ACTIONS`): `reenter` rebases a BEHIND PR; a DIRTY one goes to an executor) ([hand-review-path.md](hand-review-path.md))                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `needs-re-review`          | `review-resume`             | `reenter` (resume: carried forward by clean replay, else review; RFC-0061)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `rate-limited`             | `wait-and-rerun`            | recorded as `wait-and-rerun`, executed as `rerun-rate-limited`: every failing job (the `pr-ready` rollup aside) ran under 30 s and its annotation or log says `API rate limit exceeded for installation` (AISDLC-949), or, with no summary at all, the only failed gate jobs are `Detect Changes` (optionally plus `ai-sdlc/issue-link`) and every other gate job was skipped (AISDLC-953; no test ran); `gh run list --commit <sha> --workflow ai-sdlc-gate.yml` for the run id, then `gh run rerun <id> --failed` (no gate run for the head: no-op with a note) once per head SHA, at or after the next full hour; never `reenter` |
-| `stale-verdict-check`      | `rerun-stale-verdict-check` | `pr-ready` red, the `Review verdict (code PRs)` job red with no other failed check but the rollup and its status, and the record in `refs/ai-sdlc/verdicts/<sha>` valid now, whatever its commit date (AISDLC-1232, AISDLC-1832): `gh run rerun <gate run id> --failed` once per head SHA, recorded as `rerun` in `landing/<pr>/reentered.json`; a second stale classification on the head routes to the planner with reason `stale-verdict-check@2`                                                                                                                                                                                                                                                           |
+| `stale-verdict-check`      | `rerun-stale-verdict-check` | `pr-ready` red, the `Review verdict (code PRs)` job red with no other failed check but the rollup and its status, and the record in `refs/ai-sdlc/verdicts/<sha>` valid now, whatever its commit date (AISDLC-1232, AISDLC-1832): `gh run rerun <gate run id> --failed` once per head SHA, recorded as `rerun` in `landing/<pr>/reentered.json`; a second stale classification on the head routes to the planner with reason `stale-verdict-check@2`                                                                                                                                                                                 |
 | `real-failure`             | `reenter`                   | `cli-dispatch reenter <pr>` (manifest with the failing line and head SHA); when the failing line names low patch coverage or a failing suite, the reconciler adds `--developer-round --note <failing line>` so an unchanged patch id still runs the developer (AISDLC-1093)                                                                                                                                                                                                                                                                                                                                                          |
 | `cancelled-or-infra`       | `retrigger-once`            | `gh run list --commit <sha> --workflow ai-sdlc-gate.yml` for the run id, then `gh run rerun <id> --failed` (no gate run for the head: no-op with a note); once per head SHA                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `ready-to-flip`            | `flip-ready-takeover`       | `gh pr ready <n>`, only after executor death post-sign                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
