@@ -122,7 +122,7 @@
     "pipeline-cli/src/dispatch/complete.ts": 1,
     "pipeline-cli/src/dispatch/enqueue.ts": 1,
     "pipeline-cli/src/dispatch/requeue.ts": 1,
-    "pipeline-cli/src/dispatch/session-reaper.ts": 3,
+    "pipeline-cli/src/dispatch/session-reaper.ts": 2,
     "pipeline-cli/src/dispatch/supervisor.ts": 2,
     "pipeline-cli/src/dor/calibration-log.ts": 2,
     "pipeline-cli/src/dor/evaluate.ts": 3,

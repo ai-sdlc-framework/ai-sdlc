@@ -25,6 +25,7 @@ import type { DispatchManifest } from '../index.js';
 
 import { renderBriefBlock } from '../hierarchy/index.js';
 import { headVerdictCovers, parseArgv, runDispatchCli } from './dispatch.js';
+import { appendRunEvent } from '../runs/record.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 describe('parseArgv', () => {
@@ -296,46 +297,63 @@ describe('runDispatchCli', () => {
     expect(state.pid).toBe(99999);
   });
 
-  it('record-agent persists the recovery key; sessions reads it; complete marks it done (AISDLC-564)', async () => {
-    dispatchWriteManifest(boardDir, mkManifest('AISDLC-2040'));
-    await runDispatchCli([
-      'claim',
-      '--board-dir',
-      boardDir,
-      '--worker-kind',
-      'in-session-agent',
-      '--worker',
-      'w1',
-    ]);
-    const rec = await captureStdout(() =>
-      runDispatchCli([
-        'record-agent',
+  describe('sessions from the run record (AISDLC-1902)', () => {
+    let runsDir: string;
+    beforeEach(() => {
+      runsDir = mkdtempSync(path.join(tmpdir(), 'dispatch-runs-'));
+      vi.stubEnv('AI_SDLC_RUNS_DIR', runsDir);
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      removeFixtureDir(runsDir);
+    });
+
+    const developer = (runId: string, agentId: string, agentType = 'ai-sdlc:developer'): void =>
+      appendRunEvent({ event: 'agent', runId, agentId, agentType });
+
+    const claimRun = async (taskId: string): Promise<string> => {
+      dispatchWriteManifest(boardDir, mkManifest(taskId));
+      await runDispatchCli([
+        'claim',
         '--board-dir',
         boardDir,
-        '--task-id',
-        'AISDLC-2040',
-        '--agent-id',
-        'abc123',
-        '--worktree',
-        '/wt/aisdlc-2040',
-        '--transcript',
-        '/t/agent-abc123.jsonl',
-      ]),
-    );
-    expect(rec.exit).toBe(0);
-    const listed = await captureStdout(() =>
-      runDispatchCli(['sessions', '--board-dir', boardDir, '--json']),
-    );
-    expect(JSON.parse(listed.captured.raw)[0]).toMatchObject({
-      taskId: 'AISDLC-2040',
-      agentId: 'abc123',
-      worktreePath: '/wt/aisdlc-2040',
-      status: 'in-progress',
-    });
-    const text = await captureStdout(() => runDispatchCli(['sessions', '--board-dir', boardDir]));
-    expect(text.captured.raw).toContain('SendMessage abc123');
-    const done = await captureStdout(() =>
-      runDispatchCli([
+        '--worker-kind',
+        'in-session-agent',
+        '--worker',
+        'w1',
+      ]);
+      const file = path.join(boardDir, 'inflight', `${taskId}.dispatch.json`);
+      return (JSON.parse(readFileSync(file, 'utf-8')) as { traceId: string }).traceId;
+    };
+
+    const listed = async (): Promise<Array<Record<string, unknown>>> => {
+      const { captured } = await captureStdout(() =>
+        runDispatchCli(['sessions', '--board-dir', boardDir, '--json']),
+      );
+      return JSON.parse(captured.raw) as Array<Record<string, unknown>>;
+    };
+    const text = async (): Promise<string> =>
+      (await captureStdout(() => runDispatchCli(['sessions', '--board-dir', boardDir]))).captured
+        .raw;
+
+    it('prints the developer agent of an open run with no session file', async () => {
+      const runId = await claimRun('AISDLC-2040');
+      developer(runId, 'abc123');
+      developer(runId, 'reviewer1', 'ai-sdlc:code-reviewer');
+      expect(existsSync(path.join(boardDir, 'sessions'))).toBe(false);
+      expect(await listed()).toEqual([
+        {
+          taskId: 'AISDLC-2040',
+          runId,
+          agentId: 'abc123',
+          open: true,
+          worktree: mkManifest('AISDLC-2040').worktree,
+          resume: 'SendMessage abc123',
+        },
+      ]);
+      expect(await text()).toContain('resume: SendMessage abc123');
+
+      await runDispatchCli([
         'complete',
         '--board-dir',
         boardDir,
@@ -345,99 +363,42 @@ describe('runDispatchCli', () => {
         'success',
         '--worker',
         'w1',
-      ]),
-    );
-    expect(done.exit).toBe(0);
-    const after = await captureStdout(() =>
-      runDispatchCli(['sessions', '--board-dir', boardDir, '--json']),
-    );
-    expect(JSON.parse(after.captured.raw)[0].status).toBe('done');
-  });
+      ]);
+      const [done] = await listed();
+      expect(done).toMatchObject({ open: false, agentId: 'abc123' });
+      expect(done?.worktree).toBe(mkManifest('AISDLC-2040').worktree);
+      expect(done?.resume).toBeUndefined();
+    });
 
-  it('executor.md wires record-agent; the recovery key survives a kill (AISDLC-564.1)', async () => {
-    const commands = path.resolve(__dirname, '../../../ai-sdlc-plugin/commands');
-    const executor = readFileSync(path.join(commands, 'executor.md'), 'utf-8');
-    expect(executor).toContain('cli-dispatch.mjs" record-agent');
-    expect(readFileSync(path.join(commands, 'orchestrator-tick.md'), 'utf-8')).not.toContain(
-      'record-agent',
-    );
-    expect(readFileSync(path.join(commands, 'dispatch-worker.md'), 'utf-8')).not.toContain(
-      'record-agent',
-    );
-    // Flags documented in executor.md are the ones the CLI accepts.
-    for (const flag of ['--task-id', '--agent-id', '--worktree', '--transcript']) {
-      expect(executor).toContain(flag);
-    }
-    // Dispatch time: record. Then the subagent is "killed" (no complete call).
-    const rec = await captureStdout(() =>
-      runDispatchCli([
-        'record-agent',
-        '--board-dir',
-        boardDir,
-        '--task-id',
-        'AISDLC-2041',
-        '--agent-id',
-        'killed-agent-1',
-        '--worktree',
-        '/wt/aisdlc-2041',
-        '--transcript',
-        '/t/agent-killed-agent-1.jsonl',
-      ]),
-    );
-    expect(rec.exit).toBe(0);
-    const listed = await captureStdout(() =>
-      runDispatchCli(['sessions', '--board-dir', boardDir, '--json']),
-    );
-    expect(JSON.parse(listed.captured.raw)[0]).toMatchObject({
-      taskId: 'AISDLC-2041',
-      agentId: 'killed-agent-1',
-      worktreePath: '/wt/aisdlc-2041',
-      transcriptPath: '/t/agent-killed-agent-1.jsonl',
-      status: 'in-progress',
+    it('prints the agent of the newest run after a second round', async () => {
+      const at = (second: number): Date => new Date(Date.UTC(2026, 11, 30, 0, 0, second));
+      for (const [n, runId] of ['1'.repeat(32), '2'.repeat(32)].entries()) {
+        appendRunEvent({ event: 'opened', runId, taskId: 'AISDLC-2041' }, { now: at(n) });
+        developer(runId, `round-${n + 1}`);
+      }
+      const rows = await listed();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ runId: '2'.repeat(32), agentId: 'round-2' });
+      expect(rows[0]?.worktree).toBeUndefined();
+    });
+
+    it('reports an empty record, and a run with no developer agent', async () => {
+      expect(await text()).toContain('no runs recorded');
+      await claimRun('AISDLC-2042');
+      expect(await text()).toContain('agent=-');
     });
   });
 
-  it('record-agent rejects a bad task id; sessions reports empty', async () => {
-    const bad = await captureStdout(() =>
-      runDispatchCli([
-        'record-agent',
-        '--board-dir',
-        boardDir,
-        '--task-id',
-        'nope',
-        '--agent-id',
-        'a',
-        '--worktree',
-        '/w',
-      ]),
-    );
-    expect(bad.exit).toBe(2);
-    const none = await captureStdout(() => runDispatchCli(['sessions', '--board-dir', boardDir]));
-    expect(none.captured.raw).toContain('no session records');
-  });
-
-  it('record-agent ignores a bare --transcript flag instead of storing "true" (AISDLC-564)', async () => {
-    const rec = await captureStdout(() =>
-      runDispatchCli([
-        'record-agent',
-        '--board-dir',
-        boardDir,
-        '--task-id',
-        'AISDLC-2090',
-        '--agent-id',
-        'a1',
-        '--worktree',
-        '/w',
-        '--transcript',
-      ]),
-    );
-    expect(rec.exit).toBe(0);
-    const listed = await captureStdout(() =>
-      runDispatchCli(['sessions', '--board-dir', boardDir, '--json']),
-    );
-    const [session] = JSON.parse(listed.captured.raw) as Array<Record<string, unknown>>;
-    expect(session.agentId).toBe('a1');
-    expect(session.transcriptPath).toBeUndefined();
+  it('record-agent is an unknown command and executor.md does not name it', async () => {
+    const executor = path.resolve(__dirname, '../../../ai-sdlc-plugin/commands/executor.md');
+    expect(readFileSync(executor, 'utf-8')).not.toContain('record-agent');
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(await runDispatchCli(['record-agent', '--board-dir', boardDir])).toBe(2);
+      expect(stderr.mock.calls[0]?.[0]).toContain("unknown subcommand 'record-agent'");
+    } finally {
+      stderr.mockRestore();
+    }
   });
 
   it('sweep returns no reaped IDs when nothing is stale', async () => {

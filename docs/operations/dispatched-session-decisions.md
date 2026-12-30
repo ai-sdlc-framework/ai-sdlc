@@ -164,18 +164,18 @@ node pipeline-cli/bin/cli-decisions.mjs escalate --route operational --park \
 ## Recovering a killed subagent (AISDLC-564)
 
 A developer subagent killed by a usage limit can be resumed from its transcript with
-`SendMessage <agentId>`. The recovery key is recorded in the per-task session record
-`.ai-sdlc/dispatch/sessions/<task-id-lower>.session.json` (local only, gitignored) by
-`cli-dispatch record-agent`, which stores `agentId`, `worktreePath` and optionally
-`transcriptPath` (a path; transcript content is never copied). `cli-dispatch complete` sets the
-record's `status` to `done` or `failed`, so an `in-progress` record is a stale or running agent.
+`SendMessage <agentId>`. The recovery key is the developer agent id in the run record
+(`~/.ai-sdlc/runs/`, RFC-0072), which the `SubagentStart` hook writes; no model step saves it.
+`cli-dispatch sessions` prints the newest run of each task: run id, developer agent id, whether
+the run is open, the worktree (while the board still holds the claim manifest or its snapshot)
+and, for an open run, the resume hint.
 
 ```bash
-node pipeline-cli/bin/cli-dispatch.mjs sessions          # task, status, agent, worktree, resume hint
+node pipeline-cli/bin/cli-dispatch.mjs sessions          # task, open, run, agent, worktree, resume hint
 node pipeline-cli/bin/cli-dispatch.mjs sessions --json
 ```
 
-Check the worktree for uncommitted work (`git -C <worktreePath> status`), then resume with
+Check the worktree for uncommitted work (`git -C <worktree> status`), then resume with
 `SendMessage <agentId>`. Resuming is a judgement call and is never automatic.
 
 ## Durable persistence (AISDLC-546)

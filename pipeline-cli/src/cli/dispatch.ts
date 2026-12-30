@@ -104,7 +104,7 @@
  *
  * Executor loop (RFC-0051 section 5):
  *
- *   - `record-agent` / `sessions` (AISDLC-564) — persist and read the subagent recovery key.
+ *   - `sessions` (AISDLC-564) — read the subagent recovery key from the run record.
  *   - `complete --task-id <id> --outcome <enum> --worker <name> [--pr <number>]
  *     [--follow-ups <ids>] [--decisions <ids>] [--pr-url <url>] [--notes <s>]`
  *     — write the verdict for the inflight task this executor holds: done/
@@ -166,12 +166,10 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
+import { DEFAULT_BOARD_DIR, repoRootOfBoard } from '../dispatch/board-dir.js';
 import { fileURLToPath } from 'node:url';
 
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
-
-import { formatSessionLine, listSessions, recordAgentSession } from '../dispatch/sessions.js';
 
 import { classifyAndRecord, type PrFacts } from '../hierarchy/pr-state.js';
 import type { OnMainCheck } from '../hierarchy/superseded.js';
@@ -1045,40 +1043,20 @@ export async function runDispatchCli(
       }
     }
 
-    case 'record-agent': {
-      const { TASK_ID_RE } = await import('../dispatch/board.js');
-
-      // AISDLC-564: persist the recovery key (agentId) of a dispatched subagent.
-      const taskId = requireFlag(flags, 'task-id');
-      const agentId = requireFlag(flags, 'agent-id');
-      const worktreePath = requireFlag(flags, 'worktree');
-      if (!TASK_ID_RE.test(taskId)) {
-        process.stderr.write(`cli-dispatch record-agent: '${taskId}' is not a valid task id\n`);
-        return 2;
-      }
-      const session = recordAgentSession(boardDir, {
-        taskId,
-        agentId,
-        worktreePath,
-        ...(flags['transcript'] && flags['transcript'] !== 'true'
-          ? { transcriptPath: flags['transcript'] }
-          : {}),
-      });
-      out({ ok: true, session });
-      return 0;
-    }
-
     case 'sessions': {
-      // AISDLC-564: read the recovery records straight from the repo.
-      const sessions = listSessions(boardDir).sort((a, b) => a.taskId.localeCompare(b.taskId));
+      // AISDLC-564: the recovery keys, read from the run record (AISDLC-1902).
+      const { runSessions, formatRunSessionLine } = await import('../runs/view.js');
+      const { repoIdFor } = await import('@ai-sdlc/reference/log');
+      const root = repoRootOfBoard(boardDir);
+      const sessions = runSessions(boardDir, root ? repoIdFor(root) : undefined);
       if (flags['json'] === 'true') {
         out(sessions);
         return 0;
       }
       process.stdout.write(
         sessions.length === 0
-          ? 'no session records\n'
-          : sessions.map((s) => formatSessionLine(s)).join('\n') + '\n',
+          ? 'no runs recorded\n'
+          : sessions.map((s) => formatRunSessionLine(s)).join('\n') + '\n',
       );
       return 0;
     }
@@ -2086,8 +2064,7 @@ Subcommands:
            [--follow-ups <ids>] [--decisions <ids>] [--notes <s>] [--cause <s>]
            [--resume-after <iso>]   (usage-limit stop with a reset time: WIP-commit, wait in the queue until then)
   next-subid <task-id> [--work-dir <path>]
-  record-agent --task-id <id> --agent-id <id> --worktree <path> [--transcript <path>]
-  sessions [--json]   (agent recovery records: which agent owned which task and worktree)
+  sessions [--json]   (newest run of each task from the run record: developer agent, open, worktree, resume hint)
 
 Phase 1.5 (RFC-0041 OQ-4 / AISDLC-377.2) — iteration mechanism:
   write-resume-signal --task-id <id> --feedback <s>

@@ -27,7 +27,6 @@ import { writeEscalationFile } from '../hierarchy/escalation-file.js';
 import { assertClaimOwner } from '../hierarchy/caller-identity.js';
 import { snapshotFailedManifest } from './requeue.js';
 import { snapshotDoneManifest } from './resume.js';
-import { markSessionOutcome } from './sessions.js';
 import {
   parkWaitingForMain,
   readRedMain,
@@ -279,7 +278,6 @@ export function completeTask(boardDir: string, opts: CompleteOptions): CompleteR
     delete verdict.decisionIds;
     const file = writeVerdict(boardDir, verdict);
     parkWaitingForMain(boardDir, inflight, workerId, now());
-    markSessionOutcome(boardDir, opts.taskId, 'failed', opts.prUrl);
     return { verdictPath: file, state: 'failed', verdict };
   }
   if (opts.cause === WAITING_FOR_MAIN_CAUSE) {
@@ -317,9 +315,6 @@ export function completeTask(boardDir: string, opts: CompleteOptions): CompleteR
   // A finished task may be sent back for another round, which needs its manifest;
   // written after the verdict, so a snapshot never exists for a task with no verdict.
   if (state !== 'failed' && opts.outcome === 'success') snapshotDoneManifest(boardDir, inflight);
-  // AISDLC-564: reflect the outcome on the agent recovery record (no-op when absent).
-  if (opts.outcome !== 'iterate-needed')
-    markSessionOutcome(boardDir, opts.taskId, state, opts.prUrl);
   return { verdictPath, state, verdict };
 }
 
