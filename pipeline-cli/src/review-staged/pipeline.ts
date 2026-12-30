@@ -562,6 +562,25 @@ function transcriptJsonl(t: ProbeTranscript, at: string): string {
   return lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
 }
 
+/**
+ * The default lookup for one run. Several probes trace the same hunk or file, and each lookup
+ * searches and parses the repository, so identical queries are answered once.
+ */
+function oncePerQuery(
+  lookup: NonNullable<ExecutorHooks['dependencyQuery']>,
+): NonNullable<ExecutorHooks['dependencyQuery']> {
+  const answers = new Map<string, Promise<string>>();
+  return (query) => {
+    const key = JSON.stringify([query.symbols, query.files]);
+    let answer = answers.get(key);
+    if (!answer) {
+      answer = Promise.resolve(lookup(query));
+      answers.set(key, answer);
+    }
+    return answer;
+  };
+}
+
 /** False when no grammar that the trace probes' files need can be loaded. */
 async function parserLoads(
   traces: readonly Probe[],
@@ -616,7 +635,7 @@ export async function executeStagedReview(
   let traceUnavailable: StagedDispatchRecord['traceUnavailable'];
   if (!dependencyQuery) {
     if (await parserLoads(traces, opts.dependencyLookup?.grammarPaths))
-      dependencyQuery = createTreeSitterDependencyQuery(opts.dependencyLookup);
+      dependencyQuery = oncePerQuery(createTreeSitterDependencyQuery(opts.dependencyLookup));
     else traceUnavailable = { reason: 'parser-unavailable', probes: traces.length };
   }
 

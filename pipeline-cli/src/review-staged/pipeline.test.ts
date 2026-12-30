@@ -32,6 +32,7 @@ import {
   synthesizerPromptForRun,
   countProbes,
 } from './pipeline.js';
+import { runGit } from '../review-plan/executor-git.js';
 import { parseDiff } from '../review-risk-map/diff.js';
 import { computeSeal, StagedIntegrityError } from './seal.js';
 import { RUN_FILES, readDispatchRecord, readRunJson, stagedRunDir } from './run-store.js';
@@ -134,6 +135,7 @@ const runDirOf = (f: Fixture) => stagedRunDir(f.artifacts, TASK);
 async function throughExecute(
   f: Fixture,
   over: Partial<Parameters<typeof executeStagedReview>[0]> = {},
+  extraProbes: (baseline: Baseline) => Baseline['probes'] = () => [],
 ) {
   const prep = await prepare(f);
   if (!prep.ok) throw new Error(`prepare failed: ${prep.reason}`);
@@ -141,7 +143,7 @@ async function throughExecute(
   const planOut = JSON.stringify({
     schemaVersion: 1,
     baselineVersion: baseline.version,
-    probes: baseline.probes,
+    probes: [...baseline.probes, ...extraProbes(baseline)],
   });
   const planned = await planStagedReview({
     taskId: TASK,
@@ -406,6 +408,29 @@ describe('executeStagedReview', () => {
     expect(traces.every((t) => t.includes('dependency query result'))).toBe(true);
     expect(traces.some((t) => t.includes('src/caller.ts#useB'))).toBe(true);
     expect((await readDispatchRecord(runDirOf(f)))?.traceUnavailable).toBeUndefined();
+  });
+
+  it('looks up once what two trace probes ask', async () => {
+    const f = makeFixture({ caller: true });
+    let lookups = 0;
+    const { calls, baseline } = await throughExecute(
+      f,
+      {
+        dependencyLookup: {
+          git: async (args, o) => {
+            if (args[0] === 'ls-tree') lookups++;
+            return runGit(args, o);
+          },
+        },
+      },
+      (b) => {
+        const first = b.probes.find((p) => p.type === 'trace')!;
+        return [{ ...first, id: 'again', baseline: false }];
+      },
+    );
+    const traces = baseline.probes.filter((p) => p.type === 'trace').length;
+    expect(calls.filter((c) => c.probeType === 'trace')).toHaveLength(traces + 1);
+    expect(lookups).toBe(traces);
   });
 
   it('lets a lookup the caller passes replace the default one', async () => {
