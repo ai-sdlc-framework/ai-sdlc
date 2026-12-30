@@ -78,6 +78,22 @@ reviewers:
       -----BEGIN PUBLIC KEY-----
       MCowBQYDK2VwAyEA4ffdPxGoKLIfEMkfkLMlrp8YtJ5wmn+dVv3CJJhLGlQ=
       -----END PUBLIC KEY-----
+  - identity: 'dominique@reliablegenius.io'
+    machine: 'doms-macbook-2026-12'
+    addedAt: '2026-12-30'
+    addedBy: 'deefactorial'
+    pubkey: |
+      -----BEGIN PUBLIC KEY-----
+      MCowBQYDK2VwAyEAcRXlFrmm0lrAETgyG6GYu/PDZ55ZDecnC+GXrUN9CWk=
+      -----END PUBLIC KEY-----
+  - identity: 'release-bot@ai-sdlc.io'
+    machine: 'ci-runner-2026-12'
+    addedAt: '2026-12-30'
+    addedBy: 'deefactorial'
+    pubkey: |
+      -----BEGIN PUBLIC KEY-----
+      MCowBQYDK2VwAyEA3eELvkzo+gg9/Sb7Ojus5mtaiBcq4oOM0LsLXHwWg4U=
+      -----END PUBLIC KEY-----
 
 # ─── RFC-0043 Phase 1 — Author allowlist extension ────────────────────────────
 #
