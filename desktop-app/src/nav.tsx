@@ -28,13 +28,15 @@ export interface NavTo {
 export interface BackStep extends NavFrom {
   project: string;
   entry: MenuEntry;
+  /** The item that was opened; its row gets the focus on return. */
+  row: string;
 }
 
 export type NavigateFn = (to: NavTo, from: NavFrom) => void;
 
 /** The step back that opening `to` from `where` leaves behind. */
 export const backStepFor = (
-  where: { project: string; entry: MenuEntry },
+  where: { project: string; entry: MenuEntry; row: string },
   from: NavFrom,
 ): BackStep => ({
   ...where,

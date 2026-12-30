@@ -120,7 +120,7 @@ function PlanDetail({
   if (!d.ok) return <p role="status">{id} was not found</p>;
   const open = d.questions.filter((q) => q.open);
   return (
-    <section aria-label={`Plan ${id}`}>
+    <section aria-label={`Plan ${id}`} tabIndex={-1}>
       <div>
         <RowId>{d.id}</RowId> <StateBadge word={d.lifecycle} />
       </div>
@@ -174,6 +174,7 @@ function PlanDetail({
                   type="button"
                   className={styles.taskRow}
                   data-nav
+                  data-row={t.id}
                   title={`Open ${t.id} in Tasks`}
                   onClick={() =>
                     navigate(

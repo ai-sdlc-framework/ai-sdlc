@@ -68,6 +68,57 @@ export function focusListRow(): boolean {
   return true;
 }
 
+/** Finds, in the list pane, the element focus should end on; null while the view still loads. */
+export type Landing = (pane: HTMLElement) => HTMLElement | null;
+
+/** The back link of a detail column, so an opened item has the focus inside its view. */
+export const detailBackLink: Landing = (pane) =>
+  pane.querySelector<HTMLElement>('aside [data-testid="back-link"]');
+
+/**
+ * The row of task `taskId` in the plan `planId`; the plan itself once it is loaded without that
+ * row.
+ */
+export const planTaskRow =
+  (planId: string, taskId: string): Landing =>
+  (pane) => {
+    const plan = [...pane.querySelectorAll<HTMLElement>('section[aria-label]')].find(
+      (el) => el.getAttribute('aria-label') === `Plan ${planId}`,
+    );
+    if (!plan) return null;
+    const rows = [...plan.querySelectorAll<HTMLElement>('[data-row]')];
+    return rows.find((el) => el.dataset.row === taskId) ?? plan;
+  };
+
+/**
+ * Focuses the list pane at once, then the element `find` returns when the view has loaded it, and
+ * brings that element into the window. It gives up as soon as the person focuses something else or
+ * presses the pointer. Returns the cancel.
+ */
+export function landFocus(find: Landing): () => void {
+  const pane = document.querySelector<HTMLElement>('[data-pane="list"]');
+  if (!pane) return () => {};
+  pane.focus();
+  const observer = new MutationObserver(() => land());
+  const stop = () => {
+    observer.disconnect();
+    document.removeEventListener('focusin', stop);
+    document.removeEventListener('pointerdown', stop, true);
+  };
+  const land = () => {
+    const target = find(pane);
+    if (!target) return;
+    stop();
+    target.focus();
+    target.scrollIntoView?.({ block: 'nearest' });
+  };
+  document.addEventListener('focusin', stop);
+  document.addEventListener('pointerdown', stop, true);
+  observer.observe(pane, { childList: true, subtree: true });
+  land();
+  return stop;
+}
+
 /** Installs the roving focus for the whole document. */
 export function useRovingFocus(): void {
   useEffect(() => {
