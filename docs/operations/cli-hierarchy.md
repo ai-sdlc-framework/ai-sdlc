@@ -49,7 +49,7 @@ reads the real `--help` output and fails when this page omits a command or optio
 - [Quota and cost events](#quota-and-cost-events)
 - [HC_design three-state diagnostic (AISDLC-171)](#hc_design-three-state-diagnostic-aisdlc-171)
 - [Fork-PR workflow safety pattern (AISDLC-381)](#fork-pr-workflow-safety-pattern-aisdlc-381)
-- [Liveness detection and session reaper](#liveness-detection-and-session-reaper)
+- [Liveness detection](#liveness-detection)
 - [Cancel back-channel](#cancel-back-channel)
 - [The executor loop](#the-executor-loop)
 - [The operator-dispatch loop](#the-operator-dispatch-loop)
@@ -3411,81 +3411,20 @@ If the fork PR still fails after re-trigger, capture the workflow run
 logs and file a backlog task referencing AISDLC-381 + the fork PR
 number for follow-up investigation.
 
-## Liveness detection and session reaper
+## Liveness detection
 
-**AISDLC-481** — the session reaper detects sessions that have stopped
-heartbeating and marks them `failed` automatically.
-
-### How liveness works
-
-Every `/ai-sdlc execute` session writes `lastHeartbeat` to its session file
-(`.ai-sdlc/dispatch/sessions/<task-id>.session.json`) at each Step 0-13
-transition via `update_session_state`. The reaper (`reapStaleSessions` in
-`pipeline-cli/src/dispatch/session-reaper.ts`) compares the current wall time
-against `lastHeartbeat` (falling back to `spawnedAt` when no heartbeat has
-been written yet).
-
-**Default threshold: 30 minutes.** Sessions whose heartbeat anchor is older
-than 30 minutes are reaped. This matches the Dispatch Board inflight sweeper
-threshold (RFC-0041 OQ-3) so the two substrates have identical liveness
-windows.
-
-### Two-substrate reconciliation
-
-The session coordination layer (the retired execute-parallel, AISDLC-763, left these files in place) has two independent substrates that
-track session state:
-
-| Substrate                    | File location                                                     | Purpose                                    |
-| ---------------------------- | ----------------------------------------------------------------- | ------------------------------------------ |
-| **Session file substrate**   | `.ai-sdlc/dispatch/sessions/<task>.session.json`                  | tmux session coordination                  |
-| **Dispatch Board substrate** | `.ai-sdlc/dispatch/inflight/<task>.dispatch.json` + `.state.json` | Conductor/Worker Dispatch Board (RFC-0041) |
-
-When a session dies, both substrates must be updated consistently — an orphan
-in one while the other shows the session alive creates a false-positive
-"still running" state.
-
-The reaper reconciles both:
-
-1. **Session file reap**: when `lastHeartbeat` is stale, marks the session
-   file `status: failed`.
-2. **Board reconcile**: sweeps the Dispatch Board inflight entry for the same
-   `taskId`. If an inflight entry exists, it is moved to `failed/` with a
-   `stale-heartbeat` diagnostic. If no inflight entry exists (the session was
-   a pure tmux session without a board manifest), a diagnostic is still written
-   to `failed/` so the Conductor's verdict poll records the event.
-3. **Board-only orphan sweep**: after the session-file pass, a board-level
-   sweep catches inflight entries that have no corresponding session file
-   (Workers without a session file). These appear in
-   `SessionReaperResult.boardOnlyReaped`.
-
-### When the reaper runs
-
-The reaper runs from the session status refresh. You can also invoke it programmatically:
-
-```typescript
-import { reapStaleSessions } from '@ai-sdlc/pipeline-cli';
-
-const result = reapStaleSessions({
-  boardDir: '.ai-sdlc/dispatch',
-  staleMs: 30 * 60 * 1000, // 30 minutes (default)
-});
-// result.reaped[].taskId — session-file reaped tasks
-// result.boardOnlyReaped[] — board-only reaped task IDs
-```
-
-### Manual inspection
+The claim is the only liveness record. Every `/ai-sdlc execute` run writes `lastHeartbeat` to
+`.ai-sdlc/dispatch/inflight/<task>.state.json` at each step boundary and while a long step runs.
+A stale claim is returned to `queue/`, or moved to `failed/` past the retry limit, by
+`requeueStaleInflight` (`cli-dispatch reap`). The per-task session record and its reaper are gone
+(AISDLC-1902).
 
 ```bash
-# Check a session file's last heartbeat
-cat .ai-sdlc/dispatch/sessions/aisdlc-462.session.json | jq '.lastHeartbeat, .status'
-
-# Check board inflight state
 ls .ai-sdlc/dispatch/inflight/
 cat .ai-sdlc/dispatch/inflight/AISDLC-462.state.json | jq '.lastHeartbeat'
 ```
 
-If a session appears stuck (heartbeat age > 30 min), the reaper will clean it
-up on the next status refresh; `cli-hierarchy status` shows the current state.
+`cli-hierarchy status` shows the current state.
 
 ---
 
@@ -3505,10 +3444,9 @@ when the signal is present.
 On cancel:
 
 1. The cancel signal file is removed (idempotent — no spurious re-cancel on restart).
-2. The session file status is updated to `cancelled`.
-3. A board diagnostic is written to `.ai-sdlc/dispatch/failed/` so the
+2. A board diagnostic is written to `.ai-sdlc/dispatch/failed/` so the
    Conductor's verdict poll sees the cancellation.
-4. The pipeline exits 1.
+3. The pipeline exits 1.
 
 ### Cancel signal schema
 

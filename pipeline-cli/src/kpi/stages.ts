@@ -107,8 +107,8 @@ function readJson(file: string): Record<string, unknown> | undefined {
 }
 
 /**
- * Whether the board shows a session on the task: a running executor in the roster, or a claim or
- * session record with a heartbeat that is not stale.
+ * Whether the board shows a session on the task: a running executor in the roster, or a claim
+ * with a heartbeat that is not stale.
  */
 export function isTaskWorking(boardDir: string, taskId: string, now: number): boolean {
   const id = taskId.toLowerCase();
@@ -119,13 +119,8 @@ export function isTaskWorking(boardDir: string, taskId: string, now: number): bo
       (x) => x.role === 'executor' && x.status === 'running' && x.name?.endsWith(`-${id}`),
     );
   if (running) return true;
-  return [
-    path.join(boardDir, 'inflight', `${taskId}.state.json`),
-    path.join(boardDir, 'sessions', `${id}.session.json`),
-  ].some((file) => {
-    const beat = Date.parse(String(readJson(file)?.lastHeartbeat));
-    return now - beat <= DEFAULT_HEARTBEAT_STALE_MS;
-  });
+  const claim = readJson(path.join(boardDir, 'inflight', `${taskId}.state.json`));
+  return now - Date.parse(String(claim?.lastHeartbeat)) <= DEFAULT_HEARTBEAT_STALE_MS;
 }
 
 /** Milliseconds of `[from, to]` covered by the intervals. */

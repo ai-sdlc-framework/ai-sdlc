@@ -65,7 +65,7 @@ import { VERIFY_SLOT_REFUSED_CAUSE } from '../runtime/verify-slots.js';
 import { buildVerdictRefspec } from './verdict-ref-push.js';
 import { markTaskDone } from './task-done.js';
 import { clearRejectedPush, saveRejectedPush } from './rejected-push.js';
-import { recordSessionPr, updateSessionState } from './session.js';
+import { refreshClaimHeartbeat } from './session.js';
 import type { DoneInstruction, NextStepContext, NextStepState, StopInstruction } from './types.js';
 
 // ── lease-push preflight (AISDLC-798) ────────────────────────────────
@@ -774,7 +774,6 @@ async function shipInner(
     const m = prUrl ? /\/pull\/(\d+)/.exec(prUrl) : null;
     prNumber = m ? Number(m[1]) : null;
   }
-  if (prUrl) recordSessionPr(ctx, state.taskIdLower, prUrl);
 
   // AISDLC-1270: the deferred verdict ref (no PR existed at Step 11a) goes out now, naming the PR.
   if (!needsHuman && !priorPr && prNumber !== null) {
@@ -832,7 +831,7 @@ async function shipInner(
   if (!needsHuman && prNumber !== null && fixesPr === undefined) {
     await flipReady(ctx, prNumber, notes);
   }
-  await updateSessionState(ctx, state.taskIdLower, 'done');
+  refreshClaimHeartbeat(ctx, state.taskIdLower, 'done');
 
   return {
     action: 'done',

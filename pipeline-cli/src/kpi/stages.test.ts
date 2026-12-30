@@ -115,10 +115,10 @@ describe('records of the board and the tick', () => {
     writeFileSync(path.join(dir, file), JSON.stringify(value));
   };
 
-  it('sees a session in the roster, the claim or the session record', () => {
+  it('sees a session in the roster or the claim', () => {
     const now = T0 + HOUR;
     expect(isTaskWorking(dir, 'AISDLC-1', now)).toBe(false);
-    write('sessions/aisdlc-1.session.json', { lastHeartbeat: iso(0) });
+    write('inflight/AISDLC-1.state.json', { lastHeartbeat: iso(0) });
     expect(isTaskWorking(dir, 'AISDLC-1', now)).toBe(false);
     write('inflight/AISDLC-1.state.json', { lastHeartbeat: iso(45) });
     expect(isTaskWorking(dir, 'AISDLC-1', now)).toBe(true);
@@ -141,7 +141,7 @@ describe('records of the board and the tick', () => {
       `${JSON.stringify(span(10, 5, { kind: 'wait', name: 'verify-slot', waitedOn: 'a free slot' }))}\n`,
     );
     vi.stubEnv('AI_SDLC_TIMINGS_FILE', timings);
-    write('sessions/aisdlc-1.session.json', { lastHeartbeat: iso(0) });
+    write('inflight/aisdlc-1.state.json', { lastHeartbeat: iso(0) });
     const pr = { number: 1, headRefName: 'ai-sdlc/aisdlc-1-x', createdAt: iso(0) };
     const other = { number: 2, headRefName: 'ai-sdlc/release', createdAt: iso(0) };
     const tick = (m: number, isDraft: boolean, listed: FlowPr[] = []) => {

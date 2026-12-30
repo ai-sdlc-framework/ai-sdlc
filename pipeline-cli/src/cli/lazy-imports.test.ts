@@ -100,7 +100,6 @@ const ALLOWED: Record<string, string[]> = {
   dispatch: [
     '../clock.js',
     '../dispatch/board-dir.js',
-    '../dispatch/sessions.js',
     '../dor/dispatch-readiness.js',
     '../hierarchy/filing-branches.js',
     '../hierarchy/gh-read-cache.js',

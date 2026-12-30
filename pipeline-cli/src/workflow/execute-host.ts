@@ -47,7 +47,7 @@ import {
   parseReviewReports,
   type ReviewerReport,
 } from '../next-step/review-finalize.js';
-import { checkCancelSignal, updateSessionState } from '../next-step/session.js';
+import { checkCancelSignal, refreshClaimHeartbeat } from '../next-step/session.js';
 import { advanceStagedRound, STAGED_REPORT_SHAPE } from '../next-step/staged-round.js';
 import type {
   Instruction,
@@ -280,7 +280,7 @@ class ExecuteHost implements EngineHost {
     };
     this.state = state;
     run.scratch.devPrompt = { file: init.promptFile, ...(init.model ? { model: init.model } : {}) };
-    await updateSessionState(ctx, state.taskIdLower, '01-validated');
+    refreshClaimHeartbeat(ctx, state.taskIdLower, '01-validated');
     if (this.cancelled(state)) return this.cancelHalt(state);
     if (init.resumed) {
       // AISDLC-947: an unchanged patch id needs no developer and no reviewer.
@@ -397,7 +397,7 @@ class ExecuteHost implements EngineHost {
       return { kind: 'ok', output: { reviewers: [] } };
     }
     run.scratch.nothingToSpawn = false;
-    await updateSessionState(ctx, state.taskIdLower, '07-reviewers-running');
+    refreshClaimHeartbeat(ctx, state.taskIdLower, '07-reviewers-running');
     return { kind: 'ok', output: { reviewers: prep.review.spawned.map((r) => r.agent) } };
   }
 
@@ -458,7 +458,7 @@ class ExecuteHost implements EngineHost {
           };
         }
       }
-      await updateSessionState(ctx, state.taskIdLower, '10-signing');
+      refreshClaimHeartbeat(ctx, state.taskIdLower, '10-signing');
     }
     const result = await deps.ship(ctx, state);
     state.phase = result.action === 'done' ? 'done' : 'aborted';
@@ -481,7 +481,7 @@ class ExecuteHost implements EngineHost {
     const state = this.s;
     if (node?.kind === 'agent' && node.role === 'developer') {
       const dev = run.scratch.devPrompt as { file: string; model?: string };
-      await updateSessionState(ctx, state.taskIdLower, '05-dev-running');
+      refreshClaimHeartbeat(ctx, state.taskIdLower, '05-dev-running');
       const instruction = buildSpawnDeveloper(ctx, state, dev.file, dev.model);
       state.phase = 'awaiting-developer';
       state.pending = instruction;
@@ -532,7 +532,7 @@ class ExecuteHost implements EngineHost {
     const state = this.s;
     if (node?.kind === 'agent') {
       delete state.pending;
-      await updateSessionState(ctx, state.taskIdLower, '06-dev-done');
+      refreshClaimHeartbeat(ctx, state.taskIdLower, '06-dev-done');
       if (this.cancelled(state)) {
         return {
           kind: 'halt',
@@ -636,7 +636,7 @@ class ExecuteHost implements EngineHost {
     for (const w of fin.warnings) ctx.logger.warn(w);
     state.verdict = fin.verdict;
     recordRound(state);
-    await updateSessionState(ctx, state.taskIdLower, '07c-leaves-emitted');
+    refreshClaimHeartbeat(ctx, state.taskIdLower, '07c-leaves-emitted');
     if (this.cancelled(state)) {
       return {
         kind: 'halt',

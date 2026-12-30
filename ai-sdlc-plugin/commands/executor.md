@@ -96,17 +96,6 @@ command with the `Skill` tool, passing `$TASK_ID` as the only argument. If it re
 no git hooks directory, run `pnpm install --frozen-lockfile && pnpm run prepare` there (scripts stay
 enabled); if still missing, report `failed` and stop: never commit from such a worktree. Reviews run only inside that command, through its shared incremental decision (`cli-incremental-decide plan`): never run reviewers any other way. The pipeline (`next-step`) refreshes your claim's `inflight/<task>.state.json` (step marker, `lastHeartbeat`, `phase`) at every step boundary itself; do not heartbeat by hand. The dispatch tick reaps your claim only when its phase is `done` or `aborted` with no verdict, or its heartbeat is older than the stall window (20 minutes), and in both cases no `next-step` is running under you. A rebased commit on a resume is pushed through the pipeline's push step from the task worktree, never by a hand-typed push from another directory (a reset shell cwd makes the lease-push guard refuse with `worktree-location`).
 
-**Record the recovery key.** The moment the `execute` command dispatches the developer subagent (its agent id is in the dispatch result), persist it, so a subagent killed by a usage limit can be resumed with `SendMessage <agentId>`; rerun on re-dispatch:
-
-```bash
-. .ai-sdlc/dispatch/cli-env.sh || exit 1
-node "$PIPELINE_CLI_BIN/cli-dispatch.mjs" record-agent --board-dir "$BOARD_DIR" \
-  --task-id "$TASK_ID" --agent-id "<developer agent id>" --worktree "<task worktree path>" \
-  --transcript "<agent transcript path, omit when unknown>"
-```
-
-Read it back with `cli-dispatch.mjs sessions`. A refusal is not fatal: note it and continue.
-
 Note the outcome, the pull request number, and every follow-up and decision id. File follow-ups as
 sub-ids of this task: `. .ai-sdlc/dispatch/cli-env.sh && cli-dispatch.mjs next-subid "$TASK_ID" --board-dir "$BOARD_DIR"` prints the first
 free `<task-id>.<n>`; use exactly that id (Step 1 tool rules).

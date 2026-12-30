@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1902
 title: 'refactor(pipeline-cli): the recovery key comes from the run record and record-agent is removed'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -23,7 +23,6 @@ references:
   - pipeline-cli/src/next-step/session.ts
   - pipeline-cli/src/next-step/ship.ts
   - pipeline-cli/src/kpi/stages.ts
-  - ai-sdlc-plugin/scripts/lib/update-session-state.sh
   - docs/operations/dispatched-session-decisions.md
   - docs/operations/kpi.md
 ---

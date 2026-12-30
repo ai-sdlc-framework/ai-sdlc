@@ -166,55 +166,25 @@ export type {
   WorkerKind,
 } from './types.js';
 
-// AISDLC-462: Dispatch Session helpers for execute-parallel coordination.
+// AISDLC-481: cancel back-channel.
 export {
-  archiveSession,
   cancelFilePath,
-  countActiveSessions,
-  ensureSessionsDirs,
-  isSessionActive,
-  listActiveSessions,
-  listSessions,
   readCancelSignal,
-  readSession,
   removeCancelSignal,
-  SESSIONS_ARCHIVE_SUBDIR,
   SESSIONS_SUBDIR,
-  sessionsArchiveDir,
   sessionsDir,
-  recordAgentSession,
-  markSessionOutcome,
-  formatSessionLine,
-  sessionFilename,
-  sessionFilePath,
-  updateSession,
   writeCancelSignal,
-  writeSession,
 } from './sessions.js';
 
-export type {
-  CancelSignal,
-  DispatchSession,
-  RecordAgentSessionInput,
-  SessionStatus,
-} from './sessions.js';
+export type { CancelSignal } from './sessions.js';
 
-// AISDLC-481: Session heartbeat reaper + cancel back-channel.
 export {
-  DEFAULT_SESSION_STALE_MS,
   DEFAULT_REQUEUE_RETRY_LIMIT,
   honorCancelIfRequested,
-  reapStaleSessions,
   requeueStaleInflight,
 } from './session-reaper.js';
 
-export type {
-  ReapedSession,
-  ReaperOptions,
-  RequeueOptions,
-  RequeueResult,
-  SessionReaperResult,
-} from './session-reaper.js';
+export type { RequeueOptions, RequeueResult } from './session-reaper.js';
 
 // AISDLC-483: Reviewer-harness selector — routes code/test review to Codex
 // by default, keeps security on claude-native opus, developer on sonnet.

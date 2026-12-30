@@ -107,3 +107,73 @@ export function numberedRuns(
       return { run, attempt };
     });
 }
+
+/** The newest run of one task, as the recovery of a killed subagent reads it (AISDLC-1902). */
+export interface RunSession {
+  taskId: string;
+  runId: string;
+  /** The newest developer subagent of the run. */
+  agentId?: string;
+  open: boolean;
+  /** From the claim manifest or its snapshot; absent once the board dropped both. */
+  worktree?: string;
+  resume?: string;
+}
+
+const DEVELOPER_AGENT_RE = /(^|:)developer$/;
+
+function boardWorktree(boardDir: string, taskId: string): string | undefined {
+  for (const [sub, suffix] of [
+    ['inflight', '.dispatch.json'],
+    ['done', '.manifest.json'],
+    ['failed', '.manifest.json'],
+  ]) {
+    try {
+      const file = path.join(boardDir, sub, `${taskId}${suffix}`);
+      const { worktree } = JSON.parse(readFileSync(file, 'utf8')) as { worktree?: string };
+      if (worktree) return worktree;
+    } catch {
+      // no file in this state
+    }
+  }
+  return undefined;
+}
+
+/** One row per task of the project, for its newest run, in task order. */
+export function runSessions(
+  boardDir: string,
+  project: string | undefined,
+  runsDir?: string,
+): RunSession[] {
+  const newest = new Map<string, Run>();
+  for (const { run } of numberedRuns(allRuns(runsDir), project)) newest.set(run.taskId!, run);
+  return [...newest.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([taskId, run]) => {
+      const agentId = run.agents
+        .filter((a) => DEVELOPER_AGENT_RE.test(a.agentType ?? ''))
+        .at(-1)?.agentId;
+      const open = !run.closed;
+      const worktree = boardWorktree(boardDir, taskId);
+      return {
+        taskId,
+        runId: run.runId,
+        ...(agentId ? { agentId } : {}),
+        open,
+        ...(worktree ? { worktree } : {}),
+        ...(open && agentId ? { resume: `SendMessage ${agentId}` } : {}),
+      };
+    });
+}
+
+/** One-line operator view: which run, which agent, which worktree. */
+export function formatRunSessionLine(s: RunSession): string {
+  return [
+    s.taskId.padEnd(14),
+    (s.open ? 'open' : 'closed').padEnd(6),
+    `run=${s.runId}`,
+    `agent=${s.agentId ?? '-'}`,
+    ...(s.worktree ? [`worktree=${s.worktree}`] : []),
+    ...(s.resume ? [`resume: ${s.resume}`] : []),
+  ].join('  ');
+}

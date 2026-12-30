@@ -30,7 +30,7 @@ GitHub has no event for mergeability changes, so `rework-rounds` (head-sha chang
 
 Where two records overlap, a verify wait outranks work, and work outranks nobody working. "CI time" (`ci`) is the time observed with a check pending inside ready until merged; it is part of that stage and not added again.
 
-**Session on the task.** A running executor of the task in the roster (`<board>/hierarchy.json`), or a claim (`<board>/inflight/<task>.state.json`) or session record (`<board>/sessions/<task>.session.json`) with a heartbeat at most 30 minutes old.
+**Session on the task.** A running executor of the task in the roster (`<board>/hierarchy.json`), or a claim (`<board>/inflight/<task>.state.json`) with a heartbeat at most 30 minutes old.
 
 **What is unknown.** The time before the first snapshot of a PR; the time between the last draft snapshot and the first ready one; a gap of more than 30 minutes between two draft snapshots that no timing span covers; and the whole life of a PR this checkout never saw. Like `time-blocked`, the stages are per checkout. The tick records them in `<board>/kpi-observations.json` from the snapshot, board and timing log it can already read, with no gh call.
 

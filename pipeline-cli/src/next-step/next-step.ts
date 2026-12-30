@@ -67,12 +67,7 @@ import {
   type ReviewerReport,
 } from './review-finalize.js';
 import { advanceStagedRound, STAGED_REPORT_SHAPE } from './staged-round.js';
-import {
-  checkCancelSignal,
-  refreshClaimHeartbeat,
-  startHeartbeat,
-  updateSessionState,
-} from './session.js';
+import { checkCancelSignal, refreshClaimHeartbeat, startHeartbeat } from './session.js';
 import { leasePreflightStep, preSignRebase, shipTask, type PreSignRebaseResult } from './ship.js';
 import type { DeveloperReturn } from '../types.js';
 import type { LeasePreflight } from '../hierarchy/lease-preflight.js';
@@ -558,7 +553,7 @@ class Machine {
       ...(init.leaseHead ? { leaseHead: init.leaseHead } : {}),
     };
     this.state = state;
-    await updateSessionState(ctx, state.taskIdLower, '01-validated');
+    refreshClaimHeartbeat(ctx, state.taskIdLower, '01-validated');
     if (checkCancelSignal(ctx, state.taskIdLower, state.taskId)) {
       return this.fail(
         state,
@@ -626,7 +621,7 @@ class Machine {
     promptFile: string,
     model?: string,
   ): Promise<SpawnDeveloperInstruction> {
-    await updateSessionState(this.ctx, state.taskIdLower, '05-dev-running');
+    refreshClaimHeartbeat(this.ctx, state.taskIdLower, '05-dev-running');
     const instruction = buildSpawnDeveloper(this.ctx, state, promptFile, model);
     state.phase = 'awaiting-developer';
     state.developerSpawnedAt = this.ctx.now().toISOString();
@@ -672,7 +667,7 @@ class Machine {
   private async onDeveloper(state: NextStepState, text: string): Promise<Instruction> {
     const { ctx } = this;
     delete state.pending;
-    await updateSessionState(ctx, state.taskIdLower, '06-dev-done');
+    refreshClaimHeartbeat(ctx, state.taskIdLower, '06-dev-done');
     if (checkCancelSignal(ctx, state.taskIdLower, state.taskId)) {
       return this.fail(
         state,
@@ -740,7 +735,7 @@ class Machine {
       if (!prep.review.staged) await enforceReviewerCoverage(ctx, state, state.verdict);
       return this.afterVerdict(state);
     }
-    await updateSessionState(ctx, state.taskIdLower, '07-reviewers-running');
+    refreshClaimHeartbeat(ctx, state.taskIdLower, '07-reviewers-running');
     return this.spawnReviewers(state, prep.review);
   }
 
@@ -783,7 +778,7 @@ class Machine {
     for (const w of fin.warnings) ctx.logger.warn(w);
     state.verdict = fin.verdict;
     this.recordRound(state);
-    await updateSessionState(ctx, state.taskIdLower, '07c-leaves-emitted');
+    refreshClaimHeartbeat(ctx, state.taskIdLower, '07c-leaves-emitted');
     if (checkCancelSignal(ctx, state.taskIdLower, state.taskId)) {
       return this.fail(
         state,
@@ -847,7 +842,7 @@ class Machine {
           return this.review(state);
         }
       }
-      await updateSessionState(ctx, state.taskIdLower, '10-signing');
+      refreshClaimHeartbeat(ctx, state.taskIdLower, '10-signing');
       return this.finish(state, false);
     }
 
