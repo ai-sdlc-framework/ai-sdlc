@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1934
 title: 'fix(pipeline-cli): the hierarchy tick runs the price refresh, the routing proposal and the routing revert'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -42,13 +42,49 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 A test shows that one tick starts the job and that the job calls all three functions.
-- [ ] #2 A test shows that a failing price source leaves the tick green and reports `pricing.feed` as `degraded`.
-- [ ] #3 A test shows that an override written by the job changes what `resolveModel` returns in the same repository.
-- [ ] #4 A test shows that a written override carries a non-empty `reason`, and that an entry without `reason` is still read.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A test shows that one tick starts the job and that the job calls all three functions.
+- [x] #2 A test shows that a failing price source leaves the tick green and reports `pricing.feed` as `degraded`.
+- [x] #3 A test shows that an override written by the job changes what `resolveModel` returns in the same repository.
+- [x] #4 A test shows that a written override carries a non-empty `reason`, and that an entry without `reason` is still read.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Source.** RFC-0050 A6, B5, OQ-3 and the Product review condition of 2026-11-25. Product (Alexander Kline) has signed; Design sign-off is pending and this task has no user-facing surface.
 - **Related.** AISDLC-654, AISDLC-656 and AISDLC-659 built the functions.
+
+## Final Summary
+
+## Summary
+
+The hierarchy tick now starts a detached model-routing job that runs the price refresh, the routing revert and the weekly routing proposal. Every written routing override now records a non-empty reason, and entries without one are still read.
+
+## Changes
+
+- docs/operations/model-routing.md
+- pipeline-cli/src/cli/hierarchy.ts
+- pipeline-cli/src/cli/hierarchy-model-routing-job.test.ts
+- pipeline-cli/src/hierarchy/model-routing-job.ts
+- pipeline-cli/src/hierarchy/tick-jobs.ts
+- pipeline-cli/src/orchestrator/routing-revert.ts
+- pipeline-cli/src/orchestrator/routing-revert.test.ts
+- pipeline-cli/src/routing/overrides.ts
+- pipeline-cli/src/routing/overrides.test.ts
+- pipeline-cli/src/usage/route-commands.ts
+
+## Design decisions
+
+cli-verify passed before the rebase onto ef58893db and was not re-run afterwards; the pre-push hook ran after the rebase and passed with 100% patch coverage (54/54 lines). Beyond the ACs, Decisions filed by the job now take durable ids and are persisted like the tick's other decisions, which adds an optional newDecisionId to RouteDeps. The job starts only when the tick runs detached jobs, as the installed CLI does. /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1934/backlog/tasks/AISDLC-1934 - routing upkeep in tick.md has an uncommitted status change (To Do to In Progress) that was not made by my edits; I left it out of the commit, and the task file has not been moved to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (3393 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
