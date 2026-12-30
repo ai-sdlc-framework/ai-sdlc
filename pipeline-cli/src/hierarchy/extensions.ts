@@ -10,10 +10,29 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
 import path from 'node:path';
 
 import { redactSecrets } from '../dor/secret-redact.js';
+import { encodeProjectDir } from './context-size.js';
+import {
+  markCopies,
+  projectCopyOfPlugin,
+  type Copy,
+  type CopyKind,
+  type CopyResult,
+  type ExtensionMark,
+} from './extension-rules.js';
 import {
   buildCatalogue,
   claudeDirOf,
@@ -51,8 +70,8 @@ export interface ExtensionItem {
   reason?: string;
   /** The plugin the item comes from. */
   plugin?: string;
-  /** Which copy a session uses is `not known` until there are tested rules (DEC-0747). */
-  mark: 'switched off' | 'not known';
+  /** Which copy of the name a session uses, by the tested rules of `extension-rules.ts`. */
+  mark: ExtensionMark;
 }
 
 export interface ExtensionList {
@@ -60,6 +79,8 @@ export interface ExtensionList {
   items: ExtensionItem[];
   /** Files that could not be read, by name. */
   problems: string[];
+  /** Per kind, what a project copy of a plugin's item does. */
+  projectCopyOfPlugin: Record<CopyKind, CopyResult>;
 }
 
 export type ExtensionDetail =
@@ -83,6 +104,10 @@ interface Found {
   /** The folder a project or plugin item belongs to; a link leaving it gets no text. */
   base?: string;
   text: () => string;
+  /** What a copy shares with its original, when that is not the text. Never leaves here. */
+  same?: { identity: string; detail?: string };
+  /** A plugin item's plugin; `linkTested` for one loaded from its marketplace folder. */
+  owner?: Copy['plugin'];
 }
 
 interface Scan {
@@ -94,6 +119,7 @@ interface Owner {
   source: ExtensionSource;
   base?: string;
   plugin?: PluginEntry;
+  linkTested?: boolean;
   off: boolean;
 }
 
@@ -120,7 +146,8 @@ function present(file: string): boolean {
     lstatSync(file);
     return true;
   } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== 'ENOENT';
+    // ENOTDIR: a file such as `.DS_Store` has nothing under it.
+    return !['ENOENT', 'ENOTDIR'].includes((err as NodeJS.ErrnoException).code as string);
   }
 }
 
@@ -212,6 +239,15 @@ function add(
       ...(owner.plugin ? { plugin: owner.plugin.id } : {}),
       mark: owner.off ? 'switched off' : 'not known',
     },
+    ...(owner.plugin
+      ? {
+          owner: {
+            id: owner.plugin.id,
+            name: owner.plugin.name,
+            linkTested: owner.linkTested === true,
+          },
+        }
+      : {}),
     ...(owner.base === undefined ? {} : { base: owner.base }),
     text,
   });
@@ -317,7 +353,9 @@ function addHookMap(scan: Scan, owner: Owner, file: string, map: unknown): void 
         const matcher = typeof group.matcher === 'string' ? group.matcher : undefined;
         const name = matcher ? `${event}[${matcher}]` : event;
         const text = (): string => hookText(event, matcher, hook);
-        add(scan, owner, 'hook', name, file, text, `${event}/${i}/${j}`);
+        const id = add(scan, owner, 'hook', name, file, text, `${event}/${i}/${j}`);
+        const added = scan.found.get(id) as Found;
+        added.same = { identity: JSON.stringify([hook.command, hook.prompt]) };
       });
     });
   }
@@ -343,7 +381,32 @@ function manifestPaths(
   return out;
 }
 
-function addPlugin(scan: Scan, plugin: PluginEntry, hooksOff: boolean): void {
+/**
+ * The folder a session loads a plugin from. A plugin of a marketplace that is a folder on this
+ * machine is loaded from that folder, not from the installed copy (tested, see extension-rules).
+ */
+function loadedFrom(scan: Scan, claudeDir: string, plugin: PluginEntry): string | undefined {
+  const known = readObject(scan, path.join(claudeDir, 'plugins', 'known_marketplaces.json'));
+  const entry = known?.[plugin.id.slice(plugin.name.length + 1)];
+  const source = isObject(entry) && isObject(entry.source) ? entry.source : undefined;
+  if (source?.source !== 'directory' || typeof source.path !== 'string') return undefined;
+  const dir = path.resolve(source.path);
+  const list = readObject(scan, path.join(dir, '.claude-plugin', 'marketplace.json'))?.plugins;
+  const listed = (Array.isArray(list) ? list : []).find(
+    (p): p is Json => isObject(p) && p.name === plugin.name,
+  );
+  if (typeof listed?.source !== 'string') return undefined;
+  const root = path.resolve(dir, listed.source);
+  return inside(dir, root) && existsSync(root) ? root : undefined;
+}
+
+function addPlugin(
+  scan: Scan,
+  installed: PluginEntry,
+  folder: string | undefined,
+  hooksOff: boolean,
+): void {
+  const plugin = folder ? { ...installed, installPath: folder } : installed;
   const root = plugin.installPath;
   const manifest = path.join(root, '.claude-plugin', 'plugin.json');
   if (!existsSync(root)) scan.problems.add(`cannot read ${root}`);
@@ -357,7 +420,8 @@ function addPlugin(scan: Scan, plugin: PluginEntry, hooksOff: boolean): void {
     );
   add(scan, { source: plugin.origin, off }, 'plugin', plugin.id, manifest, text, plugin.id);
 
-  const owner: Owner = { source: 'plugin', base: root, plugin, off };
+  const linkTested = folder !== undefined;
+  const owner: Owner = { source: 'plugin', base: root, plugin, linkTested, off };
   const paths = (key: string): string[] => [
     path.join(root, key),
     ...manifestPaths(scan, plugin, manifest, doc?.[key]),
@@ -381,14 +445,29 @@ function addPlugin(scan: Scan, plugin: PluginEntry, hooksOff: boolean): void {
   }
 }
 
-/** The settings files: their hooks, and the switches that turn skills and hooks off. */
-function addSettings(
-  scan: Scan,
-  files: readonly string[],
-  root: string,
-): { skillsOff: Set<string>; hooksOff: boolean } {
+/** The `.mcp.json` approvals of a settings file or of a project's record. */
+function approve(approved: Switches['approved'], doc: Json): void {
+  if (doc.enableAllProjectMcpServers === true) approved.all = true;
+  const names = doc.enabledMcpjsonServers;
+  if (Array.isArray(names)) {
+    for (const name of names) if (typeof name === 'string') approved.names.add(name);
+  }
+}
+
+interface Switches {
+  skillsOff: Set<string>;
+  /** Skills that run when typed and are left out of the `skill_listing`. */
+  skillsHidden: Set<string>;
+  hooksOff: boolean;
+  /** The `.mcp.json` servers a session may start: all, or these names. */
+  approved: { all: boolean; names: Set<string> };
+}
+
+/** The settings files: their hooks, and the switches that turn items off. */
+function addSettings(scan: Scan, files: readonly string[], root: string): Switches {
   const overrides = new Map<string, unknown>();
   let hooksOff = false;
+  const approved = { all: false, names: new Set<string>() };
   const docs: [string, Json][] = [];
   for (const file of files) {
     const doc = readObject(scan, file);
@@ -398,6 +477,7 @@ function addSettings(
       for (const [name, value] of Object.entries(doc.skillOverrides)) overrides.set(name, value);
     }
     if (typeof doc.disableAllHooks === 'boolean') hooksOff = doc.disableAllHooks;
+    approve(approved, doc);
   }
   for (const [file, doc] of docs) {
     const project = inside(path.join(root, '.claude'), file);
@@ -406,8 +486,14 @@ function addSettings(
       : { source: 'user', off: hooksOff };
     addHookMap(scan, owner, file, doc.hooks);
   }
-  const skillsOff = new Set([...overrides].filter(([, v]) => v === 'off').map(([k]) => k));
-  return { skillsOff, hooksOff };
+  const having = (value: string): Set<string> =>
+    new Set([...overrides].filter(([, v]) => v === value).map(([k]) => k));
+  return {
+    skillsOff: having('off'),
+    skillsHidden: having('user-invocable-only'),
+    hooksOff,
+    approved,
+  };
 }
 
 /** `CLAUDE.md` files of the project's sub folders and of the folders above it. */
@@ -479,15 +565,29 @@ function serverText(server: ServerEntry): string {
   );
 }
 
+/** How a server starts, and the settings it starts with, without what the loadout adds. */
+function serverIdentity(server: ServerEntry): { identity: string; detail: string } {
+  const { command, args, url, env, headers } = server.definition;
+  const own = isObject(env)
+    ? Object.entries(env).filter(([k]) => !server.plugin || !k.startsWith('CLAUDE_PLUGIN_'))
+    : [];
+  return {
+    identity: JSON.stringify([command, args, url]),
+    detail: JSON.stringify([own, headers]),
+  };
+}
+
 function addPluginsAndServers(
   scan: Scan,
   deps: ExtensionDeps,
   root: string,
+  claudeDir: string,
   hooksOff: boolean,
 ): void {
   const hooks: CatalogueHooks = { onProblem: (m) => scan.problems.add(m) };
   const installed = buildCatalogue(deps, {}, hooks).plugins;
-  for (const plugin of installed) addPlugin(scan, plugin, hooksOff);
+  const folders = new Map(installed.map((p) => [p.id, loadedFrom(scan, claudeDir, p)]));
+  for (const plugin of installed) addPlugin(scan, plugin, folders.get(plugin.id), hooksOff);
   const byId = new Map(installed.map((p) => [p.id, p]));
   // Every plugin on, so the servers of a switched-off plugin are listed too.
   buildCatalogue(deps, Object.fromEntries(installed.map((p) => [p.id, true])), {
@@ -501,9 +601,19 @@ function addPluginsAndServers(
       const owner: Owner = { source, ...(base ? { base } : {}), off };
       const text = (): string => serverText(server);
       // A plugin server's name already carries its plugin, so it gets no prefix.
-      const id = add(scan, owner, 'mcp', server.name, file, text, `${source}/${server.name}`);
-      const added = scan.found.get(id);
-      if (plugin && added) added.item.plugin = plugin.id;
+      const folder = plugin && folders.get(plugin.id);
+      // The server's file in the folder the session loads.
+      const from =
+        folder && inside(plugin.installPath, file)
+          ? path.join(folder, path.relative(plugin.installPath, file))
+          : file;
+      const id = add(scan, owner, 'mcp', server.name, from, text, `${source}/${server.name}`);
+      const added = scan.found.get(id) as Found;
+      added.same = serverIdentity(server);
+      if (plugin) {
+        added.item.plugin = plugin.id;
+        added.owner = { id: plugin.id, name: plugin.name, linkTested: folder !== undefined };
+      }
     },
   });
 }
@@ -527,13 +637,133 @@ function settingsFilesOf(deps: ExtensionDeps, root: string, claudeDir: string): 
   ];
 }
 
+/** How much of a transcript is read: the first listing stands near its start. */
+const LISTING_HEAD_BYTES = 2 * 1024 * 1024;
+/** How many of the latest written transcripts are read for the newest listing. */
+const LISTING_TRANSCRIPTS = 20;
+
+function headOf(file: string): string {
+  const buffer = Buffer.alloc(Math.min(statSync(file).size, LISTING_HEAD_BYTES));
+  const fd = openSync(file, 'r');
+  try {
+    return buffer.toString('utf-8', 0, readSync(fd, buffer, 0, buffer.length, 0));
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** The names of the newest first `skill_listing` of a session of this project. */
+function newestSkillListing(claudeDir: string, root: string): Set<string> | undefined {
+  const dir = path.join(claudeDir, 'projects', encodeProjectDir(root));
+  let newest: { at: string; names: Set<string> } | undefined;
+  try {
+    const files = readdirSync(dir)
+      .filter((n) => n.endsWith('.jsonl'))
+      .map((n) => path.join(dir, n))
+      .map((file) => ({ file, written: statSync(file).mtimeMs }))
+      .sort((a, b) => b.written - a.written)
+      .slice(0, LISTING_TRANSCRIPTS);
+    for (const { file } of files) {
+      for (const line of headOf(file).split('\n')) {
+        if (!line.includes('"skill_listing"')) continue;
+        let entry: unknown;
+        try {
+          entry = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        if (!isObject(entry) || entry.isSidechain === true || !isObject(entry.attachment)) continue;
+        const { type, isInitial, names } = entry.attachment;
+        if (type !== 'skill_listing' || isInitial !== true || !Array.isArray(names)) continue;
+        const at = String(entry.timestamp ?? '');
+        if (!newest || at > newest.at) newest = { at, names: new Set(names.map(String)) };
+        break;
+      }
+    }
+  } catch {
+    // No session of this project yet, or its folder cannot be read: nothing to compare with.
+  }
+  return newest?.names;
+}
+
+/** True for a rule file a session does not read at its start. */
+function loadedLater(root: string, file: string, text: string): boolean {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
+  if (front !== undefined && /^paths:/m.test(front)) return true;
+  const folder = path.dirname(file);
+  return (
+    path.basename(file).startsWith('CLAUDE') &&
+    folder !== root &&
+    folder !== path.join(root, '.claude') &&
+    inside(root, folder)
+  );
+}
+
+/** True for a skill its own settings keep out of the `skill_listing`. */
+function hiddenByItself(found: Found, hidden: ReadonlySet<string>): boolean {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(found.text())?.[1] ?? '';
+  return (
+    /^disable-model-invocation:[ \t]*true[ \t]*$/m.test(front) ||
+    (found.item.source !== 'plugin' && hidden.has(found.item.name))
+  );
+}
+
+/** Give every item its mark. */
+function setMarks(scan: Scan, root: string, claudeDir: string, switches: Switches): void {
+  const userFile = path.join(claudeDir, '.claude.json');
+  const projects = readObject(
+    scan,
+    present(userFile) ? userFile : path.join(path.dirname(claudeDir), '.claude.json'),
+  )?.projects;
+  const record = isObject(projects) ? projects[root] : undefined;
+  if (isObject(record)) approve(switches.approved, record);
+  const shared = path.join(root, '.mcp.json');
+
+  const copies = [...scan.found.values()].map((found) => {
+    const { kind, name, source, file, mark } = found.item;
+    const text = kind === 'hook' || kind === 'mcp' || kind === 'plugin' ? '' : found.text();
+    const bare =
+      kind === 'mcp'
+        ? name.slice(name.lastIndexOf(':') + 1)
+        : kind === 'plugin'
+          ? name.split('@')[0]
+          : found.owner && kind !== 'hook'
+            ? name.slice(found.owner.name.length + 1)
+            : name;
+    const untested =
+      (kind === 'rule' && loadedLater(root, file, text)) ||
+      (kind === 'mcp' &&
+        file === shared &&
+        !switches.approved.all &&
+        !switches.approved.names.has(name));
+    return {
+      kind,
+      name,
+      bare: bare as string,
+      source,
+      mark,
+      ...(found.owner ? { plugin: found.owner } : {}),
+      real: realOf(file),
+      identity: found.same?.identity ?? text,
+      ...(found.same?.detail === undefined ? {} : { detail: found.same.detail }),
+      untested,
+      found,
+    };
+  });
+  markCopies(copies, newestSkillListing(claudeDir, root), (c) =>
+    hiddenByItself(c.found, switches.skillsHidden),
+  );
+  for (const copy of copies) copy.found.item.mark = copy.mark;
+}
+
 /** Read every file; the items keep their unredacted text for the one a show asks for. */
 function scanAll(deps: ExtensionDeps): { scan: Scan; root: string; claudeDir: string } {
   const root = path.resolve(loadoutDeps(deps).cwd);
   const claudeDir = path.resolve(claudeDirOf(deps.env));
   const scan: Scan = { found: new Map(), problems: new Set() };
   const settingsFiles = settingsFilesOf(deps, root, claudeDir);
-  const { skillsOff, hooksOff } = addSettings(scan, settingsFiles, root);
+  const switches = addSettings(scan, settingsFiles, root);
+  const { skillsOff, hooksOff } = switches;
   addFolder(
     scan,
     { source: 'user', off: false },
@@ -553,7 +783,8 @@ function scanAll(deps: ExtensionDeps): { scan: Scan; root: string; claudeDir: st
     ],
     skillsOff,
   );
-  addPluginsAndServers(scan, { ...deps, cwd: root, settingsFiles }, root, hooksOff);
+  addPluginsAndServers(scan, { ...deps, cwd: root, settingsFiles }, root, claudeDir, hooksOff);
+  setMarks(scan, root, claudeDir, switches);
   return { scan, root, claudeDir };
 }
 
@@ -643,7 +874,12 @@ export function listExtensions(deps: ExtensionDeps): ExtensionList {
       a.name.localeCompare(b.name) ||
       a.file.localeCompare(b.file),
   );
-  return { ok: true, items, problems: redactAll(scan.problems) };
+  return {
+    ok: true,
+    items,
+    problems: redactAll(scan.problems),
+    projectCopyOfPlugin: projectCopyOfPlugin(),
+  };
 }
 
 /** One item with its text. Takes a kind and an id of {@link listExtensions}, never a path. */

@@ -19,6 +19,7 @@ import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runExtensionsCommand } from '../cli/hierarchy-extensions.js';
 import { runHierarchyCli } from '../cli/hierarchy.js';
 import { SECRET, writeLoadoutMachine } from './__test-helpers/loadout-fixture.js';
+import { encodeProjectDir } from './context-size.js';
 import {
   EXTENSION_KINDS,
   listExtensions,
@@ -188,7 +189,7 @@ describe('extensions (AISDLC-1908)', () => {
       ['mcp', 'plugin:slack:slack', 'plugin', path.join(slack, '.mcp.json'), 'read-only'],
     ];
     for (const [kind, name, source, file, route] of expected) {
-      expect(find(kind, name, source)).toMatchObject({ file, route, mark: 'not known' });
+      expect(find(kind, name, source)).toMatchObject({ file, route });
     }
     expect(new Set(list().map((i) => i.kind))).toEqual(new Set(EXTENSION_KINDS));
     expect(listExtensions(deps).problems).toEqual([]);
@@ -251,7 +252,7 @@ describe('extensions (AISDLC-1908)', () => {
     const audits = list().filter((i) => i.kind === 'skill' && i.name === 'audit');
     expect(audits.map((i) => i.source).sort()).toEqual(['project', 'user']);
     expect(audits.map((i) => i.mark)).toEqual(['switched off', 'switched off']);
-    expect(find('skill', 'slack:post').mark).toBe('not known');
+    expect(find('skill', 'slack:post').mark).toBe('in use');
     expect(find('hook', 'PreToolUse[Bash]', 'project').mark).toBe('switched off');
     expect(find('hook', 'slack:PreToolUse[Bash]').mark).toBe('switched off');
     put(path.join(root, '.mcp.json'), { mcpServers: { browser: { command: 'b' } } });
@@ -405,5 +406,111 @@ describe('extensions (AISDLC-1908)', () => {
     expect(runExtensionsCommand(['show'], deps)).toBe(2);
     expect(runExtensionsCommand(['remove', 'x'], deps)).toBe(2);
     expect(snapshot(base).filter((f) => !f.includes(`${path.sep}.git${path.sep}`))).toEqual(before);
+  });
+});
+
+describe('extension marks on files (AISDLC-1909)', () => {
+  const skill = (dir: string, name: string, body: string): string =>
+    put(path.join(dir, 'skills', name, 'SKILL.md'), body);
+  const transcript = (name: string, lines: unknown[]): string =>
+    put(
+      path.join(claude, 'projects', encodeProjectDir(root), name),
+      lines.map((l) => (typeof l === 'string' ? l : JSON.stringify(l))).join('\n'),
+    );
+  const listing = (timestamp: string, names: string[], over: object = {}): unknown => ({
+    timestamp,
+    attachment: { type: 'skill_listing', isInitial: true, names },
+    ...over,
+  });
+  const markOf = (name: string, source: string): string => find('skill', name, source).mark;
+
+  // The fixture writes one text in both folders; a copy that was edited differs.
+  beforeEach(() => {
+    skill(path.join(root, '.claude'), 'audit', '# audit, project');
+    put(path.join(root, '.claude', 'agents', 'reviewer.md'), '---\nname: reviewer\n---\nHere.');
+  });
+
+  it('marks the copy a session uses and says what a project copy does', () => {
+    expect(markOf('audit', 'user')).toBe('in use');
+    expect(markOf('audit', 'project')).toBe('replaced');
+    expect(find('agent', 'reviewer', 'project').mark).toBe('in use');
+    expect(find('agent', 'reviewer', 'user').mark).toBe('replaced');
+    expect(find('plugin', 'slack@slack').mark).toBe('in use');
+    expect(listExtensions(deps).projectCopyOfPlugin.hook).toBe('runs twice');
+    const shownMark = showExtension(deps, 'skill', find('skill', 'audit', 'project').id);
+    expect(shownMark.ok && shownMark.item.mark).toBe('replaced');
+  });
+
+  it('compares skill marks with the newest first listing of the project', () => {
+    skill(claude, 'gone', '# gone');
+    skill(claude, 'typed', '---\ndisable-model-invocation: true\n---\nx');
+    skill(claude, 'quiet', '# quiet');
+    put(path.join(root, '.claude', 'settings.local.json'), {
+      skillOverrides: { quiet: 'user-invocable-only' },
+    });
+    transcript('old.jsonl', [listing('2026-01-01T00:00:00Z', ['audit', 'gone', 'slack:post'])]);
+    expect(markOf('gone', 'user')).toBe('in use');
+    transcript('new.jsonl', [
+      '{ "skill_listing" cut',
+      listing('2026-03-01T00:00:00Z', ['gone'], { isSidechain: true }),
+      listing('2026-02-01T00:00:00Z', ['audit', 'slack:post']),
+    ]);
+    expect(markOf('gone', 'user')).toBe('not known');
+    expect(markOf('audit', 'user')).toBe('in use');
+    expect(markOf('slack:post', 'plugin')).toBe('in use');
+    expect(markOf('typed', 'user')).toBe('in use');
+    expect(markOf('quiet', 'user')).toBe('in use');
+  });
+
+  it('reads a plugin of a folder marketplace from that folder', () => {
+    const market = path.join(base, 'market');
+    put(path.join(market, '.claude-plugin', 'marketplace.json'), {
+      plugins: [{ name: 'slack', source: './slack' }],
+    });
+    put(path.join(claude, 'plugins', 'known_marketplaces.json'), {
+      slack: { source: { source: 'directory', path: market } },
+    });
+    skill(path.join(market, 'slack'), 'audit', '# from the folder');
+    put(path.join(market, 'slack', '.mcp.json'), { mcpServers: { slack: { url: 'https://x' } } });
+    symlinkSync(
+      path.join(market, 'slack', 'skills', 'audit'),
+      path.join(claude, 'skills', 'linked'),
+    );
+    const item = find('skill', 'slack:audit');
+    expect(item.file).toBe(path.join(market, 'slack', 'skills', 'audit', 'SKILL.md'));
+    expect(find('mcp', 'plugin:slack:slack').file).toBe(path.join(market, 'slack', '.mcp.json'));
+  });
+
+  it('marks a user link into that folder as the one in use', () => {
+    const market = path.join(base, 'market');
+    put(path.join(market, '.claude-plugin', 'marketplace.json'), {
+      plugins: [{ name: 'slack', source: './slack' }],
+    });
+    put(path.join(claude, 'plugins', 'known_marketplaces.json'), {
+      slack: { source: { source: 'directory', path: market } },
+    });
+    skill(path.join(market, 'slack'), 'rubric', '# rubric');
+    symlinkSync(
+      path.join(market, 'slack', 'skills', 'rubric'),
+      path.join(claude, 'skills', 'rubric'),
+    );
+    expect(markOf('rubric', 'user')).toBe('in use');
+    expect(markOf('slack:rubric', 'plugin')).toBe('replaced');
+  });
+
+  it('is not known for a server nobody approved and for a rule read later', () => {
+    put(path.join(root, '.claude', 'rules', 'scoped.md'), '---\npaths:\n  - "src/**"\n---\nx');
+    expect(find('rule', '.claude/rules/scoped.md').mark).toBe('not known');
+    expect(find('rule', 'pkg/CLAUDE.md').mark).toBe('not known');
+    expect(find('rule', 'CLAUDE.md', 'project').mark).toBe('in use');
+    expect(find('mcp', 'backlog').mark).toBe('not known');
+    put(path.join(root, '.claude', 'settings.local.json'), { enabledMcpjsonServers: ['backlog'] });
+    expect(find('mcp', 'backlog').mark).toBe('in use');
+  });
+
+  it('lists no skill for a plain file in a skills folder', () => {
+    put(path.join(claude, 'skills', '.DS_Store'), 'x');
+    expect(listExtensions(deps).problems).toEqual([]);
+    expect(list().some((i) => i.name === '.DS_Store')).toBe(false);
   });
 });
