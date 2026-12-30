@@ -119,7 +119,7 @@ describe('cli-runs check', () => {
     expect(JSON.parse(lines[0]!)).toMatchObject({ verdicts: 0, runs: 0 });
     for (const argv of [
       [],
-      ['list'],
+      ['nope'],
       ['check', '--x'],
       ['check', '--since'],
       ['check', '--since', 'z'],
