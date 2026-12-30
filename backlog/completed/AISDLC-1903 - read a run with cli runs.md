@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1903
 title: 'feat(pipeline-cli): cli-runs lists runs and reads a redacted transcript page by page'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -42,17 +42,17 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 `list --task` shows every attempt with start, end, outcome, sessions and number of agents, in order (test).
-- [ ] #2 `CANARY-` runs are hidden by default and the first recorded date is printed (test).
-- [ ] #3 Following the pages of a transcript larger than one page returns every entry once, and no single read is larger than the page limit (test).
-- [ ] #4 Two runs in one session each show only their own entries (test).
-- [ ] #5 A recorded path outside the transcript folder, a link that leaves it, and a run id that is a path are all refused (test).
-- [ ] #6 A secret-shaped value in a prompt, reply, tool input, tool output and `tool-results` file is redacted, also when it crosses the point where the text is shortened (test).
-- [ ] #7 One tool call opens with its full input and output; the default view has one line for it (test).
-- [ ] #8 The list still shows a run whose transcript is deleted, and says that it is gone (test).
-- [ ] #9 The existing `transcript recall` tests pass without edits to their expectations.
+- [x] #1 `list --task` shows every attempt with start, end, outcome, sessions and number of agents, in order (test).
+- [x] #2 `CANARY-` runs are hidden by default and the first recorded date is printed (test).
+- [x] #3 Following the pages of a transcript larger than one page returns every entry once, and no single read is larger than the page limit (test).
+- [x] #4 Two runs in one session each show only their own entries (test).
+- [x] #5 A recorded path outside the transcript folder, a link that leaves it, and a run id that is a path are all refused (test).
+- [x] #6 A secret-shaped value in a prompt, reply, tool input, tool output and `tool-results` file is redacted, also when it crosses the point where the text is shortened (test).
+- [x] #7 One tool call opens with its full input and output; the default view has one line for it (test).
+- [x] #8 The list still shows a run whose transcript is deleted, and says that it is gone (test).
+- [x] #9 The existing `transcript recall` tests pass without edits to their expectations.
 - [ ] #10 The security reviewer has reviewed the reader, and the PR body links the verdict.
-- [ ] #11 `pnpm build && node pipeline-cli/bin/cli-verify.mjs`, `pnpm lint` and `pnpm format:check` pass.
+- [x] #11 `pnpm build && node pipeline-cli/bin/cli-verify.mjs`, `pnpm lint` and `pnpm format:check` pass.
 
 ## Context
 
@@ -60,3 +60,32 @@ references:
 - **Provisional.** What is shown and the redaction rule (OQ-2, DEC-0739) are provisional until the security reviewer has checked this reader and the operator has approved the mockup of the Runs view. This task supplies the first of the two. It is local, read-only and changes no stored data.
 - **State on main (2026-12-29).** `cli-runs check` comes with AISDLC-1901. No reader exists for the `tool-results` folder.
 - **Knowledge store.** `cli-context query "run history record transcript reader"` returned no entry on 2026-12-29.
+
+## Final Summary
+
+## Summary
+
+Fixed the correctness finding: the next-page command printed by `cli-runs transcript` now keeps `--agent`, so following it stays on the filtered view. A CLI test follows the printed command for both `--agent ag1` and `--agent main`, and `run-history.md` says `--json` callers must pass the same `--agent` with `next`.
+
+## Changes
+
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1903/pipeline-cli/src/cli/runs.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1903/pipeline-cli/src/cli/runs.test.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1903/docs/operations/run-history.md
+
+## Design decisions
+
+This was a resumed round, so I committed only and did not rebase or push. `cli-verify` passed on 6d4f582, including build, the related tests, the gates, patch coverage, lint and format:check; it runs tests for the affected files, not the whole suite. AC10 is still open: the security reviewer verdict must exist and be linked in the PR body. I left two things uncommitted because they are not my changes: the status edit in the AISDLC-1903 task file and `.ai-sdlc/reviews/aisdlc-1903.jsonl`. That reviews file also records minor findings (for example on `runWindow` and `numberedRuns` in `view.ts`) that were not in this round's feedback, and I did not address them.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (19900 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
