@@ -137,3 +137,47 @@ describe('the Plans view', () => {
     expect(app.errors).toEqual([]);
   });
 });
+
+describe('the keyboard place in the Plans view', () => {
+  /** The focused element, and whether all of it is inside the window. */
+  const focused = () =>
+    main.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const r = el.getBoundingClientRect();
+      return {
+        title: el.getAttribute('title'),
+        inContent: el !== document.body && document.getElementById('content')!.contains(el),
+        visible: r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight,
+      };
+    });
+
+  const openPlans = async (key: 'Enter' | 'click') => {
+    // Low and narrow, so the task list of the plan is below the window.
+    await main.setViewportSize({ width: 1000, height: 420 });
+    await main.reload();
+    const chosen = main.getByRole('button', { name: new RegExp(PROJECT) }).first();
+    if (key === 'Enter') await chosen.press('Enter');
+    else await chosen.click();
+  };
+
+  it('has a visible focus after a project is chosen with Enter', async () => {
+    await openPlans('Enter');
+    await expect.poll(async () => (await focused()).inContent).toBe(true);
+  });
+
+  it('returns from a task to its row, inside the window', async () => {
+    await openPlans('click');
+    await main.locator('[data-nav]', { hasText: 'Plans' }).first().click();
+    await planRow().press('Enter');
+    await main.locator('button[title="Open AISDLC-2 in Tasks"]').press('Enter');
+    await main.getByRole('complementary', { name: 'Detail' }).waitFor();
+    await main.getByTestId('back-link').waitFor();
+    await main.keyboard.press('Escape');
+    await expect.poll(focused).toEqual({
+      title: 'Open AISDLC-2 in Tasks',
+      inContent: true,
+      visible: true,
+    });
+    expect(app.errors).toEqual([]);
+  });
+});

@@ -27,7 +27,16 @@ import {
   viewBinding,
   type Action,
 } from './keys/bindings.js';
-import { focusListRow, focusPane, moveRow, useRovingFocus } from './keys/panes.js';
+import {
+  detailBackLink,
+  focusListRow,
+  focusPane,
+  landFocus,
+  moveRow,
+  planTaskRow,
+  useRovingFocus,
+  type Landing,
+} from './keys/panes.js';
 import { Palette } from './keys/Palette.js';
 import { PALETTE_EVENT, type Target } from './keys/targets.js';
 import { ShortcutSheet } from './keys/ShortcutSheet.js';
@@ -319,6 +328,14 @@ export function App({
     if (listNonce > 0) focusPane('list');
   }, [listNonce]);
 
+  // Where focus lands in the view a navigation opens; the next navigation drops it.
+  const landing = useRef<Landing | null>(null);
+  useEffect(() => {
+    const find = landing.current;
+    landing.current = null;
+    if (find) return landFocus(find);
+  }, [openNonce]);
+
   const openProject = useCallback((id: string, to: MenuEntry = MENU_ENTRIES[0]) => {
     setBack(null);
     setSelected(id);
@@ -335,6 +352,20 @@ export function App({
       item.kind === 'held-pr' ? heldPrFocusId(Number(item.id.replace(/\D/g, ''))) : item.id,
     );
     setOpenNonce((n) => n + 1);
+  }, []);
+
+  // Choosing in the sidebar can replace the sidebar and its focused row, so focus the content.
+  const chooseProject = useCallback(
+    (id: string, to?: MenuEntry) => {
+      openProject(id, to);
+      setListNonce((n) => n + 1);
+    },
+    [openProject],
+  );
+  const goHome = useCallback(() => {
+    setBack(null);
+    setSelected(null);
+    setListNonce((n) => n + 1);
   }, []);
 
   // A message of the add flow stays a few seconds, then goes.
@@ -391,7 +422,8 @@ export function App({
   const navigate = useCallback<NavigateFn>((to, from) => {
     const here = where.current;
     if (here.project === null) return;
-    setBack(backStepFor({ project: here.project, entry: here.entry }, from));
+    setBack(backStepFor({ project: here.project, entry: here.entry, row: to.focusId }, from));
+    landing.current = detailBackLink;
     setEntry(to.entry);
     setFocusId(to.focusId);
     setOpenNonce((n) => n + 1);
@@ -404,7 +436,9 @@ export function App({
     setEntry(step.entry);
     setFocusId(step.focusId);
     setOpenNonce((n) => n + 1);
-    if (step.focusId === null) setListNonce((n) => n + 1);
+    if (step.entry === 'Plans' && step.focusId !== null)
+      landing.current = planTaskRow(step.focusId, step.row);
+    else setListNonce((n) => n + 1);
   }, []);
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
@@ -615,11 +649,8 @@ export function App({
               projects={snap.projects}
               selected={selected}
               waiting={waiting.items.length}
-              onHome={() => {
-                setBack(null);
-                setSelected(null);
-              }}
-              onSelect={(id) => openProject(id, entry)}
+              onHome={goHome}
+              onSelect={(id) => chooseProject(id, entry)}
               onExpand={() => setRailOpen(true)}
               onAddProject={() => void addProject()}
             />
@@ -632,11 +663,8 @@ export function App({
               projects={snap.projects}
               selected={selected}
               waiting={waiting.items.length}
-              onHome={() => {
-                setBack(null);
-                setSelected(null);
-              }}
-              onSelect={(id, to) => openProject(id, to)}
+              onHome={goHome}
+              onSelect={chooseProject}
               onAdd={() => void addProject()}
             />
             {project && (
