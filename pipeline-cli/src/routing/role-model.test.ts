@@ -6,7 +6,7 @@ import {
   writeModelMarker,
   type ModelMarker,
 } from './model-unavailable.js';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -29,7 +29,18 @@ describe('routedModel', () => {
   });
   it('falls back to the built-in default when the table has no cell', () => {
     expect(routedModel('review-executor', { readBaseTable: () => table })).toBe('haiku');
-    expect(routedModel('planner-session', { readBaseTable: () => null })).toBe('fable');
+  });
+  it('the planner session is opus with no table and with this repository table', () => {
+    const repoTable = readFileSync(
+      new URL('../../../.ai-sdlc/model-routing.yaml', import.meta.url),
+      'utf-8',
+    );
+    expect(routedModel('planner-session', { readBaseTable: () => null })).toBe('opus');
+    expect(routedModel('planner-session', { readBaseTable: () => repoTable })).toBe('opus');
+  });
+  it('a project cell overrides the planner session default', () => {
+    const cell = `${table}    planner-session:\n      '*': { model: sonnet }\n`;
+    expect(routedModel('planner-session', { readBaseTable: () => cell })).toBe('sonnet');
   });
   it('throws for a role with neither cell nor default', () => {
     expect(() => routedModel('nope', { readBaseTable: () => null })).toThrow(/nope/);
@@ -123,7 +134,7 @@ spec:
         unavailable: [mk('fable')],
         now: before,
       }),
-    ).toBe('fable');
+    ).toBe('opus');
   });
   it('markers round-trip, expire and clear', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'marker-'));

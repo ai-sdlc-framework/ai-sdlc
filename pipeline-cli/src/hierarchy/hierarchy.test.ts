@@ -3960,6 +3960,14 @@ spec:
     expect(formatStatus(hierarchyStatus(deps)).join('\n')).not.toContain('model fallback:');
   });
 
+  it('the planner is opus with no table; a project cell and --planner-model override it', () => {
+    deps.readRoutingTable = () => null;
+    expect(resolvePlannerModel(undefined, deps)).toEqual({ model: 'opus' });
+    expect(resolvePlannerModel('sonnet', deps)).toEqual({ model: 'sonnet' });
+    deps.readRoutingTable = () => routing;
+    expect(resolvePlannerModel(undefined, deps)).toEqual({ model: 'fable' });
+  });
+
   it('an explicit --planner-model wins over the marker', () => {
     writeModelMarker(boardDir, marker);
     expect(resolvePlannerModel('fable', deps)).toEqual({ model: 'fable' });

@@ -31,7 +31,7 @@ const EXTRA_ROLE_MODELS: Readonly<Record<string, string>> = {
   'review-executor': 'haiku',
   // The planner session is its own cell; the `planner` command carries no pin (AISDLC-1741).
   planner: 'opus',
-  'planner-session': 'fable',
+  'planner-session': 'opus',
   'code-reviewer-codex': 'sonnet',
   'test-reviewer-codex': 'sonnet',
 };

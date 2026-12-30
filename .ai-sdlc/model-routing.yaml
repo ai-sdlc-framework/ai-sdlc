@@ -11,7 +11,7 @@ metadata:
 spec:
   # Weakest first. Every model named in a cell must appear here.
   # The security reviewer must stay on opus or stronger. fable is listed last
-  # for the planner; the security reviewer stays on opus.
+  # so a project or --planner-model can pick it for the planner.
   strength: [haiku, sonnet, opus, fable]
   # Default harness for code and test review (AISDLC-1003): codex | claude.
   # Codex plan quota is out until 2026-11-19. AI_SDLC_REVIEWER_HARNESS overrides per run.
@@ -107,9 +107,9 @@ spec:
     planner:
       '*': { model: opus }
     # The long-lived planner session cli-hierarchy launches (AISDLC-1364). Not a command file:
-    # when fable is marked unavailable the launch steps down the strength order above.
+    # when its model is marked unavailable the launch steps down the strength order above.
     planner-session:
-      '*': { model: fable }
+      '*': { model: opus }
     rebase:
       '*': { model: sonnet }
     resolve-conflicts:

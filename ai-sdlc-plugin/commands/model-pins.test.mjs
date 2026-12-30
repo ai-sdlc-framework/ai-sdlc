@@ -216,8 +216,8 @@ describe('role pins equal .ai-sdlc/model-routing.yaml (AISDLC-982)', () => {
     assert.deepEqual(stray, [], 'remove cells with no agent or command file');
   });
 
-  it('the planner session runs fable', () => {
-    assert.equal(cells['planner-session'], 'fable');
+  it('the planner session runs opus', () => {
+    assert.equal(cells['planner-session'], 'opus');
   });
 
   const codexCells = parseCells(readFileSync(tablePath, 'utf-8'), 'codex');
