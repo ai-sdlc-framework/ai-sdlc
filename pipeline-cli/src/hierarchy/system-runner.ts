@@ -9,25 +9,47 @@ import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_proces
 import { stripGitRedirects } from './git-env.js';
 import type { AsyncCommandRunner, CommandResult, CommandRunner } from './types.js';
 
-/** Maximum bytes of output captured from one command. */
-const MAX_BUFFER = 4 * 1024 * 1024;
+/**
+ * Maximum bytes of output captured from one command. A failed CI log runs to several MiB and
+ * its failing line is near the end (AISDLC-1964).
+ */
+const MAX_BUFFER = 64 * 1024 * 1024;
 
-/** Create a runner backed by `child_process.spawnSync`. */
-export function createSystemRunner(): CommandRunner {
+/** What a runner says when output passed the limit: what it holds is only the beginning. */
+function cutOffNote(stderr: string, limit: number): string {
+  return `${stderr}\noutput was cut off at the ${limit} byte limit`.trim();
+}
+
+/** Options of {@link createSystemRunner} and {@link createSystemAsyncRunner}. For tests. */
+export interface SystemRunnerOptions {
+  /** Bytes of output captured before the command is stopped. */
+  maxBuffer?: number;
+}
+
+/**
+ * Create a runner backed by `child_process.spawnSync`. A command whose output was cut off has
+ * `status: null`, even when it exited 0.
+ */
+export function createSystemRunner(runnerOptions: SystemRunnerOptions = {}): CommandRunner {
+  const maxBuffer = runnerOptions.maxBuffer ?? MAX_BUFFER;
   return (file, args, options): CommandResult => {
     const result = spawnSync(file, [...args], {
       cwd: options?.cwd,
       encoding: 'utf-8',
-      maxBuffer: MAX_BUFFER,
+      maxBuffer,
       ...(options?.timeoutMs !== undefined
         ? { timeout: options.timeoutMs, killSignal: 'SIGKILL' as const }
         : {}),
     });
-    const timedOut = (result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+    const errorCode = (result.error as NodeJS.ErrnoException | undefined)?.code;
+    const timedOut = errorCode === 'ETIMEDOUT';
+    // Past the limit the command is stopped, but one that already exited still reports 0.
+    const cutOff = errorCode === 'ENOBUFS';
+    const stderr = result.stderr ?? (result.error ? result.error.message : '');
     return {
-      status: timedOut ? 124 : result.status,
+      status: timedOut ? 124 : cutOff ? null : result.status,
       stdout: result.stdout ?? '',
-      stderr: result.stderr ?? (result.error ? result.error.message : ''),
+      stderr: cutOff ? cutOffNote(stderr, maxBuffer) : stderr,
       ...(timedOut ? { timedOut: true } : {}),
     };
   };
@@ -44,7 +66,10 @@ const DRAIN_MS = 200;
  * which reads as "tmux has no such window" (AISDLC-1838.1). Here such a command keeps its output,
  * and a command is `timedOut` only when the timer's kill or pipe cut ended it.
  */
-export function createSystemAsyncRunner(): AsyncCommandRunner {
+export function createSystemAsyncRunner(
+  runnerOptions: SystemRunnerOptions = {},
+): AsyncCommandRunner {
+  const maxBuffer = runnerOptions.maxBuffer ?? MAX_BUFFER;
   return (file, args, options) =>
     new Promise<CommandResult>((resolve) => {
       let expired = false;
@@ -53,16 +78,17 @@ export function createSystemAsyncRunner(): AsyncCommandRunner {
       const child = execFile(
         file,
         [...args],
-        { cwd: options?.cwd, encoding: 'utf-8', maxBuffer: MAX_BUFFER },
+        { cwd: options?.cwd, encoding: 'utf-8', maxBuffer },
         (error, stdout, stderr) => {
           clearTimeout(timer);
           clearTimeout(drain);
           const timedOut = cut || (expired && error?.signal === 'SIGKILL');
           const code = error ? (typeof error.code === 'number' ? error.code : null) : 0;
+          const cutOff = error?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
           resolve({
             status: timedOut ? 124 : code,
             stdout,
-            stderr: stderr || (error?.message ?? ''),
+            stderr: cutOff ? cutOffNote(stderr, maxBuffer) : stderr || (error?.message ?? ''),
             ...(timedOut ? { timedOut: true } : {}),
           });
         },

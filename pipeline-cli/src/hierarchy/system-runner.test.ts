@@ -6,6 +6,7 @@ import {
   buildGitEnv,
   createGitRunner,
   createSystemAsyncRunner,
+  createSystemRunner,
   DEFAULT_GIT_PUSH_TIMEOUT_MS,
   DEFAULT_GIT_TIMEOUT_MS,
   type GitRunnerOptions,
@@ -164,5 +165,30 @@ describe('createSystemAsyncRunner (AISDLC-1838)', () => {
   it('says timed out when a child of the command holds its pipes open (AISDLC-1838.1)', async () => {
     const r = await run('sh', ['-c', 'sleep 3 & exit 0'], { timeoutMs: 100 });
     expect(r).toMatchObject({ status: 124, timedOut: true });
+  });
+});
+
+describe('command output limit (AISDLC-1964)', () => {
+  const print = (bytes: number) => ['-e', `process.stdout.write("x".repeat(${bytes}) + "END")`];
+  const overOldLimit = 5 * 1024 * 1024;
+
+  it('returns the whole output of a command that prints more than 4 MiB', () => {
+    const r = createSystemRunner()(process.execPath, print(overOldLimit));
+    expect(r.status).toBe(0);
+    expect(r.stdout).toHaveLength(overOldLimit + 3);
+    expect(r.stdout.endsWith('END')).toBe(true);
+  });
+
+  it('gives no status for output cut off at the limit, though the command exited 0', () => {
+    // Small enough to fit the pipe, so the command has exited 0 when the limit is noticed.
+    const r = createSystemRunner({ maxBuffer: 1024 })(process.execPath, print(4096));
+    expect(r.status).toBeNull();
+    expect(r.stderr).toContain('output was cut off at the 1024 byte limit');
+  });
+
+  it('says the same from the async runner', async () => {
+    const r = await createSystemAsyncRunner({ maxBuffer: 1024 })(process.execPath, print(4096));
+    expect(r.status).toBeNull();
+    expect(r.stderr).toContain('output was cut off at the 1024 byte limit');
   });
 });
