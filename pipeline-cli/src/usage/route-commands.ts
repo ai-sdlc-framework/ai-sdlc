@@ -71,6 +71,8 @@ export interface RouteDeps extends ScorecardDeps {
   loadTable?: (opts: LoadTableOptions) => ReturnType<typeof loadRoutingTable>;
   /** Directory holding the Decision Catalog (`<dir>/.ai-sdlc/_decisions`). Defaults to the repo root. */
   decisionsWorkDir?: string;
+  /** Allocates a new Decision id. Defaults to the next id of the local catalog. */
+  newDecisionId?: () => string;
   /** Environment for the catalog flag (tests). */
   env?: NodeJS.ProcessEnv;
   /** Base-ref table reader (tests). */
@@ -591,7 +593,7 @@ export async function runRoutePropose(
     // Re-check under the lock so two concurrent runs cannot both file.
     const raced = findOpenProposal(decisionsDir);
     if (raced) return { id: raced, filed: false };
-    const id = nextDecisionId({ workDir: decisionsDir });
+    const id = deps.newDecisionId?.() ?? nextDecisionId({ workDir: decisionsDir });
     appendDecisionEvent(
       makeDecisionOpenedEvent({
         decisionId: id,

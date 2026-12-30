@@ -203,7 +203,9 @@ The resolver also reads `$ARTIFACTS_DIR/_routing/overrides.json`:
 ```json
 {
   "version": 1,
-  "overrides": [{ "role": "developer", "taskClass": "chore", "model": "opus" }]
+  "overrides": [
+    { "role": "developer", "taskClass": "chore", "model": "opus", "reason": "why it is needed" }
+  ]
 }
 ```
 
@@ -225,7 +227,9 @@ $ ai-sdlc-pipeline resolve-model code-reviewer --task-id DEMO-3 --task-class cho
 }
 ```
 
-A missing or unreadable overrides file is treated as empty. The orchestrator tick writes it when it reverts a cell (see [Approving a proposal and the automatic revert](#approving-a-proposal-and-the-automatic-revert)).
+Each entry the automatic revert writes carries a `reason`: the observed and the evidence approval rates and the task count, so a later table change can confirm the override is still needed. Give a `reason` in a hand-written entry too; an entry without one is still honoured.
+
+A missing or unreadable overrides file is treated as empty. The hierarchy tick writes it when it reverts a cell (see [Approving a proposal and the automatic revert](#approving-a-proposal-and-the-automatic-revert)).
 
 ---
 
@@ -405,7 +409,7 @@ A refusal exits 1 and changes nothing. On success the output is `Opened <pr-url>
 
 ### 3. Automatic revert to a stronger model
 
-Every orchestrator tick checks each cell that carries `cell.evidence` and `cell.previousModel`. When the cell's model, over at least **30 tasks** since the change, shows a first-pass approval rate more than **5 points** below the rate recorded in the evidence that justified the change, the cell goes back to its previous model through `$ARTIFACTS_DIR/_routing/overrides.json` (see [Overrides](#overrides)). The revert emits a `ModelRoutingOverrideApplied` event and files one informational Decision with scope `routing:model-revert`; nothing needs answering. The override stays until the table cell changes, at which point the next tick drops it. A failure in this step is logged and never stops the tick.
+Every hierarchy tick starts a detached `model-routing` job (`cli-hierarchy tick-job model-routing`, not for hand use). The job runs the price refresh (at most once a day; when every source fails, `pricing.feed` is reported `degraded` and the tick still succeeds), this revert check, and the [weekly proposal](#weekly-proposal) (at most once a week). The revert checks each cell that carries `cell.evidence` and `cell.previousModel`. When the cell's model, over at least **30 tasks** since the change, shows a first-pass approval rate more than **5 points** below the rate recorded in the evidence that justified the change, the cell goes back to its previous model through `$ARTIFACTS_DIR/_routing/overrides.json` (see [Overrides](#overrides)). The revert emits a `ModelRoutingOverrideApplied` event and files one informational Decision with scope `routing:model-revert`; nothing needs answering. The override stays until the table cell changes, at which point the next tick drops it. A failure in this step is logged and never stops the tick.
 
 **Overrides can only select a stronger model.** The revert never moves a cell to a cheaper or equal one, and the resolver ignores any such override entry.
 

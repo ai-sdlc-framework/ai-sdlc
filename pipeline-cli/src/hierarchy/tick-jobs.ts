@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { appendUpkeepNote } from './tick-log.js';
 
-export const TICK_JOB_NAMES = ['parent-upkeep', 'land', 'red-main'] as const;
+export const TICK_JOB_NAMES = ['parent-upkeep', 'land', 'red-main', 'model-routing'] as const;
 export type TickJobName = (typeof TICK_JOB_NAMES)[number];
 
 /** A job older than this no longer blocks the next one (the reconcile lock's stale age). */

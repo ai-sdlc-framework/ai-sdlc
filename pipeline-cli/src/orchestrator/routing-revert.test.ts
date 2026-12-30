@@ -130,6 +130,7 @@ describe('runRoutingReverts', () => {
       taskClass: '*',
       model: 'opus',
       tableModel: 'sonnet',
+      reason: expect.stringContaining('over 30 task(s)'),
     });
     const file = JSON.parse(readFileSync(overridesPath(artifacts), 'utf8'));
     expect(file.overrides).toEqual([result.applied[0]?.override]);
@@ -306,7 +307,12 @@ describe('runRoutingReverts', () => {
 
   it('returns early with only the dropped list when no cell was changed by a proposal', async () => {
     const plain = table({ previousModel: undefined, evidence: undefined });
-    writeOverride(artifacts, table(), { role: 'developer', taskClass: '*', model: 'opus' });
+    writeOverride(artifacts, table(), {
+      role: 'developer',
+      taskClass: '*',
+      model: 'opus',
+      reason: 'test',
+    });
     const collect = vi.fn(async () => collected(0, 0));
     const result = (await run(plain, collect)) as RoutingRevertResult;
     expect(collect).not.toHaveBeenCalled();

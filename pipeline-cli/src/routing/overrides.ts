@@ -5,7 +5,8 @@
  * a cell back to a stronger model without editing the table. Shape:
  *
  *   { "version": 1,
- *     "overrides": [ { "role": "developer", "taskClass": "chore", "model": "sonnet" } ] }
+ *     "overrides": [ { "role": "developer", "taskClass": "chore", "model": "sonnet",
+ *                      "reason": "..." } ] }
  *
  * An override may only move a cell to a model that is strictly stronger than
  * the cell's own model in the table's `strength` order. The check is enforced
@@ -37,6 +38,8 @@ export interface RoutingOverride {
    * only while the cell still has this model; once the cell changes it is dropped.
    */
   tableModel?: string;
+  /** Why the override was written. Every written entry has one; a read entry may not. */
+  reason?: string;
 }
 
 export type WriteOverrideResult =
@@ -167,15 +170,16 @@ function writeOverrideEntries(file: string, entries: readonly unknown[]): void {
 /**
  * Record an override for a cell. Strength-only: the model must be in the
  * table's `strength` order and strictly stronger than the cell's own model,
- * otherwise nothing is written. Refuses when `_routing` or `overrides.json`
+ * and the reason must be non-empty, otherwise nothing is written. Refuses when `_routing` or `overrides.json`
  * resolves (through a symlink) outside the artifacts directory. Replaces an
  * earlier override for the same role and task class.
  */
 export function writeOverride(
   artifactsDir: string,
   table: RoutingTable,
-  override: { role: string; taskClass: string; model: string },
+  override: { role: string; taskClass: string; model: string; reason: string },
 ): WriteOverrideResult {
+  if (!override.reason.trim()) return { ok: false, reason: 'an override needs a reason' };
   const base = cellModel(table, override.role, override.taskClass);
   if (base === undefined) return { ok: false, reason: 'no table cell for this role and class' };
   const baseIdx = table.strength.indexOf(base);
