@@ -31,12 +31,18 @@
  *   --did-ref <name>                  Override DesignIntentDocument selection.
  *   --author-login <handle>           Issue author handle (C5 match).
  *   --code-area <path>                Code area identifier (C3 lookup).
+ *
+ * With --enrich-from-state and AI_SDLC_DEPPARSE_URL set, a single-item
+ * admission also runs the Soul Alignment engine in shadow (RFC-0062 Phase 1).
+ * It only writes `did_scoring_events` rows and never changes the verdict.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import {
+  createSoulAlignmentShadow,
   DEFAULT_CONFIG_DIR_NAME,
+  HttpDepparseClient,
   loadBacklogTaskFromRoot,
   loadConfigAsync,
   loadMaintainers,
@@ -336,6 +342,48 @@ function buildGitHubAdmissionInput(args: AdmitArgs, workDir: string): AdmissionI
   };
 }
 
+// ── Soul Alignment shadow ────────────────────────────────────────────
+
+/**
+ * Builds the per-item shadow hook, or prints one line saying why it cannot.
+ * The claim rank stays null: the dispatch board records none.
+ */
+function prepareSoulAlignmentShadow(
+  enrichment: EnrichmentContext | undefined,
+  pending: Promise<void>[],
+): ((input: AdmissionInput) => ReturnType<typeof createSoulAlignmentShadow>) | undefined {
+  const skip = (why: string): undefined => {
+    console.error(`Soul Alignment shadow skipped: ${why}`);
+  };
+  const baseUrl = process.env.AI_SDLC_DEPPARSE_URL;
+  if (!baseUrl) return skip('AI_SDLC_DEPPARSE_URL is not set');
+  const did = enrichment?.designIntentDocument;
+  if (!did) return skip('no DesignIntentDocument');
+  const dsb = enrichment.designSystemBinding;
+  if (!dsb) return skip('no DesignSystemBinding');
+  const stateStore = enrichment.stateStore;
+  if (!stateStore) return skip('no state store');
+
+  let depparse: HttpDepparseClient;
+  try {
+    depparse = new HttpDepparseClient({ baseUrl });
+  } catch (err) {
+    return skip(err instanceof Error ? err.message : String(err));
+  }
+  return (input) =>
+    createSoulAlignmentShadow({
+      did,
+      dsb,
+      deps: { depparse, stateStore },
+      issueText: () => `${input.title}\n\n${input.body}`,
+      onStarted: (run) => pending.push(run),
+      onError: (err) => {
+        const detail = err instanceof Error ? err.message : String(err);
+        console.error(`Warning: Soul Alignment shadow failed — ${detail}`);
+      },
+    });
+}
+
 // ── Main ─────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -441,6 +489,13 @@ async function main(): Promise<void> {
     }),
   );
 
+  // The batch report is not an admission, so it writes no shadow rows.
+  const pendingShadow: Promise<void>[] = [];
+  const shadowFor =
+    args.enrichFromState && !args.reportBatch
+      ? prepareSoulAlignmentShadow(enrichment, pendingShadow)
+      : undefined;
+
   const score = (
     input: AdmissionInput,
     mapping: BacklogAdmissionMapping | undefined,
@@ -463,6 +518,7 @@ async function main(): Promise<void> {
     }
     const result = scoreIssueForAdmission(enriched, thresholds, undefined, {
       ...(overrides ? { priorityInputOverrides: overrides } : {}),
+      ...(shadowFor ? { soulAlignmentShadow: shadowFor(enriched) } : {}),
     });
     return { ...result, diagnostics: diagnoseAdmission(enriched, overrides, result) };
   };
@@ -503,6 +559,7 @@ async function main(): Promise<void> {
   }
 
   const result = score(admissionInput!, backlogMapping, priorityOverrides);
+  await Promise.all(pendingShadow);
   stateStore?.close();
 
   // Attach quality flags from the Backlog mapping so renderers can

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1945
 title: 'feat(dogfood): admission runs the Soul Alignment engine in shadow'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:

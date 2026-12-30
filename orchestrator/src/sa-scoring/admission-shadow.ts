@@ -21,13 +21,18 @@ export interface SoulAlignmentShadowConfig {
   /** Claim rank lookup; defaults to `null` (never claimed). */
   claimRank?: (ctx: SoulAlignmentShadowContext) => number | null;
   onError?: (err: unknown) => void;
+  /**
+   * Receives each scoring run so a short-lived caller can await it before it
+   * closes the state store. The promise never rejects.
+   */
+  onStarted?: (pending: Promise<void>) => void;
 }
 
 export function createSoulAlignmentShadow(
   config: SoulAlignmentShadowConfig,
 ): (ctx: SoulAlignmentShadowContext) => void {
   return (ctx) => {
-    void scoreSoulAlignment(
+    const pending = scoreSoulAlignment(
       {
         issueText: config.issueText(ctx),
         did: config.did,
@@ -37,6 +42,10 @@ export function createSoulAlignmentShadow(
         claimRank: config.claimRank?.(ctx) ?? null,
       },
       config.deps,
-    ).catch((err) => config.onError?.(err));
+    ).then(
+      () => undefined,
+      (err: unknown) => config.onError?.(err),
+    );
+    config.onStarted?.(pending);
   };
 }

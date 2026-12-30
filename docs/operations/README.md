@@ -119,6 +119,7 @@ Pluggable adapters fetch raw customer signals (support tickets, community thread
 | Runbook | Description |
 |---------|-------------|
 | [`signal-ingestion.md`](signal-ingestion.md) | Operator runbook — adapter setup, tier-multiplier tuning, SA-resonance threshold calibration, flooding-detection sensitivity, manual signal entry, governance-event audit |
+| [`admission-soul-alignment-shadow.md`](admission-soul-alignment-shadow.md) | Turn on the Soul Alignment shadow at admission: `AI_SDLC_DEPPARSE_URL`, rows written, skip reasons |
 
 **Feature flag:** `AI_SDLC_SIGNAL_INGESTION` (off — soak window)
 
