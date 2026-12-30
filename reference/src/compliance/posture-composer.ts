@@ -22,9 +22,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import type { CompliancePosture, DerivedGates, PartialDerivedGatesOverrides } from './types.js';
-import { BASELINE_DERIVED_GATES } from './types.js';
-import { UnknownRegime } from './errors.js';
+import type {
+  CompliancePosture,
+  DerivedGates,
+  PartialDerivedGatesOverrides,
+} from './posture-types.js';
+import { BASELINE_DERIVED_GATES } from './posture-types.js';
+import { UnknownRegime } from './posture-errors.js';
 
 // ── Mapping types ─────────────────────────────────────────────────────────
 
@@ -64,7 +68,7 @@ type RegimeOverrideEntry = Partial<Omit<DerivedGates, never>> & {
 /**
  * Path to the canonical regime-mappings.yaml, relative to the package root.
  * The composer resolves this against the nearest ancestor directory containing
- * the file (walking up from the orchestrator package).
+ * the file (walking up from the reference package).
  *
  * Tests may override via `ComposerOptions.mappingsPath`.
  */
@@ -358,7 +362,7 @@ export function composePostureDerivedGates(
  * Falls back to `process.cwd()` if the walk exhausts without finding the root.
  */
 function findRepoRoot(): string {
-  // Walk up from the orchestrator package directory
+  // Walk up from this package directory
   try {
     return findMappingsFileDir(new URL('.', import.meta.url).pathname);
   } catch {

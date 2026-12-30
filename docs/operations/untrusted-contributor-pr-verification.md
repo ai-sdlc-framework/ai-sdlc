@@ -12,7 +12,7 @@
 
 The **Untrusted-Contributor Verification Gate (UCVG)** is a four-stage zero-trust pipeline for processing Pull Requests from authors who are not on the maintainer allowlist. It runs before any LLM or sandbox executes, blocks protected-path mutations with zero LLM spend, and mints a cryptographic attestation only after evaluation completes in a clean-room environment that never held the signing key.
 
-The gate is **opt-in by default** (`AI_SDLC_UNTRUSTED_PR_GATE` flag, default `off`). When enabled, it intercepts PRs from untrusted authors; all maintainer PRs continue on the existing review path unchanged.
+The gate is **opt-in by default** (`AI_SDLC_UNTRUSTED_PR_GATE` flag, default `off`). A compliance posture can make it mandatory (see [Posture-mandated gate](#posture-mandated-gate)). When enabled, it intercepts PRs from untrusted authors; all maintainer PRs continue on the existing review path unchanged.
 
 ---
 
@@ -24,14 +24,7 @@ Enable UCVG when **all** of the following are true:
 
 1. **External contributors exist.** Your repo accepts PRs from authors outside your maintainer team. If only internal maintainers open PRs, the existing `/ai-sdlc execute` review path is sufficient.
 
-2. **RFC-0022 `reviewerAuthorityModel` is `allowlist` or `allowlist+role`.** The `open` model trusts everyone; UCVG is opt-in-only in that mode and does not auto-engage even when the flag is on. Check your `.ai-sdlc/compliance.yaml`:
-
-   ```yaml
-   # .ai-sdlc/compliance.yaml
-   reviewerAuthorityModel: allowlist   # or allowlist+role
-   ```
-
-   If this field is absent or set to `open`, switch it before enabling UCVG.
+2. **You keep an author allowlist.** The gate classifies authors against `.ai-sdlc/trusted-reviewers.yaml`. The posture never makes an author trusted: `reviewerAuthorityModel: open` changes nothing here.
 
 3. **You have (or can provision) an OpenShell sandbox driver.** Stage 2 differential testing requires a sandbox runtime. If no runtime is available, Stage 1 (the AST gate) still runs — but the gate degrades to fail-closed (see §9 — Degradation Mode). Consider whether the cost of setting up Docker/MicroVM is worth it for your contributor volume.
 
@@ -272,16 +265,22 @@ with no changes to the pipeline stages above it.
 
 ### RFC-0022 regime override
 
-When your `.ai-sdlc/compliance.yaml` declares a compliance regime, UCVG automatically overrides the sandbox driver:
+The gate reads `.ai-sdlc/compliance.yaml` from the base branch. A posture file added or edited only in the PR head has no effect. A missing file changes nothing; an invalid file or an unknown regime id fails the run.
 
-| Regime | Minimum driver |
-|--------|---------------|
-| `hipaa` | `microvm` (required) |
-| `fedramp-high` | `microvm` (required) |
-| `pci-dss-level-1` | `microvm` (required) |
-| `none` (default) | Your configured driver |
+| Posture regime id | Gate-config `complianceRegime` | Minimum driver |
+|-------------------|--------------------------------|----------------|
+| `HIPAA` | `hipaa` | `microvm` (required) |
+| `FedRAMP-High` | `fedramp-high` | `microvm` (required) |
+| `PCI-DSS-L1` | `pci-dss-level-1` | `microvm` (required) |
+| any other, or none declared | `none` (default) | Your configured driver |
 
-Override semantics: `resolveEffectiveDriver()` in `pipeline-cli/src/pipeline/sandbox-runner.ts` returns the effective driver after applying the regime constraint. The override is logged so operators can see when it fires.
+The stricter of the posture regime and the gate-config regime applies, so the config key cannot weaken the posture. `resolveEffectiveDriver()` in `pipeline-cli/src/pipeline/sandbox-runner.ts` returns the effective driver, and the override is logged.
+
+### Posture-mandated gate
+
+When the posture's derived gates are `attestationRequired: true` and `reviewerAuthorityModel: allowlist+role` (from its regimes, then `derivedGates` overrides), the gate runs for fork PRs even with `AI_SDLC_UNTRUSTED_PR_GATE` off. The posture never turns the gate off. `node pipeline-cli/bin/cli-ucvg.mjs gate-enabled --work-dir .` prints the decision.
+
+Deriving the gates of a declared regime needs `spec/compliance/regime-mappings.yaml`.
 
 To configure the driver:
 
@@ -289,7 +288,7 @@ To configure the driver:
 # .ai-sdlc/untrusted-pr-gate.yaml
 sandboxDriver: kata    # or: docker | gvisor | microvm
 
-# Optional: explicit regime (also read from .ai-sdlc/compliance.yaml)
+# Optional: explicit regime (normally declared in .ai-sdlc/compliance.yaml)
 complianceRegime: hipaa  # forces microvm regardless of sandboxDriver above
 ```
 

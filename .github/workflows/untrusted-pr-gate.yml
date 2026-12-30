@@ -81,6 +81,7 @@ env:
   # Feature flag — default off per RFC-0043 §Migration Path.
   # Set AI_SDLC_UNTRUSTED_PR_GATE=1 (or true/yes/on) to engage UCVG.
   # Truthy: 1, true, yes, on (case-insensitive). Anything else (including unset) = OFF.
+  # A compliance posture that makes the gate mandatory engages it even when OFF.
   GATE_FLAG: ${{ vars.AI_SDLC_UNTRUSTED_PR_GATE || 'off' }}
 
 jobs:
@@ -159,16 +160,16 @@ jobs:
 
       - name: Check AI_SDLC_UNTRUSTED_PR_GATE feature flag
         id: flag-check
+        env:
+          AI_SDLC_UNTRUSTED_PR_GATE: ${{ env.GATE_FLAG }}
         run: |
-          FLAG="${{ env.GATE_FLAG }}"
-          FLAG_LOWER=$(echo "$FLAG" | tr '[:upper:]' '[:lower:]')
-          if [[ "$FLAG_LOWER" == "1" || "$FLAG_LOWER" == "true" || "$FLAG_LOWER" == "yes" || "$FLAG_LOWER" == "on" ]]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "[untrusted-pr-gate] feature flag ON — engaging UCVG"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "[untrusted-pr-gate] feature flag OFF — UCVG path skipped; existing review path runs as before"
-          fi
+          # AISDLC-1929: the gate runs when the flag is truthy (1, true, yes, on)
+          # or when .ai-sdlc/compliance.yaml makes it mandatory. The posture is
+          # read from the base-branch checkout (fork-PR safety guard #1). An
+          # invalid posture fails this step.
+          ENABLED=$(node pipeline-cli/bin/cli-ucvg.mjs gate-enabled --work-dir .)
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
+          echo "[untrusted-pr-gate] UCVG engaged: $ENABLED"
 
       - name: Read deployment mode from .ai-sdlc/untrusted-pr-gate.yaml
         id: config

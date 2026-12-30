@@ -3,6 +3,7 @@
  *
  * Subcommands consumed by `.github/workflows/untrusted-pr-gate.yml`:
  *
+ *   gate-enabled    — `true` when the flag or the compliance posture engages the gate
  *   classify        — Stage 0 trust classification (wraps trust-classifier.ts)
  *   ast-gate        — Stage 1 deterministic diff/AST gate (wraps ast-gate.ts)
  *   budget-check    — Stage 2 spend limits, before any step holds the model key
@@ -18,7 +19,8 @@
  *
  * `AI_SDLC_UNTRUSTED_PR_GATE` (default `off`)
  * Truthy values: 1, true, yes, on (case-insensitive). Anything else = OFF.
- * When OFF: UCVG path is not engaged; this CLI is a no-op at the workflow level.
+ * When OFF: UCVG path is not engaged; this CLI is a no-op at the workflow level,
+ * unless `.ai-sdlc/compliance.yaml` on the base branch makes the gate mandatory.
  * The workflow itself checks the flag before invoking the CLI, so in practice the
  * CLI only runs when the flag is ON. The CLI re-checks for defense-in-depth.
  *
@@ -56,6 +58,7 @@ import {
   runSandbox,
   describeSandboxStop,
 } from '../pipeline/sandbox-runner.js';
+import { loadGatePosture } from '../pipeline/gate-posture.js';
 import type { DifferentialTestResult, SandboxResult } from '../pipeline/sandbox-runner.js';
 import { runCleanRoomSigner, unsignedReportPath } from '../pipeline/clean-room-signer.js';
 import {
@@ -98,6 +101,18 @@ export function isUntrustedPrGateEnabled(
 ): boolean {
   const val = (env['AI_SDLC_UNTRUSTED_PR_GATE'] ?? 'off').toLowerCase().trim();
   return val === '1' || val === 'true' || val === 'yes' || val === 'on';
+}
+
+/**
+ * True when the gate runs: the flag is on, or the base-branch compliance
+ * posture makes it mandatory. Throws on an invalid posture, flag on or off.
+ */
+export function isUntrustedPrGateEngaged(
+  workDir: string,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const { gateMandatory } = loadGatePosture(workDir);
+  return gateMandatory || isUntrustedPrGateEnabled(env);
 }
 
 // ── Output helpers ────────────────────────────────────────────────────────────
@@ -1100,6 +1115,16 @@ export async function runUcvgCli(argv: string[] = process.argv.slice(2)): Promis
   const workDir = flags['work-dir'] ?? process.cwd();
 
   switch (subcommand) {
+    case 'gate-enabled': {
+      // Plain text for shell, like `classify`.
+      try {
+        process.stdout.write(`${String(isUntrustedPrGateEngaged(workDir))}\n`);
+      } catch (err) {
+        fail((err as Error).message);
+      }
+      break;
+    }
+
     case 'classify': {
       const author = flags['author'];
       const isFork = flags['is-fork'] === 'true';
@@ -1195,7 +1220,7 @@ export async function runUcvgCli(argv: string[] = process.argv.slice(2)): Promis
     default:
       fail(
         `Unknown subcommand: ${subcommand ?? '(none)'}. ` +
-          'Available: classify, ast-gate, budget-check, sandbox-run, review-degraded, clean-room-sign, local-review, status-comment',
+          'Available: gate-enabled, classify, ast-gate, budget-check, sandbox-run, review-degraded, clean-room-sign, local-review, status-comment',
       );
   }
 }
