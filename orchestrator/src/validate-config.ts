@@ -4,9 +4,10 @@
  */
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, parse as parsePath, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { validateResource, type ResourceKind } from '@ai-sdlc/reference';
+import { checkPolicyConsistency, writeConsistencyArtefact } from './policy-consistency.js';
 
 export interface FileValidationResult {
   file: string;
@@ -81,7 +82,13 @@ export function validateConfigFiles(
       }
 
       if (result.valid) {
-        results.push({ file, kind, valid: true, errors: [] });
+        const findings = kind === 'AutonomyPolicy' ? checkPolicyConsistency(doc) : [];
+        const errors = findings.map((f) => ({ path: '/spec/levels', message: f.message }));
+        if (findings.length > 0) {
+          const artefact = writeConsistencyArtefact(dirname(dir), parsePath(file).name, findings);
+          errors.push({ path: '/', message: `Compliance artefact written to ${artefact}` });
+        }
+        results.push({ file, kind, valid: findings.length === 0, errors });
       } else {
         results.push({
           file,
