@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1929
 title: 'feat(ucvg): the declared compliance posture sets the sandbox driver and makes the gate mandatory'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
