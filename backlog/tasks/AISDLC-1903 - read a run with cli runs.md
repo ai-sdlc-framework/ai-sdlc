@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1903
 title: 'feat(pipeline-cli): cli-runs lists runs and reads a redacted transcript page by page'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
