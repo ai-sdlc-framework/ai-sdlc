@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1909
 title: 'feat(pipeline-cli): the extension list says which copy of a name a session uses'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
