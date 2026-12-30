@@ -5,6 +5,29 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.59.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.58.0...ai-sdlc-plugin-v0.59.0) (2026-12-30)
+
+
+### Features
+
+* add a checked Codex model table to model-routing.yaml (AISDLC-1917) ([#4452](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4452)) ([5329e01](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5329e01645db5cbd4b433535be730e9762f6de18))
+* code writes one permanent record per agent run (AISDLC-1901) ([#4453](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4453)) ([38e342f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/38e342f55b198f452391fcc2dd2f8a334aa17a3c))
+* **dogfood:** triage says which scores rest on defaults (AISDLC-1866) ([#4407](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4407)) ([ee2a541](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ee2a541c33e012a50c7a62bd374b1c6938303fc3))
+* fix(hooks): a planner reenter request works from any dispatch working directory (AISDLC-1827) ([#4342](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4342)) ([772d41f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/772d41fdd57f94725f64013d221bbf811946311d))
+* guards read Claude Code and Codex tool calls through one adapter (AISDLC-1916) ([#4458](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4458)) ([26d2724](https://github.com/ai-sdlc-framework/ai-sdlc/commit/26d2724e970cb8413026c4154de2bc84922d6526))
+* **pipeline-cli:** a preflight, doctor checks and one install procedure for Codex (AISDLC-1918) ([#4493](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4493)) ([16f28e5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/16f28e5abbb04476b1e7ad4b92289149bca3da2b))
+* **pipeline-cli:** no full local test run starts by itself here (AISDLC-1830) ([#4313](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4313)) ([fe150d7](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fe150d7c9044e39ae94edc903c2a52ead5b94e6d))
+* **plugin:** one generator writes the Codex plugin from the Claude Code plugin (AISDLC-1915) ([#4484](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4484)) ([93e97d2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/93e97d20361afa80b98ef94426eacdfa009822c7))
+* record proposed tasks and list them until filed or dropped (AISDLC-1774) ([#4426](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4426)) ([a76663f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a76663fc75dc5ec23ee2e331f87169a85a1122a6))
+* reviewers look at screenshots of the desktop app before a change to it lands (AISDLC-1855) ([#4423](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4423)) ([451decd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/451decde744988636a3fd8065985af086aec97f9))
+* send back once a planner reply with an unrecorded recommendation (AISDLC-1798) ([#4441](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4441)) ([c2055ca](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c2055caf003bc5e6de74b3419a2f4a91e141d427))
+
+
+### Bug Fixes
+
+* a planner message dispatch cannot read is not filed as an escalation (AISDLC-1831) ([#4361](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4361)) ([fefba7b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fefba7bb63f8abb3f6bc3374cda80c8770b052e1))
+* **plugin:** refuse an unreadable Codex call in every untrusted run (AISDLC-1965) ([#4476](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4476)) ([2a091c5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2a091c51617e64b875b0d4d6b8ee0bdc840b8832))
+
 ## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.57.0...ai-sdlc-plugin-v0.58.0) (2026-12-28)
 
 

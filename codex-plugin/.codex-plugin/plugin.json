@@ -1,7 +1,7 @@
 {
   "_generated": "Generated from ai-sdlc-plugin/plugin.json by ai-sdlc-plugin/scripts/generate-codex-plugin.mjs. Do not edit.",
   "name": "ai-sdlc",
-  "version": "0.58.0",
+  "version": "0.59.0",
   "description": "AI-SDLC governance framework for Codex — action enforcement, telemetry, quality gates, and review agents",
   "author": {
     "name": "AI-SDLC Framework",

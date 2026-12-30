@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.5.0...desktop-app-v0.6.0) (2026-12-30)
+
+
+### Features
+
+* **ci:** every release carries a prebuilt control service (AISDLC-1848) ([#4349](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4349)) ([e7f29a5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e7f29a55ff54f17624cdf3c9db3a3c773cb7782d))
+* **control-service:** the control service installs and runs on Windows (AISDLC-1849) ([#4368](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4368)) ([f1fc4c4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f1fc4c44cb2783716a0a3bf20ee2f6e379ebff06))
+* **control-service:** the control service starts at login on Linux (AISDLC-1850) ([#4409](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4409)) ([8e5762d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8e5762d88e7446ee418aaa9aa1e89d346cc38128))
+* **desktop-app:** an agent uses the app like an operator and reports what is broken (AISDLC-1856) ([#4427](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4427)) ([936d4a9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/936d4a9780be7fb87c10e5fcc3144c8c4fd91843))
+* **desktop-app:** the Plans screen shows progress and the next step (AISDLC-1843) ([#4351](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4351)) ([4589f28](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4589f2869ebfa4e7db056e51da1153f90372fb07))
+* read decisions from the catalog and delete the copied entries (AISDLC-1884) ([#4428](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4428)) ([7cac686](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7cac68667a96aa44e02aee567b3933c7c5b22258))
+* reviewers look at screenshots of the desktop app before a change to it lands (AISDLC-1855) ([#4423](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4423)) ([451decd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/451decde744988636a3fd8065985af086aec97f9))
+
+
+### Bug Fixes
+
+* **control-service:** resource charts keep their history after a service restart (AISDLC-1814) ([#4316](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4316)) ([93293cb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/93293cb68a5d044fb9538dd74df6e71c22006be1))
+* **desktop-app:** decision, task and knowledge text reads correctly (AISDLC-1899) ([#4439](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4439)) ([d32ff9c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d32ff9cc6e6a6df4c8520a205f7e3b793c847b9c))
+* **desktop-app:** opening a task and going back keeps the focus and the place (AISDLC-1898) ([#4479](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4479)) ([89fa516](https://github.com/ai-sdlc-framework/ai-sdlc/commit/89fa516c68730ae55ddc580f7319a80d407252d2))
+* **desktop-app:** panes stay usable at narrow widths (AISDLC-1897) ([#4435](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4435)) ([c2a7564](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c2a756480151f6721bf54d5911ad2dffc4b159dd))
+* **desktop-app:** Plans task rows stay in their box, the split is draggable and the reader uses the width (AISDLC-1853) ([#4378](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4378)) ([c22b915](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c22b9158d5308956eecbcd773262faaa4dcba4fc))
+* **desktop-app:** the operator agent run states its real limits (AISDLC-1900) ([#4434](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4434)) ([fe88d91](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fe88d916ae54667be0ff9c0425ff1c13de364abb))
+
 ## [0.5.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.4.0...desktop-app-v0.5.0) (2026-12-28)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-python-v0.7.2...sdk-python-v0.8.0) (2026-12-30)
+
+
+### Features
+
+* declare the structured design vertex on a Design Intent Document (AISDLC-1857) ([#4383](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4383)) ([114a7d8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/114a7d8533c6c343da7b0bda228656b05c2b6d62))
+
 ## [0.7.2](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-python-v0.7.1...sdk-python-v0.7.2) (2026-12-26)
 
 
