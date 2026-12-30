@@ -9,6 +9,9 @@
  * dropped.
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { formatBudget } from './budget.js';
 import { formatSchedulerStatus } from './reconcile-scheduler.js';
 import { formatModuleHealth } from './module-health.js';
@@ -50,6 +53,23 @@ export interface OrientUnfiled {
 export const ORIENT_UNFILED_SHOWN = 10;
 const UNFILED_LIST_COMMAND = 'cli-hierarchy handoff read --role planner --full';
 
+/**
+ * The notices the dispatch module keeps for these recipients and has not sent (AISDLC-1969): the
+ * information that waits for a notice that needs action, already folded to the newest line of each
+ * state. A missing or unreadable box contributes nothing.
+ */
+export function readWaitingNotices(boardDir: string, recipients: Iterable<string>): string[] {
+  let boxes: Record<string, { pending?: Array<{ text?: unknown }> } | undefined>;
+  try {
+    boxes = JSON.parse(readFileSync(path.join(boardDir, 'handoff', 'notices.json'), 'utf8'));
+  } catch {
+    return [];
+  }
+  return [...new Set(recipients)].flatMap((name) =>
+    (boxes?.[name]?.pending ?? []).flatMap((i) => (typeof i?.text === 'string' ? [i.text] : [])),
+  );
+}
+
 /** One open research request (AISDLC-1662). */
 export interface OrientResearch {
   decisionId: string;
@@ -78,6 +98,8 @@ export interface OrientInput {
   failures?: FailedTaskErrors[];
   /** Unread planner-tier notices, oldest first (AISDLC-1753). */
   notices?: Array<{ at: string; text: string }>;
+  /** Kept notices of the planner not yet sent, from {@link readWaitingNotices} (AISDLC-1969). */
+  waiting?: string[];
   /** The line of {@link roleWarningLine}; absent or null for a normal planner session. */
   roleWarning?: string | null;
 }
@@ -226,6 +248,15 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
     ...design.map((d) => `  ${d.id} ${d.lifecycle}: ${clip(d.summary, 100)}`),
   ];
 
+  const waiting = input.waiting ?? [];
+  const waitingLines =
+    waiting.length === 0
+      ? []
+      : [
+          `waiting notices: ${waiting.length}; sent with the next notice that needs action`,
+          ...waiting.map((t) => `  ${clip(t, 200)}`),
+        ];
+
   const research = input.research ?? [];
   const researchLines =
     research.length === 0
@@ -302,6 +333,15 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
         more: 'cli-decisions list --route design',
         lines: decisionLines,
       },
+      ...(waitingLines.length > 0
+        ? [
+            {
+              name: 'waiting notices',
+              more: 'cat <board-dir>/handoff/notices.json',
+              lines: waitingLines,
+            },
+          ]
+        : []),
       ...(unfiledLines.length > 0
         ? [{ name: 'unfiled tasks', more: UNFILED_LIST_COMMAND, lines: unfiledLines }]
         : []),

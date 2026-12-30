@@ -22,7 +22,7 @@ import {
   writeBoardFile,
 } from './executor.ts';
 import type { Ports } from './executor.ts';
-import { dropHeldBlockers, flushNotices, postNotice } from './notices.ts';
+import { ACTION, INFORMATION, dropHeldBlockers, flushNotices, postNotice } from './notices.ts';
 import { tierNotices } from './tier-notices.ts';
 import type { RecordSend } from './notices.ts';
 import { WORK_ITEM_ID_SOURCE } from './work-item-id.ts';
@@ -361,6 +361,7 @@ async function currentStatus(p: DispatchPorts, state: DispatchState): Promise<An
       p,
       state,
       `dispatch: cli-hierarchy status --json is unusable (${why}); the board pane is stale`,
+      ACTION,
     );
   }
   return null;
@@ -476,6 +477,7 @@ export async function deliverMessageRequests(
   for (const req of requests as Any[]) {
     if (!req || typeof req !== 'object') continue;
     const { id, to, text } = req;
+    const information = req.needsAction === INFORMATION;
     if (typeof id !== 'string' || !/^[0-9]+-[a-z0-9]+$/.test(id)) continue;
     if (typeof to !== 'string' || typeof text !== 'string' || sent[id]) continue;
     // AISDLC-1753: a tier notice for this session itself cannot be sent to it; it is submitted here.
@@ -502,6 +504,7 @@ export async function deliverMessageRequests(
     const outcome = await postNotice(p, state, recorder(p, state), to, {
       text,
       requestIds: [id],
+      ...(information ? { needsAction: INFORMATION } : {}),
     });
     if (outcome !== 'held') {
       note(
@@ -637,15 +640,32 @@ export async function plannerTarget(p: DispatchPorts, state: DispatchState): Pro
   return (await rosterPlannerName(p.runProcess, state)) || state.plannerName;
 }
 
-/** Tell the planner something, by roster name. The dispatch model is not prompted for it. */
-export async function tellPlanner(p: DispatchPorts, state: DispatchState, text: string) {
+/**
+ * Tell the planner something, by roster name. The dispatch model is not prompted for it. Every sender
+ * names the class (AISDLC-1969): {@link INFORMATION} waits for a notice that needs action.
+ */
+export async function tellPlanner(
+  p: DispatchPorts,
+  state: DispatchState,
+  text: string,
+  needsAction: boolean = ACTION,
+) {
   const to = await plannerTarget(p, state);
-  await notify(p, state, to, text);
+  await notify(p, state, to, text, needsAction);
 }
 
 /** AISDLC-1682: a notice to `to`, held while its last one is unreceipted. */
-async function notify(p: DispatchPorts, state: DispatchState, to: string, text: string) {
-  const outcome = await postNotice(p, state, recorder(p, state), to, { text });
+async function notify(
+  p: DispatchPorts,
+  state: DispatchState,
+  to: string,
+  text: string,
+  needsAction: boolean = ACTION,
+) {
+  const outcome = await postNotice(p, state, recorder(p, state), to, {
+    text,
+    ...(needsAction ? {} : { needsAction }),
+  });
   if (outcome === 'refused') await log(p, `send to ${to} failed`);
   return outcome;
 }
@@ -677,6 +697,7 @@ export async function escalate(
     p,
     state,
     `escalation for ${taskId}: ${message}. Failure record, log tail and PR check summary: ${file}`,
+    ACTION,
   );
 }
 
@@ -699,6 +720,7 @@ async function reportTickFailure(
       p,
       state,
       `dispatch ticks are failing (${out.count} in a row): ${String(cause.message).slice(0, 300)}. Record: ${out.file}`,
+      ACTION,
     );
   }
 }
@@ -768,6 +790,7 @@ async function trackRefusal(p: DispatchPorts, state: DispatchState, line: string
       p,
       state,
       `dispatch tick refused ${cur.count} times in a row: ${line.slice(0, 300)}`,
+      ACTION,
     );
   }
 }
@@ -829,6 +852,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
         p,
         state,
         typeof rep === 'string' ? rep : String(rep.text ?? rep.message ?? JSON.stringify(rep)),
+        rep?.needsAction !== INFORMATION,
       );
     }
     await submitKpiWakes(p, state, result);
@@ -837,7 +861,8 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
     const blockersText = state.blockers.join('\n');
     if (blockersText !== state.lastBlockers) {
       state.lastBlockers = blockersText;
-      if (blockersText) await tellPlanner(p, state, `blockers changed:\n${blockersText}`);
+      if (blockersText)
+        await tellPlanner(p, state, `blockers changed:\n${blockersText}`, INFORMATION);
       else await dropHeldBlockers(p, state);
     }
     // The old loop ran the PR reconciler and the CI sweep after every tick; `cli-ci sweep` throttles itself to 15 minutes.
@@ -850,7 +875,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
       } else {
         // AISDLC-1095: the reconciler dedupes (routeOnce); forward only the routings new this run.
         for (const line of newRoutingLines(rec.stdout)) {
-          await tellPlanner(p, state, `reconciler routed a PR to you: ${line}`);
+          await tellPlanner(p, state, `reconciler routed a PR to you: ${line}`, ACTION);
         }
       }
       const sweep = await runCli(p, CI_BIN, ['sweep', ...(await boardArgs(p, state))]);
@@ -1156,6 +1181,7 @@ export async function drainReenterQueue(p: DispatchPorts, state: DispatchState):
         p,
         state,
         `dropped a queued reenter ${next!.request.target} from ${next!.sender}: that sender is not this roster's planner (${await plannerTarget(p, state)}); nothing ran`,
+        ACTION,
       );
       continue;
     }
@@ -1187,6 +1213,7 @@ export async function dropLegacyReenterQueue(
     p,
     state,
     `dropped ${v.length} queued reenter(s) found under the old shared store key (${what}); nothing ran. Send them again if they are still wanted`,
+    ACTION,
   );
 }
 
@@ -1245,7 +1272,7 @@ export async function handleMessage(
   const c = classify(text);
   switch (c.kind) {
     case 'planner':
-      await tellPlanner(p, state, `from ${sender}: ${c.text}`);
+      await tellPlanner(p, state, `from ${sender}: ${c.text}`, ACTION);
       note(state, `forwarded ${sender} message to ${await plannerTarget(p, state)}`);
       break;
     case 'verdict': {

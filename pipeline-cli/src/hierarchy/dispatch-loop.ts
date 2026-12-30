@@ -358,7 +358,13 @@ export interface VerdictReport {
 export interface PlannerReport {
   kind: 'progress' | 'brief-complete' | 'drain-stall' | 'webhook-health';
   text: string;
+  /** `false`: information, sent to the planner only with a notice that needs action (AISDLC-1969). */
+  needsAction: boolean;
 }
+
+/** KPI lines that only say what was delivered or closed, and alarms that ask for no answer. */
+const KPI_INFORMATION_LINE =
+  /: model woken for |^kpi: operator notified |: episode \S+ closed, |closed as a duplicate of |^kpi alarm late-pr closed: |^kpi alarms by cause: |no answer needed\)$/;
 
 /** The turns-per-tick budget check, as the loop reports it. */
 export interface TurnBudgetReview {
@@ -906,6 +912,7 @@ function buildReports(
     if (done.length + failed.length < brief.tasks.length) continue;
     brief.summarised = true;
     reports.push({
+      needsAction: true,
       kind: 'brief-complete',
       text:
         `Brief ${file} is finished: ${done.length} of ${brief.tasks.length} tasks done` +
@@ -921,6 +928,7 @@ function buildReports(
     const prs = [summariseLanding(deps.boardDir), suppressed].filter(Boolean).join('; ');
     if (c.queued + c.inflight + c.done + c.failed > 0 || prs !== '') {
       reports.push({
+        needsAction: false,
         kind: 'progress',
         text:
           `Progress: ${c.queued} queued, ${c.inflight} inflight, ${c.done} done, ${c.failed} failed` +
@@ -1076,7 +1084,7 @@ function stepLoopCanary(
     }
     const sayLimited = (by: Parameters<typeof noteCanaryLimited>[2], notStarted: boolean) => {
       const text = noteCanaryLimited(deps.boardDir, deps.now(), by, notStarted);
-      if (text) out.reports.push({ kind: 'progress', text });
+      if (text) out.reports.push({ needsAction: true, kind: 'progress', text });
     };
     if (running) {
       const r = advanceCanaryRun(
@@ -1091,6 +1099,7 @@ function stepLoopCanary(
         out.escalations.push({ taskId: running.taskId, message: r.message });
       } else if (r.finished === 'pass') {
         out.reports.push({
+          needsAction: false,
           kind: 'progress',
           text: `hierarchy loop canary passed (${running.runId})`,
         });
@@ -1108,10 +1117,15 @@ function stepLoopCanary(
         dispatchedBy: deps.workerId,
         now: deps.now,
       });
-      out.reports.push({ kind: 'progress', text: `hierarchy loop canary started (${run.runId})` });
+      out.reports.push({
+        needsAction: false,
+        kind: 'progress',
+        text: `hierarchy loop canary started (${run.runId})`,
+      });
     }
   } catch (err) {
     out.reports.push({
+      needsAction: true,
       kind: 'progress',
       text: `hierarchy loop canary error: ${err instanceof Error ? err.message : String(err)}`,
     });
@@ -1547,6 +1561,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   for (const f of ephemeral.report?.downFailures ?? []) {
     if (f.notice) {
       reports.push({
+        needsAction: true,
         kind: 'progress',
         text: `teardown of ${f.name} (${f.taskId}) failed ${f.count} ticks in a row: ${f.reason}`,
       });
@@ -1568,7 +1583,10 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
           listed: lastListed as FlowPr[],
         }),
       );
-      for (const text of formatKpiEpisodes(episodes)) reports.push({ kind: 'progress', text });
+      for (const text of formatKpiEpisodes(episodes)) {
+        const needsAction: boolean = !KPI_INFORMATION_LINE.test(text);
+        reports.push({ kind: 'progress', needsAction, text });
+      }
       // AISDLC-1594: per-PR alarms (late PR, push before verdict, duplicate gate run).
       try {
         const alarms = await part('prAlarms', () =>
@@ -1581,7 +1599,10 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
             listed: lastListed as FlowPr[],
           }),
         );
-        for (const text of formatPrAlarms(alarms)) reports.push({ kind: 'progress', text });
+        for (const text of formatPrAlarms(alarms)) {
+          const needsAction: boolean = !KPI_INFORMATION_LINE.test(text);
+          reports.push({ kind: 'progress', needsAction, text });
+        }
       } catch {
         /* an alarm failure must not stop the dispatch loop */
       }
@@ -1592,14 +1613,22 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
           try {
             part('plannerNotices', () => toPlanner(n.text));
           } catch {
-            reports.push({ kind: 'progress', text: `kpi: planner notice ${n.key} not delivered` });
+            reports.push({
+              needsAction: true,
+              kind: 'progress',
+              text: `kpi: planner notice ${n.key} not delivered`,
+            });
           }
         }
         const sent = part('plannerRequests', () =>
           deliverPlannerRequests({ workDir: kpi.workDir, notify: toPlanner }),
         );
         for (const l of sent.delivered) {
-          reports.push({ kind: 'progress', text: `kpi: request ${l} delivered to the planner` });
+          reports.push({
+            needsAction: false,
+            kind: 'progress',
+            text: `kpi: request ${l} delivered to the planner`,
+          });
         }
       }
       for (const n of episodes.notices) {
@@ -1610,7 +1639,11 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
           /* a failed send is reported below */
         }
         if (!sent) {
-          reports.push({ kind: 'progress', text: `kpi: notice ${n.key} reached no channel` });
+          reports.push({
+            needsAction: true,
+            kind: 'progress',
+            text: `kpi: notice ${n.key} reached no channel`,
+          });
         }
       }
     } catch {
@@ -1619,42 +1652,68 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   if (canary?.held) {
     reports.push({
+      needsAction: true,
       kind: 'progress',
       text: `${canary.held}: board held${canary.filed ? `, hotfix ${canary.filed.task} filed` : ''}`,
     });
   }
   if (canary?.lifted) {
-    reports.push({ kind: 'progress', text: `pipeline canary green: lifted "${canary.lifted}"` });
+    reports.push({
+      needsAction: false,
+      kind: 'progress',
+      text: `pipeline canary green: lifted "${canary.lifted}"`,
+    });
   }
-  for (const e of canary?.errors ?? []) reports.push({ kind: 'progress', text: e });
+  for (const e of canary?.errors ?? [])
+    reports.push({ needsAction: true, kind: 'progress', text: e });
   if (pacer?.set)
-    reports.push({ kind: 'progress', text: `budget pacer: board held (${pacer.set})` });
+    reports.push({
+      needsAction: false,
+      kind: 'progress',
+      text: `budget pacer: board held (${pacer.set})`,
+    });
   if (pacer?.lifted)
-    reports.push({ kind: 'progress', text: `budget pacer: lifted "${pacer.lifted}"` });
+    reports.push({
+      needsAction: false,
+      kind: 'progress',
+      text: `budget pacer: lifted "${pacer.lifted}"`,
+    });
   if (quotaSkip) {
     reports.push({
+      needsAction: true,
       kind: 'progress',
       text: `skipped GitHub reads: remaining quota ${quotaSkip.remaining} is below the floor ${quotaSkip.floor}`,
     });
   }
   if (schedulerHook?.status === 'failed') {
-    reports.push({ kind: 'progress', text: `scheduler hook failed: ${schedulerHook.reason}` });
+    reports.push({
+      needsAction: true,
+      kind: 'progress',
+      text: `scheduler hook failed: ${schedulerHook.reason}`,
+    });
   }
   // AISDLC-1710: report once while unchanged. A tick without an upkeep result changes nothing.
   if (parentUpkeep) {
     let text: string | undefined;
     if (!parentUpkeep.ok) text = `parent upkeep refused: ${parentUpkeep.reason}`;
     else if (parentUpkeep.notice) text = `parent upkeep notice: ${parentUpkeep.notice}`;
-    if (text && text !== state.lastUpkeepReport) reports.push({ kind: 'progress', text });
+    if (text && text !== state.lastUpkeepReport)
+      reports.push({ needsAction: true, kind: 'progress', text });
     if (text) state.lastUpkeepReport = text;
     else delete state.lastUpkeepReport;
   }
   for (const id of redMain?.reentered ?? []) {
-    reports.push({ kind: 'progress', text: `${id}: main passes again; re-entered to rebase` });
+    reports.push({
+      needsAction: false,
+      kind: 'progress',
+      text: `${id}: main passes again; re-entered to rebase`,
+    });
   }
-  for (const s of stalled) reports.push({ kind: 'progress', text: formatStall(s) });
+  for (const s of stalled)
+    reports.push({ needsAction: true, kind: 'progress', text: formatStall(s) });
   for (const r of restarts) {
     reports.push({
+      needsAction: true,
       kind: 'progress',
       text: `restart ${r.session} (${r.cause}): ${r.status}${r.reason ? `: ${r.reason}` : ''}`,
     });
@@ -1674,12 +1733,14 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       );
       if (ds.opened) {
         reports.push({
+          needsAction: true,
           kind: 'drain-stall',
           text: formatDrainStall(ds.opened, resolveStallAfterMinutes(deps.boardDir)),
         });
       }
       if (ds.closed) {
         reports.push({
+          needsAction: false,
           kind: 'progress',
           text: `drain-stall closed: the drain moved again (was stalled at ${ds.closed.stage})`,
         });
@@ -1694,7 +1755,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       const line = part('watchdogLine', () =>
         watchdogStaleLine(deps.boardDir, deps.now(), expected()),
       );
-      if (line) reports.push({ kind: 'progress', text: line });
+      if (line) reports.push({ needsAction: true, kind: 'progress', text: line });
     } catch {
       /* a watchdog read must not stop the dispatch loop */
     }
@@ -1705,7 +1766,10 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       const wh = part('webhookHealth', () =>
         runWebhookHealthTick({ boardDir: deps.boardDir, now: deps.now, ...health }),
       );
-      if (wh.report) reports.push({ kind: 'webhook-health', text: wh.report.text });
+      if (wh.report) {
+        const needsAction: boolean = !wh.report.text.includes(' to healthy: ');
+        reports.push({ kind: 'webhook-health', needsAction, text: wh.report.text });
+      }
     } catch {
       /* a health check failure must not stop the dispatch loop */
     }
@@ -1722,10 +1786,11 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       }),
     );
     for (const r of stuck.opened) {
-      reports.push({ kind: 'drain-stall', text: formatStuckPr(r, minutes) });
+      reports.push({ needsAction: true, kind: 'drain-stall', text: formatStuckPr(r, minutes) });
     }
     for (const r of stuck.closed) {
       reports.push({
+        needsAction: false,
         kind: 'progress',
         text: `stuck-pr closed: #${r.pr} (${r.taskId}) is delivered, landed or re-queued`,
       });
@@ -1742,8 +1807,9 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     /* an unreadable PR list must not stop the dispatch loop */
   }
   for (const r of humanAttention) {
-    reports.push({ kind: 'progress', text: formatHumanAttentionRow(r) });
-    if (r.stalled) reports.push({ kind: 'progress', text: formatHumanAttentionStall(r) });
+    reports.push({ needsAction: true, kind: 'progress', text: formatHumanAttentionRow(r) });
+    if (r.stalled)
+      reports.push({ needsAction: true, kind: 'progress', text: formatHumanAttentionStall(r) });
   }
   if (readGithub && (deps.listPrs || deps.markReady || deps.landEligible || deps.landJob)) {
     state.lastGithubReadAt = deps.now().toISOString();

@@ -565,7 +565,9 @@ export function readControlLine(ctx: WatchdogContext): PendingItem[] {
   for (const f of all.filter((n) => n.endsWith('.json'))) {
     const id = f.slice(0, -'.json'.length);
     if (all.includes(`${id}.delivered`) || all.includes(`${id}.retried`)) continue;
-    const r = readJson<{ to?: string; at?: string }>(path.join(dir, f));
+    const r = readJson<{ to?: string; at?: string; needsAction?: boolean }>(path.join(dir, f));
+    // AISDLC-1969: information waits for a notice that needs action; that is not a lost line.
+    if (r?.needsAction === false) continue;
     const at = r?.at && Number.isFinite(Date.parse(r.at));
     out.push({
       id,

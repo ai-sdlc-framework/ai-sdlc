@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1969
 title: 'feat(hierarchy): only a notice that needs action wakes the planner; the others wait and ride along with it'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-30'
 labels:

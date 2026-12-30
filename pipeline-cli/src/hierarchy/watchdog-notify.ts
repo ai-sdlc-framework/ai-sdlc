@@ -8,6 +8,7 @@
  * for the message id when the prompt is submitted (`handoff/watchdog-receipts/<id>.json`). One receipt
  * confirms every gap the message covered; a gap with no receipt after its row's limit is `unconfirmed`.
  * An undelivered report whose gaps have all closed, or are covered by a newer one, is removed (AISDLC-1711).
+ * A report of gaps the planner has all received before is information, not a reason to wake it (AISDLC-1969).
  */
 
 import {
@@ -64,10 +65,15 @@ interface Notice {
   sentAt: string;
   /** When the first of the messages of this gap with no receipt was sent; cleared by a receipt. */
   unconfirmedSince?: string;
+  /** The planner has received a report of this gap (AISDLC-1969). */
+  received?: true;
 }
 
-/** Sends one line to the planner and returns the message id; throws when it cannot be queued. */
-export type PlannerSend = (text: string) => string;
+/**
+ * Sends one line to the planner and returns the message id; throws when it cannot be queued.
+ * `needsAction: false` marks information; absent counts as needing action.
+ */
+export type PlannerSend = (text: string, needsAction?: boolean) => string;
 
 /** Items of a row that go to the planner: every gap of a `report` row, an unanswered escalation, plus the pull-only signals. */
 export function isPushed(row: Pick<ReportRow, 'id' | 'outcome'>, itemId: string): boolean {
@@ -115,12 +121,12 @@ export function hasReceipt(boardDir: string, messageId: string): boolean {
 
 /** The queue-to-the-running-planner sender the watchdog uses by default. */
 export function createPlannerSend(boardDir: string, now: Date): PlannerSend {
-  return (text) => {
+  return (text, needsAction) => {
     const planner = readRosterChecked(boardDir).roster.sessions.find(
       (e) => e.role === 'planner' && e.status === 'running',
     );
     if (!planner) throw new Error('no running planner session in the roster');
-    return writeMessageRequest(boardDir, planner.name, text, now);
+    return writeMessageRequest(boardDir, planner.name, text, now, needsAction);
   };
 }
 
@@ -234,7 +240,10 @@ export function deliverReports(
       if (!notice) continue;
       next[key] = { ...notice };
       // Confirmed: no further message until the repeat is due.
-      if (hasReceipt(boardDir, notice.messageId)) delete next[key]!.unconfirmedSince;
+      if (hasReceipt(boardDir, notice.messageId)) {
+        delete next[key]!.unconfirmedSince;
+        next[key]!.received = true;
+      }
     }
   }
 
@@ -272,7 +281,10 @@ export function deliverReports(
   const failed = new Set<string>();
   if (covered.length > 0) {
     try {
-      const messageId = send(messageText(boardDir, report, covered, open.length, isNew));
+      const messageId = send(
+        messageText(boardDir, report, covered, open.length, isNew),
+        covered.some((g) => !next[g.key]?.received),
+      );
       for (const { key, row, item } of covered) {
         const notice = next[key];
         const since =
@@ -285,6 +297,7 @@ export function deliverReports(
           messageId,
           sentAt: now.toISOString(),
           ...(since ? { unconfirmedSince: since } : {}),
+          ...(notice?.received ? { received: true as const } : {}),
         };
       }
     } catch (err) {
@@ -315,10 +328,12 @@ function stateOf(
   return {
     messageId: notice.messageId,
     sentAt: notice.sentAt,
-    state: hasReceipt(boardDir, notice.messageId)
-      ? 'confirmed'
-      : waitedS >= limitSeconds
-        ? 'unconfirmed'
-        : 'pending',
+    // A repeat of a received gap may wait unsent; it is not an unconfirmed delivery (AISDLC-1969).
+    state:
+      notice.received || hasReceipt(boardDir, notice.messageId)
+        ? 'confirmed'
+        : waitedS >= limitSeconds
+          ? 'unconfirmed'
+          : 'pending',
   };
 }
