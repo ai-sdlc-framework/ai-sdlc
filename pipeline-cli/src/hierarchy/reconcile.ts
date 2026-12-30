@@ -391,8 +391,7 @@ export function decide(
     if (checks.some((k) => /dor/i.test(k.name) && k.conclusion === 'failure')) {
       if (c.state !== 'merged') action = DOCS_DOR_ACTION;
     } else if (c.state === 'no-match') {
-      const green = checks.length > 0 && checks.every((k) => k.conclusion === 'success');
-      if (!(green && f.mergeStateStatus === 'CLEAN' && !f.autoMergeArmed)) {
+      if (!(allGreen(checks) && f.mergeStateStatus === 'CLEAN' && !f.autoMergeArmed)) {
         action = 'route-to-planner';
       } else if (kind === 'docs' && f.autoMergeUnavailable === true) {
         // No auto-merge to arm: the lander squashes it once green and CLEAN (AISDLC-1374).
@@ -563,13 +562,7 @@ const GUARD_EXEMPT_ACTIONS = new Set([
 ]);
 
 function isGreenCleanUnarmed(f: ReconcilePr): boolean {
-  const checks = f.checks ?? [];
-  return (
-    checks.length > 0 &&
-    checks.every((k) => k.conclusion === 'success') &&
-    f.mergeStateStatus === 'CLEAN' &&
-    !f.autoMergeArmed
-  );
+  return allGreen(f.checks ?? []) && f.mergeStateStatus === 'CLEAN' && !f.autoMergeArmed;
 }
 
 /** Names of actions in the guard note: the PR-facing verb, not the table's internal one. */
@@ -2177,6 +2170,7 @@ function fillSummaryFromAnnotations(run: CommandRunner, cwd: string, checks: PrC
   }
 }
 
+/** Green over the rows that count: those of a replaced run are dropped (AISDLC-1968). */
 function allGreen(checks: readonly PrCheck[]): boolean {
   const live = dropSupersededCancelled(checks);
   return live.length > 0 && live.every((c) => c.conclusion === 'success');
