@@ -979,9 +979,57 @@ Read-only are plugin files, project files that git ignores or does not track, an
 place (links resolved) is outside the project or `~/.claude`. That includes the MCP servers kept in
 `~/.claude.json`, which is outside `~/.claude`.
 
-Every copy of a name is listed. `mark` is `switched off` when a settings file turns the item off
-(a plugin that is not enabled, `skillOverrides`, `disableAllHooks`, a disabled MCP server), else
-`not known`: which copy a session uses is not yet decided here (AISDLC-1909).
+Every copy of a name is listed, and `mark` says what a session does with it:
+
+| `mark`         | Meaning                                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `in use`       | A session loads this copy. Two copies can both be in use: they load beside each other.                                                     |
+| `replaced`     | A session loads another copy instead. An edit of this file has no effect.                                                                  |
+| `switched off` | A settings file turns it off (a plugin that is not enabled, `skillOverrides`, `disableAllHooks`, a disabled MCP server).                   |
+| `not known`    | No test covers this case, so the list does not guess: compare the copies, or ask a new session.                                            |
+
+The rules, observed with Claude Code 2.1.358 (`pipeline-cli/src/hierarchy/extension-rules.ts`):
+
+| Kind      | Project and user                 | A plugin's item beside a project or user item                                             |
+| --------- | -------------------------------- | ------------------------------------------------------------------------------------------ |
+| skill     | the user's replaces the project's | loads beside it; a user link into the plugin's folder replaces the plugin's                 |
+| command   | the user's replaces the project's | loads beside it                                                                             |
+| agent     | the project's replaces the user's | loads beside it                                                                             |
+| rule      | load beside each other           | a plugin has no rules                                                                       |
+| hook      | both run                         | both run, also with the same command                                                        |
+| MCP       | the project's replaces the user's | loads beside it; with the same command and address the plugin's is dropped                  |
+| plugin    | not known                        | not known                                                                                   |
+
+A skill replaces a command of the same name in the project or user folder. Inside one plugin the
+command replaces the skill.
+
+`not known` also covers: two copies with the same text in the project and user folder (nothing tells
+them apart), two items of one name in one source, two plugins of one name, an `.mcp.json` server
+nobody has approved (an interactive session does not start it; `claude -p` does), and rule files a
+session reads later (`paths:` front matter, a `CLAUDE.md` of a sub folder).
+
+Skill marks are compared with the names of the newest first `skill_listing` in the project's session
+transcripts. A mark the listing disagrees with becomes `not known`, unless the skill's own settings
+keep it out of that listing (`disable-model-invocation`, `user-invocable-only`). After a new skill is
+added, its mark is `not known` until a session has started. Only skills are compared this way.
+
+A plugin from a marketplace that is a folder on this machine is loaded from that folder, not from
+`plugins/cache`, so the list names the files in the folder.
+
+`projectCopyOfPlugin` in the list says per kind what a project copy of a plugin's item does.
+
+#### Repeating the test
+
+For a new Claude Code version, a person runs:
+
+```bash
+node scripts/extension-copy-check.mjs      # about a minute; --claude <command>, --keep
+```
+
+It builds temporary projects and temporary Claude Code folders, starts the real `claude` command
+against a local stand-in for the API (no login, no model, no cost), and prints the version and one
+row per case. It compares the guarded files of the real `~/.claude` before and after and exits 1
+when they differ. Copy the results and the version into `extension-rules.ts`. It is not a CI job.
 
 `show` takes a kind and an id from the list, never a path. The text is cut at 64 KiB
 (`truncated`) and passes the secret redaction:
