@@ -1,5 +1,5 @@
 /** Glue between config, the entries on disk, the adapter registry and the session ledger. */
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, renameSync, rmSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { readDataRoomEntries } from '../data-room.js';
 import { loadKnowledgeConfig, loadRetrievalConfig } from '../config.js';
@@ -23,6 +23,7 @@ import {
   resetLedger,
 } from './ledger.js';
 import { resolveEmbedder } from './embedder.js';
+import { sourceFingerprint } from './freshness.js';
 import { createRetrievalIndex } from './registry.js';
 import {
   loadKey,
@@ -53,6 +54,8 @@ function open(projectRoot: string, embedder?: Embedder) {
 /** Rebuild the index from both knowledge roots and the layer adapters. Returns entry count. */
 export async function rebuildIndex(projectRoot: string, embedder?: Embedder): Promise<number> {
   const k = loadKnowledgeConfig(projectRoot);
+  // Taken before the reads, so a change made during the rebuild leaves the index behind.
+  const sources = sourceFingerprint(projectRoot).hash;
   const entries = [
     ...toEntries(openKnowledgeStore(k, projectRoot).list('all')),
     ...(k.dataRoomRoot ? readDataRoomEntries(abs(projectRoot, k.dataRoomRoot)) : []),
@@ -62,13 +65,22 @@ export async function rebuildIndex(projectRoot: string, embedder?: Embedder): Pr
   const indexPath = abs(projectRoot, cfg.indexPath);
   // Non-sqlite kinds throw here (enterprise: declared, not implemented) before any file is touched.
   if (cfg.adapter !== 'sqlite') createRetrievalIndex(cfg.adapter, { indexPath, embedder });
-  if (!embedder) resolveEmbedder(cfg.embedder);
-  for (const suffix of ['', '-wal', '-shm']) rmSync(`${indexPath}${suffix}`, { force: true });
-  const fresh = open(projectRoot, embedder).index;
+  const chosen = embedder ?? resolveEmbedder(cfg.embedder);
+  // Build beside the index and rename over it, so a query never reads a half-built file.
+  const building = `${indexPath}.tmp-${process.pid}`;
   try {
-    return await fresh.rebuild(entries);
+    const fresh = createRetrievalIndex(cfg.adapter, { indexPath: building, embedder: chosen });
+    let count: number;
+    try {
+      count = await fresh.rebuild(entries, sources);
+    } finally {
+      fresh.close();
+    }
+    for (const suffix of ['-wal', '-shm']) rmSync(`${indexPath}${suffix}`, { force: true });
+    renameSync(building, indexPath);
+    return count;
   } finally {
-    fresh.close();
+    rmSync(building, { force: true });
   }
 }
 

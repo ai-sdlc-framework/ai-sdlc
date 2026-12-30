@@ -38,6 +38,7 @@ export const RUNTIME_GITIGNORE_PATHS: readonly string[] = [
   '.ai-sdlc/context-index.db', // pipeline-cli/src/knowledge/config.ts
   '.ai-sdlc/context-index.db-wal',
   '.ai-sdlc/context-index.db-shm',
+  '.ai-sdlc/context-index.db.tmp-*', // rebuild temporaries (knowledge/retrieval/service.ts)
   '.ai-sdlc/context/sessions/', // per-session load ledgers
   '.ai-sdlc/.last-build-sha', // pipeline-cli/src/steps/ensure-workspace-built.ts
   '.ai-sdlc/captures-drafts/', // pipeline-cli/src/capture/draft-capture.ts

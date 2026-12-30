@@ -283,7 +283,7 @@ describe('cli-context sync and status (AISDLC-1459)', () => {
   it('reports supported:false and exits 0 on the files backend', async () => {
     dir = mkdtempSync(join(tmpdir(), 'cli-context-'));
     expect(await run('sync')).toEqual({ ok: true, supported: false });
-    expect(await run('status')).toEqual({ ok: true, supported: false });
+    expect(await run('status')).toEqual({ ok: true, supported: false, index: 'current' });
     expect(process.exitCode ?? 0).toBe(0);
     expect(existsSync(join(dir, SYNC_STAMP_PATH))).toBe(false);
   });

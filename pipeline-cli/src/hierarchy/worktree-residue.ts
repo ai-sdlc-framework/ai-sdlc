@@ -35,7 +35,11 @@ const SOURCE_FILE = /\.(tsx?|jsx|py|rs|go|java|rb|sql|sh|md|prisma|proto|tf)$/i;
 
 export function classifyResiduePath(path: string): ResidueVerdict {
   if (COMMITTED_LEDGERS.some((p) => path.startsWith(p))) return { kind: 'runtime' };
-  const runtime = RUNTIME_PATHS.find((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
+  const runtime = RUNTIME_PATHS.find((p) => {
+    // A trailing `*` names a family of files, such as the index rebuild temporaries.
+    if (p.endsWith('*')) return path.startsWith(p.slice(0, -1));
+    return p.endsWith('/') ? path.startsWith(p) : path === p;
+  });
   if (runtime) return { kind: 'runtime', pattern: runtime };
 
   const segments = path.split('/').filter((s) => s !== '');

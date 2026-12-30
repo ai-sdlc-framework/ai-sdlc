@@ -3525,21 +3525,43 @@ function configuredKnowledgeBackend(ctx: DoctorRunContext): string {
   }
 }
 
+/** `index` of `cli-context status`, or null when it cannot be read. */
+function retrievalIndexState(ctx: DoctorRunContext, cli: string): string | null {
+  const res = ctx.adapters.runCommand('node', [cli, 'status', '--project-dir', ctx.projectDir]);
+  try {
+    return (JSON.parse(res.stdout) as { index?: string }).index ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A non-files knowledge backend resolves, its factory opens, and every local path it
  * declares is git-ignored (so its replica or cache cannot be committed). Shells out to
  * `cli-context check-backend` because the knowledge code lives in pipeline-cli. The
- * `files` backend passes without running it.
+ * `files` backend is checked by `cli-context status` only, for a retrieval index that is
+ * missing or behind its entries (AISDLC-1925).
  */
 export function checkKnowledgeBackend(ctx: DoctorRunContext): DoctorCheckResult[] {
   const id = 'knowledge-backend';
   const backend = configuredKnowledgeBackend(ctx);
+  const cli = resolveCliInit(ctx, 'cli-context.mjs');
   if (backend === 'files') {
+    const index = cli ? retrievalIndexState(ctx, cli) : null;
+    if (index === 'behind' || index === 'missing') {
+      return [
+        {
+          id,
+          severity: 'warn',
+          title: `knowledge backend: files; the retrieval index is ${index}`,
+          remediation: 'The next `cli-context query` rebuilds it; `cli-context index` does so now',
+        },
+      ];
+    }
     return [
       { id, severity: 'pass', title: 'knowledge backend: files (roots checked by check-scope)' },
     ];
   }
-  const cli = resolveCliInit(ctx, 'cli-context.mjs');
   if (!cli) {
     return [
       {

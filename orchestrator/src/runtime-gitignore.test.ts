@@ -32,6 +32,7 @@ describe('runtime gitignore list', () => {
       '.ai-sdlc/context-index.db',
       '.ai-sdlc/context-index.db-wal',
       '.ai-sdlc/context-index.db-shm',
+      '.ai-sdlc/context-index.db.tmp-*',
       '.ai-sdlc/context/sessions/',
       '.ai-sdlc/.last-build-sha',
       '.ai-sdlc/captures-drafts/',

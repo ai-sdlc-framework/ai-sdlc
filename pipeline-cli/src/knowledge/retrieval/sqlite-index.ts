@@ -9,6 +9,7 @@ import { dirname } from 'node:path';
 import type { KnowledgeEntry } from '../entry.js';
 import { layerOf } from '../homes.js';
 import { tokenize } from './embedder.js';
+import { SOURCES_META_KEY } from './freshness.js';
 import {
   estimateTokens,
   loadKey,
@@ -71,7 +72,7 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
     this.db.exec(SCHEMA);
   }
 
-  async rebuild(entries: KnowledgeEntry[]): Promise<number> {
+  async rebuild(entries: KnowledgeEntry[], sources?: string): Promise<number> {
     const sorted = [...entries].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const vectors = await Promise.all(sorted.map((e) => this.embedder.embed(entryText(e))));
     const insEntry = this.db.prepare('INSERT OR REPLACE INTO entries VALUES (?, ?, ?, ?)');
@@ -85,6 +86,7 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
       const meta = this.db.prepare('INSERT INTO meta VALUES (?, ?)');
       meta.run('embedder', this.embedder.name);
       meta.run('dimensions', String(this.embedder.dimensions));
+      if (sources !== undefined) meta.run(SOURCES_META_KEY, sources);
       sorted.forEach((e, i) => {
         const text = entryText(e);
         insEntry.run(e.id, e.contentHash, e.source, estimateTokens(text));
