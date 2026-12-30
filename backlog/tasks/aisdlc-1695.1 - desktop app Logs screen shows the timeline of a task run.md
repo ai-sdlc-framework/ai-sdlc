@@ -13,10 +13,6 @@ dependencies:
   - AISDLC-1905
 priority: medium
 assumes: [RFC-0072, RFC-0066]
-blocked:
-  reason: >-
-    Waits on the operator to approve the mockup in this file (RFC-0072 phase 3,
-    DEC-0579). Nothing is built before that.
 references:
   - spec/rfcs/RFC-0072-agent-run-history.md
   - desktop-app/src/menu.ts
@@ -33,7 +29,7 @@ references:
 
 **Changed scope.** RFC-0072 replaces the separate Logs screen of this task with one Runs view. The logs of a run become a tab of it.
 
-**Mockup (for the operator to approve), from RFC-0072.**
+**Mockup (approved by the operator on 2026-12-30, DEC-0788), from RFC-0072.**
 
 ```
 +------------+-----------------------------------------------------------------+
@@ -52,11 +48,11 @@ references:
 +------------+-----------------------------------------------------------------+
 ```
 
-**To confirm with the mockup.**
+**Confirmed with the mockup.**
 
 - Only task claims are listed, not planner or dispatch sessions (OQ-4, DEC-0741).
 - Text that looks like a secret is always hidden, and the app has no way to show it (OQ-2, DEC-0739).
-- "Runs" after "Sessions" moves the number keys of Worktrees, Settings and Resources by one.
+- "Runs" after "Sessions" moves the number keys of Worktrees, Settings and Resources by one. The menu then has ten entries, and the tenth uses the key 0.
 - "sent back" is not an outcome in the run record. It would be derived from a later attempt at the same task.
 
 ## Fix
@@ -72,18 +68,20 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 The operator has approved the mockup, and the approval is recorded in a decision record.
+- [x] #1 The operator has approved the mockup, and the approval is recorded in a decision record (DEC-0788).
 - [ ] #2 The list and its filters show the same runs as `cli-runs list` (test).
 - [ ] #3 The Conversation tab shows each agent's entries, opens one tool call in full and loads the next page (test).
 - [ ] #4 The Logs tab shows the same records, in the same order, as `cli-logs --trace` for the run (test).
 - [ ] #5 HTML and Markdown in a transcript are shown as text (test).
 - [ ] #6 The three missing-transcript cases show their messages, and the run stays in the list (test).
 - [ ] #7 The view is in the browser layout test, can be used by keyboard, and `PRODUCT.md` lists it.
-- [ ] #8 `pnpm build && node pipeline-cli/bin/cli-verify.mjs`, `pnpm lint` and `pnpm format:check` pass.
+- [ ] #8 The tenth menu entry opens with the key 0, and the keys of the first nine work (test).
+- [ ] #9 The PR has screenshots of the view next to the mockup, in light and dark.
+- [ ] #10 `pnpm build && node pipeline-cli/bin/cli-verify.mjs`, `pnpm lint` and `pnpm format:check` pass.
 
 ## Context
 
 - **Authority.** RFC-0072, all five open questions answered by the planner on 2026-12-28 (DEC-0738 to DEC-0742); signed by the operator, signed off 2026-12-29 (#4437).
-- **Provisional.** OQ-2 (DEC-0739) stays provisional until the security reviewer has checked the reader (AISDLC-1903) and the operator has approved this mockup.
+- **Provisional.** OQ-2 (DEC-0739) stays provisional until the security reviewer has checked the reader (AISDLC-1903). The operator approved this mockup on 2026-12-30 (DEC-0788).
 - **Related.** AISDLC-1695 (`cli-logs`, done), DEC-0579 (approve the screen before it is built), AISDLC-1897 and AISDLC-1898 (open changes to panes and going back in the app).
 - **Knowledge store.** `cli-context query "run history record transcript reader"` returned no entry on 2026-12-29.
