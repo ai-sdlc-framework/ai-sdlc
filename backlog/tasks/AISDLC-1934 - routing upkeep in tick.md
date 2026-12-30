@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1934
 title: 'fix(pipeline-cli): the hierarchy tick runs the price refresh, the routing proposal and the routing revert'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
