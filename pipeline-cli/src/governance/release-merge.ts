@@ -117,8 +117,8 @@ const CHANGELOG_DIRS = [
  * Files a release-please PR may change: changelogs, the version fields of the
  * packages in release-please-config.json, the release-please manifest/config,
  * and the plugin manifests (version + the AISDLC-577 runtimeDependencies pin
- * sync, which touches exactly the two plugin.json files). Anything else makes
- * the PR ineligible.
+ * sync) of the Claude Code plugin and of the Codex plugin generated from it
+ * (AISDLC-1915). Anything else makes the PR ineligible.
  */
 export const RELEASE_FILE_ALLOWLIST: ReadonlySet<string> = new Set([
   ...CHANGELOG_DIRS.map((d) => (d ? `${d}/CHANGELOG.md` : 'CHANGELOG.md')),
@@ -131,6 +131,8 @@ export const RELEASE_FILE_ALLOWLIST: ReadonlySet<string> = new Set([
   '.claude-plugin/marketplace.json',
   'ai-sdlc-plugin/plugin.json',
   'ai-sdlc-plugin/.claude-plugin/plugin.json',
+  'codex-plugin/plugin.json',
+  'codex-plugin/.codex-plugin/plugin.json',
   'desktop-app/src-tauri/tauri.conf.json',
 ]);
 
@@ -380,7 +382,9 @@ function mutableValueRule(file: string, path: Array<string | number>): RegExp | 
     return key === 'plugins.0.version' ? SEMVER : null;
   if (
     file === 'ai-sdlc-plugin/plugin.json' ||
-    file === 'ai-sdlc-plugin/.claude-plugin/plugin.json'
+    file === 'ai-sdlc-plugin/.claude-plugin/plugin.json' ||
+    file === 'codex-plugin/plugin.json' ||
+    file === 'codex-plugin/.codex-plugin/plugin.json'
   ) {
     if (key === 'version') return SEMVER;
     if (key === 'runtimeDependencies.@ai-sdlc/orchestrator') return PIN;
