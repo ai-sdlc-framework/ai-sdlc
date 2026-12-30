@@ -23,6 +23,8 @@ transcripts. It reads files, changes none and calls no model. Everything stays o
    Messages are shown in full, a tool call on one line. A long run is paged: the last line gives the
    command for the next page. `--agent <agent id>` shows one subagent, `--agent main` the sessions
    without subagents. `show <run id>` lists the agent ids.
+   A next page needs the same `--agent` as the page before it; the printed command includes it, and
+   with `--json` you pass it together with `next`.
 
 3. Open one tool call with its full input and output, by the id in brackets on its line:
 

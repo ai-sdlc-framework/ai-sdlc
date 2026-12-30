@@ -248,6 +248,31 @@ describe('cli-runs transcript', () => {
     expect(cli('transcript', RUN_A, '--agent', 'nope').out).toContain('no such agent');
   });
 
+  it('AC3: the printed next-page command keeps the agent filter', () => {
+    const long = (who: string): string[] =>
+      Array.from({ length: 3 }, (_, i) => reply(at(2, i), `${who}-${i} ${'x'.repeat(200 * 1024)}`));
+    const file = write(path.join(projects, 'sess-1.jsonl'), long('main'));
+    write(path.join(projects, 'sess-1', 'subagents', 'agent-ag1.jsonl'), long('agent'));
+    open(RUN_A, 1);
+    session(RUN_A, 1, 'sess-1', file);
+    record(1, { event: 'agent', runId: RUN_A, sessionId: 'sess-1', agentId: 'ag1' });
+    close(RUN_A, 4);
+
+    for (const [filter, who] of [
+      ['ag1', 'agent'],
+      ['main', 'main'],
+    ] as const) {
+      const seen: string[] = [];
+      let argv: string[] | undefined = ['transcript', RUN_A, '--agent', filter];
+      for (let pages = 0; argv && pages < 10; pages++) {
+        const { out } = cli(...argv);
+        seen.push(...(out.match(/\b(main|agent)-\d/g) ?? []));
+        argv = /^# more: cli-runs (.+)$/m.exec(out)?.[1]!.split(' ');
+      }
+      expect(seen).toEqual([`${who}-0`, `${who}-1`, `${who}-2`]);
+    }
+  });
+
   it('AC4: two runs in one session each show only their own entries', () => {
     const file = write(path.join(projects, 'sess-1.jsonl'), [
       reply(at(0), 'before both'),

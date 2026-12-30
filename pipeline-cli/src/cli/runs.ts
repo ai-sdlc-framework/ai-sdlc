@@ -115,7 +115,9 @@ function formatRow(r: RunRow): string {
   ].join('  ');
 }
 
-function formatPage(page: TranscriptPage, runId: string): string[] {
+function formatPage(page: TranscriptPage, runId: string, agent?: string): string[] {
+  // The cursor holds offsets for the filtered files only, so the filter has to go with it.
+  const filter = agent ? ` --agent ${agent}` : '';
   return [
     `# ${REDACTION_NOTE}`,
     ...(page.state === 'ok' ? [] : [`# ${STATE_TEXT[page.state]}`]),
@@ -125,7 +127,7 @@ function formatPage(page: TranscriptPage, runId: string): string[] {
         `${e.time}  ${e.speaker}  ${e.agent}  ${e.text.replace(/\n/g, '\n    ')}` +
         (e.id ? `  [${e.id}]` : ''),
     ),
-    ...(page.next ? [`# more: cli-runs transcript ${runId} --page ${page.next}`] : []),
+    ...(page.next ? [`# more: cli-runs transcript ${runId}${filter} --page ${page.next}`] : []),
   ];
 }
 
@@ -238,6 +240,6 @@ export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
     ...(agent ? { agent } : {}),
     ...(from ? { page: from } : {}),
   });
-  print({ note: REDACTION_NOTE, ...page }, () => formatPage(page, run.runId));
+  print({ note: REDACTION_NOTE, ...page }, () => formatPage(page, run.runId, agent));
   return page.state === 'refused' ? 1 : 0;
 }
