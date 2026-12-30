@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1970
 title: 'chore(routing): the planner session starts on Opus by default'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30'
 labels:
@@ -37,12 +37,44 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 A test shows that the planner session resolves to `opus` with no routing table and with this repository's table.
-- [ ] #2 A test shows that a project cell and `--planner-model` still override the default.
-- [ ] #3 The fallback tests still cover a step down from Fable to Opus.
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A test shows that the planner session resolves to `opus` with no routing table and with this repository's table.
+- [x] #2 A test shows that a project cell and `--planner-model` still override the default.
+- [x] #3 The fallback tests still cover a step down from Fable to Opus.
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - AISDLC-1364 (planner model fallback) and AISDLC-1741 (the command carries no model pin).
 - Other projects get the new default with the next plugin release.
+
+## Final Summary
+
+## Summary
+
+The planner session now defaults to `opus`, both in the built-in default and in this repository's `planner-session` cell. A project cell or `--planner-model` still overrides it.
+
+## Changes
+
+- .ai-sdlc/model-routing.yaml
+- ai-sdlc-plugin/commands/model-pins.test.mjs
+- docs/operations/cli-hierarchy.md
+- pipeline-cli/src/hierarchy/hierarchy.test.ts
+- pipeline-cli/src/routing/role-model.test.ts
+- pipeline-cli/src/routing/role-model.ts
+
+## Design decisions
+
+Draft PR. The commit scope is `pipeline-cli` because commitlint rejects `routing`. The task file in the worktree (/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1970/backlog/tasks/AISDLC-1970 - planner session default is opus.md) has an uncommitted status change to In Progress that was there before my edits; I left it out of the commit and did not move it to backlog/completed/. RFC-0051 still describes the planner as Fable and was not edited. The routing table is read from origin/main, so the new cell applies after merge.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (6684 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
