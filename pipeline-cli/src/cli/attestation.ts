@@ -516,6 +516,8 @@ export function buildAttestationCli(argv: string[]): ReturnType<typeof yargs> {
           let verdict: {
             approved?: boolean;
             verdictApproved?: boolean;
+            /** Staged review: why code blocked the verdict. */
+            reason?: string;
             findings?:
               | { critical?: number; major?: number; minor?: number; suggestion?: number }
               | Array<{ severity?: string; file?: string; line?: number; message?: string }>;
@@ -651,6 +653,9 @@ export function buildAttestationCli(argv: string[]): ReturnType<typeof yargs> {
                 findings: normalizedFindings,
                 // The staged set runs as shadow beside the gating reviewers (DEC-0149).
                 ...(role === 'staged' ? { gating: false } : {}),
+                ...(role === 'staged' && verdict.reason === 'incomplete-coverage'
+                  ? { reason: verdict.reason }
+                  : {}),
                 ...(reviewMode
                   ? {
                       reviewMode,

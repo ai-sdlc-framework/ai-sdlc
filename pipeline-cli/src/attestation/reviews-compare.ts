@@ -14,6 +14,12 @@
  * did not raise at all; flagged cases are listed first and are what the operator
  * re-evaluates. Pure functions, no IO.
  *
+ * ## Kinds of staged block
+ *
+ * A finding block holds a critical or major finding. A coverage block holds none and carries
+ * the reason `incomplete-coverage`. A rejection with neither is counted on its own. The bar
+ * counts every staged block, whatever its kind.
+ *
  * ## Bar
  *
  * The relax bar (RFC-0049/0050) is at least 50 compared PRs and act-band precision of at
@@ -53,12 +59,16 @@ export interface FindingDiff {
   agreed: AgreedFinding[];
 }
 
+export type StagedBlockKind = 'finding' | 'coverage' | 'other';
+
 export interface ComparedCase {
   taskId: string;
   prNumber: number | null;
   commitSha: string;
   iteration: number;
   stagedBlocked: boolean;
+  /** Why the staged set blocked; null when it approved. */
+  stagedBlockKind: StagedBlockKind | null;
   standaloneBlocked: boolean;
   overall: FindingDiff;
   /** Staged findings against the security reviewer's; null when no security row exists. */
@@ -82,6 +92,7 @@ export interface BarSubset {
 export interface ComparisonReport {
   cases: ComparedCase[];
   flaggedCases: number;
+  stagedBlockKinds: Record<StagedBlockKind, number>;
   bar: { required: { prs: number; precision: number }; overall: BarSubset; security: BarSubset };
 }
 
@@ -132,6 +143,12 @@ function diffSides(staged: ReviewLedgerRecord[], standalone: ReviewLedgerRecord[
 
 const blocked = (recs: ReviewLedgerRecord[]): boolean => recs.some((r) => r.verdict === 'rejected');
 
+function blockKind(rec: ReviewLedgerRecord): StagedBlockKind | null {
+  if (!blocked([rec])) return null;
+  if (rec.findings.some((f) => isBlockingSeverity(f.severity))) return 'finding';
+  return rec.reason === 'incomplete-coverage' ? 'coverage' : 'other';
+}
+
 /** Compare every cycle that has both a staged row and at least one gating row. */
 export function compareStagedToGating(records: ReviewLedgerRecord[]): ComparisonReport {
   const cycles = new Map<string, Partial<Record<ReviewLedgerRole, ReviewLedgerRecord>>>();
@@ -170,6 +187,7 @@ export function compareStagedToGating(records: ReviewLedgerRecord[]): Comparison
       commitSha: stagedRec.commitSha,
       iteration: stagedRec.iteration,
       stagedBlocked: blocked([stagedRec]),
+      stagedBlockKind: blockKind(stagedRec),
       standaloneBlocked: blocked(standalone),
       overall,
       security,
@@ -190,6 +208,11 @@ export function compareStagedToGating(records: ReviewLedgerRecord[]): Comparison
   return {
     cases,
     flaggedCases: cases.filter((c) => c.flagged).length,
+    stagedBlockKinds: {
+      finding: cases.filter((c) => c.stagedBlockKind === 'finding').length,
+      coverage: cases.filter((c) => c.stagedBlockKind === 'coverage').length,
+      other: cases.filter((c) => c.stagedBlockKind === 'other').length,
+    },
     bar: {
       required: { prs: BAR_MIN_PRS, precision: BAR_MIN_PRECISION },
       overall: barSubset(
@@ -258,8 +281,11 @@ export function renderBar(bar: ComparisonReport['bar']): string[] {
 }
 
 export function formatComparison(report: ComparisonReport, opts: { bar?: boolean } = {}): string {
+  const kinds = report.stagedBlockKinds;
   const lines: string[] = [
     `Compared cases: ${report.cases.length} (${report.flaggedCases} flagged for re-evaluation)`,
+    `Staged blocks: ${kinds.finding} on a finding, ${kinds.coverage} on coverage, ` +
+      `${kinds.other} with neither`,
   ];
   for (const c of report.cases) {
     lines.push('');

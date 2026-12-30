@@ -247,6 +247,32 @@ describe('compare', () => {
     ]);
   });
 
+  it('counts coverage blocks and finding blocks apart, leaving the bar as it was', async () => {
+    const { compareStagedToGating } = await import('../attestation/reviews-compare.js');
+    const cycle = (taskId: string, staged: Partial<ReviewLedgerRecord>) => [
+      rec({ taskId, role: 'security', verdict: 'rejected' }),
+      rec({ taskId, role: 'staged', gating: false, verdict: 'rejected', ...staged }),
+    ];
+    const rows = [
+      ...cycle('A', { reason: 'incomplete-coverage' }),
+      ...cycle('B', {
+        reason: 'incomplete-coverage',
+        findings: [finding('major', 'null deref')],
+      }),
+      ...cycle('C', { findings: [finding('major', 'injection')] }),
+      ...cycle('D', {}),
+      ...cycle('E', { verdict: 'approved' }),
+    ];
+    const report = compareStagedToGating(rows);
+    expect(report.stagedBlockKinds).toEqual({ finding: 2, coverage: 1, other: 1 });
+    expect(report.cases.find((c) => c.taskId === 'E')!.stagedBlockKind).toBeNull();
+    expect(report.bar.overall).toMatchObject({ stagedBlocks: 4, confirmedBlocks: 4 });
+    const { formatComparison } = await import('../attestation/reviews-compare.js');
+    expect(formatComparison(report)).toContain(
+      'Staged blocks: 2 on a finding, 1 on coverage, 1 with neither',
+    );
+  });
+
   it('skips events with --no-events and prints json', async () => {
     seed();
     const events: unknown[] = [];

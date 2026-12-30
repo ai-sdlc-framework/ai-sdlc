@@ -1,3 +1,4 @@
+import { DEFAULT_EVIDENCE_BUDGET_BYTES } from '../review-plan/config.js';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,6 +36,8 @@ import {
   budgetByRank,
   buildPlannerPrompt,
   buildSynthesizerPrompt,
+  budgetByCoverage,
+  synthEvidenceBudgetTokens,
   coveredHunkIds,
   entryHasEvidence,
   estimateTokens,
@@ -498,13 +501,34 @@ describe('buildSynthesizerPrompt', () => {
     const { prompt, truncation } = buildSynthesizerPrompt({ ...ranked, evidenceBudgetTokens: 60 });
     expect(prompt).toContain('PA_SMALL_ANSWER');
     expect(prompt).not.toContain('PB_BIG');
-    expect(prompt).not.toContain('PC_SMALL_ANSWER');
-    expect(truncation.find((r) => r.section === 'evidence bundle')?.omittedIds).toEqual([
-      'pb',
-      'pc',
-    ]);
-    expect(prompt).toContain('omitted: pb, pc');
-    expect(prompt).toContain('evidence for 2 lowest-ranked probes omitted');
+    expect(prompt).toContain('PC_SMALL_ANSWER');
+    expect(truncation.find((r) => r.section === 'evidence bundle')?.omittedIds).toEqual(['pb']);
+    expect(prompt).toContain('evidence for 1 probes omitted by the budget');
+  });
+
+  it('shows evidence of the full executor budget uncut by default', () => {
+    const chunk = DEFAULT_EVIDENCE_BUDGET_BYTES / 4;
+    const ids = ['pa', 'pb', 'pc', 'pd'];
+    const evidence = bundleOf(
+      ...ids.map((id) =>
+        entry(id, 'ok', {
+          commands: [
+            { command: 'pnpm test', exitStatus: 0, output: `${'x'.repeat(chunk - 7)}END_${id}_` },
+          ],
+        }),
+      ),
+    );
+    const probes = ids.map((id) => ({ id, type: 'read', question: 'q', covers: ['h1'] }));
+    const { prompt, truncation } = buildSynthesizerPrompt({
+      ...base,
+      evidence,
+      plan: { baselineVersion: '1', probes: probes as Probe[] },
+    });
+    for (const id of ids) expect(prompt).toContain(`END_${id}_`);
+    expect(truncation.find((r) => r.section === 'evidence bundle')).toMatchObject({
+      omittedCount: 0,
+      budgetTokens: synthEvidenceBudgetTokens(DEFAULT_EVIDENCE_BUDGET_BYTES),
+    });
   });
 
   it('bounds the plan by rank and ranks a probe covering no hunk last', () => {
@@ -1100,6 +1124,48 @@ describe('evidence-bearing coverage', () => {
     );
     expect(out.verdict.findings.map((f) => f.message)).toEqual(['redacted-quote', 'raw-quote']);
     expect(out.dropped.map((d) => d.finding.message)).toEqual(['wrong']);
+  });
+});
+
+describe('budgetByCoverage', () => {
+  const item = (id: string, rank: number, tokens: number, covers: string[]) => ({
+    id,
+    rank,
+    tokens,
+    covers,
+    value: id,
+  });
+
+  it('gives every hunk one probe before any hunk gets a second', () => {
+    const items = [
+      item('a1', 1, 5, ['h1']),
+      item('a2', 1, 5, ['h1']),
+      item('b1', 2, 5, ['h2']),
+      item('c1', 3, 5, ['h3']),
+      item('none', Number.POSITIVE_INFINITY, 5, []),
+    ];
+    const out = budgetByCoverage('s', items, 15, ['h1', 'h2', 'h3']);
+    expect(out.kept.map((i) => i.id)).toEqual(['a1', 'b1', 'c1']);
+    expect(out.record.omittedIds).toEqual(['a2', 'none']);
+    expect(out.record.usedTokens).toBe(15);
+    expect(budgetByCoverage('s', [...items].reverse(), 15, ['h1', 'h2', 'h3'])).toEqual(out);
+  });
+
+  it('drops only the oversized item, and tries the next probe of the same hunk', () => {
+    const items = [
+      item('big', 1, 50, ['h1']),
+      item('small', 1, 4, ['h1']),
+      item('next', 2, 4, ['h2']),
+    ];
+    const out = budgetByCoverage('s', items, 10, ['h1', 'h2']);
+    expect(out.kept.map((i) => i.id)).toEqual(['small', 'next']);
+    expect(out.record.omittedIds).toEqual(['big']);
+  });
+
+  it('counts a probe covering several hunks for all of them, and treats a bad budget as zero', () => {
+    const items = [item('wide', 1, 5, ['h1', 'h2']), item('h2-only', 2, 5, ['h2'])];
+    expect(budgetByCoverage('s', items, 5, ['h1', 'h2']).kept.map((i) => i.id)).toEqual(['wide']);
+    expect(budgetByCoverage('s', items, Number.NaN, ['h1']).kept).toEqual([]);
   });
 });
 

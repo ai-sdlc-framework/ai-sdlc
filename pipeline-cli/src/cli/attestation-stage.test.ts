@@ -109,6 +109,20 @@ describe('emit-leaf --stage', () => {
     expect(rows[0]!.findings[0]).toMatchObject({ severity: 'critical', area: 'src/a.ts' });
   });
 
+  it('carries the coverage block reason onto the staged row', async () => {
+    const blockedByCoverage = { approved: false, findings: [], reason: 'incomplete-coverage' };
+    await emit('synth', blockedByCoverage, ['--stage', 'synthesize']);
+    expect(loadReviewLedger(TASK, root)[0]).toMatchObject({
+      verdict: 'rejected',
+      reason: 'incomplete-coverage',
+    });
+  });
+
+  it('writes no reason for a verdict that carries none', async () => {
+    await emit('synth', critical, ['--stage', 'synthesize']);
+    expect(loadReviewLedger(TASK, root)[0]).not.toHaveProperty('reason');
+  });
+
   it('refuses a stage on any reviewer but the staged set', async () => {
     await expect(emit('code', critical, ['--stage', 'execute'], 'code-reviewer')).rejects.toThrow(
       /process\.exit\(1\)/,

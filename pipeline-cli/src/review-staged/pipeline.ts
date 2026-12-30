@@ -54,8 +54,13 @@ import type {
   TaskInput,
 } from '../review-plan/types.js';
 import { validatePlan } from '../review-plan/validate.js';
-import { groundFindings, uncoveredHunkIds } from '../review-synth/ground.js';
-import { buildPlannerPrompt, buildSynthesizerPrompt } from '../review-synth/prompts.js';
+import { groundFindings } from '../review-synth/ground.js';
+import {
+  buildPlannerPrompt,
+  buildSynthesizerPrompt,
+  selectSynthesizerEvidence,
+  synthEvidenceBudgetTokens,
+} from '../review-synth/prompts.js';
 import type { StagedVerdict } from '../review-synth/types.js';
 import { validateStagedVerdict } from '../review-synth/verdict.js';
 import { assertSeal, computeSeal } from './seal.js';
@@ -641,11 +646,13 @@ export async function synthesizerPromptForRun(opts: {
   const riskMap = await readRunJson<ReviewRiskMap>(runDir, RUN_FILES.riskMap);
   const plan = await readRunJson<ReviewPlan>(runDir, RUN_FILES.plan);
   const evidence = await readRunJson<EvidenceBundle>(runDir, RUN_FILES.evidence);
+  const config = await readRunJson<StagedReviewConfig>(runDir, RUN_FILES.config);
   const result = buildSynthesizerPrompt({
     riskMap,
     plan,
     evidence,
     acceptanceCriteria: task.acceptanceCriteria,
+    evidenceBudgetTokens: synthEvidenceBudgetTokens(config.evidenceBudgetBytes),
   });
   await writeRunJson(runDir, RUN_FILES.synthesizerTruncation, result.truncation);
   return { promptPath: await writeRunText(runDir, RUN_FILES.synthesizerPrompt, result.prompt) };
@@ -719,11 +726,16 @@ export async function finalizeStagedReview(
   // existing set handles it. A high-risk hunk with no evidence yields `incomplete-coverage`
   // below, an unapproved verdict that names the hunks (DEC-0040).
   const probeCounts = countProbes(evidence);
-  const uncoveredAll = uncoveredHunkIds(
-    riskMap.hunks.map((h) => h.id),
-    plan.probes,
-    evidence,
+  // Judged on what the synthesizer was shown, by the same selection that built its prompt.
+  const unshown = new Set(
+    selectSynthesizerEvidence({
+      riskMap,
+      plan,
+      evidence,
+      evidenceBudgetTokens: synthEvidenceBudgetTokens(config.evidenceBudgetBytes),
+    }).uncovered,
   );
+  const uncoveredAll = riskMap.hunks.map((h) => h.id).filter((id) => unshown.has(id));
   const withEvidence = evidence.entries.filter(holdsEvidence).length;
   if (withEvidence === 0) {
     const detail = 'no probe returned evidence, so the verdict rests on nothing';
@@ -794,6 +806,8 @@ export async function finalizeStagedReview(
       approved: verdict.approved,
       findings: verdict.findings,
       summary: reviewerVerdict.summary,
+      // `emit-leaf` copies the coverage reason onto the ledger row.
+      ...(verdict.reason ? { reason: verdict.reason } : {}),
     }),
     'utf8',
   );

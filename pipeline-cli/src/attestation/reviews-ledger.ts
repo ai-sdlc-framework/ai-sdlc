@@ -114,6 +114,11 @@ export interface ReviewLedgerRecord {
    * set while it runs as shadow, RFC-0052 section 6). Absent means the row gates.
    */
   gating?: boolean;
+  /**
+   * Staged rows only: the coverage gate blocked the change because a high-risk hunk had no
+   * evidence. Absent on every other row.
+   */
+  reason?: 'incomplete-coverage';
   reviewBaseSha?: string | null;
   reviewReason?: string;
 }

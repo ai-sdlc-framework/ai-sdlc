@@ -15,8 +15,18 @@ import { buildHardenedDiffSection } from '../pipeline/reviewer-matrix.js';
 import { parseDiff } from '../review-risk-map/diff.js';
 import type { ReviewRiskMap, RiskMapHunk } from '../review-risk-map/types.js';
 import type { Baseline, ReviewPlan } from '../review-plan/types.js';
-import { budgetByRank, estimateTokens, renderTruncationBlock, type BudgetItem } from './budget.js';
+import {
+  budgetByCoverage,
+  budgetByRank,
+  estimateTokens,
+  renderTruncationBlock,
+  type BudgetItem,
+  type BudgetResult,
+  type CoverageBudgetItem,
+} from './budget.js';
+import { DEFAULT_EVIDENCE_BUDGET_BYTES } from '../review-plan/config.js';
 import { entryHasEvidence, uncoveredHunkIds } from './ground.js';
+import { measureEvidence } from '../review-plan/executor.js';
 import {
   PLANNER_OUTPUT_CONTRACT,
   SYNTHESIZER_OUTPUT_CONTRACT,
@@ -32,7 +42,16 @@ export const DEFAULT_PLANNER_RISK_MAP_BUDGET_TOKENS = 4_000;
 export const DEFAULT_PLANNER_HUNK_BUDGET_TOKENS = 8_000;
 export const DEFAULT_SYNTH_RISK_MAP_BUDGET_TOKENS = 4_000;
 export const DEFAULT_SYNTH_PLAN_BUDGET_TOKENS = 4_000;
-export const DEFAULT_SYNTH_EVIDENCE_BUDGET_TOKENS = 20_000;
+/**
+ * The synthesizer's evidence budget for an executor budget of `bytes`. There is one budget,
+ * `staged.evidenceBudgetBytes`: what the executors may return, the synthesizer is shown.
+ */
+export function synthEvidenceBudgetTokens(bytes: number): number {
+  return Math.ceil(bytes / 4);
+}
+export const DEFAULT_SYNTH_EVIDENCE_BUDGET_TOKENS = synthEvidenceBudgetTokens(
+  DEFAULT_EVIDENCE_BUDGET_BYTES,
+);
 /** Changed-file list in the planner prompt: at most this many entries, ranked by hunk risk. */
 export const MAX_PROMPT_CHANGED_FILES = 200;
 export const DEFAULT_PLANNER_FILES_BUDGET_TOKENS = 4_000;
@@ -418,12 +437,11 @@ function renderNoEvidenceStub(p: EvidenceEntry): string {
   return `- ${p.probeId} [${p.status}]: ${whyNoEvidence(p)}${note ? ` (${note})` : ''}`;
 }
 
-export function buildSynthesizerPrompt(input: SynthesizerPromptInput): PromptResult {
-  const { riskMap: map, plan, evidence } = input;
-  const records: TruncationRecord[] = [];
-  const flagged = injectionFlaggedHunkIds(map, input.flaggedHunkIds);
-
-  // A probe ranks as its best-ranked covered hunk; a probe covering no hunk ranks last.
+/** A probe ranks as its best-ranked covered hunk; a probe covering no hunk ranks last. */
+function probeRanker(
+  map: ReviewRiskMap,
+  plan: SynthesizerPromptInput['plan'],
+): (probeId: string) => number {
   const rankOfHunk = new Map(map.hunks.map((h) => [h.id, h.rank]));
   const rankOfProbe = new Map(
     plan.probes.map((p) => [
@@ -431,7 +449,69 @@ export function buildSynthesizerPrompt(input: SynthesizerPromptInput): PromptRes
       Math.min(...p.covers.map((c) => rankOfHunk.get(c) ?? Number.POSITIVE_INFINITY)),
     ]),
   );
-  const probeRank = (id: string): number => rankOfProbe.get(id) ?? Number.POSITIVE_INFINITY;
+  return (id) => rankOfProbe.get(id) ?? Number.POSITIVE_INFINITY;
+}
+
+function hunkIdsByRank(map: ReviewRiskMap): string[] {
+  return [...map.hunks].sort((a, b) => a.rank - b.rank).map((h) => h.id);
+}
+
+export interface EvidenceSelection {
+  budget: BudgetResult<{ entry: EvidenceEntry; text: string }>;
+  /** Hunks with no evidence among what the synthesizer is shown, highest rank first. */
+  uncovered: string[];
+}
+
+/**
+ * The evidence the synthesizer is shown and the hunks it leaves uncovered. The prompt and the
+ * coverage gate both read this, so they cannot disagree.
+ */
+export function selectSynthesizerEvidence(
+  input: Pick<SynthesizerPromptInput, 'riskMap' | 'plan' | 'evidence' | 'evidenceBudgetTokens'>,
+): EvidenceSelection {
+  const { riskMap: map, plan, evidence } = input;
+  const probeRank = probeRanker(map, plan);
+
+  // Duplicate ids resolve to the first entry in the full bundle (the rule `groundFindings`
+  // uses), so only that entry counts as coverage.
+  const firstById = new Map<string, EvidenceEntry>();
+  for (const p of evidence.entries) if (!firstById.has(p.probeId)) firstById.set(p.probeId, p);
+  const coversOf = new Map<string, readonly string[]>();
+  for (const p of plan.probes) {
+    coversOf.set(p.id, [...(coversOf.get(p.id) ?? []), ...p.covers]);
+  }
+
+  const items: CoverageBudgetItem<{ entry: EvidenceEntry; text: string }>[] = evidence.entries
+    .filter(entryHasEvidence)
+    .map((p) => ({
+      id: p.probeId,
+      rank: probeRank(p.probeId),
+      // Costed as the executor counts it (content bytes, four to a token), so a bundle
+      // within the executor budget always fits. Headers and fences are not charged.
+      tokens: measureEvidence(p) / 4,
+      covers: firstById.get(p.probeId) === p ? (coversOf.get(p.probeId) ?? []) : [],
+      value: { entry: p, text: renderProbeEvidence(p) },
+    }));
+  const rankedHunkIds = hunkIdsByRank(map);
+  const budget = budgetByCoverage(
+    'evidence bundle',
+    items,
+    input.evidenceBudgetTokens ?? DEFAULT_SYNTH_EVIDENCE_BUDGET_TOKENS,
+    rankedHunkIds,
+  );
+  const shown: EvidenceBundle = {
+    ...evidence,
+    entries: budget.kept.map((i) => i.value.entry).filter((e) => firstById.get(e.probeId) === e),
+  };
+  return { budget, uncovered: uncoveredHunkIds(rankedHunkIds, plan.probes, shown) };
+}
+
+export function buildSynthesizerPrompt(input: SynthesizerPromptInput): PromptResult {
+  const { riskMap: map, plan, evidence } = input;
+  const records: TruncationRecord[] = [];
+  const flagged = injectionFlaggedHunkIds(map, input.flaggedHunkIds);
+
+  const probeRank = probeRanker(map, plan);
 
   const planItems: BudgetItem<string>[] = plan.probes.map((p) => {
     const row =
@@ -446,42 +526,14 @@ export function buildSynthesizerPrompt(input: SynthesizerPromptInput): PromptRes
   );
   records.push(planBudget.record);
 
-  // Probes with real evidence are budgeted by rank. Every other probe (refused, failed,
+  // Probes with real evidence are budgeted by coverage. Every other probe (refused, failed,
   // skipped, or `ok` with no evidence) is one stub each and is always listed: hiding one
   // would hide an uncovered hunk.
-  const withEvidence = evidence.entries.filter(entryHasEvidence);
   const withoutEvidence = evidence.entries.filter((p) => !entryHasEvidence(p));
-  const evidenceItems: BudgetItem<{ entry: EvidenceEntry; text: string }>[] = withEvidence.map(
-    (p) => {
-      const text = renderProbeEvidence(p);
-      return {
-        id: p.probeId,
-        rank: probeRank(p.probeId),
-        tokens: estimateTokens(text),
-        value: { entry: p, text },
-      };
-    },
-  );
-  const evidenceBudget = budgetByRank(
-    'evidence bundle',
-    evidenceItems,
-    input.evidenceBudgetTokens ?? DEFAULT_SYNTH_EVIDENCE_BUDGET_TOKENS,
-  );
+  const { budget: evidenceBudget, uncovered } = selectSynthesizerEvidence(input);
   records.push(evidenceBudget.record);
 
-  // Coverage is computed from what the model is actually shown: a probe whose evidence the
-  // input budget cut is not coverage. Duplicate ids resolve to the first entry in the full
-  // bundle (the rule `groundFindings` uses), so only that entry counts.
-  const firstById = new Map<string, EvidenceEntry>();
-  for (const p of evidence.entries) if (!firstById.has(p.probeId)) firstById.set(p.probeId, p);
-  const shownBundle: EvidenceBundle = {
-    ...evidence,
-    entries: evidenceBudget.kept
-      .map((i) => i.value.entry)
-      .filter((e) => firstById.get(e.probeId) === e),
-  };
-  const rankedHunkIds = [...map.hunks].sort((a, b) => a.rank - b.rank).map((h) => h.id);
-  const uncovered = uncoveredHunkIds(rankedHunkIds, plan.probes, shownBundle);
+  const rankedHunkIds = hunkIdsByRank(map);
   const uncoveredInFull = new Set(uncoveredHunkIds(rankedHunkIds, plan.probes, evidence));
   const cutByBudget = uncovered.filter((h) => !uncoveredInFull.has(h));
   const listUncovered = (ids: readonly string[]): string =>
@@ -547,7 +599,7 @@ export function buildSynthesizerPrompt(input: SynthesizerPromptInput): PromptRes
     '### Evidence bundle (highest-ranked probes first)',
     ...evidenceBudget.kept.flatMap((i) => [i.value.text, '']),
     ...(evidenceBudget.omitted.length > 0
-      ? [`(evidence for ${evidenceBudget.omitted.length} lowest-ranked probes omitted)`]
+      ? [`(evidence for ${evidenceBudget.omitted.length} probes omitted by the budget)`]
       : []),
   ].join('\n');
 
