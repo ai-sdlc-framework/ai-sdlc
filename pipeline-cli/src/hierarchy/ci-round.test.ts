@@ -26,6 +26,7 @@ import {
   type LandingRecord,
   type ReconcilePr,
 } from './reconcile.js';
+import { createSystemRunner } from './system-runner.js';
 import { formatPrTable } from './pr-rows.js';
 import { loadPrLifecycleConfig } from './pr-lifecycle-config.js';
 import type { CommandRunner } from './types.js';
@@ -72,6 +73,23 @@ describe('tailLog', () => {
     expect(t).not.toContain('line 0\n');
     const wide = tailLog('x'.repeat(10_000));
     expect(Buffer.byteLength(wide)).toBeLessThanOrEqual(CI_LOG_TAIL_BYTES);
+  });
+});
+
+describe('buildCiRoundNote with a log over 4 MiB (AISDLC-1964)', () => {
+  it('names the failing test printed near the end, read through the real runner', () => {
+    const real = createSystemRunner();
+    const script = [
+      'process.stdout.write("test\\tok passing test\\n".repeat(300000));',
+      'process.stdout.write("::error file=a.test.ts::names the broken thing\\n");',
+    ].join('');
+    const fake = runner({ runId: '42', jobs: JOBS });
+    const run: CommandRunner = (file, args, options) =>
+      args.includes('--log-failed')
+        ? real(process.execPath, ['-e', script])
+        : fake(file, args, options);
+    const note = buildCiRoundNote(run, board, { pr: 7, headSha: 'a'.repeat(40) });
+    expect(note).toContain('::error file=a.test.ts::names the broken thing');
   });
 });
 
