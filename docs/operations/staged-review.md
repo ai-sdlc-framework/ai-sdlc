@@ -25,14 +25,14 @@ diff -> 0 deterministic -> 1 structural -> 2 judgment -> 3 plan -> 4 execute -> 
          (code)             (code)         (judgments)   (strong)   (cheap, parallel)  (strong)
 ```
 
-| Stage | Runs on | May | May not |
-|---|---|---|---|
-| 0 deterministic | code | compute diff statistics, file classes, whether changed source has a changed test, secret-pattern hits, manifest and workflow changes, the task's acceptance criteria and the developer's build, test, lint and coverage results | call a model |
-| 1 structural | code | attach changed symbols, callers and callees, exercising tests and patch-coverage lines to each hunk (see [`staged-review-structural-provider.md`](staged-review-structural-provider.md)) | call a model |
-| 2 judgment | judgment layer | score each hunk for risk, mark authentication, state, concurrency, input and error handling, screen the diff for injection, estimate acceptance-criteria coverage; abstentions are marked `unjudged` and treated as high risk | write findings |
-| 3 plan | `review-planner` | add probes, reorder probes | remove a baseline probe, leave a high-risk hunk unprobed, run tools |
-| 4 execute | `review-executor` (or `review-executor-codex`) | read committed files, trace callers, run allowlisted commands, compare revisions, return evidence | edit, push, run Bash, read files outside the plan's targets, choose its own model |
-| 5 synthesize | `review-synthesizer` | judge the evidence against the code, test and security remits, write the verdict envelope | invent a finding: a finding with no evidence reference is dropped before aggregation and logged |
+| Stage           | Runs on                                        | May                                                                                                                                                                                                                             | May not                                                                                         |
+| --------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 0 deterministic | code                                           | compute diff statistics, file classes, whether changed source has a changed test, secret-pattern hits, manifest and workflow changes, the task's acceptance criteria and the developer's build, test, lint and coverage results | call a model                                                                                    |
+| 1 structural    | code                                           | attach changed symbols, callers and callees, exercising tests and patch-coverage lines to each hunk (see [`staged-review-structural-provider.md`](staged-review-structural-provider.md))                                        | call a model                                                                                    |
+| 2 judgment      | judgment layer                                 | score each hunk for risk, mark authentication, state, concurrency, input and error handling, screen the diff for injection, estimate acceptance-criteria coverage; abstentions are marked `unjudged` and treated as high risk   | write findings                                                                                  |
+| 3 plan          | `review-planner`                               | add probes, reorder probes                                                                                                                                                                                                      | remove a baseline probe, leave a high-risk hunk unprobed, run tools                             |
+| 4 execute       | `review-executor` (or `review-executor-codex`) | read committed files, trace callers, run allowlisted commands, compare revisions, return evidence                                                                                                                               | edit, push, run Bash, read files outside the plan's targets, choose its own model               |
+| 5 synthesize    | `review-synthesizer`                           | judge the evidence against the code, test and security remits, write the verdict envelope                                                                                                                                       | invent a finding: a finding with no evidence reference is dropped before aggregation and logged |
 
 A plan whose coverage leaves a high-risk hunk unprobed is rejected and re-requested once, then replaced by a code-built plan that probes every such hunk with the baseline `read` probe.
 
@@ -49,11 +49,11 @@ Built by code from the risk map and versioned (`BASELINE_CHECKLIST_VERSION`). A 
 
 ## Plan and evidence schemas
 
-| Schema | File | Top-level fields |
-|---|---|---|
+| Schema   | File                                          | Top-level fields                                                                                                   |
+| -------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Risk map | `spec/schemas/review-risk-map.v1.schema.json` | `schemaVersion`, `stats`, `flags`, `changedFiles`, `hunks`, `criteria`, `acCoverage`, `injectionScreen`, `routing` |
-| Plan | `spec/schemas/review-plan.v1.schema.json` | `schemaVersion`, `baselineVersion`, `probes` |
-| Evidence | `spec/schemas/review-evidence.v1.schema.json` | `schemaVersion`, `budget`, `totalBytes`, `entries` |
+| Plan     | `spec/schemas/review-plan.v1.schema.json`     | `schemaVersion`, `baselineVersion`, `probes`                                                                       |
+| Evidence | `spec/schemas/review-evidence.v1.schema.json` | `schemaVersion`, `budget`, `totalBytes`, `entries`                                                                 |
 
 A plan probe has `id`, `type` (`read`, `trace`, `run`, `compare` or `search`), `target`, `question`, `covers` (the hunks it covers) and an optional `baseline` flag. An evidence entry has `probeId`, `status`, `harness`, `model`, `observations`, `excerpts` (file and line), `commands` (with exit status), `answer`, `evidenceBytes` and, when applicable, `truncated`, `refusals` and `skippedReason`. A verdict finding gains one additive field, `evidence`, naming the probe ids and excerpts it rests on.
 
@@ -71,25 +71,38 @@ staged:
   evidenceBudgetBytes: 200000
 ```
 
-| Key | Default | Range | Meaning |
-|---|---|---|---|
-| `reviewerSet` | `three` | `three`, `code-test-merged`, `staged` | The reviewer set. `AI_SDLC_REVIEWER_SET` overrides it per invocation. |
+| Key                               | Default                                    | Range                                               | Meaning                                                                                                                                                                                                                                            |
+| --------------------------------- | ------------------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reviewerSet`                     | `three`                                    | `three`, `code-test-merged`, `staged`               | The reviewer set. `AI_SDLC_REVIEWER_SET` overrides it per invocation.                                                                                                                                                                              |
 | `staged.executorCommandAllowlist` | `pnpm test`, `pnpm lint`, `pnpm typecheck` | up to 20 entries, no shell metacharacters or quotes | The only commands a `run` probe may use. The allowlist pins the command string, not what it executes: `pnpm test` runs the scripts in the pull request's own checkout, which is acceptable only because the staged set is limited to trusted work. |
-| `staged.riskThreshold` | `0.5` | 0 to 1 | Hunks at or above are high risk and get the read and trace probes. |
-| `staged.maxProbes` | `40` | 1 to 200 | Cap on probes in a plan. |
-| `staged.maxTargetBytes` | `32000` | | Total serialized size of probe targets. |
-| `staged.evidenceBudgetBytes` | `200000` | | Total evidence the executors may return; over-budget evidence is truncated with an explicit marker. |
+| `staged.riskThreshold`            | `0.5`                                      | 0 to 1                                              | Hunks at or above are high risk and get the read and trace probes.                                                                                                                                                                                 |
+| `staged.maxProbes`                | `40`                                       | 1 to 200                                            | Cap on probes in a plan.                                                                                                                                                                                                                           |
+| `staged.maxTargetBytes`           | `32000`                                    |                                                     | Total serialized size of probe targets.                                                                                                                                                                                                            |
+| `staged.evidenceBudgetBytes`      | `200000`                                   |                                                     | The one evidence budget: the total the executors may return and the total the synthesizer is shown. Over-budget evidence is truncated with an explicit marker.                                                                                     |
 
 Executors run on the Codex harness only when the Codex bridge (`CODEX_SPAWN_AGENT_BIN`) declares that it denies file access outside the probe's targets; otherwise a probe that needs file tools is refused there and runs on Claude.
 
+### One evidence budget
+
+`staged.evidenceBudgetBytes` bounds both stages. The synthesizer is charged for evidence text the way the executor counts it (bytes, four to a token; headers and code fences are not charged), so evidence the executors returned is not cut again. If it ever is, the budget covers hunks first: each hunk, highest risk first, keeps one probe before any hunk gets a second one, and an item too large to fit is left out without dropping the items after it. The prompt and the coverage gate use that same selection, so they name the same uncovered hunks.
+
+### Two kinds of block
+
+| Kind           | Cause                                                                       | Verdict and ledger row                                                              |
+| -------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Finding block  | The verdict holds a critical or major finding backed by evidence            | `approved: false`; the row carries the finding                                      |
+| Coverage block | A high-risk hunk has no probe evidence among what the synthesizer was shown | `approved: false`, `reason: incomplete-coverage`; the row carries the same `reason` |
+
+An uncovered medium or low risk hunk is listed and does not block on its own. A verdict the synthesizer rejected with neither a blocking finding nor a coverage gap stays rejected.
+
 ## Routing cells and default models
 
-| Cell | Stage | Default model (`.ai-sdlc/model-routing.yaml`) |
-|---|---|---|
-| `review-planner` | 3 plan | `opus` |
-| `review-executor` | 4 execute | `haiku` |
-| `review-executor-codex` | 4 execute on Codex | `haiku` |
-| `review-synthesizer` | 5 synthesize | `opus` |
+| Cell                    | Stage              | Default model (`.ai-sdlc/model-routing.yaml`) |
+| ----------------------- | ------------------ | --------------------------------------------- |
+| `review-planner`        | 3 plan             | `opus`                                        |
+| `review-executor`       | 4 execute          | `haiku`                                       |
+| `review-executor-codex` | 4 execute on Codex | `haiku`                                       |
+| `review-synthesizer`    | 5 synthesize       | `opus`                                        |
 
 RFC-0052 names `fable` for planning and synthesis where it is available. The cells are measured and routed like any other role through the model-routing proposal route (RFC-0050), so a change to a model is a reviewed routing-table change, not an edit in the agent file.
 
@@ -121,6 +134,8 @@ node pipeline-cli/bin/cli-reviews.mjs compare --no-events
 
 For each review cycle the report lists findings only the staged set raised, findings only a gating reviewer raised, and agreed findings (matched on normalized title). The security comparison is its own section: staged findings against the standalone `security-reviewer`'s on the same PR.
 
+The report also counts the staged blocks by kind (see [Two kinds of block](#two-kinds-of-block)): on a finding, on coverage (no blocking finding), and with neither. `--bar` counts every staged block, whatever its kind.
+
 **Flagged cases** are listed first. A case is flagged when either side raised a critical or major finding the other side did not raise at all. Each flagged case also emits a `ReviewComparisonFlagged` event unless `--no-events` is given. Work a flagged case by opening the PR, reading the finding that only one side raised, and deciding whether it was a real defect:
 
 - Real defect only the staged set found: the staged set earns recall; note it for the switch decision.
@@ -151,26 +166,26 @@ Retiring a reviewer is a relax-class change under RFC-0049 and RFC-0050. It prom
 
 Each stage that runs a model produces a transcript and a leaf, emitted with `cli-attestation emit-leaf --reviewer staged-review --stage <stage>`:
 
-| Stage value | Leaves | Findings and verdict |
-|---|---|---|
-| `plan` | one for the planner | zero findings, `verdictApproved: false` |
-| `execute` | one per probe that ran a model (refused or skipped probes have none) | zero findings, `verdictApproved: false` |
-| `synthesize` | one for the synthesizer | carries the verdict |
+| Stage value  | Leaves                                                               | Findings and verdict                    |
+| ------------ | -------------------------------------------------------------------- | --------------------------------------- |
+| `plan`       | one for the planner                                                  | zero findings, `verdictApproved: false` |
+| `execute`    | one per probe that ran a model (refused or skipped probes have none) | zero findings, `verdictApproved: false` |
+| `synthesize` | one for the synthesizer                                              | carries the verdict                     |
 
 The `stage` field is additive and optional. Independence tiers are computed per leaf, and the set's tier is the weakest leaf. The reviews ledger records one `staged` row per review, taken from the synthesizer leaf.
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| `prepare` answers `ok: false`, reason `untrusted-source`, `fallbackSet: "three"` | The work is not trusted `backlog` work | Expected. Untrusted work keeps the existing sets. |
-| Reason `task-unreadable` | The task file or its acceptance criteria could not be read | Fix the task file; the existing set reviews meanwhile. |
-| Reason `diff-unavailable` or `revisions-unresolved` | The diff against `--base-ref` could not be read | `git fetch origin main`, or pass `--base-ref` or `--diff-file`. |
-| Reason `unreviewable-input` or `no-safe-plan` | The planner output was unusable twice | Inspect `dispatch.json` rejections; the existing set reviews. |
-| Reason `insufficient-evidence` | Probes were refused or returned too little | Check `refusals` in the evidence; for `run-not-trusted` confirm the run is a trusted run. |
-| Reason `invalid-verdict` | The synthesizer output failed validation or every finding lacked evidence | Inspect the rejections in `dispatch.json`. |
-| A seal mismatch falls back to `three` | Run state under `_staged-review/<task-id>/` changed after it was written | Start again from `prepare`; do not edit run files. |
-| A `run` probe is refused | The command is not in `staged.executorCommandAllowlist` as committed on the base branch | Land the allowlist change on main first. |
-| `reviewerSet: staged` has no effect | Set only in the PR branch, or source kind not trusted | It must be committed on the base branch; the log line `[reviewer-set] ... falling back to 'three'` names the reason. |
-| `cli-reviews compare` shows no cases | No `staged` ledger rows beside gating rows for the same cycle | Confirm `.ai-sdlc/reviews/` holds `staged` rows; pass `--repo-root` for other checkouts. |
-| Executor probes refuse on Codex | The Codex bridge does not declare file-scope enforcement | The probe runs on Claude instead; see `cross-harness-review.md`. |
+| Symptom                                                                          | Cause                                                                                   | Fix                                                                                                                  |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `prepare` answers `ok: false`, reason `untrusted-source`, `fallbackSet: "three"` | The work is not trusted `backlog` work                                                  | Expected. Untrusted work keeps the existing sets.                                                                    |
+| Reason `task-unreadable`                                                         | The task file or its acceptance criteria could not be read                              | Fix the task file; the existing set reviews meanwhile.                                                               |
+| Reason `diff-unavailable` or `revisions-unresolved`                              | The diff against `--base-ref` could not be read                                         | `git fetch origin main`, or pass `--base-ref` or `--diff-file`.                                                      |
+| Reason `unreviewable-input` or `no-safe-plan`                                    | The planner output was unusable twice                                                   | Inspect `dispatch.json` rejections; the existing set reviews.                                                        |
+| Reason `insufficient-evidence`                                                   | Probes were refused or returned too little                                              | Check `refusals` in the evidence; for `run-not-trusted` confirm the run is a trusted run.                            |
+| Reason `invalid-verdict`                                                         | The synthesizer output failed validation or every finding lacked evidence               | Inspect the rejections in `dispatch.json`.                                                                           |
+| A seal mismatch falls back to `three`                                            | Run state under `_staged-review/<task-id>/` changed after it was written                | Start again from `prepare`; do not edit run files.                                                                   |
+| A `run` probe is refused                                                         | The command is not in `staged.executorCommandAllowlist` as committed on the base branch | Land the allowlist change on main first.                                                                             |
+| `reviewerSet: staged` has no effect                                              | Set only in the PR branch, or source kind not trusted                                   | It must be committed on the base branch; the log line `[reviewer-set] ... falling back to 'three'` names the reason. |
+| `cli-reviews compare` shows no cases                                             | No `staged` ledger rows beside gating rows for the same cycle                           | Confirm `.ai-sdlc/reviews/` holds `staged` rows; pass `--repo-root` for other checkouts.                             |
+| Executor probes refuse on Codex                                                  | The Codex bridge does not declare file-scope enforcement                                | The probe runs on Claude instead; see `cross-harness-review.md`.                                                     |

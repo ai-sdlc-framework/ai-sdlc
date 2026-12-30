@@ -776,6 +776,63 @@ describe('synthesizer prompt and finalize', () => {
     });
   });
 
+  it('does not block on an uncovered hunk below the risk threshold', async () => {
+    const { f } = await evidenceFixture();
+    const mapPath = join(runDirOf(f), RUN_FILES.riskMap);
+    const map = JSON.parse(readFileSync(mapPath, 'utf8')) as ReviewRiskMap;
+    const extra = { ...map.hunks[0]!, id: 'quiet-hunk', riskScore: 0.1, judged: true, flags: [] };
+    writeFileSync(mapPath, JSON.stringify({ ...map, hunks: [...map.hunks, extra] }));
+    f.seal = await computeSeal(runDirOf(f), 'execute');
+    const r = await finalize(f, verdict());
+    if (!r.ok) throw new Error('finalize failed');
+    expect(r.verdict.approved).toBe(true);
+    expect(r.verdict.reason).toBeUndefined();
+    expect(r.verdict.uncoveredHunks).toEqual([
+      expect.objectContaining({ id: 'quiet-hunk', risk: 'other' }),
+    ]);
+  });
+
+  it('names the same uncovered hunks in the prompt and the gate when evidence was cut', async () => {
+    const { f, evidence } = await evidenceFixture();
+    const plan = await readRunJson<ReviewPlan>(runDirOf(f), RUN_FILES.plan);
+    const mapPath = join(runDirOf(f), RUN_FILES.riskMap);
+    const map = JSON.parse(readFileSync(mapPath, 'utf8')) as ReviewRiskMap;
+    const extra = { ...map.hunks[0]!, id: 'cut-hunk', rank: 99, riskScore: 1, judged: true };
+    writeFileSync(mapPath, JSON.stringify({ ...map, hunks: [...map.hunks, extra] }));
+    // The only probe of the extra hunk returned more than the whole budget.
+    const big = { ...evidence.entries.find((e) => e.status === 'ok')! };
+    big.probeId = 'big-probe';
+    big.observations = ['y'.repeat(300_000)];
+    writeFileSync(
+      join(runDirOf(f), RUN_FILES.evidence),
+      JSON.stringify({ ...evidence, entries: [...evidence.entries, big] }),
+    );
+    writeFileSync(
+      join(runDirOf(f), RUN_FILES.plan),
+      JSON.stringify({
+        ...plan,
+        probes: [...plan.probes, { ...plan.probes[0]!, id: 'big-probe', covers: ['cut-hunk'] }],
+      }),
+    );
+    f.seal = await computeSeal(runDirOf(f), 'execute');
+    const { promptPath } = await synthesizerPromptForRun({
+      taskId: TASK,
+      artifactsDir: f.artifacts,
+      seal: f.seal,
+    });
+    const listed = /### Uncovered hunks[^\n]*\n([^\n]*)\n/.exec(
+      readFileSync(promptPath, 'utf8'),
+    )![1]!;
+    const r = await finalize(f, verdict());
+    if (!r.ok) throw new Error('finalize failed');
+    expect(listed.split(', ')).toContain('cut-hunk');
+    expect([...r.uncoveredHunks].sort()).toEqual(listed.split(', ').sort());
+    expect(r.verdict.reason).toBe('incomplete-coverage');
+    const leaves = JSON.parse(readFileSync(r.leavesPath, 'utf8')) as LeafManifestEntry[];
+    const written = JSON.parse(readFileSync(leaves.at(-1)!.verdictPath, 'utf8'));
+    expect(written.reason).toBe('incomplete-coverage');
+  });
+
   it('refuses to run any sealed phase on changed or missing state', async () => {
     const { f } = await evidenceFixture();
     const cfgPath = join(runDirOf(f), RUN_FILES.config);
