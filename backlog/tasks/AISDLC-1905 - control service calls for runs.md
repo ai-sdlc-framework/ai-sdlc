@@ -12,10 +12,6 @@ priority: medium
 dependencies:
   - AISDLC-1903
 assumes: [RFC-0072, RFC-0066]
-blocked:
-  reason: >-
-    Waits on the operator to approve the mockup of the Runs view in AISDLC-1695.1
-    (RFC-0072 phase 3, DEC-0579).
 references:
   - spec/rfcs/RFC-0072-agent-run-history.md
   - control-contract/src/calls.ts
@@ -57,6 +53,6 @@ references:
 ## Context
 
 - **Authority.** RFC-0072, all five open questions answered by the planner on 2026-12-28 (DEC-0738 to DEC-0742); signed off by the operator on 2026-12-29 (#4437).
-- **Provisional.** OQ-2 (DEC-0739) is provisional until the security reviewer has checked the reader and the operator has approved the mockup.
+- **Provisional.** OQ-2 (DEC-0739) is provisional until the security reviewer has checked the reader. The operator approved the mockup on 2026-12-30 (DEC-0788).
 - **Related.** AISDLC-1574 publishes the contract package later and needs no change.
 - **Knowledge store.** `cli-context query "run history record transcript reader"` returned no entry on 2026-12-29.
