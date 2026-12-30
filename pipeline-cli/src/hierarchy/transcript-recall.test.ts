@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -10,6 +10,8 @@ import {
   findArchivedCopy,
   sliceWindow,
   formatDigest,
+  recallableFile,
+  renderTranscriptSection,
 } from './transcript-recall.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
@@ -165,5 +167,81 @@ describe('transcript recall', () => {
       transcript: { file: live, sessionId: 'sid', archiveDir: path.join(dir, 'arch') },
     });
     expect(w.content).toContain('hello digest');
+  });
+});
+
+describe('recall sources (AISDLC-1904)', () => {
+  const put = (rel: string, text = 'x') => {
+    const f = path.join(dir, rel);
+    mkdirSync(path.dirname(f), { recursive: true });
+    writeFileSync(f, user(1, text) + '\n');
+    return f;
+  };
+  const deps = () => ({ cwd: path.join(dir, 'repo'), registryDir: path.join(dir, 'cfg/sessions') });
+  const copies = () => path.join(dir, 'repo/.claude/transcripts');
+
+  it('--file accepts an original and an existing copy, and refuses every other path', () => {
+    const original = put('cfg/projects/p/sid.jsonl');
+    const copy = put('repo/.claude/transcripts/20260101T000000Z-clear-sid.jsonl');
+    const other = put('elsewhere/secret.jsonl');
+    const notJsonl = put('cfg/projects/p/memory.md');
+    expect(recallableFile(deps(), original)).toBe(realpathSync(original));
+    expect(recallableFile(deps(), copy)).toBe(realpathSync(copy));
+    for (const bad of [
+      other,
+      notJsonl,
+      path.join(dir, 'cfg/projects'),
+      path.join(dir, 'cfg/projects/p/../../../elsewhere/secret.jsonl'),
+      path.join(dir, 'elsewhere/gone.jsonl'),
+    ]) {
+      expect(recallableFile(deps(), bad)).toBeUndefined();
+    }
+    const gone = path.join(copies(), 'gone.jsonl');
+    expect(recallableFile(deps(), gone)).toBe(gone);
+  });
+
+  it('--file refuses a link that leads outside, from either folder', () => {
+    const other = put('elsewhere/secret.jsonl');
+    put('cfg/projects/p/sid.jsonl');
+    put('repo/.claude/transcripts/a-sid.jsonl');
+    for (const root of [path.join(dir, 'cfg/projects/p'), copies()]) {
+      symlinkSync(other, path.join(root, 'file-link.jsonl'));
+      symlinkSync(path.dirname(other), path.join(root, 'dir-link'));
+      expect(recallableFile(deps(), path.join(root, 'file-link.jsonl'))).toBeUndefined();
+      expect(recallableFile(deps(), path.join(root, 'dir-link/secret.jsonl'))).toBeUndefined();
+    }
+  });
+
+  const dyingSection = (file: string) =>
+    renderTranscriptSection({
+      archiveDir: copies(),
+      dying: { file, sessionId: 'sid', at: '2026-10-30T10:00:00Z' },
+    });
+
+  it('after a restart names and digests the original, not the copy', () => {
+    const original = put('cfg/projects/p/sid.jsonl', 'from the original');
+    put('repo/.claude/transcripts/a-sid.jsonl', 'from the copy');
+    const out = dyingSection(original);
+    expect(out).toContain(`Previous session transcript: \`${original}\``);
+    expect(out).toContain('from the original');
+    expect(out).not.toContain('Archived copy');
+    expect(out).not.toContain('from the copy');
+  });
+
+  it('with no original names and digests the existing copy', () => {
+    const copy = put('repo/.claude/transcripts/a-sid.jsonl', 'from the copy');
+    const gone = path.join(dir, 'cfg/projects/p/sid.jsonl');
+    const out = dyingSection(gone);
+    expect(out).toContain(`Archived copy (the original is gone): \`${copy}\``);
+    expect(out).toContain('from the copy');
+    const live = renderTranscriptSection({ file: gone, sessionId: 'sid', archiveDir: copies() });
+    expect(live).toContain(`\`${copy}\``);
+    expect(live).toContain('from the copy');
+  });
+
+  it('with neither original nor copy says so', () => {
+    const out = dyingSection(path.join(dir, 'cfg/projects/p/sid.jsonl'));
+    expect(out).toContain('Previous session transcript: (none on disk)');
+    expect(out).toContain('Notice: transcript unreadable');
   });
 });

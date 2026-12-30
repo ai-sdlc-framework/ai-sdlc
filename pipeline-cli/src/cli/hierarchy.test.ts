@@ -3059,6 +3059,21 @@ describe('stale handoff after a clear without a handoff (AISDLC-1466 AC-4)', () 
   const write = (now: Date) => run(['handoff', 'write', '--out', out()], now);
   const read = (now: Date) => run(['handoff', 'read', '--out', out()], now);
 
+  it('transcript recall --file reads an original and refuses another path (AISDLC-1904)', async () => {
+    live('A');
+    append('A', ['user', at(-10), 'read me from the original']);
+    expect(await run(['transcript', 'recall', '--file', transcriptOf('A')], T0)).toContain(
+      'read me from the original',
+    );
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const code = await runHierarchyCli(
+      ['transcript', 'recall', '--role', 'executor', '--file', path.join(tmp, 'sessions/1.json')],
+      overrides(),
+      identity,
+    );
+    expect(code).toBe(2);
+  });
+
   it('a module rotation (handoff written as code right before the clear) prints no stale section', async () => {
     live('A');
     append('A', ['user', at(-10), 'claim AISDLC-1'], ['assistant', at(-9), 'working']);

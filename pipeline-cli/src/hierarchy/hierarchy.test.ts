@@ -3253,7 +3253,8 @@ describe('hierarchy restart and register (AISDLC-713)', () => {
         transcript: resolveTranscriptSource(deps, 'planner', planner),
       });
       expect(read.content).toContain('Previous session: dying-sess');
-      expect(read.content).toContain(`Archived copy: \`${transcript}\``);
+      expect(read.content).toContain(`Previous session transcript: \`${transcript}\``);
+      expect(read.content).not.toContain('Archived copy');
       expect(read.content).toContain('OQ-3 answer recorded: option B');
     });
   });

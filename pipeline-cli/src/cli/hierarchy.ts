@@ -414,7 +414,8 @@ Options for transcript:
   --last-turns <n>         The last n turns instead
   --previous               The previous transcript a \`## STALE HANDOFF\` notice names (its last turns
                            before the clear or restart; AISDLC-1466); --name <n> picks the session
-  --file <path>            An archived copy under .claude/transcripts/ (whole file)
+  --file <path>            A transcript in the Claude Code transcript folder, or an earlier
+                           copy under .claude/transcripts/ (whole file)
   --max-chars <n>          Output cap (default 12000); the oldest lines are dropped first
 
 Options for send:
@@ -2808,7 +2809,7 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'transcript': {
-        const { recallTranscript, resolveTranscriptSource } =
+        const { recallableFile, recallTranscript, resolveTranscriptSource } =
           await import('../hierarchy/transcript-recall.js');
         const { readStaleRecord, recallPrevious } = await import('../hierarchy/stale-handoff.js');
 
@@ -2845,11 +2846,10 @@ export async function runHierarchyCli(
         const src = resolveTranscriptSource(deps, role, flags.name);
         let file = src.file;
         if (flags.file && flags.file !== 'true') {
-          file = path.resolve(deps.cwd, flags.file);
-          const rel = path.relative(src.archiveDir, file);
-          if (rel.startsWith('..') || path.isAbsolute(rel)) {
+          file = recallableFile(deps, path.resolve(deps.cwd, flags.file));
+          if (!file) {
             process.stderr.write(
-              `cli-hierarchy transcript recall: --file must be under ${src.archiveDir}\n`,
+              `cli-hierarchy transcript recall: --file must be a transcript in the Claude Code transcript folder or in ${src.archiveDir}\n`,
             );
             return 2;
           }

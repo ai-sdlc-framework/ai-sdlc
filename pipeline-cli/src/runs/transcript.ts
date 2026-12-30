@@ -10,13 +10,14 @@
  * @module runs/transcript
  */
 
-import { closeSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
 import { redactJsonValue, redactSecrets, type JsonValue } from '@ai-sdlc/reference';
 
 import { DEFAULT_HARNESS } from '../harness-defaults.js';
+import { containedFile } from '../hierarchy/transcript-contain.js';
 import { entryParts, oneLine, textOf, toolArg } from '../hierarchy/transcript-recall.js';
 import { CHUNK_BYTES, readLines } from '../usage/line-reader.js';
 import { findTranscript, type Run } from './record.js';
@@ -98,27 +99,6 @@ function transcriptRoot({ env = process.env, home = homedir() }: ReaderEnv): str
   return path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects');
 }
 
-/** The real path of `file` when it is a regular file inside `root`; else why not. */
-function contained(root: string, file: string): { file: string } | 'missing' | 'refused' {
-  const outside = (base: string, target: string): boolean => {
-    const rel = path.relative(base, target);
-    return rel === '' || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
-  };
-  let real: string;
-  try {
-    real = realpathSync(file);
-  } catch {
-    // Nothing to resolve: still tell a deleted transcript from a path that was never inside.
-    return outside(path.resolve(root), path.resolve(file)) ? 'refused' : 'missing';
-  }
-  try {
-    if (outside(realpathSync(root), real) || !statSync(real).isFile()) return 'refused';
-  } catch {
-    return 'refused';
-  }
-  return { file: real };
-}
-
 /** The files of a run: each recorded session's transcript, then each recorded subagent's. */
 export function resolveSources(run: Run, opts: ReaderEnv = {}): ResolvedSources {
   const notices: string[] = [];
@@ -137,7 +117,7 @@ export function resolveSources(run: Run, opts: ReaderEnv = {}): ResolvedSources 
   let refused = false;
   for (const [sessionId, recorded] of sessions) {
     const named = recorded ?? findTranscript(sessionId, opts.env, opts.home);
-    const found = named === undefined ? 'missing' : contained(root, named);
+    const found = named === undefined ? 'missing' : containedFile(root, named);
     const label = oneLine(sessionId, 80);
     if (typeof found === 'string' || !found.file.endsWith('.jsonl')) {
       const gone = found === 'missing';
@@ -156,7 +136,10 @@ export function resolveSources(run: Run, opts: ReaderEnv = {}): ResolvedSources 
     const own = a.sessionId === undefined ? undefined : dirs.get(a.sessionId);
     let shown = false;
     for (const sessionDir of own ? [own] : dirs.values()) {
-      const found = contained(root, path.join(sessionDir, 'subagents', `agent-${agentId}.jsonl`));
+      const found = containedFile(
+        root,
+        path.join(sessionDir, 'subagents', `agent-${agentId}.jsonl`),
+      );
       if (typeof found === 'string') {
         refused ||= found === 'refused';
         continue;
@@ -370,7 +353,7 @@ function outputOf(
   if (saved === undefined) return clean(redactSecrets(inline));
   const name = path.basename(saved).replace(/\.$/, '');
   const found = SAFE_NAME.test(name)
-    ? contained(transcriptRoot(opts), path.join(source.sessionDir, 'tool-results', name))
+    ? containedFile(transcriptRoot(opts), path.join(source.sessionDir, 'tool-results', name))
     : 'refused';
   if (typeof found === 'string') {
     const why = found === 'missing' ? 'deleted' : 'refused';

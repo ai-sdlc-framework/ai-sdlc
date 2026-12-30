@@ -1546,8 +1546,8 @@ in the 24 h to 2026-10-11 the ledger recorded 375 task-less sessions under 300k 
 ### `transcript`
 
 Transcript recall (AISDLC-1132). `/clear` keeps the session id and transcript file, so every turn
-before the clear sits above a `SessionStart:clear` marker; a true session end also copies the file
-to `.claude/transcripts/` (SessionEnd hook). `transcript recall` prints a text digest of those turns.
+before the clear sits above a `SessionStart:clear` marker. `transcript recall` prints a text digest of
+those turns, read from the original under `~/.claude/projects/` ([`transcript-archive.md`](transcript-archive.md)).
 
 ```bash
 cli-hierarchy transcript recall --role <r> [--since-clear | --last-turns N] [--file <path>] [--max-chars N]
@@ -1555,7 +1555,9 @@ cli-hierarchy transcript recall --role <r> [--since-clear | --last-turns N] [--f
 
 - `--since-clear` (default): the window between the previous two clear markers; with no marker, the last 10 turns.
 - `--last-turns N`: the last N turns (a turn starts at a user prompt).
-- `--file <path>`: the whole archived file; the path must be under `.claude/transcripts/`.
+- `--file <path>`: the whole file. The path must be a `.jsonl` in the Claude Code transcript folder
+  (`~/.claude/projects/`, or under `CLAUDE_CONFIG_DIR`) or an earlier copy under `.claude/transcripts/`,
+  with links resolved.
 - `--max-chars N`: cap, default 4000 (AISDLC-1547). Truncation drops the oldest lines and prints a `notice:` line saying so.
 
 Digest format, one line per event (newlines inside text become a literal `\n`):
@@ -1649,7 +1651,7 @@ gitignored and private: memory notes are not committed. `cli-hierarchy up` copie
 copies the template: `cp .mcp.json.example .mcp.json`, then adjust the `backlog-ent` and
 `backlog-io` sibling checkout paths (`../ai-sdlc-enterprise`, `../ai-sdlc-io`) to your machine.
 
-Raw session history behind a handoff is archived by the `SessionEnd` hook: [`transcript-archive.md`](transcript-archive.md).
+Raw session history behind a handoff is the original transcript: [`transcript-archive.md`](transcript-archive.md).
 
 Call `write` after each state change (a ruling recorded, a task claimed, a verdict written, a
 brief sent). `read` recomputes the hash first and regenerates a missing or stale file, so a
