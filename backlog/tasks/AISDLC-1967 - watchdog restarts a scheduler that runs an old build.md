@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1967
 title: 'fix(pipeline-cli): the watchdog restarts a reconcile scheduler that runs an old build'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
