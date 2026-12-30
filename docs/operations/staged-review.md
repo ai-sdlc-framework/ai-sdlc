@@ -41,7 +41,7 @@ A plan whose coverage leaves a high-risk hunk unprobed is rejected and re-reques
 Built by code from the risk map and versioned (`BASELINE_CHECKLIST_VERSION`). A plan built against another version is rejected. The planner cannot remove or alter these probes:
 
 - Every changed source file: read the hunks in context and the file's changed tests, or record that no test changed.
-- Every hunk at or above `staged.riskThreshold`: a `read` probe on the hunk and a `trace` probe on its callers.
+- Every hunk at or above `staged.riskThreshold`: a `read` probe on the hunk and, when the parser has a grammar for the file (TypeScript, JavaScript, Python, Go), a `trace` probe on its callers. Documents, configuration and images get no `trace` probe, from this rule or from the security set.
 - Security, regardless of ranking: any hunk marked for authentication, authorization, input handling, secrets, shell or path handling, dependency manifests or workflows gets the security probe set (injection, authentication and authorization, secrets, path traversal, server-side request forgery, unsafe deserialization).
 - Tests: a `run` probe for the test runner over the changed test files, and a `compare` probe between the acceptance criteria and the test names and assertions.
 - Acceptance criteria: one `compare` probe per criterion the coverage judgment marked likely uncovered.
@@ -81,6 +81,14 @@ staged:
 | `staged.evidenceBudgetBytes`      | `200000`                                   |                                                     | The one evidence budget: the total the executors may return and the total the synthesizer is shown. Over-budget evidence is truncated with an explicit marker.                                                                                     |
 
 Executors run on the Codex harness only when the Codex bridge (`CODEX_SPAWN_AGENT_BIN`) declares that it denies file access outside the probe's targets; otherwise a probe that needs file tools is refused there and runs on Claude.
+
+### Dependency lookup for trace probes
+
+`execute` answers each `trace` probe with the tree-sitter lookup (see [`staged-review-structural-provider.md`](staged-review-structural-provider.md)): callers, callees and referencing tests at the current `HEAD`, matched by name. When no grammar that the probes need can load, every `trace` probe is refused as `dependency-query-unavailable` and `dispatch.json` holds one `traceUnavailable` entry with the number of probes.
+
+### Search scope
+
+A `search` probe that names no files may read every file at the pinned head, up to 5,000 paths or 200,000 bytes of path text. Over that limit it is narrowed to the files directly in the folders of the changed files, and the probe is told so. It is refused as `scope-too-large` only when the narrowed list is still too large or empty.
 
 ### One evidence budget
 

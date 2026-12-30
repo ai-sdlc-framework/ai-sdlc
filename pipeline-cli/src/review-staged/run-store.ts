@@ -129,6 +129,8 @@ export interface StagedDispatchRecord {
   /** Rejections of the planner's plan on its attempts. */
   planRejections?: Rejection[];
   probes?: ProbeCounts;
+  /** Set once when the parser could not load, so every trace probe was refused. */
+  traceUnavailable?: { reason: 'parser-unavailable'; probes: number };
   /** Findings removed before aggregation because no evidence backed them. */
   droppedFindings?: number;
   /** Hunks no probe returned evidence for. */

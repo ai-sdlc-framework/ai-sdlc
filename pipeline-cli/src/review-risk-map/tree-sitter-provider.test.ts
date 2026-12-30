@@ -554,6 +554,20 @@ describe('dependency query for the trace probe', () => {
     expect(capped).toContain('src/app.ts');
   });
 
+  it('finds a method by the qualified name a hunk carries', async () => {
+    const repo = makeRepo({
+      'src/job.ts': 'export class Job {\n  run() {\n    return 1;\n  }\n}\n',
+      'src/main.ts':
+        "import { Job } from './job.js';\nexport function go() {\n  new Job().run();\n}\n",
+    });
+    const text = await provider(repo).queryDependencies({
+      symbols: ['Job.run'],
+      files: ['src/job.ts'],
+    });
+    expect(text).toContain('symbol Job.run');
+    expect(text).toContain('src/main.ts#go');
+  });
+
   it('shows what was truncated and files that are unavailable', async () => {
     const repo = makeRepo(TS_FILES);
     const text = await provider(repo, { limits: { maxResultsPerSymbol: 1 } }).queryDependencies({
