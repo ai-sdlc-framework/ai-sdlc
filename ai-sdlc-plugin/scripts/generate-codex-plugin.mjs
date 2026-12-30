@@ -75,6 +75,7 @@ export const LEFT_OUT_HOOKS = Object.freeze({
   'question-label.sh': 'guards AskUserQuestion, which Codex does not have',
   'format-on-write.sh': 'formats files, refuses no tool call',
   'collect-tool-sequence.sh': RECORD,
+  'redact-output.sh': 'replaces Claude Code tool output, refuses no tool call',
   'permission-check.sh': 'answers the permission prompt of Claude Code and hierarchy executors',
 });
 

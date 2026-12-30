@@ -31,6 +31,8 @@
  *    deployment approval from an agent session, by Bash or by an MCP review tool.
  * 6. **Second pull request** (AISDLC-1799, lib/pr-create-guard.js): `gh pr create` is refused for
  *    an `ai-sdlc/*` name no merge lane accepts, and for commits an open pull request holds.
+ * 7. **Private key files** (AISDLC-1975, lib/key-file-guard.js): no Bash, Read or Grep call that
+ *    prints `~/.ai-sdlc/*.pem`.
  *
  * AISDLC-731: for an UNTRUSTED run `.git/hooks/**` and `.git/config` are refused for
  * Write/Edit (UNTRUSTED_PROTECTED); trusted runs are unaffected. The hook itself is run
@@ -79,6 +81,7 @@ const { evaluateLeasePush, hasForcePushOption } = require('./lib/lease-push-guar
 const { evaluateTmuxCommand } = require('./lib/tmux-server-guard');
 const { evaluateApprovalCommand, evaluateApprovalTool } = require('./lib/approval-fence');
 const { evaluatePrCreate } = require('./lib/pr-create-guard');
+const { evaluateKeyFileCommand, evaluateKeyFileTool } = require('./lib/key-file-guard');
 const { readFixPrHead } = require('./lib/fix-pr-head');
 const { evaluateVerdictFence } = require('./lib/verdict-ref-fence');
 const { evaluateResumedRoundPush } = require('./lib/resumed-round-fence');
@@ -537,6 +540,12 @@ if (call.action === 'run') {
 } else if (call.action === 'write') {
   for (const path of call.paths) enforceWriteEdit(path);
 } else {
+  const keyFile = evaluateKeyFileTool(call.tool, call.toolInput, { cwd: toolCwd || process.cwd() });
+  if (keyFile.decision === 'deny') {
+    deny(
+      `${keyFile.reason} If none fits, record the need with '${cliCommand('cli-decisions.mjs')} escalate'.`,
+    );
+  }
   const approval = evaluateApprovalTool(call.tool, call.toolInput);
   if (approval.decision === 'deny') {
     deny(
@@ -558,6 +567,14 @@ function enforceBash(command) {
   const tmux = evaluateTmuxCommand(trimmed, process.env);
   if (tmux.decision === 'deny')
     deny(`${tmux.reason} Next step: rerun it with -L <name> or -S <path>.`);
+
+  // AISDLC-1975: every role: no command prints a private signing key into the session.
+  const keyFile = evaluateKeyFileCommand(trimmed, { cwd: toolCwd || process.cwd() });
+  if (keyFile.decision === 'deny') {
+    deny(
+      `${keyFile.reason} If none fits, record the need with '${cliCommand('cli-decisions.mjs')} escalate'.`,
+    );
+  }
 
   // AISDLC-1758: every role: agents never approve a PR review or a pending deployment.
   const approval = evaluateApprovalCommand(trimmed, {

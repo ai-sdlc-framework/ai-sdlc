@@ -72,6 +72,16 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "Read|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/enforce-blocked-actions.sh\"",
+            "statusMessage": "Checking read policy..."
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -144,6 +154,16 @@
       }
     ],
     "PostToolUse": [
+      {
+        "matcher": "Bash|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/redact-output.sh\"",
+            "timeout": 10
+          }
+        ]
+      },
       {
         "matcher": "AskUserQuestion",
         "hooks": [
