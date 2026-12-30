@@ -1,3 +1,2 @@
-# Staged review shadow run (RFC-0052, AISDLC-679): the staged leaf is written with gating: false beside the classifier's normal set. Off switch: remove this key by PR.
+# Staged review shadow run (RFC-0052, AISDLC-679): paused since 2026-12-30 (AISDLC-1971) until its evidence fixes land. AISDLC-1974 turns it on again.
 # Bar: 50 compared PRs at 95 percent agreement (cli-reviews compare --bar).
-reviewerSet: staged
