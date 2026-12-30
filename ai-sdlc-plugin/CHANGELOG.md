@@ -5,6 +5,13 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.60.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.59.0...ai-sdlc-plugin-v0.60.0) (2026-12-30)
+
+
+### Miscellaneous
+
+* **ai-sdlc-plugin:** Synchronize node-packages versions
+
 ## [0.59.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.58.0...ai-sdlc-plugin-v0.59.0) (2026-12-30)
 
 
