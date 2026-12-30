@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.60.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.59.0...pipeline-cli-v0.60.0) (2026-12-30)
+
+
+### Features
+
+* **pipeline-cli:** the extension list says which copy of a name a session uses (AISDLC-1909) ([#4501](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4501)) ([be50a2a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/be50a2a2db727b35b550730655b4dd4dc510a38e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.60.0
+
 ## [0.59.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.58.0...pipeline-cli-v0.59.0) (2026-12-30)
 
 

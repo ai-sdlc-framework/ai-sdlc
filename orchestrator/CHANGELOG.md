@@ -5,6 +5,21 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.60.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.59.0...orchestrator-v0.60.0) (2026-12-30)
+
+
+### Miscellaneous
+
+* **orchestrator:** Synchronize node-packages versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.60.0
+    * @ai-sdlc/reference bumped to 0.60.0
+
 ## [0.59.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.58.0...orchestrator-v0.59.0) (2026-12-30)
 
 
