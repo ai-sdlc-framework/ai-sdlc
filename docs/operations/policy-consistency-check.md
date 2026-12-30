@@ -1,6 +1,6 @@
 # Bounded policy consistency check
 
-RFC-0062 OQ-6 (DEC-0390). `ai-sdlc validate` catches contradicting and shadowed autonomy rules after schema validation (logic in `orchestrator/src/policy-consistency.ts`). It adds no dependency: no SAT or SMT solver. A pipeline run validates its config the same way, so a finding also stops a run.
+RFC-0062 OQ-6 (DEC-0390). `ai-sdlc validate` catches contradicting and shadowed autonomy rules after schema validation (logic in `orchestrator/src/policy-consistency.ts`). It adds no dependency: no SAT or SMT solver. `ai-sdlc health` reports the same findings. Pipeline runs do not run this check, so a finding does not stop a run: run `ai-sdlc validate` to catch it.
 
 ## Checks
 
