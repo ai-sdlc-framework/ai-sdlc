@@ -113,11 +113,30 @@ function readJson(file: string): Json | undefined {
   return doc;
 }
 
+/** What a reader of everything asks for on top of a launch. */
+export interface CatalogueHooks {
+  /** A file that cannot be read is reported here and skipped, instead of stopping the read. */
+  onProblem?: (message: string) => void;
+  /** Every server definition read, with its file, also one that a later copy of the name hides. */
+  onServer?: (entry: ServerEntry, file: string) => void;
+}
+
+/** {@link readJson}, skipping a bad file when the caller collects problems. */
+function readLayer(file: string, hooks: CatalogueHooks): Json | undefined {
+  try {
+    return readJson(file);
+  } catch (err) {
+    if (!hooks.onProblem) throw err;
+    hooks.onProblem((err as Error).message);
+    return undefined;
+  }
+}
+
 function homeOf(env: NodeJS.ProcessEnv): string {
   return env.HOME || os.homedir();
 }
 
-function claudeDirOf(env: NodeJS.ProcessEnv): string {
+export function claudeDirOf(env: NodeJS.ProcessEnv): string {
   return env.CLAUDE_CONFIG_DIR || path.join(homeOf(env), '.claude');
 }
 
@@ -239,8 +258,9 @@ function installedPlugins(
   claudeDir: string,
   root: string,
   enabled: Record<string, boolean>,
+  hooks: CatalogueHooks,
 ): PluginEntry[] {
-  const doc = readJson(path.join(claudeDir, 'plugins', 'installed_plugins.json'));
+  const doc = readLayer(path.join(claudeDir, 'plugins', 'installed_plugins.json'), hooks);
   if (!doc || !isObject(doc.plugins)) return [];
   const out: PluginEntry[] = [];
   for (const [id, raw] of Object.entries(doc.plugins)) {
@@ -267,23 +287,30 @@ function installedPlugins(
 }
 
 /** The servers a plugin ships: its `.mcp.json` and the `mcpServers` of its manifest. */
-function pluginServers(plugin: PluginEntry, claudeDir: string): Record<string, Json> {
-  const found: Record<string, unknown> = {};
-  const add = (value: unknown): void => {
+function pluginServers(
+  plugin: PluginEntry,
+  claudeDir: string,
+  hooks: CatalogueHooks,
+): Record<string, { definition: Json; file: string }> {
+  const found: Record<string, { raw: unknown; file: string }> = {};
+  const add = (value: unknown, from: string): void => {
     if (typeof value === 'string') {
       const file = path.resolve(
         plugin.installPath,
         value.replace('${CLAUDE_PLUGIN_ROOT}', plugin.installPath),
       );
-      add(readJson(file));
-    } else if (Array.isArray(value)) value.forEach(add);
+      add(readLayer(file, hooks), file);
+    } else if (Array.isArray(value)) value.forEach((v) => add(v, from));
     else if (isObject(value)) {
       // Both shapes exist: `{ mcpServers: {...} }` and the bare map of servers.
-      Object.assign(found, isObject(value.mcpServers) ? value.mcpServers : value);
+      const map = isObject(value.mcpServers) ? value.mcpServers : value;
+      for (const [server, raw] of Object.entries(map)) found[server] = { raw, file: from };
     }
   };
-  add(readJson(path.join(plugin.installPath, '.mcp.json')));
-  add(readJson(path.join(plugin.installPath, '.claude-plugin', 'plugin.json'))?.mcpServers);
+  const shipped = path.join(plugin.installPath, '.mcp.json');
+  add(readLayer(shipped, hooks), shipped);
+  const manifest = path.join(plugin.installPath, '.claude-plugin', 'plugin.json');
+  add(readLayer(manifest, hooks)?.mcpServers, manifest);
 
   const data = path.join(claudeDir, 'plugins', 'data', plugin.id.replace(/[^A-Za-z0-9_-]/g, '-'));
   const expand = (v: unknown): unknown => {
@@ -296,8 +323,8 @@ function pluginServers(plugin: PluginEntry, claudeDir: string): Record<string, J
     if (isObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, expand(x)]));
     return v;
   };
-  const out: Record<string, Json> = {};
-  for (const [server, raw] of Object.entries(found)) {
+  const out: Record<string, { definition: Json; file: string }> = {};
+  for (const [server, { raw, file }] of Object.entries(found)) {
     if (!isObject(raw)) continue;
     const def = expand(raw) as Json;
     // Claude Code gives a plugin's own process these two; keep that for the copy.
@@ -308,7 +335,7 @@ function pluginServers(plugin: PluginEntry, claudeDir: string): Record<string, J
         ...(isObject(def.env) ? def.env : {}),
       };
     }
-    out[server] = def;
+    out[server] = { definition: def, file };
   }
   return out;
 }
@@ -322,6 +349,7 @@ const toolSafe = (s: string): string => s.replace(/[^A-Za-z0-9_-]/g, '_');
 export function buildCatalogue(
   deps: LoadoutDeps,
   overrides: Record<string, boolean> = {},
+  hooks: CatalogueHooks = {},
 ): Catalogue {
   const claudeDir = claudeDirOf(deps.env);
   const root = path.resolve(deps.cwd);
@@ -329,7 +357,7 @@ export function buildCatalogue(
   const userFile = deps.env.CLAUDE_CONFIG_DIR
     ? path.join(claudeDir, '.claude.json')
     : path.join(homeOf(deps.env), '.claude.json');
-  const user = readJson(userFile) ?? {};
+  const user = readLayer(userFile, hooks) ?? {};
   const project =
     isObject(user.projects) && isObject(user.projects[root]) ? (user.projects[root] as Json) : {};
   const disabled = new Set(stringList(project.disabledMcpServers));
@@ -339,41 +367,45 @@ export function buildCatalogue(
   ]);
 
   const servers = new Map<string, ServerEntry>();
+  const add = (entry: ServerEntry, file: string): void => {
+    servers.set(entry.name, entry);
+    hooks.onServer?.(entry, file);
+  };
   // Lowest precedence first: user, then the project's .mcp.json, then this project's local servers.
-  const layers: [ServerEntry['origin'], unknown, Set<string> | undefined][] = [
-    ['user', user.mcpServers, undefined],
-    ['project', readJson(path.join(root, '.mcp.json'))?.mcpServers, disabledMcpjson],
-    ['project', project.mcpServers, undefined],
+  const shared = path.join(root, '.mcp.json');
+  const layers: [ServerEntry['origin'], string, unknown, Set<string> | undefined][] = [
+    ['user', userFile, user.mcpServers, undefined],
+    ['project', shared, readLayer(shared, hooks)?.mcpServers, disabledMcpjson],
+    ['project', userFile, project.mcpServers, undefined],
   ];
-  for (const [origin, layer, extraDisabled] of layers) {
+  for (const [origin, file, layer, extraDisabled] of layers) {
     if (!isObject(layer)) continue;
     for (const [name, def] of Object.entries(layer)) {
       if (!isObject(def)) continue;
-      servers.set(name, {
-        name,
-        key: name,
-        origin,
-        defaultOn: !disabled.has(name) && !extraDisabled?.has(name),
-        definition: def,
-      });
+      const defaultOn = !disabled.has(name) && !extraDisabled?.has(name);
+      add({ name, key: name, origin, defaultOn, definition: def }, file);
     }
   }
 
-  const plugins = installedPlugins(claudeDir, root, settings.enabledPlugins);
+  const plugins = installedPlugins(claudeDir, root, settings.enabledPlugins, hooks);
   for (const p of plugins) {
     const on = p.name === REQUIRED_PLUGIN || (overrides[p.id] ?? overrides[p.name] ?? p.defaultOn);
     if (!on) continue;
-    for (const [server, definition] of Object.entries(pluginServers(p, claudeDir))) {
+    const shipped = Object.entries(pluginServers(p, claudeDir, hooks));
+    for (const [server, { definition, file }] of shipped) {
       const name = `plugin:${p.name}:${server}`;
-      servers.set(name, {
-        name,
-        key: `plugin_${toolSafe(p.name)}_${toolSafe(server)}`,
-        plugin: p.id,
-        origin: 'plugin',
-        // `on` includes the role's override: that plugin's servers load with no server list.
-        defaultOn: !disabled.has(name),
-        definition,
-      });
+      add(
+        {
+          name,
+          key: `plugin_${toolSafe(p.name)}_${toolSafe(server)}`,
+          plugin: p.id,
+          origin: 'plugin',
+          // `on` includes the role's override: that plugin's servers load with no server list.
+          defaultOn: !disabled.has(name),
+          definition,
+        },
+        file,
+      );
     }
   }
   return {

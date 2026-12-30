@@ -325,6 +325,14 @@ export {
   type ResolvedLoadout,
 } from './loadout.js';
 export {
+  EXTENSION_KINDS,
+  listExtensions,
+  showExtension,
+  type ExtensionDetail,
+  type ExtensionItem,
+  type ExtensionList,
+} from './extensions.js';
+export {
   buildClaudeCommand,
   DEFAULT_PLANNER_MODE,
   findForeignSessions,
