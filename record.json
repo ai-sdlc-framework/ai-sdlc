@@ -1,0 +1,52 @@
+{
+  "schema": "ai-sdlc/review-verdict/v1",
+  "subject": {
+    "headSha": "57c90fd07376c87c4bcebc56502e5d1e4bef0827",
+    "treeSha": "1d2165a7609d16e61288c8dd980e94247dff27c5",
+    "baseSha": "9108cbb3ab671b7058704cabf74fdcabbd733cbf",
+    "repository": "ai-sdlc-framework/ai-sdlc",
+    "pullRequest": 4498
+  },
+  "verdict": "approved",
+  "reviewers": [
+    {
+      "name": "code-reviewer",
+      "harness": "claude-code",
+      "model": "",
+      "independenceTier": "attested",
+      "verdict": "approved"
+    },
+    {
+      "name": "test-reviewer",
+      "harness": "claude-code",
+      "model": "",
+      "independenceTier": "attested",
+      "verdict": "approved"
+    },
+    {
+      "name": "security-reviewer",
+      "harness": "claude-code",
+      "model": "",
+      "independenceTier": "attested",
+      "verdict": "approved"
+    }
+  ],
+  "coverage": {
+    "policy": "review-policy@builtin",
+    "required": [
+      "code-reviewer",
+      "test-reviewer",
+      "security-reviewer"
+    ],
+    "satisfied": true
+  },
+  "evidence": {
+    "leaves": "leaves.jsonl",
+    "digest": "sha256:14e4b760837ea27a5dccf23680ea85e6ec7befd6178204589f62ca714a2b1260"
+  },
+  "issuedBy": {
+    "principal": "pipeline-step-11",
+    "at": "2026-12-30T16:38:00Z"
+  },
+  "carriedForwardFrom": null
+}
