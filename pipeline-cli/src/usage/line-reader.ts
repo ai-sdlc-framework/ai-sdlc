@@ -18,6 +18,8 @@ export interface ReadLinesOptions {
   /** Stop after reading this many bytes from `start`. */
   maxBytes: number;
   maxLineBytes?: number;
+  /** Size of one read; {@link CHUNK_BYTES} unless a caller bounds its reads further. */
+  chunkBytes?: number;
   /**
    * Called for every complete, non-empty line with its start offset and the
    * offset just past its newline. Return false to stop reading.
@@ -37,7 +39,8 @@ export interface ReadLinesResult {
 export function readLines(path: string, opts: ReadLinesOptions): ReadLinesResult {
   const maxLine = opts.maxLineBytes ?? MAX_LINE_BYTES;
   const fd = openSync(path, 'r');
-  const chunk = Buffer.alloc(CHUNK_BYTES);
+  const chunkBytes = Math.min(opts.chunkBytes ?? CHUNK_BYTES, CHUNK_BYTES);
+  const chunk = Buffer.alloc(chunkBytes);
   let carry: Buffer[] = [];
   let carryLen = 0;
   let discarding = false;
@@ -49,7 +52,7 @@ export function readLines(path: string, opts: ReadLinesOptions): ReadLinesResult
 
   try {
     outer: while (filePos - opts.start < opts.maxBytes) {
-      const n = readSync(fd, chunk, 0, CHUNK_BYTES, filePos);
+      const n = readSync(fd, chunk, 0, chunkBytes, filePos);
       if (n <= 0) break;
       const base = filePos;
       filePos += n;

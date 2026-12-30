@@ -104,7 +104,8 @@ const ARG_KEYS = [
   'prompt',
 ];
 
-function toolArg(input: unknown): string {
+/** The one argument of a tool call that says what it did, on one line. */
+export function toolArg(input: unknown): string {
   if (!isRecord(input)) return '';
   for (const key of ARG_KEYS) {
     const v = input[key];
@@ -116,7 +117,7 @@ function toolArg(input: unknown): string {
   return '';
 }
 
-function textOf(content: unknown): string {
+export function textOf(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content
@@ -127,44 +128,76 @@ function textOf(content: unknown): string {
     .join('\n');
 }
 
-/** Turn one parsed transcript entry into digest events. */
-function eventsOf(entry: Record<string, unknown>, names: Map<string, string>): DigestEvent[] {
-  const ts = stamp(entry['timestamp']);
+/** One part of a transcript entry. The text is raw: a caller that shows it must redact it first. */
+export type EntryPart =
+  | { kind: 'prompt'; text: string }
+  | { kind: 'reply'; text: string }
+  | { kind: 'tool_use'; id?: string; name: string; input: unknown }
+  | { kind: 'tool_result'; id?: string; isError: boolean; content: unknown };
+
+/** The parts of one parsed transcript entry, shared by the digest and `cli-runs transcript`. */
+export function entryParts(entry: Record<string, unknown>): EntryPart[] {
   const message = entry['message'];
-  if (entry['type'] === 'attachment') {
-    const att = entry['attachment'];
-    return isRecord(att) && att['hookName'] === CLEAR_HOOK_NAME
-      ? [{ kind: 'clear', ts, text: '' }]
-      : [];
-  }
   if (!isRecord(message)) return [];
   const content = message['content'];
-  const out: DigestEvent[] = [];
+  const out: EntryPart[] = [];
   if (entry['type'] === 'user' && entry['isMeta'] !== true) {
     const prompt = textOf(content);
-    if (prompt) out.push({ kind: 'U', ts, text: oneLine(prompt, MAX_PROMPT_CHARS) });
+    if (prompt) out.push({ kind: 'prompt', text: prompt });
     if (Array.isArray(content)) {
       for (const part of content) {
-        if (!isRecord(part) || part['type'] !== 'tool_result' || part['is_error'] !== true)
-          continue;
+        if (!isRecord(part) || part['type'] !== 'tool_result') continue;
         const id = part['tool_use_id'];
-        const tool = (typeof id === 'string' ? names.get(id) : undefined) ?? 'tool';
-        const body =
-          textOf(part['content']) || (typeof part['content'] === 'string' ? part['content'] : '');
-        const first = body.split('\n').find((l) => l.trim()) ?? '';
-        out.push({ kind: 'E', ts, text: `${tool} ${oneLine(first, MAX_ERROR_CHARS)}`.trim() });
+        out.push({
+          kind: 'tool_result',
+          ...(typeof id === 'string' ? { id } : {}),
+          isError: part['is_error'] === true,
+          content: part['content'],
+        });
       }
     }
   } else if (entry['type'] === 'assistant' && Array.isArray(content)) {
     for (const part of content) {
       if (!isRecord(part)) continue;
       if (part['type'] === 'text' && typeof part['text'] === 'string' && part['text'].trim()) {
-        out.push({ kind: 'A', ts, text: oneLine(part['text'], MAX_REPLY_CHARS) });
+        out.push({ kind: 'reply', text: part['text'] });
       } else if (part['type'] === 'tool_use' && typeof part['name'] === 'string') {
-        const name = oneLine(part['name'], 100);
-        if (typeof part['id'] === 'string') names.set(part['id'], name);
-        out.push({ kind: 'T', ts, text: `${name} ${toolArg(part['input'])}`.trim() });
+        out.push({
+          kind: 'tool_use',
+          ...(typeof part['id'] === 'string' ? { id: part['id'] } : {}),
+          name: part['name'],
+          input: part['input'],
+        });
       }
+    }
+  }
+  return out;
+}
+
+/** Turn one parsed transcript entry into digest events. */
+function eventsOf(entry: Record<string, unknown>, names: Map<string, string>): DigestEvent[] {
+  const ts = stamp(entry['timestamp']);
+  if (entry['type'] === 'attachment') {
+    const att = entry['attachment'];
+    return isRecord(att) && att['hookName'] === CLEAR_HOOK_NAME
+      ? [{ kind: 'clear', ts, text: '' }]
+      : [];
+  }
+  const out: DigestEvent[] = [];
+  for (const part of entryParts(entry)) {
+    if (part.kind === 'prompt') {
+      out.push({ kind: 'U', ts, text: oneLine(part.text, MAX_PROMPT_CHARS) });
+    } else if (part.kind === 'reply') {
+      out.push({ kind: 'A', ts, text: oneLine(part.text, MAX_REPLY_CHARS) });
+    } else if (part.kind === 'tool_use') {
+      const name = oneLine(part.name, 100);
+      if (part.id !== undefined) names.set(part.id, name);
+      out.push({ kind: 'T', ts, text: `${name} ${toolArg(part.input)}`.trim() });
+    } else if (part.isError) {
+      const tool = (part.id !== undefined ? names.get(part.id) : undefined) ?? 'tool';
+      const body = textOf(part.content) || (typeof part.content === 'string' ? part.content : '');
+      const first = body.split('\n').find((l) => l.trim()) ?? '';
+      out.push({ kind: 'E', ts, text: `${tool} ${oneLine(first, MAX_ERROR_CHARS)}`.trim() });
     }
   }
   return out;

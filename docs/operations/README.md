@@ -23,6 +23,7 @@ The orchestrator runs a continuous reconciliation loop over your backlog, dispat
 | Runbook | Description |
 |---------|-------------|
 | [`why-a-run-failed.md`](why-a-run-failed.md) | Find out why a run failed or stalled with `cli-logs` |
+| [`run-history.md`](run-history.md) | List the runs of a task and read their redacted transcripts with `cli-runs` |
 | [`claude-cli-spawner-removed.md`](claude-cli-spawner-removed.md) | RFC-0041 Phase 3.3 (AISDLC-377.6) removal of the `--spawner claude-cli` inline-manifest path — migration breadcrumb for legacy scripts |
 
 **RFC:** [`spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md`](../../spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md)

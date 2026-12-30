@@ -31,6 +31,8 @@
 The watchdog and `cli-hierarchy orient --role planner` already quote the last errors of a failed task from
 the same reader.
 
+To read what the agent itself said and did in that run, see [run history](run-history.md).
+
 ## Options
 
 | Option           | Meaning                                                                    |
