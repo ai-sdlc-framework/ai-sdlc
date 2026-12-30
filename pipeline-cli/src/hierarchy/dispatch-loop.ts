@@ -366,6 +366,9 @@ export interface PlannerReport {
 const KPI_INFORMATION_LINE =
   /: model woken for |^kpi: operator notified |: episode \S+ closed, |closed as a duplicate of |^kpi alarm late-pr closed: |^kpi alarms by cause: |no answer needed\)$/;
 
+/** Whether a line of `formatKpiEpisodes` or `formatPrAlarms` wakes the planner (AISDLC-1969). */
+export const kpiLineNeedsAction = (line: string): boolean => !KPI_INFORMATION_LINE.test(line);
+
 /** The turns-per-tick budget check, as the loop reports it. */
 export interface TurnBudgetReview {
   /** Rolling median of turns per tick over the window, null when no tick has completed. */
@@ -1584,7 +1587,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
         }),
       );
       for (const text of formatKpiEpisodes(episodes)) {
-        const needsAction: boolean = !KPI_INFORMATION_LINE.test(text);
+        const needsAction: boolean = kpiLineNeedsAction(text);
         reports.push({ kind: 'progress', needsAction, text });
       }
       // AISDLC-1594: per-PR alarms (late PR, push before verdict, duplicate gate run).
@@ -1600,7 +1603,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
           }),
         );
         for (const text of formatPrAlarms(alarms)) {
-          const needsAction: boolean = !KPI_INFORMATION_LINE.test(text);
+          const needsAction: boolean = kpiLineNeedsAction(text);
           reports.push({ kind: 'progress', needsAction, text });
         }
       } catch {
@@ -1766,10 +1769,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       const wh = part('webhookHealth', () =>
         runWebhookHealthTick({ boardDir: deps.boardDir, now: deps.now, ...health }),
       );
-      if (wh.report) {
-        const needsAction: boolean = !wh.report.text.includes(' to healthy: ');
-        reports.push({ kind: 'webhook-health', needsAction, text: wh.report.text });
-      }
+      if (wh.report) reports.push({ kind: 'webhook-health', ...wh.report });
     } catch {
       /* a health check failure must not stop the dispatch loop */
     }

@@ -55,8 +55,9 @@ const UNFILED_LIST_COMMAND = 'cli-hierarchy handoff read --role planner --full';
 
 /**
  * The notices the dispatch module keeps for these recipients and has not sent (AISDLC-1969): the
- * information that waits for a notice that needs action, already folded to the newest line of each
- * state. A missing or unreadable box contributes nothing.
+ * information that waits for a notice that needs action, and anything held behind an unreceipted
+ * message, already folded to the newest line of each state. A missing or unreadable box contributes
+ * nothing.
  */
 export function readWaitingNotices(boardDir: string, recipients: Iterable<string>): string[] {
   let boxes: Record<string, { pending?: Array<{ text?: unknown }> } | undefined>;
@@ -253,7 +254,7 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
     waiting.length === 0
       ? []
       : [
-          `waiting notices: ${waiting.length}; sent with the next notice that needs action`,
+          `waiting notices: ${waiting.length}; kept and not sent yet`,
           ...waiting.map((t) => `  ${clip(t, 200)}`),
         ];
 

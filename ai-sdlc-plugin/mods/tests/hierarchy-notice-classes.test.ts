@@ -13,9 +13,11 @@ import {
   deliverMessageRequests,
   newDispatchState,
   tellPlanner,
+  tick,
 } from '../../hooks/hierarchy/dispatch.ts';
 import {
   flushNotices,
+  foldNotices,
   INFORMATION,
   NOTICE_RESEND_MS,
   NOTICES_FILE,
@@ -163,10 +165,59 @@ describe('information waits for a notice that needs action', () => {
       briefs: [],
       waiting,
     });
-    expect(lines).toContain('waiting notices: 1; sent with the next notice that needs action');
+    expect(lines).toContain('waiting notices: 1; kept and not sent yet');
     expect(lines).toContain('  blockers changed: AISDLC-9 waits');
     expect(sent).toEqual([]);
     expect(readWaitingNotices(path.join(board, 'none'), ['planner'])).toEqual([]);
+  });
+});
+
+describe('tick reports carry their class to the planner', () => {
+  const ticking = (reports: unknown[]) => {
+    const h = host();
+    h.p.runProcess = async (a: { command: string; args: string[] }) => {
+      if (a.args[0] === '-e') return run(a);
+      if (a.args[1] === 'tick') return { exitCode: 0, stdout: JSON.stringify({ reports }) };
+      if (a.args[1] === 'status') return { exitCode: 0, stdout: JSON.stringify({ rows: [] }) };
+      return { exitCode: 0, stdout: '{}' };
+    };
+    return h;
+  };
+  const information = { kind: 'progress', needsAction: false, text: 'Progress: 1 queued' };
+
+  it('sends nothing for an information report', async () => {
+    const h = ticking([information]);
+    await tick(h.p, h.state);
+    expect(sent).toEqual([]);
+    expect(box().pending).toHaveLength(1);
+  });
+
+  it('sends one message carrying both when a report needs action', async () => {
+    const h = ticking([information, { kind: 'progress', needsAction: true, text: 'stall: x' }]);
+    await tick(h.p, h.state);
+    expect(sent).toEqual(['stall: x | information: Progress: 1 queued']);
+  });
+});
+
+describe('folding by class', () => {
+  it('keeps only the newest unchanged watchdog repeat', () => {
+    expect(
+      foldNotices([
+        { text: '[watchdog-report 1-a] 1 gap(s)', needsAction: false, requestIds: ['1-a'] },
+        { text: '[watchdog-report 2-b] 1 gap(s)', needsAction: false, requestIds: ['2-b'] },
+      ]),
+    ).toEqual([
+      { text: '[watchdog-report 2-b] 1 gap(s)', needsAction: false, requestIds: ['1-a', '2-b'] },
+    ]);
+  });
+
+  it('keeps an action item as action when information folds onto it', () => {
+    expect(
+      foldNotices([
+        { text: 'Progress: 1 queued', requestIds: ['1-a'] },
+        { text: 'Progress: 2 queued', needsAction: false, requestIds: ['2-b'] },
+      ]),
+    ).toEqual([{ text: 'Progress: 2 queued', requestIds: ['1-a', '2-b'] }]);
   });
 });
 
@@ -213,7 +264,7 @@ const TICK_SENDERS: Row[] = [
   ['formatDrainStall(', true],
   ['drain-stall closed', false],
   ['text: line }', true],
-  ["'webhook-health', needsAction", 'per line'],
+  ["'webhook-health', ...wh.report", 'per line'],
   ['formatStuckPr(', true],
   ['stuck-pr closed', false],
   ['formatHumanAttentionRow(r)', true],

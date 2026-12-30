@@ -78,6 +78,12 @@ export function settleMessageRequests(boardDir: string): MessageRequest[] {
       .filter((f) => f.endsWith('.delivered') || f.endsWith('.retried'))
       .map((f) => f.slice(0, f.lastIndexOf('.'))),
   );
+  // A request removed while its line was held (a superseded watchdog report) leaves only the marker.
+  for (const f of files.filter((n) => n.endsWith('.delivered'))) {
+    if (!files.includes(`${f.slice(0, -'.delivered'.length)}.json`)) {
+      rmSync(path.join(dir, f), { force: true });
+    }
+  }
   const out: MessageRequest[] = [];
   for (const f of files.filter((n) => n.endsWith('.json')).sort()) {
     const id = f.slice(0, -'.json'.length);
