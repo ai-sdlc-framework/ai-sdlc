@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1966
 title: 'fix(pipeline-cli): no row of a replaced gate run decides the state of a pull request'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:

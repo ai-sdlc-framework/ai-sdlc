@@ -212,22 +212,17 @@ function replacingRunRows(c: PrCheck, checks: readonly PrCheck[]): PrCheck[] {
   );
 }
 
-/** A matrix job cancelled before its matrix expands keeps the `${{ ... }}` text in its name. */
-const UNEXPANDED_NAME_RE = /\$\{\{.*\}\}/;
-
 /**
- * AISDLC-1462: a check from a workflow run that was cancelled (one of its jobs reads cancelled)
- * when a replacing run of the same workflow on this head reported the same check name. The
- * cancelled run's red rollup is not a failure of the head: the replacing run's row decides. A row
- * from another workflow, or one without a run id (a commit status), is never dropped.
- * AISDLC-1895: no replacing run ever reports an unexpanded matrix name, so such a row is superseded
- * once a replacing run that was not cancelled has finished its rollup.
+ * AISDLC-1462: a check from a workflow run that was cancelled (one of its jobs reads cancelled) and
+ * replaced by another run of the same workflow on this head. The cancelled run's red rollup is not
+ * a failure of the head: the replacing run decides. A row from another workflow, or one without a
+ * run id (a commit status), is never dropped.
+ * AISDLC-1966: once a replacing run that was not cancelled has finished its rollup, every row of
+ * the cancelled run is superseded whatever its name (a matrix job cancelled before it expands is
+ * never reported under the same name). Until then only a name the replacing run reported is.
  */
 function supersededByOtherRun(c: PrCheck, checks: readonly PrCheck[]): boolean {
-  const unexpanded = UNEXPANDED_NAME_RE.test(c.name);
-  return replacingRunRows(c, checks).some(
-    (o) => o.name === c.name || (unexpanded && finishedRollup(o, checks)),
-  );
+  return replacingRunRows(c, checks).some((o) => o.name === c.name || finishedRollup(o, checks));
 }
 
 /** The rollup row of a run that was not cancelled, once it is no longer pending. */

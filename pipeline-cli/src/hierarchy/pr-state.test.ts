@@ -577,3 +577,43 @@ describe('cancelled row with an unexpanded matrix name (AISDLC-1895)', () => {
     expect(out).toContainEqual(status);
   });
 });
+
+describe('cancelled run replaced by a run with other job names (AISDLC-1966)', () => {
+  const GATE = 'AI-SDLC PR Ready Gate';
+  // PR #4458: the cancelled run has the unexpanded matrix job under its bare name.
+  const CANCELLED = 52625196217;
+  const SURVIVOR = 52625198443;
+  const row = (
+    name: string,
+    conclusion: PrCheck['conclusion'],
+    runId: number,
+    workflowName = GATE,
+  ): PrCheck => ({ name, conclusion, runId, workflowName });
+  const cancelled = [
+    row('Integration Tests', 'cancelled', CANCELLED),
+    row('ai-sdlc/pr-ready', 'failure', CANCELLED),
+  ];
+  const jobs = [
+    row('Integration Tests (pipeline-cli)', 'success', SURVIVOR),
+    row('Integration Tests (orchestrator)', 'success', SURVIVOR),
+  ];
+  const passed = [...jobs, row('ai-sdlc/pr-ready', 'success', SURVIVOR)];
+  const stateOf = (checks: PrCheck[]) =>
+    classifyPr({ ...base, mergeStateStatus: 'CLEAN', autoMergeArmed: true, checks }).state;
+
+  it('is armed-clean once the replacing run has passed', () => {
+    expect(stateOf([...cancelled, ...passed])).toBe('armed-clean');
+  });
+
+  it('is a real failure when the replacing run failed', () => {
+    expect(stateOf([...cancelled, ...jobs, row('ai-sdlc/pr-ready', 'failure', SURVIVOR)])).toBe(
+      'real-failure',
+    );
+  });
+
+  it('stays cancelled-or-infra without a replacing run, or for another workflow', () => {
+    expect(stateOf([cancelled[0]!])).toBe('cancelled-or-infra');
+    const other = row('Service archive (macOS)', 'cancelled', 1, 'Service archive');
+    expect(stateOf([...cancelled, ...passed, other])).toBe('cancelled-or-infra');
+  });
+});
