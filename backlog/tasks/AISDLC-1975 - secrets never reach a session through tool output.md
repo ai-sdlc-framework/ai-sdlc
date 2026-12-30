@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1975
 title: 'fix(plugin): secrets never reach a session through tool output'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-30'
 labels:
