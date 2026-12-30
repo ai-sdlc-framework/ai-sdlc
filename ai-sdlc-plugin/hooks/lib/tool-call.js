@@ -117,7 +117,8 @@ function isCodexInput(input) {
  * `calls` is what rules written against tool names evaluate: the call itself,
  * or one Write/Edit per file of a patch. `refusal` is set for a Codex call no
  * guard can read (`unreadable`: a patch or shell call; otherwise an unknown
- * tool); it applies in a task worktree, see {@link inTaskWorktree}.
+ * tool); it applies in a task worktree, see {@link inTaskWorktree}, and in an
+ * untrusted run.
  */
 function parseToolCall(input) {
   const tool = typeof input?.tool_name === 'string' ? input.tool_name : '';
@@ -140,8 +141,8 @@ function parseToolCall(input) {
   const refuse = (what, unreadable) => {
     call.unreadable = unreadable;
     call.refusal =
-      `${what} cannot be checked by the guards, so it is refused in a task worktree ` +
-      `(AISDLC-1916). Next step: use a shell command or a well-formed apply_patch, or record ` +
+      `${what} cannot be checked by the guards, so it is refused in a task worktree and in an ` +
+      `untrusted run (AISDLC-1916, AISDLC-1965). Next step: use a shell command or a well-formed apply_patch, or record ` +
       `the need with cli-decisions escalate.`;
   };
 
