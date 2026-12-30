@@ -2340,7 +2340,7 @@ Besides the four repairs, the watchdog restarts one component whose liveness row
 | Component                 | Evidence                                                                                                                 | Restart                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
 | `host` (dispatch session) | last tick older than three intervals or made by the scheduler; or the registry working directory is not the project root | `restart <dispatch session>`                   |
-| `scheduler`               | recorded pid is dead; or the process started before the build on disk (`dist/cli/dispatch.js`) was written               | scheduler stop and start                       |
+| `scheduler`               | dead pid; or its recorded build differs from the build on disk, the same at the last two runs                            | scheduler stop and start                       |
 | `webhook`                 | PRs changed, no event arrived, and the receiver and the forwarder are alive                                              | receiver stop and start, keeping port and feed |
 
 `judgment` DOWN is not a process: it is reported (`componentRestarts` in `watchdog-report.json`) and never restarted. Executors and the planner are never restarted on evidence.
