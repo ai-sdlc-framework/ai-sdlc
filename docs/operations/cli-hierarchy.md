@@ -4091,7 +4091,7 @@ Manual recovery when a tick still hangs: find the blocked child (`ps -o pid,ppid
 
 ### `model-unavailable` (AISDLC-1364)
 
-The planner session is routed by the `planner-session` cell of `.ai-sdlc/model-routing.yaml`. The `/ai-sdlc planner` command carries no `model:`, so its turn runs on the session's model, including a stepped-down one (AISDLC-1741).
+The planner session is routed by the `planner-session` cell of `.ai-sdlc/model-routing.yaml`; without a cell it starts on `opus`. The `/ai-sdlc planner` command carries no `model:`, so its turn runs on the session's model, including a stepped-down one (AISDLC-1741).
 
 When a model hits its limit, record it with its reset time:
 
