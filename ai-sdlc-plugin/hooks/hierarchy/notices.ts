@@ -2,6 +2,7 @@
 // rest, and an accepted message cannot be edited. So while the last notice to a recipient has no receipt, later
 // notices are kept on the board (`handoff/notices.json`) and folded into one message before the next send.
 // Commands (`enqueue`, `rotate`, `reenter`) are not notices and never come here.
+// AISDLC-1969: only a notice that needs action sends a message. Information waits in the box and rides along.
 import { ran, resolveBoardDir, safe, writeBoardFile } from './executor.ts';
 
 type Any = any;
@@ -10,8 +11,14 @@ type Any = any;
 export const NOTICE_RESEND_MS = 60 * 60_000;
 export const NOTICES_FILE = 'handoff/notices.json';
 
+/** The class of a notice, set in code by its sender. A notice with no class needs action. */
+export const ACTION = true;
+export const INFORMATION = false;
+
 export interface NoticeItem {
   text: string;
+  /** {@link INFORMATION} waits for a notice that needs action; absent counts as {@link ACTION}. */
+  needsAction?: boolean;
   /** Ids of the message requests this line settles; each gets its `.delivered` marker once it is sent. */
   requestIds?: string[];
 }
@@ -98,11 +105,23 @@ function locked<T>(state: NoticeState, fn: () => Promise<T>): Promise<T> {
 
 const WATCHDOG = /^\[watchdog-report [^\]]+\] row (\S+) .*?: item ([^,;]+), \d+s old/;
 
+/** States of which only the newest line matters, by how the line starts. */
+const STATE_KEYS: Array<[RegExp, string]> = [
+  [/^blockers changed:/, 'blockers'],
+  [/^Progress: /, 'progress'],
+  [/^budget pacer: /, 'budget-pacer'],
+  [/^hierarchy loop canary (?:started|passed) /, 'loop-canary'],
+];
+
+const needsAction = (item: NoticeItem): boolean => item.needsAction !== INFORMATION;
+
 /** Two notices with the same key are the same fact or an older value of the same state. */
-export function noticeKey(text: string): string {
+export function noticeKey(text: string, action: boolean = ACTION): string {
+  // An unchanged watchdog repeat covers every open gap, so the newest one replaces the others.
+  if (!action && text.startsWith('[watchdog-report ')) return 'watchdog-repeat';
   const w = WATCHDOG.exec(text);
   if (w) return `watchdog:${w[1]}/${w[2]}`;
-  return text.startsWith('blockers changed:') ? 'blockers' : text;
+  return STATE_KEYS.find(([shape]) => shape.test(text))?.[1] ?? text;
 }
 
 /**
@@ -119,21 +138,37 @@ function isCurrent(item: NoticeItem, live: Board['live']): boolean {
 export function foldNotices(items: NoticeItem[]): NoticeItem[] {
   const out = new Map<string, NoticeItem>();
   for (const item of items) {
-    const key = noticeKey(item.text);
-    const ids = [...new Set([...(out.get(key)?.requestIds ?? []), ...(item.requestIds ?? [])])];
+    const key = noticeKey(item.text, needsAction(item));
+    const old = out.get(key);
+    const ids = [...new Set([...(old?.requestIds ?? []), ...(item.requestIds ?? [])])];
+    const information = !needsAction(item) && !(old && needsAction(old));
     out.delete(key);
-    out.set(key, { text: item.text, ...(ids.length ? { requestIds: ids } : {}) });
+    out.set(key, {
+      text: item.text,
+      ...(information ? { needsAction: INFORMATION } : {}),
+      ...(ids.length ? { requestIds: ids } : {}),
+    });
   }
   return [...out.values()];
 }
 
-/** One line; watchdog reports first, so the message still starts with their marker. */
+/**
+ * One line: the notices that need action first, watchdog reports leading so the message still starts with
+ * their marker, then the information under one label.
+ */
 export function foldedLine(items: NoticeItem[]): string {
   const rank = (i: NoticeItem) => (i.text.startsWith('[watchdog-report ') ? 0 : 1);
-  return [...items]
-    .sort((a, b) => rank(a) - rank(b))
-    .map((i) => i.text.replace(/\s*[\r\n]+\s*/g, '; ').trim())
-    .join(' | ');
+  const line = (list: NoticeItem[]) =>
+    [...list]
+      .sort((a, b) => rank(a) - rank(b))
+      .map((i) => i.text.replace(/\s*[\r\n]+\s*/g, '; ').trim())
+      .join(' | ');
+  const action = items.filter(needsAction);
+  const information = items.filter((i) => !needsAction(i));
+  return [
+    ...(action.length ? [line(action)] : []),
+    ...(information.length ? [`information: ${line(information)}`] : []),
+  ].join(' | ');
 }
 
 /** Send one message and, once the host accepts it, mark every message request in it delivered. */
@@ -170,8 +205,8 @@ function answered(
 }
 
 /**
- * Send what `to` is due: nothing while its last message is unreceipted and recent, else every outstanding and
- * held notice as one message. `asIs` is the text to use when the box holds only that new notice.
+ * Send what `to` is due: nothing while its last message is unreceipted and recent, or while no notice needs
+ * action, else every outstanding and held notice as one message. `asIs` is the text to use when the box holds only that new notice.
  */
 async function flushBox(
   p: NoticePorts,
@@ -195,6 +230,12 @@ async function flushBox(
   );
   if (items.length === 0) {
     delete board.boxes[to];
+    return 'held';
+  }
+  // AISDLC-1969: information alone never sends, and is not sent again after 60 minutes.
+  if (!items.some(needsAction)) {
+    delete box.inflight;
+    box.pending = items;
     return 'held';
   }
   const at = new Date().toISOString();
@@ -235,8 +276,9 @@ export async function postNotice(
     }
     // Written before the send, so a reload during it loses nothing.
     await writeBoxes(p, state, board.boxes);
+    const before = JSON.stringify(board.boxes);
     const outcome = await flushBox(p, state, record, board, to, item.text);
-    if (outcome !== 'held') await writeBoxes(p, state, board.boxes);
+    if (JSON.stringify(board.boxes) !== before) await writeBoxes(p, state, board.boxes);
     return outcome;
   });
 }
@@ -265,7 +307,7 @@ export async function dropHeldBlockers(p: NoticePorts, state: NoticeState): Prom
     if (!board) return;
     let changed = false;
     for (const box of Object.values(board.boxes)) {
-      const kept = box.pending.filter((i) => noticeKey(i.text) !== 'blockers');
+      const kept = box.pending.filter((i) => noticeKey(i.text, needsAction(i)) !== 'blockers');
       changed ||= kept.length !== box.pending.length;
       box.pending = kept;
     }

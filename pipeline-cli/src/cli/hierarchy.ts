@@ -1349,7 +1349,8 @@ export async function runHierarchyCli(
       }
       case 'orient': {
         const { listLanding } = await import('../hierarchy/reconcile.js');
-        const { formatOrientation, roleWarningLine } = await import('../hierarchy/orient.js');
+        const { formatOrientation, readWaitingNotices, roleWarningLine } =
+          await import('../hierarchy/orient.js');
         const { createSystemIdentity, resolveCaller } =
           await import('../hierarchy/caller-identity.js');
         const { rowFromRecord } = await import('../hierarchy/pr-rows.js');
@@ -1401,6 +1402,10 @@ export async function runHierarchyCli(
             ageMs: deps.now().getTime() - Date.parse(p.at),
           })),
           notices: unreadTierNotices(deps.boardDir, 'design'),
+          waiting: readWaitingNotices(deps.boardDir, [
+            'planner',
+            ...status.rows.filter((r) => r.entry.role === 'planner').map((r) => r.entry.name),
+          ]),
           research: listOpenResearchRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
           proposals: listOpenProposalRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
           failures: failedTaskErrors({

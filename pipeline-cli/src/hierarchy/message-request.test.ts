@@ -82,4 +82,12 @@ describe('message requests (AISDLC-1446)', () => {
     );
     expect(settleMessageRequests(board)).toEqual([]);
   });
+
+  it('removes a delivered marker whose request is gone (AISDLC-1969)', () => {
+    const dir = path.join(board, MESSAGE_REQUEST_DIR);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, '1-a.delivered'), '');
+    expect(settleMessageRequests(board)).toEqual([]);
+    expect(existsSync(path.join(dir, '1-a.delivered'))).toBe(false);
+  });
 });

@@ -24,6 +24,8 @@ export interface MessageRequest {
   to: string;
   text: string;
   at: string;
+  /** `false`: information, sent only with a message that needs action (AISDLC-1969). */
+  needsAction?: boolean;
 }
 
 /**
@@ -32,7 +34,13 @@ export interface MessageRequest {
  * queued. Returns the request id. A `{id}` in the text is replaced by the request id (AISDLC-1525), so a
  * receiver can write a receipt for exactly that message.
  */
-export function writeMessageRequest(boardDir: string, to: string, text: string, now: Date): string {
+export function writeMessageRequest(
+  boardDir: string,
+  to: string,
+  text: string,
+  now: Date,
+  needsAction: boolean = true,
+): string {
   if (!SAFE_NAME.test(to)) throw new Error(`'${to}' is not a valid session name`);
   if (/[\r\n]/.test(text)) throw new Error('refusing to queue: the text contains a newline');
   const check = checkSendTarget(readRosterChecked(boardDir).roster.sessions, to);
@@ -42,7 +50,13 @@ export function writeMessageRequest(boardDir: string, to: string, text: string, 
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     path.join(dir, `${id}.json`),
-    JSON.stringify({ id, to, text: text.replaceAll('{id}', id), at: now.toISOString() }),
+    JSON.stringify({
+      id,
+      to,
+      text: text.replaceAll('{id}', id),
+      at: now.toISOString(),
+      ...(needsAction ? {} : { needsAction }),
+    }),
   );
   return id;
 }
@@ -64,6 +78,12 @@ export function settleMessageRequests(boardDir: string): MessageRequest[] {
       .filter((f) => f.endsWith('.delivered') || f.endsWith('.retried'))
       .map((f) => f.slice(0, f.lastIndexOf('.'))),
   );
+  // A request removed while its line was held (a superseded watchdog report) leaves only the marker.
+  for (const f of files.filter((n) => n.endsWith('.delivered'))) {
+    if (!files.includes(`${f.slice(0, -'.delivered'.length)}.json`)) {
+      rmSync(path.join(dir, f), { force: true });
+    }
+  }
   const out: MessageRequest[] = [];
   for (const f of files.filter((n) => n.endsWith('.json')).sort()) {
     const id = f.slice(0, -'.json'.length);
@@ -83,7 +103,13 @@ export function settleMessageRequests(boardDir: string): MessageRequest[] {
         typeof r.text === 'string' &&
         typeof r.at === 'string'
       ) {
-        out.push({ id, to: r.to, text: r.text, at: r.at });
+        out.push({
+          id,
+          to: r.to,
+          text: r.text,
+          at: r.at,
+          ...(r.needsAction === false ? { needsAction: false } : {}),
+        });
       }
     } catch {
       /* an unreadable request contributes nothing */

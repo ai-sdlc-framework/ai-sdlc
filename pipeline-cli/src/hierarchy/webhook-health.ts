@@ -88,8 +88,8 @@ interface State {
 }
 
 export interface WebhookHealthTickResult {
-  /** Present on a class change only. */
-  report?: { text: string };
+  /** Present on a class change only. `needsAction: false` is the recovery line (AISDLC-1969). */
+  report?: { text: string; needsAction: boolean };
   health?: WebhookHealth;
 }
 
@@ -168,6 +168,7 @@ export function runWebhookHealthTick(deps: WebhookHealthTickDeps): WebhookHealth
     return {
       health: h,
       report: {
+        needsAction: false,
         text: `webhook health: healthy again (was ${state.class} since ${state.since ?? 'unknown'})`,
       },
     };
@@ -235,7 +236,12 @@ export function runWebhookHealthTick(deps: WebhookHealthTickDeps): WebhookHealth
   return {
     health: h,
     ...(changed
-      ? { report: { text: `webhook health: ${state.class} to ${h.class}: ${reasonText}` } }
+      ? {
+          report: {
+            needsAction: true,
+            text: `webhook health: ${state.class} to ${h.class}: ${reasonText}`,
+          },
+        }
       : {}),
   };
 }

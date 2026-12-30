@@ -12,8 +12,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { readControlLine, type WatchdogContext } from './handoff-readers.js';
 import type { HandoffRow } from './handoff-table.js';
 import { HANDOFF_ROWS } from './handoff-table.js';
+import { settleMessageRequests } from './message-request.js';
 import { formatWatchdogStatus, openGapLines, readWatchdogReport, runWatchdog } from './watchdog.js';
 import {
   createPlannerSend,
@@ -470,5 +472,82 @@ describe('one report per run (AISDLC-1711)', () => {
     advance(30);
     runWatchdog(board, real(rows(['a'])));
     expect(requests()).toHaveLength(1);
+  });
+});
+
+describe('an unchanged repeat waits, a new gap wakes the planner (AISDLC-1969)', () => {
+  const rows = (ids: string[]) => [
+    fakeRow(
+      'pr-to-merge',
+      'report',
+      ids.map((id) => ({ id })),
+    ),
+  ];
+  let classes: Array<boolean | undefined>;
+  const run = (ids: string[]) =>
+    runWatchdog(board, {
+      ...deps(),
+      rows: rows(ids),
+      sendToPlanner: (text: string, needsAction?: boolean) => {
+        classes.push(needsAction);
+        return deps().sendToPlanner(text);
+      },
+    });
+  beforeEach(() => {
+    classes = [];
+  });
+
+  it('marks a repeat of received gaps as information, still confirmed', () => {
+    run(['a']);
+    receipt('1000-abc');
+    advance(REPORT_REPEAT_SECONDS);
+    run(['a']);
+    advance(REPORT_REPEAT_SECONDS);
+    const report = run(['a']);
+    expect(classes).toEqual([true, false, false]);
+    expect(report.deliveries!.map((d) => d.state)).toEqual(['confirmed']);
+  });
+
+  it('marks a report with a new gap, or a gap never received, as needing action', () => {
+    run(['a']);
+    advance(REPORT_REPEAT_SECONDS);
+    run(['a']);
+    receipt('1001-abc');
+    advance(REPORT_REPEAT_SECONDS);
+    run(['a', 'b']);
+    expect(classes).toEqual([true, true, true]);
+    expect(sent[2]).toContain('2 gap(s)');
+  });
+
+  it('queues the class with the request, and does not count a waiting one as a lost line', () => {
+    writeFileSync(
+      path.join(board, 'hierarchy.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        sessions: [
+          {
+            role: 'planner',
+            name: 'planner',
+            tmuxSession: 'planner',
+            tmuxWindow: 'planner',
+            model: 'opus',
+            permissionMode: 'default',
+            startedAt: '2026-11-01T00:00:00Z',
+            status: 'running',
+            paneId: '',
+            pid: 1,
+          },
+        ],
+      }),
+    );
+    createPlannerSend(board, clock)('repeat', false);
+    createPlannerSend(board, clock)('new gap');
+    const queued = settleMessageRequests(board);
+    expect(queued.map((r) => [r.text, r.needsAction]).sort()).toEqual([
+      ['new gap', undefined],
+      ['repeat', false],
+    ]);
+    const lines = readControlLine({ boardDir: board } as WatchdogContext);
+    expect(lines).toHaveLength(1);
   });
 });

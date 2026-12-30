@@ -193,6 +193,22 @@ describe('webhook health tick (AISDLC-1157)', () => {
     expect(await kinds()).toHaveLength(1);
     expect(await kinds()).toEqual([]);
   });
+
+  it('the dispatch tick wakes the planner for degraded and down, not for recovery (AISDLC-1969)', async () => {
+    let cls: WebhookClass = 'healthy';
+    const base = {
+      boardDir: dir,
+      now: () => new Date('2026-11-02T12:00:00Z'),
+      webhookHealth: { health: () => reading(cls) },
+    } as unknown as LoopDeps;
+    const classes: boolean[] = [];
+    for (const next of ['degraded', 'down', 'healthy'] as const) {
+      cls = next;
+      const reports = (await runDispatchTick(base)).reports;
+      classes.push(...reports.filter((r) => r.kind === 'webhook-health').map((r) => r.needsAction));
+    }
+    expect(classes).toEqual([true, true, false]);
+  });
 });
 
 describe('webhook notices name the repository (AISDLC-1349)', () => {
