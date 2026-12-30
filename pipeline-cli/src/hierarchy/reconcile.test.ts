@@ -1287,14 +1287,43 @@ describe('rerun is run-id based (AISDLC-945)', () => {
     return { calls, result: commandExecutor(runner, '/cwd', '/bin')(ctx) };
   };
 
-  it('looks up the run id then reruns it', () => {
-    const { calls, result } = stub('777\n');
+  const newest = (status: string, conclusion: string) =>
+    JSON.stringify({ databaseId: 777, status, conclusion });
+
+  it.each(['cancelled', 'failure'])('reruns a newest run that ended %s', (conclusion) => {
+    const { calls, result } = stub(newest('completed', conclusion));
     expect(result).toEqual({ ran: true });
+    expect(calls[0]).toContain('databaseId,status,conclusion');
     expect(calls[1]).toEqual(['run', 'rerun', '777', '--failed']);
   });
 
+  it.each([
+    ['queued', ''],
+    ['in_progress', ''],
+    ['completed', 'success'],
+  ])('starts no rerun while the newest run is %s %s (AISDLC-1966)', (status, conclusion) => {
+    const { calls, result } = stub(newest(status, conclusion));
+    expect(result).toEqual({ ran: false, note: 'gate run needs no rerun' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('counts no failed attempt for a skipped rerun (AISDLC-1966)', () => {
+    const runner = ((_f: string, args: string[]) => {
+      if (args[1] === 'rerun') throw new Error('no rerun expected');
+      return { status: 0, stdout: newest('in_progress', ''), stderr: '' };
+    }) as unknown as Parameters<typeof commandExecutor>[0];
+    const report = reconcile([taskPr({ checks: [{ name: 'Lint', conclusion: 'cancelled' }] })], {
+      boardDir: board,
+      execute: commandExecutor(runner, '/cwd', '/bin'),
+      now: fixedNow,
+    });
+    expect(report.records[0]!.action).toBe('retrigger-once');
+    expect(report.records[0]!.actionFailed).toBeUndefined();
+    expect(report.records[0]!.failedAttempts).toBeUndefined();
+  });
+
   it('returns a note, not a failure, when no gate run exists for the head', () => {
-    const { calls, result } = stub('');
+    const { calls, result } = stub('null\n');
     expect(result).toEqual({ ran: false, note: 'no gate run for head' });
     expect(calls).toHaveLength(1);
   });

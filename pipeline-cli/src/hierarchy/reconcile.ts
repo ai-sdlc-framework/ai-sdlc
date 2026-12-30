@@ -29,7 +29,12 @@ import { now as clockNow } from '../clock.js';
 import type { OnMainCheck } from './superseded.js';
 import { buildCiRoundNote, writeCiRoundNote } from './ci-round.js';
 import { orderRepairFirst } from '../kpi/mitigations.js';
-import { gateRunListArgs, parseGateRunId } from './gate-run.js';
+import {
+  gateRunListArgs,
+  gateRunStateArgs,
+  parseGateRunId,
+  parseGateRunState,
+} from './gate-run.js';
 import {
   classifyPr,
   dropSupersededCancelled,
@@ -656,6 +661,8 @@ export interface ActionCommand {
   args: string[];
   /** Stdout is the gate run id; it replaces `{runId}` in later commands. Empty means no run. */
   captureRunId?: boolean;
+  /** AISDLC-1966: stdout is the newest gate run; a live or successful one ends the action. */
+  onlyIfRerunNeeded?: boolean;
 }
 
 const COVERAGE_RE = /coverage/i;
@@ -764,8 +771,12 @@ export function actionCommands(
             // `gh run rerun` takes a run id, not a commit: look the gate run up first.
             {
               file: 'gh',
-              args: gateRunListArgs(ctx.headSha),
+              args:
+                ctx.action === 'retrigger-once'
+                  ? gateRunStateArgs(ctx.headSha)
+                  : gateRunListArgs(ctx.headSha),
               captureRunId: true,
+              ...(ctx.action === 'retrigger-once' ? { onlyIfRerunNeeded: true } : {}),
             },
             { file: 'gh', args: ['run', 'rerun', RUN_ID_PLACEHOLDER, '--failed'] },
           ]
@@ -821,7 +832,13 @@ export function commandExecutor(run: CommandRunner, cwd: string, cliBin: string)
       const args = c.args.map((a) => (a === RUN_ID_PLACEHOLDER && runId ? runId : a));
       const r = run(c.file, args, { cwd });
       if (r.status === 0 && c.captureRunId) {
-        runId = parseGateRunId(r.stdout);
+        if (c.onlyIfRerunNeeded) {
+          const gate = parseGateRunState(r.stdout);
+          if (gate && !gate.needsRerun) return { ran: false, note: 'gate run needs no rerun' };
+          runId = gate?.id;
+        } else {
+          runId = parseGateRunId(r.stdout);
+        }
         if (!runId) return { ran: false, note: 'no gate run for head' };
         continue;
       }
