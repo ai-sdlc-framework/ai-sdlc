@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1946
 title: 'fix(orchestrator): validate reports contradicting and shadowed autonomy rules'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -35,13 +35,17 @@ assumes:
 
 ## Acceptance Criteria
 
-- [ ] #1 A fixture with one path allowed and blocked makes `ai-sdlc validate` exit 1, and the artefact names both rule ids and a witness path.
-- [ ] #2 An allowed path under a blocked glob is reported as shadowed.
-- [ ] #3 An allow of `**` with a block of `.ai-sdlc/**` passes.
-- [ ] #4 A valid config writes no artefact; `package.json` gains no dependency.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A fixture with one path allowed and blocked makes `ai-sdlc validate` exit 1, and the artefact names both rule ids and a witness path.
+- [x] #2 An allowed path under a blocked glob is reported as shadowed.
+- [x] #3 An allow of `**` with a block of `.ai-sdlc/**` passes.
+- [x] #4 A valid config writes no artefact; `package.json` gains no dependency.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** RFC-0062 OQ-6 (DEC-0390).
 - **Not covered.** Reachability of enforcement levels with `maxPolicyVariables` needs a gate condition field that `quality-gate.schema.json` does not have. The planner decides that shape before it is built.
+
+## Final Summary
+
+`ai-sdlc validate` now reports contradicting and shadowed AutonomyPolicy rules and writes the artefact under `compliance/policy-consistency/`. The reachability check is not restored (see Context).
