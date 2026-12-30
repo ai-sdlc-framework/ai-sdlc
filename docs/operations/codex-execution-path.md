@@ -2,9 +2,8 @@
 
 **Status:** The behaviour of the Codex CLI that RFC-0074 rests on was tested on
 2026-12-29 with `codex-cli 0.177.3` (AISDLC-1914). **0.177.3 is the minimum
-version** (RFC-0074 OQ-5); older versions are not supported. The plugin is not
-yet ported: the generator, which registers the hooks for Codex, is a later task.
-The guards already read Codex input (see "Guard adapter" below). The
+version** (RFC-0074 OQ-5); older versions are not supported. The Codex plugin is
+generated (see "The generated plugin" below); installing it is a later task. The
 `--spawner codex` sections below describe the earlier bridge, which this test
 did not run again. For cross-harness review, see
 [`docs/operations/cross-harness-review.md`](./cross-harness-review.md).
@@ -77,6 +76,17 @@ The hooks were trusted through the review screen of Codex itself;
 `--dangerously-bypass-hook-trust` was not used. The sandbox runs set
 `exclude_slash_tmp` and `exclude_tmpdir_env_var`, because the scratch repository
 was under `/tmp`. Hooks inside subagents were not tested.
+
+## The generated plugin
+
+`node ai-sdlc-plugin/scripts/generate-codex-plugin.mjs` writes `codex-plugin/`
+and `AGENTS.md` from `ai-sdlc-plugin/` and `CLAUDE.md`. Do not edit the output.
+Run it after you change a source; `--check` runs in `pnpm test`. In a source
+prompt, put text that names a Claude Code tool between `<!-- claude-code -->`
+and `<!-- /claude-code -->`.
+
+The MCP server starts in the plugin folder, so it finds the project only when
+`AI_SDLC_PROJECT_ROOT` is set where Codex is launched.
 
 ## Positioning
 

@@ -1,0 +1,26 @@
+{
+  "description": "Generated from ai-sdlc-plugin/plugin.json by ai-sdlc-plugin/scripts/generate-codex-plugin.mjs. Do not edit. Source hooks 17418e02bf31c1a3.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/enforce-blocked-actions.sh\"",
+            "statusMessage": "Checking action policy..."
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/parent-on-main.sh\"",
+            "statusMessage": "Checking parent checkout is read-only..."
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/enforce-role-tools.sh\"",
+            "statusMessage": "Checking role tool policy..."
+          }
+        ]
+      }
+    ]
+  }
+}

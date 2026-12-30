@@ -1,11 +1,11 @@
 ---
 name: rfc-oq-walkthrough
-description: End-to-end workflow for resolving open questions in an RFC. Covers the full lifecycle from "operator picked an RFC to walk through" to "PR opened with resolutions + sign-off + implementation tasks." Use whenever the operator asks to walk through an RFC's open questions, re-walk a previously-resolved RFC with higher rigor, or generally make a Draft → Ready for Review lifecycle transition stick. Composes with [[decision-rubric]] for the per-OQ AskUserQuestion mechanics.
+description: End-to-end workflow for resolving open questions in an RFC. Covers the full lifecycle from "operator picked an RFC to walk through" to "PR opened with resolutions + sign-off + implementation tasks." Use whenever the operator asks to walk through an RFC's open questions, re-walk a previously-resolved RFC with higher rigor, or generally make a Draft → Ready for Review lifecycle transition stick. Composes with [[decision-rubric]] for the per-OQ question mechanics.
 ---
 
 # RFC OQ walkthrough — the full lifecycle
 
-The decision-rubric skill covers the per-OQ AskUserQuestion mechanics. This skill covers everything around them: the worktree setup, the file edits, the sign-off mechanics, the implementation task generation, and the PR.
+The decision-rubric skill covers the per-OQ question mechanics. This skill covers everything around them: the worktree setup, the file edits, the sign-off mechanics, the implementation task generation, and the PR.
 
 The end-to-end shape is **eight phases**, in order. Skipping any of them ships an incomplete RFC resolution.
 
@@ -13,7 +13,7 @@ The end-to-end shape is **eight phases**, in order. Skipping any of them ships a
 
 ## Autonomous mode (DEC-0468)
 
-A planner session may run the phases without `AskUserQuestion` for class (a) and (b) questions under `docs/operations/decision-authority.md`: Phase 3 applies the decision-rubric in autonomous mode and needs a passing evidence ledger, records the answer with `cli-decisions add --file --pr` then `answer`, and Phase 4 writes the `**Resolution:**` block citing the DEC and the ledger (`Evidence:`). Every such resolution appears in the operator digest for reverse or OK. A class (c) question (legal, money, credentials, operator-identity actions, dependency limits) is still asked of the operator.
+A planner session may run the phases without the question tool<!-- claude-code --> (`AskUserQuestion`)<!-- /claude-code --> for class (a) and (b) questions under `docs/operations/decision-authority.md`: Phase 3 applies the decision-rubric in autonomous mode and needs a passing evidence ledger, records the answer with `cli-decisions add --file --pr` then `answer`, and Phase 4 writes the `**Resolution:**` block citing the DEC and the ledger (`Evidence:`). Every such resolution appears in the operator digest for reverse or OK. A class (c) question (legal, money, credentials, operator-identity actions, dependency limits) is still asked of the operator.
 
 ## Phase 1 — Set up a clean worktree
 
@@ -33,7 +33,7 @@ A planner session may run the phases without `AskUserQuestion` for class (a) and
 
 ## Phase 3 — Per-OQ walkthrough (decision-rubric)
 
-For each OQ, apply the [[decision-rubric]] skill's six steps: question the requirement → problem statement → evidence (decision-rubric step 3: a separate Sonnet research subagent gets the exact draft of that OQ's question, checks every fact and dependency at its source and writes the ledger; `cli-decisions evidence check` must pass it before the question is asked) → 3-4 options plus "what would reject all of these?" → recommendation, counter-argument and trace → domain review. One ledger per OQ, `ref: rfc:RFC-NNNN#OQ-N`. Present each one decision first, with the weakest assumption and what would falsify it, then the AskUserQuestion. **One OQ per AskUserQuestion call** — never batch.
+For each OQ, apply the [[decision-rubric]] skill's six steps: question the requirement → problem statement → evidence (decision-rubric step 3: a separate Sonnet research subagent gets the exact draft of that OQ's question, checks every fact and dependency at its source and writes the ledger; `cli-decisions evidence check` must pass it before the question is asked) → 3-4 options plus "what would reject all of these?" → recommendation, counter-argument and trace → domain review. One ledger per OQ, `ref: rfc:RFC-NNNN#OQ-N`. Present each one decision first, with the weakest assumption and what would falsify it, then the question. **One OQ per question-tool call** — never batch.
 
 The trace step matters most in a walkthrough: list every record, data source, emitter, schema field and config key the resolution reads or writes, marked exists (with its path) or undefined. Every undefined item is specified in the resolution or becomes a Phase 6 task that must land first. RFC-0018 v0.4 shipped resolutions that read audit records, a release definition and a declaration date nobody had defined, and needed the v0.4.1 amendment to supply them.
 
@@ -166,7 +166,7 @@ If there are other open sign-off PRs (run `gh pr list --search "sign-off"` or sc
 
 ## Compose with other patterns
 
-- [[decision-rubric]] — the per-OQ AskUserQuestion mechanics; load-bearing for Phase 3
+- [[decision-rubric]] — the per-OQ question mechanics; load-bearing for Phase 3
 - The OQ-resolution prohibition (AISDLC-298), see the planner command's "Hard rule: Open Questions"; this skill assumes an operator-driven session and never writes a resolution on its own
 - The AISDLC-308 scope-creep convention — do not auto-dispatch implementation work after sign-off; just file the tasks and stop
 
@@ -176,5 +176,5 @@ If there are other open sign-off PRs (run `gh pr list --search "sign-off"` or sc
 - **Reusing AISDLC IDs claimed by open PRs.** The active-worktree + open-PR scan is non-optional.
 - **Marking task ACs as `[x]` because "the work is in this PR."** If the AC is satisfied by the PR diff, the task should be filed at `status: Done` AND moved to `backlog/completed/` AND committed there — OR filed at `status: To Do` with ACs unchecked for the implementer to verify. The mixed state (Done with unchecked ACs, or To Do with checked ACs) confuses the implementer.
 - **Signing a resolution as final while a domain owner's review is pending.** Keep it marked provisional, name the owner in the PR body, and list the review in the hand-off.
-- **Skipping sign-off because the operator didn't say so.** Don't auto-sign — but DO ask if the operator wants to sign at PR-creation time (one AskUserQuestion: "Sign off on this RFC now?").
+- **Skipping sign-off because the operator didn't say so.** Don't auto-sign — but DO ask if the operator wants to sign at PR-creation time (one question: "Sign off on this RFC now?").
 - **Filing the same task with the same ID as an open PR.** This is the worst collision because both PRs look valid until merge — fix by renumbering whichever PR hasn't merged yet.

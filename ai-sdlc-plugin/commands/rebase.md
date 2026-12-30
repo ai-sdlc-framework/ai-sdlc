@@ -18,6 +18,7 @@ additions, prettier drift) is delegated to the subagent; the
 architectural 20% (modify-vs-delete, semantic conflicts, verification
 failures) escalates back here for human attention.
 
+<!-- claude-code -->
 ## Why this command lives in the slash command body (not a subagent middleman)
 
 Same reason as `/ai-sdlc execute`: plugin subagents cannot use the
@@ -25,6 +26,8 @@ Same reason as `/ai-sdlc execute`: plugin subagents cannot use the
 frontmatter — empirical proof in AISDLC-69.2 / AISDLC-98). The slash
 command body runs in the main Claude Code session which DOES have
 `Agent`, so it can spawn `rebase-resolver` directly.
+
+<!-- /claude-code -->
 
 ## Hard rules (NEVER violate)
 
@@ -161,8 +164,7 @@ Build the project, then run `node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/cli-ver
 }
 ```
 
-When invoking the Agent tool: `subagent_type: rebase-resolver`. The
-agent's cwd will be the worktree path.
+The agent's cwd is the worktree path.<!-- claude-code --> When invoking the Agent tool: `subagent_type: rebase-resolver`.<!-- /claude-code -->
 
 Watch for `[ai-sdlc-progress]` lines and surface them to the user as
 they appear.
