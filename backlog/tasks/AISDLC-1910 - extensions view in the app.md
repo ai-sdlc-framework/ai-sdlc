@@ -26,12 +26,7 @@ references:
   - desktop-app/src/views/SafeText.tsx
   - desktop-app/src/gallery/sample-api.ts
   - docs/operations/control-service-runbook.md
-dispatchable: false
-dispatchableReason: >-
-  Waits on the operator to approve the mockup of the Extensions list and detail, with the four marks (RFC-0073 Phase 1, DEC-0747).
-blocked:
-  reason: >-
-    Waits on the operator to approve the mockup of the Extensions list and detail, with the four marks (RFC-0073 Phase 1, DEC-0747).
+dispatchable: true
 ---
 
 ## Description
@@ -45,7 +40,7 @@ blocked:
 **Five-step review (requirements first).** 1. Requirement questioned: seeing and reading comes before changing. 2. Deleted: a second reader in the service or the app. 3. Simplified: two read calls and one screen. 4. Accelerated: a filter by kind, name and source. 5. Automated: nothing.
 
 - Add the read calls `extensions.list` and `extensions.show` on the functions of AISDLC-1908. The list is paged and both answers are bounded. The contract version goes up by one minor.
-- Add one menu entry, Extensions, between Worktrees and Settings, as in the approved mockup.
+- Add one menu entry, Extensions, between Worktrees and Settings, as in the approved mockup. With the Runs view of AISDLC-1695.1 the menu has eleven entries: the tenth (Settings) uses the key 0 (DEC-0788), and the eleventh (Resources) has no number key and shows none. The mockup leaves out Resources; it stays in the menu.
 - The list has a filter per kind and by name or source, and shows the mark of each item. The detail shows the text, source, file, route and "Loaded by", with a link to the loadout for plugins and servers.
 - Show the text with `SafeText`, never as HTML.
 - A project file that git ignores shows its path, the reason, and a button that opens the project in the editor through `worktrees.openInEditor`.
@@ -54,7 +49,7 @@ blocked:
 
 ## Acceptance Criteria
 
-- [ ] #1 The operator has approved the mockup, and the approval is recorded.
+- [x] #1 The operator has approved the mockup, and the approval is recorded (DEC-0789).
 - [ ] #2 The screen lists all seven kinds, and the filters work (test).
 - [ ] #3 Each of the four marks has a text label and is not shown by color alone (test).
 - [ ] #4 A script tag, link or image address in an item stays visible text (test).
@@ -68,6 +63,6 @@ blocked:
 
 ## Context
 
-- **Authority.** RFC-0073, Phase 1 and "Screen", signed by the operator. Decisions: DEC-0744 and DEC-0747.
+- **Authority.** RFC-0073, Phase 1 and "Screen", signed by the operator. Decisions: DEC-0744, DEC-0747 and DEC-0789 (mockup approved).
 - **Pending review.** DEC-0744 is provisional until the security reviewer has checked the Phase 1 pull request, so both calls need that reviewer.
 - **Order.** AISDLC-1824 also changes the contract. Whichever lands second takes the next version number.
