@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1908
 title: 'feat(pipeline-cli): one command lists every extension a session of a project can load'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
