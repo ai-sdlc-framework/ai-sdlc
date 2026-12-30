@@ -222,7 +222,7 @@ function mcpServers(manifest) {
       command: server.command,
       args,
       cwd: '.',
-      env_vars: ['AI_SDLC_PROJECT_ROOT', 'AI_SDLC_ACTIVE_TASK_ID'],
+      env_vars: ['AI_SDLC_PROJECT_ROOT', 'AI_SDLC_ACTIVE_TASK_ID', 'CODEX_HOME'],
       startup_timeout_sec: 300,
     };
   }

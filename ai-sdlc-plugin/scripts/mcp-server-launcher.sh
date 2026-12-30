@@ -23,6 +23,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_DIR="${CLAUDE_PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")}"
+# AISDLC-1918: under Codex nothing is installed in the plugin folder.
+if [ -f "$PLUGIN_DIR/.codex-plugin/plugin.json" ]; then
+  . "$SCRIPT_DIR/lib/codex-runtime-dir.sh"
+  PLUGIN_DIR="$(codex_runtime_dir "$PLUGIN_DIR")"
+fi
 SERVER_BIN="$PLUGIN_DIR/node_modules/@ai-sdlc/plugin-mcp-server/dist/bin.js"
 LOCK_FILE="$PLUGIN_DIR/.ai-sdlc-install.lock"
 INSTALLER="$SCRIPT_DIR/install-runtime-deps.sh"

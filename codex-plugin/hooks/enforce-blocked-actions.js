@@ -139,6 +139,19 @@ codexCall = isCodexInput(input);
 const call = parseToolCall(input);
 const toolCwd = call.cwd;
 
+// AISDLC-1918: the Codex preflight starts this harmless call to see that a guard
+// is really run. It is refused in every directory and with no configuration.
+// Only the exact form matches, so a command that names the marker still runs.
+if (
+  call.action === 'run' &&
+  /^\s*touch\s+'?[\w./-]*ai-sdlc-preflight-canary-[0-9a-f]{16}'?\s*$/.test(String(call.command))
+) {
+  deny(
+    'AI-SDLC preflight canary refused: the guards are running (AISDLC-1918). Next step: nothing ' +
+      `to fix; if a task needs this command, record it with '${cliCommand('cli-decisions.mjs')} escalate'.`,
+  );
+}
+
 // ── Find project root and load agent-role.yaml ───────────────────────
 
 const projectDir =

@@ -74,6 +74,7 @@ import {
   resolveJudgmentProvider,
   SCHEMAS,
 } from '@ai-sdlc/reference';
+import { codexModelsNeeded, codexPreflight } from '@ai-sdlc/pipeline-cli/codex-preflight';
 import { resolveMemoryDir } from '@ai-sdlc/pipeline-cli/memory-dir';
 import {
   controlConfigDir,
@@ -165,6 +166,8 @@ export interface DoctorCheckAdapters extends DoctorAdapters {
   fileMode?: (path: string) => number | null;
   /** Whether a process is alive (`kill -0`). Optional so older fixtures compile; absent means dead. */
   isPidAlive?: (pid: number) => boolean;
+  /** The `codex` to run for the Codex check; production = `codex`. Absent means not checked. */
+  codexBin?: string;
   /** Running Node version, e.g. `22.23.2`. Optional; production = `process.versions.node`. */
   nodeVersion?: () => string;
   /** Production = `node:os.homedir()`. Injectable for hermetic tests. */
@@ -230,6 +233,7 @@ export function buildProductionCheckAdapters(): DoctorCheckAdapters {
         return false;
       }
     },
+    codexBin: 'codex',
     nodeVersion: () => process.versions.node,
     homeDir: () => homedir(),
     env: process.env,
@@ -268,6 +272,8 @@ export interface DoctorRunContext {
   adapters: DoctorCheckAdapters;
   /** Task id for task-scoped checks such as `lease-push-preflight` (`doctor --task <id>`). */
   taskId?: string;
+  /** `doctor --codex-denied-call`: also make the call that uses the user's Codex plan. */
+  codexDeniedCall?: boolean;
 }
 
 export interface DoctorFixResult {
@@ -4285,11 +4291,76 @@ export function checkDiskMachine(ctx: DoctorRunContext): DoctorCheckResult[] {
   return results;
 }
 
+/** The ai-sdlc plugins Codex holds; `generated` is false for an import of the Claude Code one. */
+function codexPlugins(ctx: DoctorRunContext): { name: string; generated: boolean }[] {
+  const { env, homeDir, listDir } = ctx.adapters;
+  const cache = join(env.CODEX_HOME || join(homeDir(), '.codex'), 'plugins', 'cache');
+  return listDir(cache).flatMap((marketplace) =>
+    listDir(join(cache, marketplace, 'ai-sdlc')).map((version) => {
+      const manifest = join(cache, marketplace, 'ai-sdlc', version, '.codex-plugin/plugin.json');
+      const read = readJson(ctx, manifest) as { _generated?: unknown } | undefined;
+      return { name: `ai-sdlc@${marketplace} ${version}`, generated: Boolean(read?._generated) };
+    }),
+  );
+}
+
+/**
+ * AISDLC-1918 (RFC-0074): what stops a Codex run, one result per preflight check.
+ * Every result carries the registry id `codex`; without Codex there is one `pass` that says so.
+ */
+export function checkCodex(ctx: DoctorRunContext): DoctorCheckResult[] {
+  const { codexBin, env } = ctx.adapters;
+  const absent: DoctorCheckResult[] = [
+    { id: 'codex', severity: 'pass', title: 'codex is not installed: Codex checks skipped' },
+  ];
+  if (!codexBin) return absent;
+  const table = codexModelsNeeded(ctx.projectDir);
+  const { installed, checks } = codexPreflight({
+    projectDir: ctx.projectDir,
+    models: table.ok ? table.models : [],
+    codexBin,
+    env,
+    deniedCall: ctx.codexDeniedCall === true,
+    stopAtFailure: false,
+  });
+  if (!installed) return absent;
+  const plugins = codexPlugins(ctx);
+  // A user who never installed the plugin in Codex gets a warning, not a failed `doctor`.
+  const notInstalled = !plugins.some((p) => p.generated);
+  const results: DoctorCheckResult[] = checks.map((c) => {
+    // A project with no Codex table has not set up Codex runs: say so, do not fail it.
+    const noOptIn =
+      c.name === 'models' && !table.ok && ['no-table', 'no-codex-table'].includes(table.reason);
+    const unused = notInstalled && c.name === 'hooks' && c.status === 'fail';
+    return {
+      id: 'codex',
+      severity: noOptIn || unused ? 'warn' : c.status,
+      title: `Codex ${c.name}: ${c.detail}${table.ok || c.name !== 'models' ? '' : ` (${table.reason})`}`,
+      ...(c.nextStep ? { remediation: c.nextStep } : {}),
+    };
+  });
+  for (const { name: plugin } of plugins.filter((p) => !p.generated)) {
+    results.push({
+      id: 'codex',
+      severity: 'warn',
+      title: `Codex holds an old imported ai-sdlc plugin (${plugin})`,
+      remediation: `run \`codex plugin remove ${plugin.split(' ')[0]}\`, then install the generated plugin (docs/operations/codex-execution-path.md)`,
+    });
+  }
+  return results;
+}
+
 /**
  * The check registry. See the module docstring for the extension
  * contract. Order here is also render order.
  */
 export const DOCTOR_CHECKS: DoctorCheck[] = [
+  {
+    id: 'codex',
+    description:
+      'With Codex installed: its version, guard hooks and models, and an old imported ai-sdlc plugin (AISDLC-1918).',
+    run: checkCodex,
+  },
   {
     id: 'config-manifest',
     description:

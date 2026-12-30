@@ -286,3 +286,6 @@ export {
 
 // RFC-0033 — the readers the orchestrator's governance report reuses.
 export * as governanceInputs from './governance-inputs.js';
+
+// RFC-0074 — the Codex preflight `doctor` runs now and the task run later.
+export * from './codex/preflight.js';

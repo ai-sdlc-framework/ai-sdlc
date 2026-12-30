@@ -69,6 +69,13 @@ if [ ! -f "$PLUGIN_DIR/plugin.json" ]; then
   exit 1
 fi
 
+# AISDLC-1918: a Codex plugin folder is never an install target, whoever calls.
+if [ -f "$PLUGIN_DIR/.codex-plugin/plugin.json" ]; then
+  . "$(dirname "${BASH_SOURCE[0]}")/lib/codex-runtime-dir.sh"
+  PLUGIN_DIR="$(codex_runtime_dir "$PLUGIN_DIR")"
+  echo "install-runtime-deps.sh: Codex plugin: installing into $PLUGIN_DIR, not the plugin folder" >&2
+fi
+
 if ! command -v node >/dev/null 2>&1; then
   echo "install-runtime-deps.sh: 'node' not found on PATH — required to parse plugin.json runtimeDependencies" >&2
   exit 1

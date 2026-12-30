@@ -204,6 +204,10 @@
       "types": "./dist/read-seam/memory.d.ts",
       "import": "./dist/read-seam/memory.js"
     },
+    "./codex-preflight": {
+      "types": "./dist/codex/preflight.d.ts",
+      "import": "./dist/codex/preflight.js"
+    },
     "./routing-table": {
       "types": "./dist/routing/load-table.d.ts",
       "import": "./dist/routing/load-table.js"

@@ -385,6 +385,11 @@ export function createDoctorCommand(
       'run only the check with this id (e.g. attestation-governance); used by the SessionStart hook (AISDLC-561)',
     )
     .option('--task <id>', 'task id for task-scoped checks (lease-push-preflight, AISDLC-798)')
+    .option(
+      '--codex-denied-call',
+      'also make one harmless Codex call that the guards must deny; it uses your Codex plan',
+      false,
+    )
     .option('--fix', 'apply the safe/mechanical auto-fixes, then re-report', false)
     .option(
       '--strict',
@@ -392,13 +397,27 @@ export function createDoctorCommand(
       false,
     )
     .action(
-      async (opts: { fix?: boolean; strict?: boolean; only?: string; task?: string }, cmd) => {
+      async (
+        opts: {
+          fix?: boolean;
+          strict?: boolean;
+          only?: string;
+          task?: string;
+          codexDeniedCall?: boolean;
+        },
+        cmd,
+      ) => {
         const globalOpts = cmd.parent?.opts() ?? {};
         const format = globalOpts.format ?? 'table';
         const projectDir = process.cwd();
 
         const adapters = buildAdapters();
-        const ctx = { projectDir, adapters, ...(opts.task ? { taskId: opts.task } : {}) };
+        const ctx = {
+          projectDir,
+          adapters,
+          ...(opts.task ? { taskId: opts.task } : {}),
+          ...(opts.codexDeniedCall ? { codexDeniedCall: true } : {}),
+        };
 
         if (opts.fix) {
           const fixes = runDoctorFixes(ctx);

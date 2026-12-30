@@ -3,7 +3,8 @@
 **Status:** The behaviour of the Codex CLI that RFC-0074 rests on was tested on
 2026-12-29 with `codex-cli 0.177.3` (AISDLC-1914). **0.177.3 is the minimum
 version** (RFC-0074 OQ-5); older versions are not supported. The Codex plugin is
-generated (see "The generated plugin" below); installing it is a later task. The
+generated (see "The generated plugin" below); see "Install" for how to set it
+up. The
 `--spawner codex` sections below describe the earlier bridge, which this test
 did not run again. For cross-harness review, see
 [`docs/operations/cross-harness-review.md`](./cross-harness-review.md).
@@ -87,6 +88,52 @@ and `<!-- /claude-code -->`.
 
 The MCP server starts in the plugin folder, so it finds the project only when
 `AI_SDLC_PROJECT_ROOT` is set where Codex is launched.
+
+## Install
+
+One procedure. Run it in the project that Codex will work in.
+
+1. **Install.** Codex 0.177.3 or newer, signed in. Then add the marketplace from a
+   checkout of this repository and install the generated plugin:
+
+   ```bash
+   codex plugin marketplace add <path to the ai-sdlc checkout>
+   codex plugin add ai-sdlc@ai-sdlc-codex
+   ```
+
+   If `codex plugin list` shows an `ai-sdlc` plugin imported from Claude Code,
+   remove it first (`codex plugin remove ai-sdlc@<marketplace>`).
+
+2. **Trust the hooks by hand.** Start `codex`. On "Hooks need review", read the
+   hooks and choose "Trust all and continue". Leave every ai-sdlc hook on. Only
+   you can do this: ai-sdlc never writes a trust record and never skips the trust
+   step.
+
+3. **Run `doctor`.** It reports each check without calling a model:
+
+   ```bash
+   ai-sdlc doctor --only codex
+   ai-sdlc doctor --only codex --codex-denied-call   # one call, uses your plan
+   ```
+
+Repeat steps 2 and 3 after every plugin update: a changed plugin is not guarded
+until you trust it again.
+
+The plugin's scripts install its dependencies under
+`$CODEX_HOME/ai-sdlc-runtime/<key>/`, not in the plugin folder. The key follows
+the content of `plugin.json`, so an update with other pins installs afresh; old
+folders can be deleted. Codex cannot fingerprint a plugin folder that holds
+`node_modules`, and then skips every hook of the plugin (observed with 0.177.3,
+AISDLC-1918). Do not install anything into the plugin folder.
+
+### Preflight
+
+`codexPreflight` (`pipeline-cli/src/codex/preflight.ts`) refuses a run, naming
+the missing step, unless: the version is at least 0.177.3 and readable; the
+`hooks/list` of `codex app-server` shows each guard as present, enabled and
+trusted; `model/list` offers each model the run needs; and one `touch` call that
+the guards must deny is denied. A version newer than the last tested one warns.
+`doctor` runs the first three; a task run runs all four (AISDLC-1920).
 
 ## Positioning
 
