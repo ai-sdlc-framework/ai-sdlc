@@ -1,0 +1,491 @@
+{
+  "schemaVersion": 1,
+  "ref": "runs-view-mockup-approval",
+  "draftSha256": "0d3a37a523ba131b4e942ab003051858a28ffd4186bf728cbfa6ae2661e05932",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-30T17:08:37Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The Runs view shows each run of a task, its conversation and its logs",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 3,
+        "quote": "a Runs view shows the history, conversation and logs of each task run"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0072 says the operator approves the screen before it is built, as in DEC-0579",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 184,
+        "quote": "The mockup is a sketch. As with DEC-0579, the operator approves the screen before it is built."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "DEC-0579 is recorded",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0579"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "AISDLC-1695.1 is blocked until the operator approves the mockup in its file",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 18,
+        "quote": "Waits on the operator to approve the mockup in this file"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "AISDLC-1906 depends on AISDLC-1695.1",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1906 - live state of a running attempt.md",
+        "line": 14,
+        "quote": "  - AISDLC-1695.1"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "AISDLC-1905 is also blocked on the approval of the same mockup",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1905 - control service calls for runs.md",
+        "line": 17,
+        "quote": "Waits on the operator to approve the mockup of the Runs view in AISDLC-1695.1"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1695.1 depends on AISDLC-1905",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 13,
+        "quote": "  - AISDLC-1905"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The planner asked on 2026-12-30 whether the operator approves the Runs and Extensions screens",
+      "status": "checked",
+      "source": {
+        "command": "extract of the approval sentence, entry 2026-12-30T16:50:00.160Z, from ~/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc/b12f4d80-fd43-493f-9818-805560ba0ad7.jsonl",
+        "output": "**Mockups:** do you approve the Runs and Extensions screens?",
+        "ranAt": "2026-12-30T17:08:37Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The operator answered that they approve the mock ups",
+      "status": "checked",
+      "source": {
+        "command": "extract of the approval sentence, entry e2e0ece6-f4ef-485d-aca5-d898862adcca, from ~/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc/b12f4d80-fd43-493f-9818-805560ba0ad7.jsonl",
+        "output": "yes I approve the mock ups, 6.",
+        "ranAt": "2026-12-30T17:08:37Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Earlier planner messages named the Runs mockup of AISDLC-1695.1",
+      "status": "checked",
+      "source": {
+        "command": "search of earlier session .jsonl files for AISDLC-1695.1 and mockup (870b9696, 2026-12-30T13:29:21Z)",
+        "output": "**Mockups:** approve Runs (AISDLC-1695.1) and Extensions (RFC-0073)?",
+        "ranAt": "2026-12-30T17:08:37Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The Runs mockup is in the task file",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 36,
+        "quote": "**Mockup (for the operator to approve), from RFC-0072.**"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The task file and RFC-0072 with the mockup are on origin/main",
+      "status": "checked",
+      "source": {
+        "command": "git show origin/main:<task file> | grep -c 'Mockup (for the operator'; git show origin/main:spec/rfcs/RFC-0072-agent-run-history.md | grep -n 'approves the screen'",
+        "output": "1\n184:The mockup is a sketch. As with DEC-0579, the operator approves the screen before it is built.",
+        "ranAt": "2026-12-30T17:08:37Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The view makes no write call",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0072-agent-run-history.md",
+        "line": 161,
+        "quote": "No write call is added."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The task asks for the browser layout test and keyboard use",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 81,
+        "quote": "The view is in the browser layout test, can be used by keyboard"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The app has a design system whose tokens a test enforces",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/DESIGN.md",
+        "line": 455,
+        "quote": "take every color, size, space, radius, shadow and duration from `tokens.css`"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The task lists that only task claims are listed (DEC-0741)",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 57,
+        "quote": "Only task claims are listed, not planner or dispatch sessions (OQ-4, DEC-0741)."
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The task lists that secret-shaped text is always hidden (DEC-0739)",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 58,
+        "quote": "Text that looks like a secret is always hidden"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The task lists that Runs after Sessions moves number keys of the entries below by one",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 59,
+        "quote": "\"Runs\" after \"Sessions\" moves the number keys of Worktrees, Settings and Resources by one."
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "A menu entry gets the key String(index + 1)",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/keys/bindings.ts",
+        "line": 98,
+        "quote": "key: String(index + 1),"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The menu has nine entries today, so a tenth entry would be given the key \"10\"",
+      "status": "checked",
+      "source": {
+        "command": "sed -n '/MENU_ENTRIES = \\[/,/] as const/p' desktop-app/src/menu.ts",
+        "output": "Decisions, Plans, Tasks, Knowledge, Memories, Sessions, Worktrees, Settings, Resources (9 entries)",
+        "ranAt": "2026-12-30T17:08:37Z"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "The task lists that \"sent back\" is derived from a later attempt at the same task",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 60,
+        "quote": "It would be derived from a later attempt at the same task."
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "DEC-0741 is recorded",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0741"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "DEC-0739 is recorded",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0739"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "DEC-0739 is provisional until the security reviewer has checked the reader",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 87,
+        "quote": "OQ-2 (DEC-0739) stays provisional until the security reviewer has checked the reader"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "The Extensions screen of the 2026-12-28 mockup lists kind, name, source and an on switch, with none of the four marks",
+      "status": "checked",
+      "source": {
+        "command": "read function ext() in .ai-sdlc/artifacts/_drafts/desktop-plans-extensions-2026-12-28/mockup.html; case-insensitive counts of the mark names in the whole file",
+        "output": "ext() rows: x.k, x.n, x.from, SW(x) switch for plugins and MCP servers; 'switched off' 0, 'not known' 0, 'in use' 0",
+        "ranAt": "2026-12-30T17:08:37Z"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "DEC-0747 sets four marks that the operator approves in the Phase 1 mockup",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0073-extensions-manager.md",
+        "line": 245,
+        "quote": "operator approves the marks in the Phase 1 mockup."
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "DEC-0747 is recorded",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0747"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "AC #1 of AISDLC-1695.1 asks for the recorded approval",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 75,
+        "quote": "#1 The operator has approved the mockup, and the approval is recorded in a decision record."
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "The prepared update of AISDLC-1695.1 (not on main) will write that the tenth menu entry uses the key 0",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/mockup-approval-2026-12-30/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 55,
+        "quote": "The menu then has ten entries, and the tenth uses the key 0."
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "The prepared update (not on main) will write an acceptance criterion for the key 0",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/mockup-approval-2026-12-30/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 78,
+        "quote": "#8 The tenth menu entry opens with the key 0, and the keys of the first nine work (test)."
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "The prepared update (not on main) will write an acceptance criterion for screenshots next to the mockup",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/mockup-approval-2026-12-30/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md",
+        "line": 79,
+        "quote": "#9 The PR has screenshots of the view next to the mockup, in light and dark."
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "The key 0 is bound only with the cmd scope (zoom reset), so plain 0 is free",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/keys/bindings.ts",
+        "line": 116,
+        "quote": "['reset', '0', 'Actual size'],"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "The zoom bindings have scope cmd",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/keys/bindings.ts",
+        "line": 120,
+        "quote": "scope: 'cmd',"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "task file of AISDLC-1695.1 exists",
+      "status": "checked",
+      "what": "task file of AISDLC-1695.1",
+      "exists": {
+        "path": "backlog/tasks/aisdlc-1695.1 - desktop app Logs screen shows the timeline of a task run.md"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "task file of AISDLC-1906 exists",
+      "status": "checked",
+      "what": "task file of AISDLC-1906",
+      "exists": {
+        "path": "backlog/tasks/AISDLC-1906 - live state of a running attempt.md"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "RFC-0072 exists",
+      "status": "checked",
+      "what": "RFC-0072",
+      "exists": {
+        "path": "spec/rfcs/RFC-0072-agent-run-history.md"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "task file of AISDLC-1905 exists",
+      "status": "checked",
+      "what": "task file of AISDLC-1905",
+      "exists": {
+        "path": "backlog/tasks/AISDLC-1905 - control service calls for runs.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The operator looked at the Runs mockup before the answer",
+      "status": "checked",
+      "restsOn": ["f8", "f9", "f10"],
+      "falsifiedBy": "the operator says that they had not seen it"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The approval is cheap to give and a wrong screen is not cheap",
+      "status": "checked",
+      "restsOn": ["f2", "f11"],
+      "falsifiedBy": "getting the approval delays work more than rebuilding the screen would"
+    }
+  ],
+  "draft": "RFC-0072 (agent run history): is the mockup of the Runs view approved, so that tasks AISDLC-1905 and AISDLC-1695.1 can be built?\n\n1. Requirement. The Runs view shows every task run, what its agents did and its logs. RFC-0072 says that the operator approves the screen before it is built, as in DEC-0579. That still holds, because the approval is cheap and a wrong screen is not.\n2. Problem. The task AISDLC-1695.1 holds the mockup and is blocked until the operator approves it. AISDLC-1905 (the read calls that the view needs) is blocked by the same approval. AISDLC-1906 (live state of a running attempt) waits for it.\n3. Evidence. The planner asked in the session on 2026-12-30: \"do you approve the Runs and Extensions screens?\" The operator typed: \"yes I approve the mock ups\". The Runs mockup is in the task file and in RFC-0072 on main.\n4. Options.\na: Approve the Runs mockup as it is drawn. It builds the read calls of AISDLC-1905 and the Runs view of AISDLC-1695.1. Undo is easy, because the view only reads and can be changed or removed later.\nb: Approve it with changes. It builds the same view after the mockup is changed in the task file and in RFC-0072. Undo is easy, because only text changes before the build.\nc: Do not approve it. It builds nothing, and AISDLC-1905, AISDLC-1695.1 and AISDLC-1906 stay blocked. Undo is easy, because the approval can be given later.\nWhat would make us reject all of these: the operator no longer wants run history in the app.\n5. Recommendation: a. The strongest case against it is that the mockup is a text sketch, so spacing, colors and small windows are not decided. It survives because the task asks for the browser layout test and keyboard use, and the view can be changed later at low cost.\nThe approval covers the four points that the task lists to confirm with the mockup: only task claims are listed (DEC-0741), text that looks like a secret is always hidden (DEC-0739), \"Runs\" comes after \"Sessions\" and moves the number keys of the entries below it by one, and \"sent back\" is derived from a later attempt at the same task.\nOne gap is added to the task: the menu has nine entries today, so a tenth would get the key \"10\", which nobody can press. The tenth entry uses the key 0 instead.\nThis record does not cover the Extensions screen, although the answer named both mockups. The planner asks again for that one. The mockup of that screen from 2026-12-28 does not show the four marks of DEC-0747, which the operator has to see first.\nTrace. Exists: the task files AISDLC-1905, AISDLC-1695.1 and AISDLC-1906, and RFC-0072 on main. Written: the `blocked` fields of AISDLC-1905 and AISDLC-1695.1 are removed after this record.\nSilent failure: the task is unblocked and the view differs from the mockup. A new acceptance criterion of AISDLC-1695.1 asks for screenshots next to the mockup in the pull request.\n6. Domain review. The operator owns this approval. DEC-0739 stays provisional until the security reviewer has checked the reader.\nCheck: we assume that the operator looked at the Runs mockup before the answer. This rests on the question, which names the Runs screen, and on earlier messages that named the task file. It is false if the operator says that they had not seen it.\n",
+  "structure": {
+    "situation": "The task for the Runs view in the desktop app waits until the operator approves its mockup.",
+    "links": [
+      {
+        "to": "DEC-0579",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "RFC-0072 says that the operator approves the screen before it is built, as in DEC-0579."
+      },
+      {
+        "to": "DEC-0741",
+        "type": "relates",
+        "basis": "quoted",
+        "quote": "only task claims are listed (DEC-0741)"
+      },
+      {
+        "to": "DEC-0739",
+        "type": "relates",
+        "basis": "quoted",
+        "quote": "DEC-0739 stays provisional until the security reviewer has checked the reader."
+      },
+      {
+        "to": "DEC-0747",
+        "type": "relates",
+        "basis": "quoted",
+        "quote": "does not show the four marks of DEC-0747"
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "The read calls of AISDLC-1905 and the Runs view of AISDLC-1695.1.",
+          "quote": "It builds the read calls of AISDLC-1905 and the Runs view of AISDLC-1695.1."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The view only reads and can be changed or removed.",
+          "quote": "Undo is easy, because the view only reads and can be changed or removed later."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "The same view after the mockup is changed in the task file and in RFC-0072.",
+          "quote": "It builds the same view after the mockup is changed in the task file and in RFC-0072."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Only text changes before the build.",
+          "quote": "Undo is easy, because only text changes before the build."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing, and AISDLC-1905, AISDLC-1695.1 and AISDLC-1906 stay blocked."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The approval can be given later.",
+          "quote": "Undo is easy, because the approval can be given later."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
