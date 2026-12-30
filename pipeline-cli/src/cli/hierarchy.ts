@@ -98,6 +98,7 @@ import {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { launchUsageIngestDetached } from '../usage/launch.js';
+import type { ModelRoutingJobOverrides } from '../hierarchy/model-routing-job.js';
 import os from 'node:os';
 import path from 'node:path';
 import { pipelineCliBin } from '../bin-dir.js';
@@ -656,6 +657,8 @@ export async function runHierarchyCli(
     reconcileNow?: () => void | Promise<void>;
     /** Replaces the parent upkeep pass of the tick (tests). */
     parentUpkeep?: () => Promise<ParentUpkeepResult>;
+    /** Replaces the collaborators of the model routing tick job (tests). */
+    modelRouting?: ModelRoutingJobOverrides;
     /** Replaces the per-tick usage ingest launch (tests). */
     usageIngest?: () => void;
     /** Replaces the daily board backup the tick runs (tests). */
@@ -2016,6 +2019,8 @@ export async function runHierarchyCli(
               : {}),
           });
         };
+        // AISDLC-1934: price refresh, routing revert and routing proposal, never waited for.
+        if (extras.detachTickJobs) startJob('model-routing');
         // AISDLC-1577: one log line per tick with the duration of each step.
         const timer = createTickTimer(deps.boardDir, () => deps.now().getTime());
         let tickExit = 1;
@@ -2506,7 +2511,7 @@ export async function runHierarchyCli(
           return 1;
         }
         const repoRoot = path.resolve(flags['work-dir'] ?? deps.cwd);
-        const { operational } = await playbookSetup(repoRoot, name);
+        const { operational, emit } = await playbookSetup(repoRoot, name);
         const wakeGh = createSnapshotRunner(extras.ghRun ?? deps.run, { boardDir: deps.boardDir });
         useGhReadCacheDir(deps.boardDir);
         const startedAt = deps.now();
@@ -2518,6 +2523,16 @@ export async function runHierarchyCli(
               boardDir: deps.boardDir,
               repoRoot,
               runner: defaultRunner,
+            });
+          } else if (name === 'model-routing') {
+            const { runModelRoutingJob } = await import('../hierarchy/model-routing-job.js');
+            await runModelRoutingJob({
+              repoRoot,
+              boardDir: deps.boardDir,
+              emit,
+              now: deps.now,
+              warn: note,
+              ...(extras.modelRouting ? { overrides: extras.modelRouting } : {}),
             });
           } else if (name === 'parent-upkeep') {
             try {

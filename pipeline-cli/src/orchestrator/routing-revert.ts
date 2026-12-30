@@ -148,6 +148,14 @@ function pct(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
 }
 
+/** Why the override exists, so a later table change can confirm it is still needed. */
+function overrideReason(e: RevertEvaluation): string {
+  return (
+    `${escapeForDecision(e.model)} approved ${pct(e.observedRate ?? 0)} of work first-pass over ` +
+    `${e.tasks} task(s), against ${pct(e.evidenceRate)} in the evidence for the table change`
+  );
+}
+
 function decisionBody(e: RevertEvaluation): string {
   const role = escapeForDecision(e.role);
   const cls = escapeForDecision(e.taskClass);
@@ -184,10 +192,11 @@ function fileDecision(
   decisionsDir: string,
   now: Date,
   env: NodeJS.ProcessEnv,
+  newId?: () => string,
 ): string | undefined {
   if (!isDecisionCatalogEnabled(env)) return undefined;
   return withEventLogLock({ workDir: decisionsDir }, () => {
-    const id = nextDecisionId({ workDir: decisionsDir });
+    const id = newId?.() ?? nextDecisionId({ workDir: decisionsDir });
     appendDecisionEvent(
       makeDecisionOpenedEvent({
         decisionId: id,
@@ -322,6 +331,7 @@ export async function runRoutingReverts(
           role: e.role,
           taskClass: e.taskClass,
           model: e.previousModel,
+          reason: overrideReason(e),
         });
         if (!written.ok) {
           opts.warn?.(
@@ -332,7 +342,7 @@ export async function runRoutingReverts(
         }
         let decisionId: string | undefined;
         try {
-          decisionId = fileDecision(e, decisionsDir, now, env);
+          decisionId = fileDecision(e, decisionsDir, now, env, deps.newDecisionId);
         } catch (err) {
           opts.warn?.(
             `[orchestrator] routing revert Decision not filed: ${err instanceof Error ? err.message : String(err)}`,

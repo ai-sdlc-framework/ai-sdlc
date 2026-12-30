@@ -46,21 +46,37 @@ afterEach(() => removeFixtureDir(dir));
 
 describe('writeOverride (strength-only)', () => {
   it('writes an override to a stronger model and records the table model it covers', () => {
-    const r = writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'opus' });
+    const r = writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: '*',
+      model: 'opus',
+      reason: 'test',
+    });
     expect(r).toEqual({
       ok: true,
-      override: { role: 'developer', taskClass: '*', model: 'opus', tableModel: 'sonnet' },
+      override: {
+        role: 'developer',
+        taskClass: '*',
+        model: 'opus',
+        reason: 'test',
+        tableModel: 'sonnet',
+      },
     });
     const file = JSON.parse(readFileSync(overridesPath(artifacts), 'utf8'));
     expect(file.overrides).toEqual([
-      { role: 'developer', taskClass: '*', model: 'opus', tableModel: 'sonnet' },
+      { role: 'developer', taskClass: '*', model: 'opus', reason: 'test', tableModel: 'sonnet' },
     ]);
     expect(findOverride(readOverrideEntries(artifacts), table, 'developer', 'bug')).toBe('opus');
   });
 
   it('refuses a weaker or equal model and writes nothing', () => {
     for (const model of ['haiku', 'sonnet']) {
-      const r = writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model });
+      const r = writeOverride(artifacts, table, {
+        role: 'developer',
+        taskClass: '*',
+        model,
+        reason: 'test',
+      });
       expect(r).toEqual({ ok: false, reason: 'model is not stronger than the table cell' });
     }
     expect(readOverrideEntries(artifacts)).toEqual([]);
@@ -68,17 +84,42 @@ describe('writeOverride (strength-only)', () => {
 
   it('refuses a model outside the strength order and a role with no cell', () => {
     expect(
-      writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'mystery' }),
+      writeOverride(artifacts, table, {
+        role: 'developer',
+        taskClass: '*',
+        model: 'mystery',
+        reason: 'test',
+      }),
     ).toMatchObject({ ok: false, reason: 'model is not in the strength order' });
     expect(
-      writeOverride(artifacts, table, { role: 'nobody', taskClass: '*', model: 'opus' }),
+      writeOverride(artifacts, table, {
+        role: 'nobody',
+        taskClass: '*',
+        model: 'opus',
+        reason: 'test',
+      }),
     ).toMatchObject({ ok: false, reason: 'no table cell for this role and class' });
   });
 
   it('replaces an earlier override for the same cell and keeps others', () => {
-    writeOverride(artifacts, table, { role: 'developer', taskClass: 'chore', model: 'sonnet' });
-    writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'sonnet' });
-    writeOverride(artifacts, table, { role: 'developer', taskClass: 'chore', model: 'opus' });
+    writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: 'chore',
+      model: 'sonnet',
+      reason: 'test',
+    });
+    writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: '*',
+      model: 'sonnet',
+      reason: 'test',
+    });
+    writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: 'chore',
+      model: 'opus',
+      reason: 'test',
+    });
     const entries = readOverrideEntries(artifacts) as Array<{ taskClass: string; model: string }>;
     expect(entries.map((e) => `${e.taskClass}:${e.model}`).sort()).toEqual(['chore:opus']);
   });
@@ -86,13 +127,23 @@ describe('writeOverride (strength-only)', () => {
   it('creates the artifacts directory when it does not exist yet', () => {
     const fresh = join(dir, 'fresh', 'artifacts');
     expect(
-      writeOverride(fresh, table, { role: 'developer', taskClass: '*', model: 'opus' }).ok,
+      writeOverride(fresh, table, {
+        role: 'developer',
+        taskClass: '*',
+        model: 'opus',
+        reason: 'test',
+      }).ok,
     ).toBe(true);
   });
 
   it('refuses a symlinked _routing directory that leaves the artifacts directory', () => {
     symlinkSync(outside, join(artifacts, '_routing'));
-    const r = writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'opus' });
+    const r = writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: '*',
+      model: 'opus',
+      reason: 'test',
+    });
     expect(r).toEqual({ ok: false, reason: 'path leaves the artifacts directory' });
     expect(() => readFileSync(join(outside, 'overrides.json'))).toThrow();
   });
@@ -102,7 +153,12 @@ describe('writeOverride (strength-only)', () => {
     const target = join(outside, 'target.json');
     writeFileSync(target, '{"version":1,"overrides":[]}');
     symlinkSync(target, overridesPath(artifacts));
-    const r = writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'opus' });
+    const r = writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: '*',
+      model: 'opus',
+      reason: 'test',
+    });
     expect(r).toEqual({ ok: false, reason: 'path leaves the artifacts directory' });
     expect(readFileSync(target, 'utf8')).toBe('{"version":1,"overrides":[]}');
   });
@@ -129,13 +185,23 @@ describe('writeOverride (strength-only)', () => {
     mkdirSync(join(artifacts, 'real-routing'));
     symlinkSync(join(artifacts, 'real-routing'), join(artifacts, '_routing'));
     expect(
-      writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'opus' }).ok,
+      writeOverride(artifacts, table, {
+        role: 'developer',
+        taskClass: '*',
+        model: 'opus',
+        reason: 'test',
+      }).ok,
     ).toBe(true);
   });
 
   it('reports an unwritable overrides file as a refusal, not a throw', () => {
     mkdirSync(overridesPath(artifacts), { recursive: true });
-    const r = writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'opus' });
+    const r = writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: '*',
+      model: 'opus',
+      reason: 'test',
+    });
     expect(r.ok).toBe(false);
   });
 
@@ -147,6 +213,7 @@ describe('writeOverride (strength-only)', () => {
         role: 'developer',
         taskClass: '*',
         model: 'opus',
+        reason: 'test',
       }),
     ).toEqual({ ok: false, reason: 'could not create the artifacts directory' });
   });
@@ -172,7 +239,12 @@ describe('hand-edited overrides', () => {
 
 describe('dropStaleOverrides', () => {
   it('drops an override once its table cell changed, and keeps the rest', () => {
-    writeOverride(artifacts, table, { role: 'developer', taskClass: '*', model: 'opus' });
+    writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: '*',
+      model: 'opus',
+      reason: 'test',
+    });
     const changed: RoutingTable = {
       ...table,
       cells: { ...table.cells, developer: { ...table.cells.developer, '*': { model: 'haiku' } } },
@@ -180,13 +252,18 @@ describe('dropStaleOverrides', () => {
     expect(dropStaleOverrides(artifacts, table)).toEqual([]);
     const dropped = dropStaleOverrides(artifacts, changed);
     expect(dropped).toEqual([
-      { role: 'developer', taskClass: '*', model: 'opus', tableModel: 'sonnet' },
+      { role: 'developer', taskClass: '*', model: 'opus', reason: 'test', tableModel: 'sonnet' },
     ]);
     expect(readOverrideEntries(artifacts)).toEqual([]);
   });
 
   it('drops an override whose cell no longer exists', () => {
-    writeOverride(artifacts, table, { role: 'developer', taskClass: 'chore', model: 'opus' });
+    writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: 'chore',
+      model: 'opus',
+      reason: 'test',
+    });
     const { developer: _gone, ...rest } = table.cells;
     expect(dropStaleOverrides(artifacts, { ...table, cells: rest })).toHaveLength(1);
   });
@@ -212,5 +289,27 @@ describe('dropStaleOverrides', () => {
     );
     symlinkSync(target, overridesPath(artifacts));
     expect(dropStaleOverrides(artifacts, table)).toEqual([]);
+  });
+});
+
+describe('override reason', () => {
+  it('refuses to write an override without a non-empty reason', () => {
+    const r = writeOverride(artifacts, table, {
+      role: 'developer',
+      taskClass: '*',
+      model: 'opus',
+      reason: '  ',
+    });
+    expect(r).toEqual({ ok: false, reason: 'an override needs a reason' });
+    expect(readOverrideEntries(artifacts)).toEqual([]);
+  });
+
+  it('still reads an entry that has no reason', () => {
+    const entry = { role: 'developer', taskClass: '*', model: 'opus' };
+    mkdirSync(join(artifacts, '_routing'), { recursive: true });
+    writeFileSync(overridesPath(artifacts), JSON.stringify({ version: 1, overrides: [entry] }));
+    const entries = readOverrideEntries(artifacts);
+    expect(entries).toEqual([entry]);
+    expect(findOverride(entries, table, 'developer', 'chore')).toBe('opus');
   });
 });
