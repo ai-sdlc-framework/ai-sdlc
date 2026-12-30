@@ -23,14 +23,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_DIR="${CLAUDE_PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")}"
-# AISDLC-1918: Codex fingerprints the plugin folder before it runs a hook. A
-# node_modules folder in it makes Codex skip EVERY hook of the plugin, so under
-# Codex the runtime dependencies are installed outside the plugin folder.
+# AISDLC-1918: under Codex nothing is installed in the plugin folder.
 if [ -f "$PLUGIN_DIR/.codex-plugin/plugin.json" ]; then
-  RUNTIME_DIR="${CODEX_HOME:-$HOME/.codex}/ai-sdlc-runtime"
-  mkdir -p "$RUNTIME_DIR"
-  cp "$PLUGIN_DIR/plugin.json" "$RUNTIME_DIR/plugin.json"
-  PLUGIN_DIR="$RUNTIME_DIR"
+  . "$SCRIPT_DIR/lib/codex-runtime-dir.sh"
+  PLUGIN_DIR="$(codex_runtime_dir "$PLUGIN_DIR")"
 fi
 SERVER_BIN="$PLUGIN_DIR/node_modules/@ai-sdlc/plugin-mcp-server/dist/bin.js"
 LOCK_FILE="$PLUGIN_DIR/.ai-sdlc-install.lock"

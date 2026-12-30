@@ -119,8 +119,10 @@ One procedure. Run it in the project that Codex will work in.
 Repeat steps 2 and 3 after every plugin update: a changed plugin is not guarded
 until you trust it again.
 
-The MCP server installs its dependencies under `$CODEX_HOME/ai-sdlc-runtime/`,
-not in the plugin folder. Codex cannot fingerprint a plugin folder that holds
+The plugin's scripts install its dependencies under
+`$CODEX_HOME/ai-sdlc-runtime/<key>/`, not in the plugin folder. The key follows
+the content of `plugin.json`, so an update with other pins installs afresh; old
+folders can be deleted. Codex cannot fingerprint a plugin folder that holds
 `node_modules`, and then skips every hook of the plugin (observed with 0.177.3,
 AISDLC-1918). Do not install anything into the plugin folder.
 

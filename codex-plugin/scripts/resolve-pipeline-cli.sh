@@ -303,6 +303,23 @@ if [ -n "$REPO_WORKTREE_ROOT" ] && _is_pipeline_cli_workspace "$REPO_WORKTREE_RO
   exit 1
 fi
 
+# ── Codex plugin (AISDLC-1918) ──────────────────────────────────────────────
+# Its dependencies live outside the plugin folder, and no Claude Code install is
+# used in their place: the plugin's own pins apply.
+if [ -n "$SELF_PLUGIN_DIR" ] && [ -f "$SELF_PLUGIN_DIR/.codex-plugin/plugin.json" ]; then
+  . "$SELF_SCRIPT_DIR/lib/codex-runtime-dir.sh"
+  RUNTIME_DIR="$(codex_runtime_dir "$SELF_PLUGIN_DIR")"
+  if ! _deps_complete "$RUNTIME_DIR"; then
+    bash "$SELF_SCRIPT_DIR/install-runtime-deps.sh" "$SELF_PLUGIN_DIR" >&2 || true
+  fi
+  if _deps_complete "$RUNTIME_DIR"; then
+    printf '%s' "$RUNTIME_DIR/$PIPELINE_CLI_REL"
+    exit 0
+  fi
+  _error "the runtime dependencies in $RUNTIME_DIR are missing or differ from the plugin pins. Run: bash \"$SELF_SCRIPT_DIR/install-runtime-deps.sh\" \"$SELF_PLUGIN_DIR\""
+  exit 1
+fi
+
 # ── Topology 1: CLAUDE_PLUGIN_DIR set + deps bundled ────────────────────────
 if [ -n "${CLAUDE_PLUGIN_DIR:-}" ]; then
   CANDIDATE="$CLAUDE_PLUGIN_DIR/$PIPELINE_CLI_REL"
