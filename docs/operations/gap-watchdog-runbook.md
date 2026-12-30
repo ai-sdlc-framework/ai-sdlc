@@ -19,6 +19,9 @@ To check it:
 - `cli-hierarchy status` prints `watchdog: report <age>s old, <n> open gap(s)` and one line per open gap. `status --check` exits non-zero while a gap is open.
 - `watchdog stale` in `status` means the plist is installed but the report is missing or older than 90 seconds (three runs). Look at `watchdog-job.log` and run `launchctl list | grep com.ai-sdlc.watchdog`.
 - `ai-sdlc doctor` (check `watchdog-job`) warns when a repository with a hierarchy has no installed job or no loaded job. A job that was never installed is otherwise silent.
+- `watchdog slow` in `status` means more than half of the last 20 runs took over 5 seconds (`status --json`: `watchdogSlowRuns`).
+- `watchdog.jsonl` is trimmed once it passes 4 MB: the last 2 MB stay, and so do the older repair and restart records a later run still looks up. A run reads only the last 4 MB.
+- The last error quoted on a `failed-verdict` item is read from the logs when the item first appears and then carried over from the previous report.
 - A run takes `<board>/watchdog.lock`. A run that finds it held logs `overlap` to `watchdog.jsonl`.
 
 ## 2. The hand-off table

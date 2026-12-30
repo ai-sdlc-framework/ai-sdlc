@@ -20,7 +20,7 @@
  * restarts. Every restart is appended to `watchdog.jsonl` as `{"componentRestart": {...}}`.
  */
 
-import { appendFileSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { repoRootOfBoard } from '../dispatch/board.js';
@@ -33,7 +33,7 @@ import { hierarchyRestart, isBusy, restartScheduler, restartWebhookReceiver } fr
 import { readRosterChecked } from './roster.js';
 import type { HierarchyDeps } from './types.js';
 import { webhookHealth, webhookStatus, type WebhookHealth } from './webhook.js';
-import { WATCHDOG_LOG_FILE } from './watchdog-repairs.js';
+import { WATCHDOG_LOG_FILE, watchdogLogLines } from './watchdog-log.js';
 
 export const RESTART_COMPONENTS = ['host', 'scheduler', 'webhook'] as const;
 export type RestartComponent = (typeof RESTART_COMPONENTS)[number];
@@ -230,21 +230,15 @@ export function detectBadComponents(
 
 /** The records of one component, oldest first. */
 function historyOf(boardDir: string, component: RestartComponent): ComponentRestartRecord[] {
-  let text: string;
-  try {
-    text = readFileSync(path.join(boardDir, WATCHDOG_LOG_FILE), 'utf8').slice(-400_000);
-  } catch {
-    return [];
-  }
   const out: ComponentRestartRecord[] = [];
-  for (const line of text.split('\n')) {
+  for (const line of watchdogLogLines(boardDir)) {
     if (!line.includes('"componentRestart"')) continue;
     try {
       const r = (JSON.parse(line) as { componentRestart?: ComponentRestartRecord })
         .componentRestart;
       if (r && r.component === component) out.push(r);
     } catch {
-      /* a cut first line contributes nothing */
+      /* a bad line contributes nothing */
     }
   }
   return out;
