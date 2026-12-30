@@ -11,6 +11,8 @@ const restartMocks = vi.hoisted(() => ({
 }));
 vi.mock('./restart.js', () => restartMocks);
 
+import { defaultHierarchyDeps } from '../cli/hierarchy.js';
+import { buildIdOf } from './code-build.js';
 import { LOOP_STATE_FILENAME } from './dispatch-loop.js';
 import { writeHold } from './hold.js';
 import { runWatchdog, openGapLines } from './watchdog.js';
@@ -62,8 +64,6 @@ const good: ComponentReaders = {
   hostName: () => 'dispatch',
   hostCwd: () => ROOT,
   projectRoot: () => ROOT,
-  processStartedAtMs: () => T0.getTime(),
-  buildWrittenAtMs: () => T0.getTime() - 1000,
   webhook: () => undefined,
   judgmentDown: () => undefined,
 };
@@ -120,18 +120,12 @@ describe('detectBadComponents', () => {
     expect(bad[0]!.evidence).toContain('not the project root');
   });
 
-  it('finds a dead scheduler pid and a scheduler older than the build', () => {
+  it('finds a dead scheduler pid', () => {
     const { dir, deps } = setup();
     tick(dir, T0);
     writeFileSync(path.join(dir, 'reconcile-scheduler.json'), JSON.stringify({ pid: 4242 }));
     const dead = { ...deps, isAlive: () => false } as HierarchyDeps;
     expect(detectBadComponents(dead, good)[0]!.evidence).toContain('is dead');
-    const old = detectBadComponents(deps, {
-      ...good,
-      processStartedAtMs: () => T0.getTime() - 10 * 86_400_000,
-    });
-    expect(old[0]!.component).toBe('scheduler');
-    expect(old[0]!.evidence).toContain('before the build');
   });
 
   it('finds a silent webhook receiver while the forwarder is alive', () => {
@@ -155,6 +149,65 @@ describe('detectBadComponents', () => {
       },
     });
     expect(bad).toEqual([]);
+  });
+});
+
+describe('scheduler on another build (AISDLC-1967)', () => {
+  // The default dependencies of the CLI: no `binPath`, no `buildId`, no injected build reader.
+  function cliDeps(build: string | undefined): { dir: string; deps: HierarchyDeps } {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const cli = defaultHierarchyDeps({ 'board-dir': dir });
+    expect(cli.binPath).toBeUndefined();
+    writeFileSync(path.join(dir, 'reconcile-scheduler.json'), JSON.stringify({ pid: 1, build }));
+    return { dir, deps: { ...cli, now: deps.now, isAlive: () => true } };
+  }
+
+  it('restarts a live scheduler once two runs saw the same build on disk', async () => {
+    const { deps } = cliDeps('0000000000000000');
+    const a = fakes();
+    expect(await runComponentRestarts(deps, a, good)).toEqual([]);
+    const out = await runComponentRestarts(deps, a, good);
+    expect(out).toEqual([
+      expect.objectContaining({ component: 'scheduler', outcome: 'restarted' }),
+    ]);
+    expect(out[0]!.evidence).toContain(`the build on disk is ${buildIdOf()}`);
+    expect(a.calls).toEqual(['scheduler']);
+  });
+
+  it('leaves a scheduler on the same build, however new the files are', async () => {
+    // A content hash: the modification times of the files play no part.
+    const { deps } = cliDeps(buildIdOf());
+    const a = fakes();
+    await runComponentRestarts(deps, a, good);
+    await runComponentRestarts(deps, a, good);
+    expect(a.calls).toEqual([]);
+  });
+
+  it('leaves a scheduler with no recorded build', async () => {
+    const { deps } = cliDeps(undefined);
+    const a = fakes();
+    await runComponentRestarts(deps, a, good);
+    await runComponentRestarts(deps, a, good);
+    expect(a.calls).toEqual([]);
+  });
+
+  it('waits while the build on disk differs between consecutive runs', async () => {
+    const { deps } = cliDeps('old');
+    const a = fakes();
+    for (const build of ['b1', 'b2', undefined, 'b2', 'b3']) {
+      await runComponentRestarts({ ...deps, buildId: () => build }, a, good);
+    }
+    expect(a.calls).toEqual([]);
+    await runComponentRestarts({ ...deps, buildId: () => 'b3' }, a, good);
+    expect(a.calls).toEqual(['scheduler']);
+  });
+
+  it('restarts a dead scheduler on the first run', async () => {
+    const { deps } = cliDeps(buildIdOf());
+    const a = fakes();
+    await runComponentRestarts({ ...deps, isAlive: () => false }, a, good);
+    expect(a.calls).toEqual(['scheduler']);
   });
 });
 

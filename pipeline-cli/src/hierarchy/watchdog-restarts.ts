@@ -6,8 +6,9 @@
  * - `host` (the dispatch session): the last tick is older than three intervals or was made by the
  *   scheduler (the host missed them), or its working directory is not the project root (the stall of
  *   2026-12-03).
- * - `scheduler` (the reconcile scheduler): a recorded pid that is dead, or a process that started before the
- *   build on disk was written (pid 46721 of 2026-11-30).
+ * - `scheduler` (the reconcile scheduler): a recorded pid that is dead, or a recorded build that differs from
+ *   the build on disk (AISDLC-1967). The build on disk must be the same as at the previous watchdog run, so a
+ *   rebuild in progress restarts nothing.
  * - `webhook` (the receiver): PR activity with no delivered event while the receiver and the forwarder are
  *   alive.
  *
@@ -20,14 +21,15 @@
  * restarts. Every restart is appended to `watchdog.jsonl` as `{"componentRestart": {...}}`.
  */
 
-import { appendFileSync, statSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { repoRootOfBoard } from '../dispatch/board.js';
+import { buildIdOf } from './code-build.js';
 import { readLoopState } from './dispatch-loop.js';
 import { hostTickStale } from './host-liveness.js';
 import { judgmentLiveness } from './judgment-liveness.js';
-import { readPid } from './reconcile-scheduler.js';
+import { readPid, readSchedulerBuild } from './reconcile-scheduler.js';
 import { readSessionRegistry } from './registry.js';
 import { hierarchyRestart, isBusy, restartScheduler, restartWebhookReceiver } from './restart.js';
 import { readRosterChecked } from './roster.js';
@@ -40,6 +42,8 @@ export type RestartComponent = (typeof RESTART_COMPONENTS)[number];
 
 /** One restart per component per this long. */
 export const RESTART_COOLDOWN_MS = 30 * 60_000;
+/** The build on disk as the previous watchdog run saw it, in `<board>`. */
+export const WATCHDOG_BUILD_FILE = 'watchdog-build.json';
 /** A component still bad after this many restarts becomes an escalation. */
 export const MAX_COMPONENT_RESTARTS = 2;
 /** Restarts for the same evidence inside this window count together, recovery rows between them or not. */
@@ -83,10 +87,6 @@ export interface ComponentReaders {
   /** Working directory the harness registry records for the dispatch session. */
   hostCwd?: (name: string) => string | undefined;
   projectRoot?: () => string | undefined;
-  /** When the scheduler process started; undefined when unknown. */
-  processStartedAtMs?: (pid: number) => number | undefined;
-  /** When the installed build was written; undefined when unknown. */
-  buildWrittenAtMs?: () => number | undefined;
   webhook?: () => WebhookHealth | undefined;
   judgmentDown?: () => string | undefined;
 }
@@ -109,19 +109,22 @@ function defaultHostCwd(deps: HierarchyDeps, name: string): string | undefined {
   return live?.cwd;
 }
 
-function defaultProcessStartedAtMs(deps: HierarchyDeps, pid: number): number | undefined {
-  const r = deps.run('ps', ['-o', 'lstart=', '-p', String(pid)], { cwd: deps.cwd });
-  const at = Date.parse((r?.stdout ?? '').trim());
-  return Number.isFinite(at) ? at : undefined;
-}
-
-function defaultBuildWrittenAtMs(deps: HierarchyDeps): number | undefined {
-  if (!deps.binPath) return undefined;
+/** The build the previous watchdog run saw on disk; undefined when none was recorded or readable. */
+function readSeenBuild(boardDir: string): unknown {
   try {
-    return statSync(path.join(path.dirname(deps.binPath), '..', 'dist', 'cli', 'dispatch.js'))
-      .mtimeMs;
+    const file = path.join(boardDir, WATCHDOG_BUILD_FILE);
+    return (JSON.parse(readFileSync(file, 'utf-8')) as { build?: unknown }).build;
   } catch {
     return undefined;
+  }
+}
+
+/** Record what this run saw; an unreadable build records none, so the next run waits. */
+function writeSeenBuild(boardDir: string, build: string | undefined): void {
+  try {
+    writeFileSync(path.join(boardDir, WATCHDOG_BUILD_FILE), JSON.stringify({ build }) + '\n');
+  } catch {
+    /* without a record the next run does not restart for the build */
   }
 }
 
@@ -176,14 +179,18 @@ export function detectBadComponents(
     if (!isAlive(pid)) {
       out.push({ component: 'scheduler', evidence: `scheduler pid ${pid} is dead` });
     } else {
-      const started = (readers.processStartedAtMs ?? ((p) => defaultProcessStartedAtMs(deps, p)))(
-        pid,
-      );
-      const built = (readers.buildWrittenAtMs ?? (() => defaultBuildWrittenAtMs(deps)))();
-      if (started !== undefined && built !== undefined && started < built) {
+      const running = readSchedulerBuild(deps.boardDir);
+      const onDisk = (deps.buildId ?? buildIdOf)();
+      if (
+        typeof running === 'string' &&
+        onDisk !== undefined &&
+        running !== onDisk &&
+        readSeenBuild(deps.boardDir) === onDisk
+      ) {
         out.push({
           component: 'scheduler',
-          evidence: `scheduler pid ${pid} started ${new Date(started).toISOString()}, before the build written ${new Date(built).toISOString()}`,
+          // No pid: restarts for the same pair of builds count together.
+          evidence: `the scheduler runs build ${running}, the build on disk is ${onDisk}`,
         });
       }
     }
@@ -274,11 +281,14 @@ export async function runComponentRestarts(
   const boardDir = deps.boardDir;
   const outcomes: ComponentOutcome[] = [];
   let bad: ReturnType<typeof detectBadComponents>;
+  // One read per run: detection and the record for the next run see the same build.
+  const onDisk = (deps.buildId ?? buildIdOf)();
   try {
-    bad = detectBadComponents(deps, readers);
+    bad = detectBadComponents({ ...deps, buildId: () => onDisk }, readers);
   } catch {
     return outcomes;
   }
+  writeSeenBuild(boardDir, onDisk);
   const at = now.toISOString();
 
   for (const component of RESTART_COMPONENTS) {

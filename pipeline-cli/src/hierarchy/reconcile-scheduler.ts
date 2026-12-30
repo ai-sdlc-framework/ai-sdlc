@@ -67,7 +67,8 @@ export function readPid(boardDir: string): number | undefined {
   }
 }
 
-function readBuild(boardDir: string): unknown {
+/** The build the scheduler recorded when it started, unchecked. */
+export function readSchedulerBuild(boardDir: string): unknown {
   try {
     return (JSON.parse(readFileSync(stateFile(boardDir), 'utf-8')) as { build?: unknown }).build;
   } catch {
@@ -79,7 +80,7 @@ function readBuild(boardDir: string): unknown {
 export function schedulerStatus(deps: HierarchyDeps): SchedulerStatus {
   const pid = readPid(deps.boardDir);
   if (pid === undefined || !(deps.isAlive ?? defaultIsAlive)(pid)) return { state: 'off' };
-  const code = codeState(deps, readBuild(deps.boardDir));
+  const code = codeState(deps, readSchedulerBuild(deps.boardDir));
   // AISDLC-1255: stuck = a live tick running past the stall limit, or work queued while the last
   // tick is older than the limit. An idle scheduler with an empty queue is healthy.
   const limitMs = hostStallMs(undefined, deps.env);
