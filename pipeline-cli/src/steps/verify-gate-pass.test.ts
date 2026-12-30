@@ -19,6 +19,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { runVerifyCommands } from './verify-commands.js';
 
@@ -152,23 +153,33 @@ describe('verification and push share one test run (AISDLC-1845)', () => {
     expect(pushed.ran).toBe('');
   }, 60_000);
 
-  it('verification reports a coverage failure with the gate message', async () => {
-    coverage(0);
-    const run = await verify();
-    expect(run.ok).toBe(false);
-    const pushed = push();
-    expect(pushed.code).toBe(1);
-    expect(pushed.ran).not.toBe('');
-    const message = run.failing!.tail.split('\n').filter((l) => l.startsWith('[patch-coverage]'));
-    expect(message.join('\n')).toContain('[patch-coverage] FAIL: patch coverage 0.00%');
-    for (const line of message) expect(pushed.out).toContain(line);
-  }, 60_000);
+  // the push runs a fake pnpm from the temp directory
+  it.skipIf(!CAN_EXEC_TMP)(
+    'verification reports a coverage failure with the gate message',
+    async () => {
+      coverage(0);
+      const run = await verify();
+      expect(run.ok).toBe(false);
+      const pushed = push();
+      expect(pushed.code).toBe(1);
+      expect(pushed.ran).not.toBe('');
+      const message = run.failing!.tail.split('\n').filter((l) => l.startsWith('[patch-coverage]'));
+      expect(message.join('\n')).toContain('[patch-coverage] FAIL: patch coverage 0.00%');
+      for (const line of message) expect(pushed.out).toContain(line);
+    },
+    60_000,
+  );
 
-  it('a verification of a dirty worktree records nothing', async () => {
-    coverage(1);
-    write('stray.txt', 'x\n');
-    expect((await verify()).ok).toBe(true);
-    rmSync(join(root, 'stray.txt'));
-    expect(push().ran).not.toBe('');
-  }, 60_000);
+  // the push runs a fake pnpm from the temp directory
+  it.skipIf(!CAN_EXEC_TMP)(
+    'a verification of a dirty worktree records nothing',
+    async () => {
+      coverage(1);
+      write('stray.txt', 'x\n');
+      expect((await verify()).ok).toBe(true);
+      rmSync(join(root, 'stray.txt'));
+      expect(push().ran).not.toBe('');
+    },
+    60_000,
+  );
 });
