@@ -14,6 +14,9 @@ import { foldRuns, readRunEvents, type Run } from './record.js';
 
 const VERDICT_FILE = /\.(verdict|diagnostic)\.json$/;
 
+/** How far a run's `closed` may be from the `completedAt` of a verdict that names no run. */
+const CLOSE_MATCH_MS = 10 * 60_000;
+
 interface FinishedVerdict {
   taskId: string;
   completedAt: string;
@@ -83,9 +86,15 @@ export function checkRuns(opts: {
   const hasRun = (v: FinishedVerdict): boolean =>
     v.runId
       ? all.some((r) => r.runId === v.runId)
-      : all.some(
-          (r) => r.taskId === v.taskId && Date.parse(r.openedAt!) <= Date.parse(v.completedAt),
-        );
+      : all.some((r) => {
+          const at = Date.parse(v.completedAt);
+          return (
+            r.taskId === v.taskId &&
+            Date.parse(r.openedAt!) <= at &&
+            // An earlier run that ended long before is not this verdict's run.
+            (!r.closed || Math.abs(Date.parse(r.closed.ts) - at) <= CLOSE_MATCH_MS)
+          );
+        });
 
   const runs = all.filter((r) => Date.parse(r.openedAt!) >= opts.sinceMs);
   const finished = runs.filter((r) => r.closed);

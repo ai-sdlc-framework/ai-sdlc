@@ -2,6 +2,7 @@
  * Tests for the SessionStart review-policy banner (AISDLC-561).
  * Run with: node --test ai-sdlc-plugin/hooks/review-policy-banner.test.mjs
  */
+import './__test-helpers/isolate-run-record.mjs';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

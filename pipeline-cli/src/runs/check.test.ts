@@ -81,6 +81,25 @@ describe('cli-runs check', () => {
     expect(result.finishedWithTranscript).toBe(1);
   });
 
+  it('matches a verdict with no run id only to an open run or one closed at its time', () => {
+    seed();
+    appendRunEvent({ event: 'opened', runId: id('c'), taskId: 'AISDLC-8' }, at('05'));
+    const verdictAt = (taskId: string, day: string) =>
+      put('done', `${taskId}.verdict.json`, {
+        taskId,
+        outcome: 'success',
+        completedAt: `2026-03-${day}T00:00:00.000Z`,
+      });
+    verdictAt('AISDLC-8', '07'); // still open
+    verdictAt('AISDLC-2', '08'); // its only run closed two days before
+    const result = checkRuns({ boardDir: board, projectRoot: root, sinceMs: 0 });
+    expect(result.verdictsWithoutRun.map((v) => v.taskId).sort()).toEqual([
+      'AISDLC-2',
+      'AISDLC-3',
+      'AISDLC-4',
+    ]);
+  });
+
   it('prints text or JSON, and refuses bad arguments', () => {
     seed();
     const lines: string[] = [];

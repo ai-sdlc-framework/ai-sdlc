@@ -3,6 +3,9 @@
  * board dir and scrubs every `AI_SDLC_*`, `HIERARCHY_*` and `CLAUDE_*` variable, so
  * an executor session's live hold, claim or board pointer cannot change a test's
  * outcome. Tests pass `board` explicitly and never fall back to discovery.
+ *
+ * The scrub also drops the folders that keep a test out of the operator's run record and
+ * logs, so both are set again under the temp dir (AISDLC-1901).
  */
 
 import { mkdirSync, mkdtempSync } from 'node:fs';
@@ -33,10 +36,14 @@ export function withIsolatedBoard(prefix = 'hierarchy-test-'): IsolatedBoard {
   const tmp = mkdtempSync(path.join(tmpdir(), prefix));
   const board = path.join(tmp, '.ai-sdlc', 'dispatch');
   mkdirSync(board, { recursive: true });
+  process.env.AI_SDLC_RUNS_DIR = path.join(tmp, 'runs');
+  process.env.AI_SDLC_LOG_DIR = path.join(tmp, 'logs');
   return {
     tmp,
     board,
     cleanup() {
+      delete process.env.AI_SDLC_RUNS_DIR;
+      delete process.env.AI_SDLC_LOG_DIR;
       for (const [key, value] of Object.entries(saved)) {
         if (value !== undefined) process.env[key] = value;
       }

@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { claimNext, writeManifest } from '../dispatch/board.js';
+import { readRunEvents } from '../runs/record.js';
 import { withIsolatedBoard } from './__test-helpers/isolated-board.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -54,5 +56,34 @@ describe('withIsolatedBoard', () => {
     expect(process.env.CLAUDE_Y).toBeUndefined();
     iso.cleanup();
     expect(process.env.AI_SDLC_DISPATCH_BOARD_DIR).toBe('/live/board');
+  });
+
+  it('records a claim under its temp dir and restores the folders on cleanup', () => {
+    process.env.AI_SDLC_RUNS_DIR = '/before/runs';
+    delete process.env.AI_SDLC_LOG_DIR;
+    const iso = withIsolatedBoard();
+    try {
+      writeManifest(iso.board, {
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-1',
+        branch: 'ai-sdlc/aisdlc-1',
+        worktree: '.worktrees/aisdlc-1',
+        baseSha: 'abc1234',
+        workerKind: 'in-session-agent',
+        dispatchedAt: '2026-05-20T10:00:00.000Z',
+        dispatchedBy: 'test',
+        spec: { taskFile: 'x.md', verifyCommands: [] },
+      });
+      const { manifest } = claimNext(iso.board, 'in-session-agent');
+      expect(process.env.AI_SDLC_RUNS_DIR).toBe(join(iso.tmp, 'runs'));
+      expect(process.env.AI_SDLC_LOG_DIR).toBe(join(iso.tmp, 'logs'));
+      expect(readRunEvents(join(iso.tmp, 'runs'))).toMatchObject([
+        { event: 'opened', runId: manifest!.traceId },
+      ]);
+    } finally {
+      iso.cleanup();
+    }
+    expect(process.env.AI_SDLC_RUNS_DIR).toBe('/before/runs');
+    expect(process.env.AI_SDLC_LOG_DIR).toBeUndefined();
   });
 });

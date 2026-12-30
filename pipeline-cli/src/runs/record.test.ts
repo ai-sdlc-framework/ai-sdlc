@@ -140,10 +140,26 @@ describe('run record writer', () => {
     const logs = path.join(root, 'logs');
     vi.stubEnv('AI_SDLC_LOG_DIR', logs);
     expect(() => appendRunEvent(opened(RUN))).not.toThrow();
-    hook.recordAgentStart({ agent_id: 'a', cwd: root }, { AI_SDLC_RUNS_DIR: dir });
-    const text = readdirSync(logs)
-      .map((n) => readFileSync(path.join(logs, n), 'utf8'))
-      .join('');
-    expect(text).toContain('run record write failed');
+    const inflight = path.join(root, '.ai-sdlc', 'dispatch', 'inflight');
+    mkdirSync(inflight, { recursive: true });
+    writeFileSync(
+      path.join(inflight, 'AISDLC-1.dispatch.json'),
+      JSON.stringify({ taskId: 'AISDLC-1', workerId: 'ex1', traceId: RUN }),
+    );
+    const hookLogs = path.join(root, 'hook-logs');
+    const env = {
+      AI_SDLC_RUNS_DIR: dir,
+      AI_SDLC_LOG_DIR: hookLogs,
+      AI_SDLC_HIERARCHY_SESSION: 'ex1',
+    };
+    expect(() => hook.recordAgentStart({ agent_id: 'a', cwd: root }, env)).not.toThrow();
+    const read = (folder: string): Array<Record<string, unknown>> =>
+      readdirSync(folder)
+        .flatMap((n) => readFileSync(path.join(folder, n), 'utf8').trim().split('\n'))
+        .map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(read(logs)).toMatchObject([{ msg: 'run record write failed' }]);
+    expect(read(hookLogs)).toMatchObject([
+      { level: 'warn', msg: 'run record write failed', attrs: { event: 'agent' } },
+    ]);
   });
 });

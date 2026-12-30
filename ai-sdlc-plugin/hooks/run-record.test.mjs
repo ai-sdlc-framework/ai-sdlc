@@ -4,6 +4,7 @@
  * Run with: node --test ai-sdlc-plugin/hooks/run-record.test.mjs
  */
 
+import './__test-helpers/isolate-run-record.mjs';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -45,6 +46,7 @@ function run(script, input, extra = {}) {
   const env = {
     ...process.env,
     CLAUDE_PROJECT_DIR: root,
+    AI_SDLC_DISPATCH_BOARD_DIR: join(root, '.ai-sdlc', 'dispatch'),
     AI_SDLC_RUNS_DIR: runs,
     AI_SDLC_LOG_DIR: join(root, 'logs'),
     AI_SDLC_HIERARCHY_SESSION: 'ex1',
@@ -99,6 +101,21 @@ describe('hooks record the run', () => {
     run('session-start.js', sessionStart, other);
     run('subagent-start.js', agentStart, other);
     assert.deepEqual(events(), []);
+  });
+
+  it("record a session with no roster name against its worktree's unnamed claim", () => {
+    const dir = join(root, '.ai-sdlc', 'dispatch', 'inflight');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'AISDLC-1.dispatch.json'),
+      JSON.stringify({ taskId: 'AISDLC-1', traceId: RUN }),
+    );
+    const cwd = join(root, '.worktrees', 'aisdlc-1');
+    run('session-start.js', { ...sessionStart, cwd }, { AI_SDLC_HIERARCHY_SESSION: '' });
+    assert.deepEqual(
+      events().map((e) => [e.event, e.runId]),
+      [['session', RUN]],
+    );
   });
 
   it('still succeed with a folder that cannot be written', () => {

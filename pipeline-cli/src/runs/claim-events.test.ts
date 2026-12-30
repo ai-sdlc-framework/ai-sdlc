@@ -144,6 +144,19 @@ describe('a claim and its end are recorded', () => {
     expect(closedEvents()).toMatchObject([{ outcome: 'success', prNumber: 7 }]);
   });
 
+  it('ignores the verdict of another run when the finished claim is dropped', () => {
+    enqueue('AISDLC-1');
+    const runId = claim().traceId;
+    writeFileSync(
+      path.join(board, 'done', 'AISDLC-1.verdict.json'),
+      JSON.stringify(verdict('success', { runId: 'c'.repeat(32), prNumber: 7 })),
+    );
+    dropFinishedClaim(board, 'AISDLC-1');
+    const [closed] = closedEvents();
+    expect(closed).toMatchObject({ runId, outcome: 'finished', reason: 'finished' });
+    expect(closed).not.toHaveProperty('prNumber');
+  });
+
   it('writes no closed event on iterate-needed until the release, which keeps that outcome', () => {
     enqueue('AISDLC-1');
     claim();
