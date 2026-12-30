@@ -253,12 +253,37 @@ describe('extensions (AISDLC-1908)', () => {
     expect(audits.map((i) => i.mark)).toEqual(['switched off', 'switched off']);
     expect(find('skill', 'slack:post').mark).toBe('not known');
     expect(find('hook', 'PreToolUse[Bash]', 'project').mark).toBe('switched off');
+    expect(find('hook', 'slack:PreToolUse[Bash]').mark).toBe('switched off');
     put(path.join(root, '.mcp.json'), { mcpServers: { browser: { command: 'b' } } });
     expect(list().filter((i) => i.kind === 'mcp' && i.name === 'browser')).toHaveLength(2);
     put(path.join(claude, 'settings.json'), { enabledPlugins: { 'slack@slack': false } });
     expect(find('plugin', 'slack@slack').mark).toBe('switched off');
     expect(find('agent', 'slack:helper').mark).toBe('switched off');
     expect(find('mcp', 'plugin:slack:slack').mark).toBe('switched off');
+  });
+
+  it('takes the project settings of the board, not of the linked worktree it runs from', () => {
+    const tree = path.join(root, '.worktrees', 'task');
+    const settings = path.join(tree, '.claude', 'settings.json');
+    put(settings, {
+      hooks: hooksOf('lint'),
+      skillOverrides: { audit: 'off' },
+      disableAllHooks: true,
+    });
+    const from: HierarchyDeps = {
+      ...deps,
+      cwd: tree,
+      settingsFiles: [...deps.settingsFiles, settings],
+    };
+    const items = list(from);
+    expect(items.filter((i) => i.file === settings)).toEqual([]);
+    expect(items.filter((i) => i.kind === 'hook').map((i) => i.source)).toEqual([
+      'project',
+      'plugin',
+    ]);
+    const off = items.filter((i) => i.mark === 'switched off').map((i) => i.kind);
+    expect(off).not.toContain('skill');
+    expect(off).not.toContain('hook');
   });
 
   it('never prints a planted credential', () => {

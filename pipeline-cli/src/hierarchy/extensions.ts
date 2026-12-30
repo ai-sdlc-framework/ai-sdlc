@@ -343,7 +343,7 @@ function manifestPaths(
   return out;
 }
 
-function addPlugin(scan: Scan, plugin: PluginEntry): void {
+function addPlugin(scan: Scan, plugin: PluginEntry, hooksOff: boolean): void {
   const root = plugin.installPath;
   const manifest = path.join(root, '.claude-plugin', 'plugin.json');
   if (!existsSync(root)) scan.problems.add(`cannot read ${root}`);
@@ -366,14 +366,16 @@ function addPlugin(scan: Scan, plugin: PluginEntry): void {
   for (const dir of paths('commands')) addCommands(scan, owner, dir);
   for (const dir of paths('skills')) addSkills(scan, owner, dir, new Set());
 
+  // `disableAllHooks` turns off a plugin's hooks, not its other items.
+  const hookOwner: Owner = { ...owner, off: off || hooksOff };
   const shipped = path.join(root, 'hooks', 'hooks.json');
-  addHookMap(scan, owner, shipped, readObject(scan, shipped)?.hooks);
+  addHookMap(scan, hookOwner, shipped, readObject(scan, shipped)?.hooks);
   for (const value of Array.isArray(doc?.hooks) ? doc.hooks : [doc?.hooks]) {
     if (isObject(value)) {
-      addHookMap(scan, owner, manifest, isObject(value.hooks) ? value.hooks : value);
+      addHookMap(scan, hookOwner, manifest, isObject(value.hooks) ? value.hooks : value);
     } else {
       for (const file of manifestPaths(scan, plugin, manifest, value)) {
-        addHookMap(scan, owner, file, readObject(scan, file)?.hooks);
+        addHookMap(scan, hookOwner, file, readObject(scan, file)?.hooks);
       }
     }
   }
@@ -477,10 +479,15 @@ function serverText(server: ServerEntry): string {
   );
 }
 
-function addPluginsAndServers(scan: Scan, deps: ExtensionDeps, root: string): void {
+function addPluginsAndServers(
+  scan: Scan,
+  deps: ExtensionDeps,
+  root: string,
+  hooksOff: boolean,
+): void {
   const hooks: CatalogueHooks = { onProblem: (m) => scan.problems.add(m) };
   const installed = buildCatalogue(deps, {}, hooks).plugins;
-  for (const plugin of installed) addPlugin(scan, plugin);
+  for (const plugin of installed) addPlugin(scan, plugin, hooksOff);
   const byId = new Map(installed.map((p) => [p.id, p]));
   // Every plugin on, so the servers of a switched-off plugin are listed too.
   buildCatalogue(deps, Object.fromEntries(installed.map((p) => [p.id, true])), {
@@ -501,20 +508,32 @@ function addPluginsAndServers(scan: Scan, deps: ExtensionDeps, root: string): vo
   });
 }
 
+/**
+ * The settings files of a session in the board's project. The deps name the project files of the
+ * directory the command runs from; in a linked worktree those are a second copy, so they are dropped.
+ */
+function settingsFilesOf(deps: ExtensionDeps, root: string, claudeDir: string): string[] {
+  const cwd = path.resolve(deps.cwd);
+  const elsewhere = cwd === root ? undefined : path.join(cwd, '.claude');
+  return [
+    ...new Set([
+      path.join(claudeDir, 'settings.json'),
+      path.join(root, '.claude', 'settings.json'),
+      path.join(root, '.claude', 'settings.local.json'),
+      ...deps.settingsFiles
+        .map((f) => path.resolve(f))
+        .filter((f) => path.dirname(f) !== elsewhere),
+    ]),
+  ];
+}
+
 /** Read every file; the items keep their unredacted text for the one a show asks for. */
 function scanAll(deps: ExtensionDeps): { scan: Scan; root: string; claudeDir: string } {
   const root = path.resolve(loadoutDeps(deps).cwd);
   const claudeDir = path.resolve(claudeDirOf(deps.env));
   const scan: Scan = { found: new Map(), problems: new Set() };
-  const settingsFiles = [
-    ...new Set([
-      path.join(claudeDir, 'settings.json'),
-      path.join(root, '.claude', 'settings.json'),
-      path.join(root, '.claude', 'settings.local.json'),
-      ...deps.settingsFiles.map((f) => path.resolve(f)),
-    ]),
-  ];
-  const { skillsOff } = addSettings(scan, settingsFiles, root);
+  const settingsFiles = settingsFilesOf(deps, root, claudeDir);
+  const { skillsOff, hooksOff } = addSettings(scan, settingsFiles, root);
   addFolder(
     scan,
     { source: 'user', off: false },
@@ -534,7 +553,7 @@ function scanAll(deps: ExtensionDeps): { scan: Scan; root: string; claudeDir: st
     ],
     skillsOff,
   );
-  addPluginsAndServers(scan, { ...deps, cwd: root, settingsFiles }, root);
+  addPluginsAndServers(scan, { ...deps, cwd: root, settingsFiles }, root, hooksOff);
   return { scan, root, claudeDir };
 }
 
