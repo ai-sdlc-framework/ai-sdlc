@@ -51,6 +51,11 @@ const WHAT_UNREADABLE = `${WHAT_REVIEW} (the endpoint or query cannot be read, s
 /** Names of the command's own stdin. Any other device or process file cannot be read. */
 const STDIN_FILE = /^(?:-|\.|\/dev\/stdin|\/dev\/fd\/0|\/proc\/(?:self|thread-self)\/fd\/0)$/;
 const DEVICE_FILE = /^\/(?:dev|proc)(?:\/|$)/;
+/** The shell rewrites such a name, so the file read here may not be the file sent. */
+const EXPANDED_NAME = /[$`*?[{]|^~/;
+/** HTTP client flags that write a file, which may be the body sent afterwards. */
+const HTTP_WRITES =
+  /^(?:-[a-zA-Z]*[oODc]|--(?:output|remote-name|dump-header|cookie-jar|trace|stderr|next|download|etag-save|libcurl|session))/;
 
 const basename = (w) => w.slice(w.lastIndexOf('/') + 1);
 
@@ -311,7 +316,8 @@ const METHOD_FLAG = /^(?:-[a-zA-Z]*X|--request|--method)(?:=?(.*))?$/s;
 const FILE_FLAG = /[TK]$|file$|^--config$/;
 
 /** A write through a plain HTTP client passes only when its body is visibly harmless. */
-function checkHttp(client, args, { read, raw }) {
+function checkHttp(client, args, { read: readBody, raw }) {
+  const read = args.some((a) => HTTP_WRITES.test(a)) ? () => null : readBody;
   const httpie = client !== 'curl' && client !== 'wget';
   const data = [];
   let method = null;
@@ -382,10 +388,13 @@ function checkCommand(words, i, context) {
  * Every word is tried: a path or an argument named like a client (`mise exec gh -- gh`) must not
  * end the scan. `NAME=value` is never the command.
  */
-function checkSegment(words, context) {
+function checkSegment(words, { read, raw, lone }) {
+  const first = words.findIndex((w) => !ASSIGNMENT.test(w));
   for (let i = 0; i < words.length; i++) {
     if (ASSIGNMENT.test(words[i])) continue;
-    const what = checkCommand(words, i, context);
+    // A word ahead of the client (`env -C dir gh`) may change where it reads.
+    const fromDisk = lone && i === first;
+    const what = checkCommand(words, i, { raw, read: (file) => read(file, fromDisk) });
     if (what) return what;
   }
   return null;
@@ -405,14 +414,18 @@ function evaluateText(command, readFile) {
     return `${WHAT_REVIEW} (a shell, eval, xargs or tmux hides what runs)`;
   }
   const stdin = bodies.length ? bodies.join('\n') : null;
+  // A file is read before the command runs, so it counts only when nothing else in the command
+  // can change the directory or the file first: one segment and no output redirect (AISDLC-1965).
+  const lone = all.length === 1 && !code.includes('>');
   // The hook's own stdin is not the command's: a device name is never opened here.
-  const read = (file) => {
+  const read = (file, fromDisk) => {
     const path = posix.normalize(file).replace(/^\/{2,}/, '/');
     if (STDIN_FILE.test(path)) return stdin;
-    return DEVICE_FILE.test(path) ? null : (readFile?.(file) ?? null);
+    if (!fromDisk || DEVICE_FILE.test(path) || EXPANDED_NAME.test(file)) return null;
+    return readFile?.(file) ?? null;
   };
   for (const words of all) {
-    const what = checkSegment(words, { read, raw: command });
+    const what = checkSegment(words, { read, raw: command, lone });
     if (what) return what;
   }
   return null;
@@ -424,7 +437,8 @@ function deny(what) {
     reason:
       `${what} (AISDLC-1758: the approval is a person's act). Allowed: \`gh pr review <n> --comment\` ` +
       'or `--request-changes`, or a literal endpoint with event COMMENT or REQUEST_CHANGES ' +
-      '(deployments: state rejected). Pass text that only mentions an approval in a file.',
+      '(deployments: state rejected). Pass text that only mentions an approval in a file. A body ' +
+      'file is read only when the call is the whole command (no other command, redirect or wrapper).',
   };
 }
 

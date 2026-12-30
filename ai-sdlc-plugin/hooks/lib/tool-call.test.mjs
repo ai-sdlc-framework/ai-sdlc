@@ -301,6 +301,98 @@ describe('Codex input no guard can read', () => {
   });
 });
 
+describe('the action guard on its own', () => {
+  const guard = HOOKS[0];
+  const runGuard = (input, env = {}, nodeArgs = []) =>
+    spawnSync('node', [...nodeArgs, guard], {
+      input: JSON.stringify(input),
+      cwd: input.cwd,
+      env: hookEnv(env),
+      encoding: 'utf-8',
+      timeout: 20000,
+    });
+  const verdict = (input, env) => {
+    const res = runGuard(input, env);
+    assert.equal(res.status, 0, res.stderr);
+    if (!res.stdout.trim()) return 'allow';
+    return JSON.parse(res.stdout).hookSpecificOutput.permissionDecision;
+  };
+  const unchecked = () => [
+    ['an unreadable patch', 'apply_patch', {}],
+    ['a shell call without a command', 'Bash', {}],
+    ['an unknown tool', 'exec_command', { cmd: 'ls' }],
+  ];
+  const UNTRUSTED = { AI_SDLC_UNTRUSTED_RUN: '1' };
+
+  it('denies an unreadable Codex call of an untrusted run outside a task worktree', () => {
+    for (const [name, tool, input] of unchecked()) {
+      assert.equal(verdict(codexInput(plain, tool, input), UNTRUSTED), 'deny', name);
+    }
+  });
+
+  it('allows the same calls of a trusted run there', () => {
+    for (const [name, tool, input] of unchecked()) {
+      assert.equal(verdict(codexInput(plain, tool, input)), 'allow', name);
+    }
+  });
+
+  it('leaves a Claude Code call as it was, trusted or not', () => {
+    for (const env of [{}, UNTRUSTED]) {
+      for (const [tool, input] of [
+        ['Bash', {}],
+        ['Unheard', {}],
+      ]) {
+        assert.equal(verdict(claudeInput(plain, tool, input), env), 'allow', tool);
+      }
+    }
+  });
+
+  it('exits 2 when parsing a Codex call throws', () => {
+    const preload = join(root, 'throwing-parse.cjs');
+    writeFileSync(
+      preload,
+      `require(${JSON.stringify(join(here, 'tool-call.js'))}).parseToolCall = () => {
+  throw new Error('parse failed');
+};
+`,
+    );
+    const args = ['--require', preload];
+    const codex = runGuard(codexInput(plain, 'Bash', { command: 'ls' }), {}, args);
+    assert.equal(codex.status, 2, codex.stderr);
+    assert.match(codex.stderr, /parse failed/);
+    const claude = runGuard(claudeInput(plain, 'Bash', { command: 'ls' }), {}, args);
+    assert.equal(claude.status, 1, claude.stderr);
+  });
+
+  it('reads the --input file of a review', () => {
+    const command = 'gh api repos/o/r/pulls/1/reviews --input review.json';
+    for (const [event, expected] of [
+      ['COMMENT', 'allow'],
+      ['APPROVE', 'deny'],
+    ]) {
+      writeFileSync(join(plain, 'review.json'), JSON.stringify({ event, body: 'x' }));
+      assert.equal(verdict(claudeInput(plain, 'Bash', { command })), expected, event);
+      assert.equal(verdict(codexInput(plain, 'Bash', { command })), expected, `Codex ${event}`);
+    }
+  });
+
+  it('does not trust a body file that the command can change before it is sent', () => {
+    mkdirSync(join(plain, 'sub'), { recursive: true });
+    writeFileSync(join(plain, 'r.json'), JSON.stringify({ event: 'COMMENT' }));
+    writeFileSync(join(plain, 'sub', 'r.json'), JSON.stringify({ event: 'APPROVE' }));
+    const send = 'gh api repos/o/r/pulls/1/reviews --input r.json';
+    for (const command of [
+      `cd sub && ${send}`,
+      `cp sub/r.json r.json && ${send}`,
+      `echo '{"event":"APPROVE"}' > r.json; ${send}`,
+      `env -C sub ${send}`,
+    ]) {
+      assert.equal(verdict(claudeInput(plain, 'Bash', { command })), 'deny', command);
+    }
+    assert.equal(verdict(claudeInput(plain, 'Bash', { command: send })), 'allow');
+  });
+});
+
 describe('the Codex role', () => {
   const calls = () => [['Bash', { command: 'ls' }], patch(...add('src/a.txt'))];
 

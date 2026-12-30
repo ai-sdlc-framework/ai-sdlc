@@ -61,6 +61,7 @@ const {
   realpathSync,
   lstatSync,
   readlinkSync,
+  statSync,
   writeFileSync,
   mkdirSync,
 } = require('fs');
@@ -91,7 +92,7 @@ const {
   readTaskId,
   minForcePushMode,
 } = require('./lib/trusted-policy');
-const { parseToolCall, inTaskWorktree, codexProjectDir } = require('./lib/tool-call');
+const { parseToolCall, isCodexInput, inTaskWorktree, codexProjectDir } = require('./lib/tool-call');
 
 // AISDLC-1916: Codex runs a call whose hook breaks unless the hook exits 2.
 let codexCall = false;
@@ -132,8 +133,9 @@ try {
 }
 
 // AISDLC-1916: the guard reads only the adapter shape, for either CLI.
+// Set before the parse (AISDLC-1965): an error thrown by it must exit 2 too.
+codexCall = isCodexInput(input);
 const call = parseToolCall(input);
-codexCall = call.codex;
 const toolCwd = call.cwd;
 
 // ── Find project root and load agent-role.yaml ───────────────────────
@@ -511,7 +513,8 @@ function enforceUntrustedShellWrites(command) {
 
 // ── Dispatch by tool ─────────────────────────────────────────────────
 
-if (call.refusal && inTaskWorktree(call)) {
+// AISDLC-1965: an untrusted run may not pass a call no guard can read, wherever it runs.
+if (call.refusal && (UNTRUSTED.untrusted || inTaskWorktree(call))) {
   const reason = call.refusal;
   deny(reason);
 }
