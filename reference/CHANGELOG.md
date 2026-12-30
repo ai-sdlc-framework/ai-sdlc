@@ -1,5 +1,23 @@
 # @ai-sdlc/reference
 
+## [0.59.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.58.0...reference-v0.59.0) (2026-12-30)
+
+
+### Features
+
+* a project can declare an added reviewer and check the file (AISDLC-1863) ([#4399](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4399)) ([26fd5c9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/26fd5c91d69bf501ab936e47186ab06f5346eaa5))
+* add a checked Codex model table to model-routing.yaml (AISDLC-1917) ([#4452](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4452)) ([5329e01](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5329e01645db5cbd4b433535be730e9762f6de18))
+* code writes one permanent record per agent run (AISDLC-1901) ([#4453](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4453)) ([38e342f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/38e342f55b198f452391fcc2dd2f8a334aa17a3c))
+* declare the structured design vertex on a Design Intent Document (AISDLC-1857) ([#4383](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4383)) ([114a7d8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/114a7d8533c6c343da7b0bda228656b05c2b6d62))
+* eval case format, deterministic graders and run comparison (AISDLC-1868) ([#4410](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4410)) ([f570c1a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f570c1a1c5dd8d63910f7f99a3a569ad83aeeb5b))
+* one command writes a governance report with quality and cost figures (AISDLC-1860) ([#4417](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4417)) ([f35c05e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f35c05eade6d6153e9402b2d2dd72bcf86b3b423))
+* **pipeline-cli:** the compliance posture drives the untrusted-PR gate (AISDLC-1929) ([#4463](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4463)) ([21a5657](https://github.com/ai-sdlc-framework/ai-sdlc/commit/21a56572d1716cd2acf72a2b3fadf1a73f4bd0cd))
+
+
+### Bug Fixes
+
+* stop an executor whose finished task was requeued, also under a hold (AISDLC-1852) ([#4396](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4396)) ([30cd236](https://github.com/ai-sdlc-framework/ai-sdlc/commit/30cd2364574a548b5b4fedf5716ad7c94b0949be))
+
 ## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.57.0...reference-v0.58.0) (2026-12-28)
 
 

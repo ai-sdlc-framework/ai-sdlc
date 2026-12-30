@@ -5,6 +5,36 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.59.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.58.0...orchestrator-v0.59.0) (2026-12-30)
+
+
+### Features
+
+* a linked decision record raises the Human Curve score (AISDLC-1867) ([#4432](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4432)) ([b9522db](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b9522dbe68c5642b19adc4b012f63a735b138319))
+* add a checked Codex model table to model-routing.yaml (AISDLC-1917) ([#4452](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4452)) ([5329e01](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5329e01645db5cbd4b433535be730e9762f6de18))
+* admission runs the Soul Alignment engine in shadow (AISDLC-1945) ([#4467](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4467)) ([57045ce](https://github.com/ai-sdlc-framework/ai-sdlc/commit/57045ce15fe2cd4b66a927241cda76f7dbefb5cd))
+* **control-service:** the control service installs and runs on Windows (AISDLC-1849) ([#4368](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4368)) ([f1fc4c4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f1fc4c44cb2783716a0a3bf20ee2f6e379ebff06))
+* declare the structured design vertex on a Design Intent Document (AISDLC-1857) ([#4383](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4383)) ([114a7d8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/114a7d8533c6c343da7b0bda228656b05c2b6d62))
+* **dogfood:** triage says which scores rest on defaults (AISDLC-1866) ([#4407](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4407)) ([ee2a541](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ee2a541c33e012a50c7a62bd374b1c6938303fc3))
+* one command writes a governance report with quality and cost figures (AISDLC-1860) ([#4417](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4417)) ([f35c05e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f35c05eade6d6153e9402b2d2dd72bcf86b3b423))
+* **pipeline-cli:** a preflight, doctor checks and one install procedure for Codex (AISDLC-1918) ([#4493](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4493)) ([16f28e5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/16f28e5abbb04476b1e7ad4b92289149bca3da2b))
+* **pipeline-cli:** the compliance posture drives the untrusted-PR gate (AISDLC-1929) ([#4463](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4463)) ([21a5657](https://github.com/ai-sdlc-framework/ai-sdlc/commit/21a56572d1716cd2acf72a2b3fadf1a73f4bd0cd))
+* the signal pipeline can be run end to end from the command line (AISDLC-1858) ([#4386](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4386)) ([f9372c4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f9372c4d74b20e963418b93cd25cdd2aa6b383fc))
+
+
+### Bug Fixes
+
+* **orchestrator:** validate reports contradicting and shadowed autonomy rules (AISDLC-1946) ([#4471](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4471)) ([cf70543](https://github.com/ai-sdlc-framework/ai-sdlc/commit/cf70543c0d24ff2e6fdcade7b70388908083d271))
+* the files backend keeps its retrieval index current (AISDLC-1925) ([#4451](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4451)) ([ef58893](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ef58893db87568f4d1a8a46163f498bab8038dcd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.59.0
+    * @ai-sdlc/reference bumped to 0.59.0
+
 ## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.57.0...orchestrator-v0.58.0) (2026-12-28)
 
 
