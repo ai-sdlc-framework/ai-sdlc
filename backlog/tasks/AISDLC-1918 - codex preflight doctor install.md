@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1918
 title: 'feat(pipeline-cli): a preflight, doctor checks and one install procedure for Codex'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:

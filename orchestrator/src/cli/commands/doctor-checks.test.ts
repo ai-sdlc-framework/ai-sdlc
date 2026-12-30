@@ -3415,10 +3415,13 @@ describe('prerequisite checks (AISDLC-1356)', () => {
     const empty = mkdtempSync(join(tmpdir(), 'doctor-empty-'));
     try {
       const ctx = makeCtx(makeAdapters({ exists: () => false, readFile: () => null }), empty);
-      const silent = DOCTOR_CHECKS.filter((c) => {
-        const out = c.run(ctx);
-        return (Array.isArray(out) ? out.length : 1) === 0;
-      }).map((c) => c.id);
+      // AISDLC-1918: without Codex the `codex` check reports nothing, by design.
+      const silent = DOCTOR_CHECKS.filter((c) => c.id !== 'codex')
+        .filter((c) => {
+          const out = c.run(ctx);
+          return (Array.isArray(out) ? out.length : 1) === 0;
+        })
+        .map((c) => c.id);
       expect(silent, 'checks that returned no result').toEqual([]);
     } finally {
       rmSync(empty, { recursive: true, force: true });

@@ -70,6 +70,12 @@ cli-hierarchy loadout set executor --plugin <name>=on --mcp <name>=on --connecto
 A role switched fully back on has no entry, so a later `setup` applies the
 suggested set to it again.
 
+## Codex
+
+Setup does not install or trust anything in Codex. For Codex, follow the one
+procedure in
+[Codex install](../../docs/operations/codex-execution-path.md#install).
+
 ## Implementation contract
 
 ```bash

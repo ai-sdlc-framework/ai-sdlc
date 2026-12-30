@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   chmodSync,
 } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -109,6 +110,25 @@ const npmRuns = (c) =>
   existsSync(c.log) ? readFileSync(c.log, 'utf-8').trim().split('\n').filter(Boolean).length : 0;
 
 describe('AISDLC-1398 MCP server launcher', () => {
+  it('AISDLC-1918: under Codex, installs outside the plugin folder and leaves it as it was', async () => {
+    const c = setup();
+    try {
+      mkdirSync(join(c.pluginDir, '.codex-plugin'));
+      writeFileSync(join(c.pluginDir, '.codex-plugin', 'plugin.json'), '{}');
+      const runtime = join(c.root, 'codex-home', 'ai-sdlc-runtime');
+      writeTree(runtime, FULL_TREE);
+      c.env.CODEX_HOME = join(c.root, 'codex-home');
+      const before = readdirSync(c.pluginDir).sort();
+      const r = await launch(c).done;
+      assert.equal(r.code, 0, r.err);
+      assert.equal(r.out, 'MCP_STARTED ');
+      assert.deepEqual(readdirSync(c.pluginDir).sort(), before);
+      assert.ok(existsSync(join(runtime, 'plugin.json')));
+    } finally {
+      rmSync(c.root, { recursive: true, force: true });
+    }
+  });
+
   it('AC1: with bin.js present, starts the server at once without installing', async () => {
     const c = setup();
     try {

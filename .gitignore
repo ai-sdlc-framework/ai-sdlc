@@ -142,7 +142,11 @@ orchestrator/.gitignore
 # files. Nothing under .ai-sdlc/dispatch is tracked.
 # NOT .ai-sdlc/reviews/: those ledgers are committed; doctor --fix deletes untracked copies.
 .ai-sdlc/dispatch/
-.agents/
+# AISDLC-1918: the Codex marketplace manifest is the one tracked file under .agents/.
+.agents/*
+!.agents/plugins/
+.agents/plugins/*
+!.agents/plugins/marketplace.json
 .codex/
 
 # AISDLC-773 / RFC-0053: protected-scope knowledge (client and data-room material)

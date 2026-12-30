@@ -12,6 +12,7 @@
 ```bash
 ai-sdlc doctor              # read-only audit, human-readable table
 ai-sdlc doctor --format json   # machine-readable result set
+ai-sdlc doctor --codex-denied-call  # also make one harmless Codex call the guards must deny
 ai-sdlc doctor --fix        # apply the safe/mechanical auto-fixes, then re-report
 ai-sdlc doctor --strict     # exit non-zero on warn severity too (default: only fail exits non-zero)
 ```
@@ -64,6 +65,7 @@ Checks currently implemented (see `DOCTOR_CHECKS` in `doctor-checks.ts`):
 
 | id | What it audits | Reuses |
 |---|---|---|
+| `codex` | Only when `codex` is installed: `codex-version` (fail below the minimum or when unreadable, warn when newer than the last tested), `codex-hooks` (every guard present, enabled and trusted; only a warning while the generated plugin is not installed in Codex), `codex-models` (the account offers each model of the `codex:` table; warn when the project has no table) and `codex-imported-plugin` (warn). It calls no model; `--codex-denied-call` adds `codex-denied-call`, which uses your Codex plan. See [Codex install](codex-execution-path.md#install) (AISDLC-1918) | `codexPreflight` in `pipeline-cli` |
 | `knowledge-backend` | The RFC-0053 knowledge store backend (`knowledge.backend` in `.ai-sdlc/context.yaml`). `files` (the default) passes without running anything. For any other backend: fail when `knowledge.backendModule` does not resolve or the backend is not registered, fail when its factory does not open (or `localPaths()` throws), fail for each path it declares in `localPaths()` that is inside the repository and not git-ignored; warn when it declares no local paths; otherwise pass (AISDLC-1433). See [knowledge-store.md](knowledge-store.md#store-backend-dec-0427) | `cli-context check-backend --format json` |
 | `plugin-version` | Installed plugin version vs. latest published | `ai-sdlc-plugin/hooks/check-plugin-version.js --print` (`--deps` prints only the runtime dependency lines, with no network call, AISDLC-1271) |
 | `runtime-deps-pins` | `runtimeDependencies` pins resolve to what's installed; flags `^0.x` caret traps (AISDLC-574) | `ai-sdlc-plugin/scripts/check-stale-runtime-deps.mjs` (AISDLC-580) |
