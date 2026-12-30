@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1968
 title: 'fix(pipeline-cli): a replaced gate run does not stop the arming of a green PR'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
