@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1901
 title: 'feat(pipeline-cli): code writes one permanent record per agent run'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
