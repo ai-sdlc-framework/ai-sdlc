@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1911
 title: 'feat(plugin): a hook refuses extension writes through the control service to every Claude session'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -39,12 +39,12 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A made-up `extensions.save` call to the service is refused for a session without a roster, with an unknown role, and as planner, dispatch and executor (test).
-- [ ] #2 `extensions.list`, `extensions.show` and the other calls of the planner and dispatch are still allowed (test).
-- [ ] #3 A command that names `extensions.save` without reaching the service, such as a search or a commit message, is allowed (test).
-- [ ] #4 A policy file that lists no rules does not remove the check (test).
-- [ ] #5 The runbook states the rule and its limit: a call hidden in a script file is not seen.
-- [ ] #6 `node --test` passes for the hook files, and `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A made-up `extensions.save` call to the service is refused for a session without a roster, with an unknown role, and as planner, dispatch and executor (test).
+- [x] #2 `extensions.list`, `extensions.show` and the other calls of the planner and dispatch are still allowed (test).
+- [x] #3 A command that names `extensions.save` without reaching the service, such as a search or a commit message, is allowed (test).
+- [x] #4 A policy file that lists no rules does not remove the check (test).
+- [x] #5 The runbook states the rule and its limit: a call hidden in a script file is not seen.
+- [x] #6 `node --test` passes for the hook files, and `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -52,3 +52,35 @@ references:
 - **Pending review.** DEC-0743 is provisional until the security reviewer has checked this wider rule. This pull request is what that reviewer checks. It is easy to undo, stores nothing and reads no credential. No write call exists yet.
 - **Limit, accepted in DEC-0743.** An agent with a shell can already change the same files without the service. The rule is a refusal, not a wall.
 - **Order.** The RFC puts the rule in Phase 2. It comes first here because the project-file calls of AISDLC-1912 need it too. AISDLC-1824 edits the same policy module for `settings.propose`; the two rules stay separate.
+
+## Final Summary
+
+## Summary
+
+A command that reaches the control service and names an extension write (any `extensions.` call other than `list` and `show`) is now refused to every session. The check runs before the roster lookup and outside the policy file, and the runbook states the rule and its limit. Draft PR opened.
+
+## Changes
+
+- ai-sdlc-plugin/hooks/enforce-role-tools.js
+- ai-sdlc-plugin/hooks/enforce-role-tools.test.mjs
+- ai-sdlc-plugin/hooks/lib/role-tool-policy.js
+- codex-plugin/hooks/enforce-role-tools.js
+- codex-plugin/hooks/lib/role-tool-policy.js
+- docs/operations/control-service-runbook.md
+
+## Design decisions
+
+Build, test and lint passed in cli-verify. Its format:check step failed, so I ran pnpm format, regenerated the Codex plugin copy, and then format:check and the 42 role-tool hook tests passed. The full verify was not repeated after that formatting change or after the rebase onto origin/main. The task file in the worktree (/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1911/backlog/tasks/AISDLC-1911 - refuse extension writes to claude sessions.md) has an uncommitted status change to In Progress that was there before my work; I did not commit it or move it to completed. For review: the extension write calls do not exist yet, so a later read call other than list and show must be added to the allowed names. A call hidden in a script file or built at run time is not seen. A command outside the search or commit list that names both the service and a write, such as gh pr create with an inline body, is refused. DEC-0743 is provisional until the security reviewer has checked the wider rule.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (4395 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

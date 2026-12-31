@@ -18,9 +18,13 @@
  * never widens a session. Codex has only that value, and without it every call
  * in a task worktree is refused. Calls are read through `lib/tool-call.js`.
  *
- * Fail posture:
+ * One check needs no role (RFC-0073, DEC-0743): a command that writes an
+ * extension through the control service is refused to every session, before the
+ * roster lookup and outside the policy file.
+ *
+ * Fail posture (for the role rules):
  *  - a session that is not in a hierarchy (no roster) or whose role cannot be
- *    resolved is treated as the operator and is never blocked; an internal error
+ *    resolved is treated as the operator and no role rule blocks it; an internal error
  *    before the role is known allows the call, so a crash can never wedge a session;
  *  - once the role resolves to EXECUTOR the hook fails CLOSED: an unreadable or
  *    invalid policy, or any evaluation error, applies the strict executor
@@ -99,6 +103,23 @@ function findRoster(input) {
   return null;
 }
 
+/** AISDLC-1911: only a person writes extensions, so no session may, with or without a role. */
+function denyExtensionWrite(call) {
+  const commands = call.calls.filter(
+    (c) => c.tool !== 'apply_patch' && typeof c.input.command === 'string',
+  );
+  if (commands.length === 0) return;
+  const { extensionWriteIn } = require('./lib/role-tool-policy');
+  if (commands.some((c) => extensionWriteIn(c.input.command))) {
+    deny(
+      'no agent session may change an extension through the control service (rule extension-write, ' +
+        'RFC-0073): only a person makes these writes. Do not retry it in another spelling. ' +
+        'Next step: ask the person to make the change in the desktop app; `extensions.list` and ' +
+        '`extensions.show` stay available to the sessions that may call the service.',
+    );
+  }
+}
+
 let codexCall = false;
 
 function main() {
@@ -107,6 +128,7 @@ function main() {
   codexCall = isCodexInput(input);
   const call = parseToolCall(input);
   if (call.tool === '') return;
+  denyExtensionWrite(call);
 
   // AISDLC-1916: Codex has no claude parent process, so only the launch value gives a role.
   const roles = launchRoles();
