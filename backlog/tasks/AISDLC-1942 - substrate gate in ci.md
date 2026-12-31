@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1942
 title: 'fix(ci): the substrate contract gate runs on pull requests, not only before push'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
