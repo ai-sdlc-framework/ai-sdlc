@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { readSessionRegistry } from '../hierarchy/registry.js';
+import { BRIEF_MESSAGE_PATTERN } from '../hierarchy/brief-notify.js';
 import { transcriptPath } from '../hierarchy/context-size.js';
 import type { OperatorPromptEvidence } from './decision-record.js';
 
@@ -55,7 +56,13 @@ export function resolveCallerTranscript(
   };
 }
 
-const INJECTED_BLOCK = /<(system-reminder|task-notification|pasted_content)\b[^>]*>[\s\S]*?<\/\1>/g;
+/**
+ * Text inside a message that the operator did not write. Claude Code repeats the id of a pasted
+ * block on its closing tag, so the close must carry the same attributes as the open: a bare close
+ * inside the pasted text does not end the block. An unclosed block runs to the end.
+ */
+const INJECTED_BLOCK =
+  /<(system-reminder|task-notification|pasted_content)\b([^>]*)>[\s\S]*?(?:<\/\1\2>|$)/g;
 
 function normalise(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
@@ -139,10 +146,14 @@ function findPrompt(
   for (const entry of readdirSync(dir)) {
     const file = path.join(dir, entry);
     if (!entry.endsWith('.jsonl') || file === transcript.file) continue;
-    if (statSync(file).mtimeMs < since) continue;
-    const line = findLine(file, uuid);
-    if (line && isSessionNamed(file, transcript.name)) {
-      return { line, sessionId: path.basename(entry, '.jsonl') };
+    try {
+      if (statSync(file).mtimeMs < since) continue;
+      const line = findLine(file, uuid);
+      if (line && isSessionNamed(file, transcript.name)) {
+        return { line, sessionId: path.basename(entry, '.jsonl') };
+      }
+    } catch {
+      /* removed meanwhile or unreadable: not the cited transcript */
     }
   }
   return undefined;
@@ -190,9 +201,14 @@ export function checkOperatorPrompt(input: {
   if (!existsSync(transcript.file)) {
     return refuse(`the calling session's transcript does not exist: ${transcript.file}`);
   }
-  const opened = openedAt === undefined ? NaN : Date.parse(openedAt);
+  const opened = Date.parse(openedAt ?? '');
+  if (!Number.isFinite(opened)) {
+    return refuse(
+      'the opened time of the decision is unknown (no local record), so the age of the prompt cannot be checked; bring the record into the local log first',
+    );
+  }
   const earliest = opened - MAX_BEFORE_OPENED_MS;
-  const hit = findPrompt(uuid, transcript, Number.isFinite(earliest) ? earliest : 0);
+  const hit = findPrompt(uuid, transcript, earliest);
   if (!hit) {
     return refuse(`no line with uuid ${uuid} in the transcripts of the calling session`);
   }
@@ -216,11 +232,15 @@ export function checkOperatorPrompt(input: {
     );
   }
   const full = normalise(contentText(found.message?.content));
-  const typed = normalise(contentText(found.message?.content).replace(INJECTED_BLOCK, ' '));
+  const typed = normalise(
+    contentText(found.message?.content)
+      .replace(INJECTED_BLOCK, ' ')
+      .replace(BRIEF_MESSAGE_PATTERN, ' '),
+  );
   if (!typed.includes(quote)) {
     return refuse(
       full.includes(quote)
-        ? 'the quote appears only inside a <system-reminder>, <task-notification> or <pasted_content> block, not in the text the operator sent'
+        ? 'the quote appears only inside a <system-reminder>, <task-notification> or <pasted_content> block or a framework notice, not in the text the operator sent'
         : 'the quote is not present in the prompt',
     );
   }
@@ -231,7 +251,7 @@ export function checkOperatorPrompt(input: {
   }
   const stamp = Date.parse(found.timestamp ?? '');
   if (!Number.isFinite(stamp)) return refuse('the line has no readable timestamp');
-  if (openedAt !== undefined && !(stamp >= earliest)) {
+  if (stamp < earliest) {
     return refuse(
       `the prompt (${found.timestamp}) is more than 24 hours older than the decision's opened event (${openedAt})`,
     );

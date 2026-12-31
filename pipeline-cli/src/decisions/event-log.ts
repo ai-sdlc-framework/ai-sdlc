@@ -769,7 +769,7 @@ export interface AnswerDecisionInput {
   by?: string;
   /** AISDLC-1612 — verified identity of the writing process. */
   recordedBy?: string;
-  /** AISDLC-1612 — the typed operator prompt a delegated operator answer cites. */
+  /** AISDLC-1612 — the operator message a delegated operator answer cites. */
   /** AISDLC-1663: an option the answer adds to the decision. */
   addedOption?: { id: string; description: string };
   operatorPrompt?: OperatorPromptEvidence;

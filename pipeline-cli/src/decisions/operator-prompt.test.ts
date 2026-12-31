@@ -3,6 +3,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { briefMessage } from '../hierarchy/brief-notify.js';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -121,6 +122,19 @@ describe('checkOperatorPrompt', () => {
       /only inside/,
     ],
     [
+      'quote only in pasted content with an id, after a bare closing tag',
+      queued({
+        prompt: `see <pasted_content id="d043">a</pasted_content> ${QUOTE}</pasted_content id="d043">`,
+      }),
+      /only inside/,
+    ],
+    [
+      'quote only in an unclosed block',
+      line({ message: { content: `see <pasted_content id="d043">${QUOTE}` } }),
+      /only inside/,
+    ],
+    ['queued with another commandMode', queued({ commandMode: 'bash' }), /promptSource/],
+    [
       'quote absent',
       line({ message: { content: 'something else entirely' } }),
       /not present in the prompt/,
@@ -180,6 +194,8 @@ describe('checkOperatorPrompt', () => {
       );
       expect(cite('planner')).toMatchObject({ ok: true, evidence: { sessionId: 'old' } });
       expect(cite().ok).toBe(false);
+      mkdirSync(join(dir, 'a.jsonl'));
+      expect(cite('planner').ok).toBe(true);
     });
 
     it('refuses a transcript of another session name, and one last written too long ago', () => {
@@ -211,8 +227,30 @@ describe('checkOperatorPrompt', () => {
     expect(gone.ok ? '' : gone.reason).toMatch(/does not exist/);
   });
 
-  it('skips the age check when the decision has no opened time', () => {
-    expect(check(line(), QUOTE, undefined).ok).toBe(true);
+  it('refuses when the opened time of the decision is unknown', () => {
+    writeFileSync(file, JSON.stringify(line()));
+    const r = checkOperatorPrompt({
+      uuid: 'u-1',
+      quote: QUOTE,
+      openedAt: undefined,
+      transcript: { file, sessionId: 'sess-1' },
+    });
+    expect(r.ok ? '' : r.reason).toMatch(/opened time of the decision is unknown/);
+  });
+
+  it('refuses the brief notice the framework types into the dispatch pane', () => {
+    const notice = briefMessage('/r/.ai-sdlc/dispatch/briefs/a.md', '/r');
+    const r = check(line({ message: { content: notice } }), 'Read it and ingest it.');
+    expect(r.ok ? '' : r.reason).toMatch(/framework notice/);
+  });
+
+  it('accepts a prompt exactly 24 hours older than the record', () => {
+    expect(check(line({ timestamp: '2026-12-13T08:00:00.000Z' })).ok).toBe(true);
+  });
+
+  it('reads the words the operator typed around a pasted block', () => {
+    const content = `${QUOTE} <pasted_content id="d043">other words here</pasted_content id="d043">`;
+    expect(check(line({ message: { content } })).ok).toBe(true);
   });
 });
 

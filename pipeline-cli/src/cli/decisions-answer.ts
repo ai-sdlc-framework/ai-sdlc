@@ -115,7 +115,7 @@ export interface AnswerDecisionInput {
   /** AISDLC-1576: cap a claimed `by` rank at the verified caller (the CLI sets it). */
   verifyClaim?: boolean;
   /**
-   * AISDLC-1612: a typed operator prompt (transcript line uuid and a quote from it) that lets a
+   * AISDLC-1612: an operator message (transcript line uuid and a quote from it) that lets a
    * roster session record `--by operator` at operator rank. Both fields or neither.
    */
   operatorPrompt?: { uuid?: string; quote?: string };
@@ -171,7 +171,7 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     return refuse(`${id} is already withdrawn — refusing to answer.`);
   }
   // AISDLC-1576: the claimed --by may not outrank the verified caller (DEC-0039); the CLI opts in.
-  // AISDLC-1612: the scribe is that verified caller; a typed operator prompt delegates operator rank.
+  // AISDLC-1612: the scribe is that verified caller; a cited operator message delegates operator rank.
   let recordedBy: string | undefined;
   let delegated: OperatorPromptEvidence | undefined;
   const cited = input.operatorPrompt;

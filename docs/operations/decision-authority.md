@@ -271,8 +271,8 @@ The answer is recorded at operator rank only when all of these hold; otherwise i
 
 - a transcript of the calling session has a line with that `uuid`, `origin.kind: "human"` and no `isMeta: true`. The harness registry gives the session id, and the file is `~/.claude/projects/<encoded cwd>/<sessionId>.jsonl`. Transcripts in the same folder from before a `/clear` count when their `custom-title` is the same roster name;
 - the operator sent it in any of these ways: typed at the prompt (`promptSource: "typed"`), an accepted suggestion (`"suggestion_accepted"`), or sent while the session was working (`"queued"`, or a `queued_command` attachment with `humanTurn: true`). A slash command line, a task notification, a message from another session and text the plugin sends are refused;
-- the message text, with every `<system-reminder>`, `<task-notification>` and `<pasted_content>` block removed, contains the quote (whitespace-normalised). A quote has at least 3 words, or is the whole message, so a plain "yes" counts;
-- the prompt is at most 24 hours older than the decision's `opened` event. An approval given before the record was written is stored with `beforeOpened: true`, and the digest says so.
+- the message text, with every `<system-reminder>`, `<task-notification>` and `<pasted_content>` block and the `brief --notify` line removed, contains the quote (whitespace-normalised). A quote has at least 3 words, or is the whole message, so a plain "yes" counts;
+- the prompt is at most 24 hours older than the decision's `opened` event; without a local record of the decision the age is unknown and the answer is refused. An approval given before the record was written is stored with `beforeOpened: true`, and the digest says so.
 
 Never ask the operator to repeat or retype an approval in a set form. Cite the message they sent; if the check refuses it, fix the check.
 

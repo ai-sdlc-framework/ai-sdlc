@@ -393,6 +393,13 @@ describe('answerDecision principal, scribe and delegated operator answer (AISDLC
     });
   });
 
+  it('stores beforeOpened for an approval given before the record was opened', async () => {
+    const root = await fixture();
+    transcript({ timestamp: new Date(Date.now() - 60 * 60 * 1000).toISOString() });
+    const r = delegated(root);
+    expect(r).toMatchObject({ ok: true, event: { operatorPrompt: { beforeOpened: true } } });
+  });
+
   it('refuses each failing condition with its own message', async () => {
     const root = await fixture();
     transcript({ origin: { kind: 'task-notification' } });

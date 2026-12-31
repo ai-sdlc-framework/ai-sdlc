@@ -451,7 +451,7 @@ export interface OperatorAnsweredEvent extends DecisionEventEnvelope {
    * Absent on older records.
    */
   recordedBy?: string;
-  /** AISDLC-1612 — the typed operator prompt that delegated an operator-rank answer to a session. */
+  /** AISDLC-1612 — the operator message that delegated an operator-rank answer to a session. */
   operatorPrompt?: OperatorPromptEvidence;
 }
 
