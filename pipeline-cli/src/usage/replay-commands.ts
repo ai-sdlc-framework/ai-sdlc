@@ -51,11 +51,14 @@ import {
   isValidModel,
   isValidRole,
   renderReplayResults,
+  REPLAY_CLIS,
   reviewerTypeFor,
+  type ReplayCli,
   interleaveByLabel,
   runReplay,
   type SpawnerFactory,
 } from './replay-run.js';
+import { CodexExecSpawner, prepareCodexReviewer, type CodexReviewer } from './replay-codex.js';
 import { REPLAY_SETS, renderSetResults, setReplayItems, toSetResults } from './replay-set.js';
 import { deriveUnitWeights } from './units.js';
 import { loadUsageConfig } from './usage-config.js';
@@ -103,6 +106,8 @@ export interface ReplayDeps extends UsageViewDeps {
   claudeHelp?: () => Promise<string>;
   /** Process spawner behind the default reviewer spawner (tests). */
   processSpawn?: ProcessSpawner;
+  /** Source environment of the Codex processes (tests). Defaults to the process environment. */
+  codexEnv?: NodeJS.ProcessEnv;
 }
 
 const DEFAULT_BASE_REF = 'origin/main';
@@ -126,13 +131,18 @@ const REPLAY_HELP = [
   'the capped unit cost (items x mean units per review on record, bounded by --max-units) first.',
   '--dry-run needs no flag and calls no model.',
   '',
-  'Sandbox: each review runs `claude -p` with read-only tools only (Read, Grep, Glob), no MCP,',
+  'Sandbox: each Claude review runs `claude -p` with read-only tools only (Read, Grep, Glob), no MCP,',
   'only user-level settings, no slash commands, no session transcript, permission mode dontAsk',
   'and prompts denied. It never uses bypassPermissions. If the installed claude lacks any of',
   'these flags the command refuses to run. The commit is checked out in a throwaway local clone',
   '(its own .git, no remote, hooks off, LFS and user git config off), never a linked worktree.',
   'The clone is stripped of every .claude/, .mcp.json and CLAUDE.md the commit carries, symlinks',
   'become plain files, and the session environment drops CLAUDE_PROJECT_DIR, CLAUDECODE and AI_SDLC_*.',
+  'Codex (--cli codex): each review runs `codex exec` with no user config (so no MCP server or',
+  'user hooks), no rules, plugins or apps, and a permission profile that reads only the clone',
+  '(without its .git) and minimal system paths, with no write and no network. AGENTS.md,',
+  '.codex/ and .agents/ are stripped too. A missing flag or feature, or a failed sandbox probe,',
+  'refuses the run.',
   'Only the diff comes from the replayed commit, and it is marked untrusted in the prompt; the',
   'review policy and task spec come from your current checkout.',
   'Residual risk: the session is a model reading untrusted code with read-only tools. A',
@@ -327,6 +337,18 @@ export function registerReplayCommands(y: Argv, deps: ReplayDeps, io: UsageIo): 
             type: 'string',
             description: 'Also replay this reference model on the same items',
           })
+          .option('cli', {
+            type: 'string',
+            choices: [...REPLAY_CLIS],
+            default: 'claude',
+            description: 'CLI that runs the candidate model',
+          })
+          .option('reference-cli', {
+            type: 'string',
+            choices: [...REPLAY_CLIS],
+            default: 'claude',
+            description: 'CLI that runs the reference model',
+          })
           .option('max-items', {
             type: 'number',
             demandOption: true,
@@ -389,6 +411,13 @@ export function registerReplayCommands(y: Argv, deps: ReplayDeps, io: UsageIo): 
             return;
           }
         }
+        const candidateCli = argv.cli as ReplayCli;
+        const referenceCli = argv['reference-cli'] as ReplayCli;
+        if (argv['reference-model'] === argv.model && referenceCli !== candidateCli) {
+          fail(io, 'Outcomes are keyed by model id: the two CLIs need different model ids.');
+          return;
+        }
+        const clis = [candidateCli, ...(argv['reference-model'] ? [referenceCli] : [])];
         const maxItems = argv['max-items'];
         const maxUnits = argv['max-units'];
         if (!Number.isInteger(maxItems) || maxItems < 1) {
@@ -531,7 +560,7 @@ export function registerReplayCommands(y: Argv, deps: ReplayDeps, io: UsageIo): 
 
         // Fail closed: the production spawner needs every sandbox flag the CLI must support.
         const injected = deps.createSpawner;
-        if (!injected) {
+        if (!injected && clis.includes('claude')) {
           const refusal = checkSandboxSupport(
             await (deps.claudeHelp ?? (() => readClaudeHelp(deps.runner)))(),
           );
@@ -540,6 +569,24 @@ export function registerReplayCommands(y: Argv, deps: ReplayDeps, io: UsageIo): 
             return;
           }
         }
+        let codex: CodexReviewer | undefined;
+        if (!injected && clis.includes('codex')) {
+          const prepared = await prepareCodexReviewer({
+            repoRoot,
+            type: reviewerTypeFor(role),
+            ...(deps.codexEnv ? { env: deps.codexEnv } : {}),
+          });
+          if (typeof prepared === 'string') {
+            fail(io, prepared);
+            return;
+          }
+          codex = prepared;
+        }
+        const claudeSpawner = sandboxedSpawner(repoRoot, deps.processSpawn);
+        const defaultSpawner: SpawnerFactory = (o) =>
+          codex && (o.model === argv.model ? candidateCli : referenceCli) === 'codex'
+            ? new CodexExecSpawner(codex, o.model)
+            : claudeSpawner(o);
         sweepStaleReplayHolders();
 
         const controller = new AbortController();
@@ -553,13 +600,15 @@ export function registerReplayCommands(y: Argv, deps: ReplayDeps, io: UsageIo): 
             role,
             candidate: argv.model as string,
             ...(argv['reference-model'] ? { reference: argv['reference-model'] } : {}),
+            candidateCli,
+            referenceCli,
             maxItems,
             maxUnits,
             reviewTimeoutMs: Math.round(timeoutMinutes * 60_000),
             repoRoot,
             repoName,
             git: deps.git ?? createGit(deps.runner),
-            createSpawner: injected ?? sandboxedSpawner(repoRoot, deps.processSpawn),
+            createSpawner: injected ?? defaultSpawner,
             weights,
             usage: { dir: deps.usageDir },
             now: deps.now ?? (() => new Date()),

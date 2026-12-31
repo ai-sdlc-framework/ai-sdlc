@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1922
 title: 'feat(pipeline-cli): cli-usage replay can run a reviewer in Codex'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:

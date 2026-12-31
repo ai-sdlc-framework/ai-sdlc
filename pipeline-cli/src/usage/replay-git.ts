@@ -147,7 +147,16 @@ export async function mergeBaseOf(
  * `CLAUDE.MD` to the files Claude Code looks up, and a compatibility form
  * (U+017F, the long s, folds to `s`) must not survive either.
  */
-const CONFIG_NAMES_ANY_DEPTH = new Set(['claude.md', 'claude.local.md', '.claude']);
+const CONFIG_NAMES_ANY_DEPTH = new Set([
+  'claude.md',
+  'claude.local.md',
+  '.claude',
+  // Codex: instruction files, project config and repository skills.
+  'agents.md',
+  'agents.override.md',
+  '.codex',
+  '.agents',
+]);
 /** Names removed at the top of the tree only, lowercase. */
 const CONFIG_NAMES_TOP_LEVEL = new Set(['.mcp.json', '.claude.json']);
 
@@ -163,10 +172,11 @@ export function foldName(name: string): string {
 }
 
 /**
- * Delete every Claude Code configuration the replayed commit carries, so no
+ * Delete every Claude Code and Codex configuration the replayed commit carries, so no
  * hook, agent, MCP server, setting or instruction file from it can load into
  * the session whatever the CLI's flags do: `.claude/` (any depth), `.mcp.json`,
- * `.claude.json`, and every `CLAUDE.md` / `CLAUDE.local.md`, in any letter case.
+ * `.claude.json`, every `CLAUDE.md` / `CLAUDE.local.md`, `.codex/`, `.agents/` and
+ * every `AGENTS.md` / `AGENTS.override.md`, in any letter case.
  * Uses lstat and removes a link itself, never what it points to. The review
  * diff is computed commit to commit, so removing working-tree files does not
  * change it. Returns the number of entries removed.
