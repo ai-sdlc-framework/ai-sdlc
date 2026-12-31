@@ -48,7 +48,15 @@ cli-memory-dream apply <memory>.dream-<stamp>   # swap the output in
 cli-memory-dream undo                           # restore the previous version
 ```
 
-Apply takes a lock, so two applies cannot run at once. It detects notes added or changed in the live folder since the run started, carries them over unchanged and prints which ones. It then moves the live folder into `<memory>.dream-versions/` and puts the output in its place. At least the last three previous versions are kept (`--keep` can raise that). `undo` swaps the newest previous version back and keeps the folder you undid as a version, so an undo can itself be undone.
+Apply takes a lock, so two applies cannot run at once. Before the swap it carries over what changed in the live folder since the run (or recovery), and prints the carried paths:
+
+- **Notes** added or changed: the live note replaces the output's.
+- **Index lines** added or edited: the live line replaces the output's line for that file, once. A line for a note the run merged or archived is not re-added unless the note itself changed.
+- **Other files and folders** (including `archive/`): created or changed ones are copied from the live folder; deleted ones are not brought back.
+
+A removed note or index line is not detected: the output's copy returns. For an output made before this was recorded, every live file that is not a note wins, deletions of such files are not detected and index line edits are not carried.
+
+It then moves the live folder into `<memory>.dream-versions/` and puts the output in its place. At least the last three previous versions are kept (`--keep` can raise that). `undo` swaps the newest previous version back and keeps the folder you undid as a version, so an undo can itself be undone.
 
 ## Memory guidance
 

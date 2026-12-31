@@ -126,8 +126,8 @@ export async function cmdApply(
   io.out(`previous version kept at ${r.previousVersion} (undo with: memory-dream undo)`);
   io.out(
     r.carriedOver.length > 0
-      ? `carried over ${r.carriedOver.length} note(s) added or changed since the run started: ${r.carriedOver.join(', ')}`
-      : 'no notes were added or changed since the run started',
+      ? `carried over ${r.carriedOver.length} note(s) or file(s) added or changed since the run started: ${r.carriedOver.join(', ')}`
+      : 'no notes or files were added or changed since the run started',
   );
   if (r.pruned.length > 0) io.out(`pruned ${r.pruned.length} older version(s)`);
 }

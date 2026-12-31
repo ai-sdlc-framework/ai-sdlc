@@ -1,10 +1,15 @@
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
+  renameSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,6 +27,7 @@ import {
 } from './mechanical.js';
 import { parseIndex, parseNote, readMemoryFolder, serializeNote } from './notes.js';
 import { indexSuggestion } from './report.js';
+import { recoverFromTranscripts } from './recover.js';
 import { projectSlug, resolveMemoryDir } from './resolve-dir.js';
 import { runDream } from './run.js';
 import {
@@ -683,6 +689,171 @@ describe('apply and undo', () => {
     rmSync(`${mem}.dream.lock`);
     await expect(undoDream({ liveDir: mem })).rejects.toThrow(/no previous version/);
     expect(existsSync(`${mem}.dream.lock`)).toBe(false);
+  });
+});
+
+describe('apply keeps live changes made after the run', () => {
+  const at = (h: number): Date => new Date(Date.UTC(2026, 9, 10, h));
+  const read = (...p: string[]): string => readFileSync(join(mem, ...p), 'utf-8');
+
+  async function dream(): Promise<string> {
+    const r = await runDream({
+      memoryDir: mem,
+      model: 'sonnet',
+      dryRun: false,
+      budgets: DEFAULT_BUDGETS,
+      synthesizer: new FakeSynthesizer({
+        dispositions: [{ input: 'project_old.md', action: 'archived', reason: 'done' }],
+      }),
+      now: at(10),
+    });
+    return r.outputDir as string;
+  }
+  const apply = (outputDir: string) => applyDream({ outputDir, now: at(11) });
+  const editMeta = (out: string, drop: string[]): void => {
+    const meta = JSON.parse(readFileSync(`${out}.meta.json`, 'utf-8')) as Record<string, unknown>;
+    for (const k of drop) delete meta[k];
+    writeFileSync(`${out}.meta.json`, JSON.stringify(meta));
+  };
+
+  function seedOthers(): void {
+    seed(FIXTURE, INDEX);
+    writeFileSync(join(mem, 'ledger.jsonl'), 'one\n');
+    writeFileSync(join(mem, 'gone.txt'), 'delete me');
+    mkdirSync(join(mem, 'old', 'deep'), { recursive: true });
+    writeFileSync(join(mem, 'old', 'deep', 'x.txt'), 'x');
+    symlinkSync('ledger.jsonl', join(mem, 'link'));
+  }
+
+  it('keeps appended and created files and leaves deleted ones deleted', async () => {
+    seedOthers();
+    const out = await dream();
+    appendFileSync(join(mem, 'ledger.jsonl'), 'two\n');
+    writeFileSync(join(mem, 'new.txt'), 'new');
+    mkdirSync(join(mem, 'sub', 'empty'), { recursive: true });
+    writeFileSync(join(mem, 'sub', 'y.txt'), 'y');
+    rmSync(join(mem, 'gone.txt'));
+    rmSync(join(mem, 'link'));
+    rmSync(join(mem, 'old'), { recursive: true });
+    const a = await apply(out);
+    expect(read('ledger.jsonl')).toBe('one\ntwo\n');
+    expect(a.carriedOver).toEqual(['ledger.jsonl', 'new.txt', 'sub', 'sub/empty', 'sub/y.txt']);
+    expect(read('new.txt')).toBe('new');
+    expect(read('sub', 'y.txt')).toBe('y');
+    expect(existsSync(join(mem, 'sub', 'empty'))).toBe(true);
+    expect(existsSync(join(mem, 'gone.txt'))).toBe(false);
+    expect(existsSync(join(mem, 'link'))).toBe(false);
+    expect(existsSync(join(mem, 'old'))).toBe(false);
+  });
+
+  it('keeps an untouched relative link and follows an entry that changed kind', async () => {
+    seedOthers();
+    const out = await dream();
+    rmSync(join(mem, 'gone.txt'));
+    mkdirSync(join(mem, 'gone.txt'));
+    const a = await apply(out);
+    expect(a.carriedOver).toEqual(['gone.txt']);
+    expect(statSync(join(mem, 'gone.txt')).isDirectory()).toBe(true);
+    expect(readlinkSync(join(mem, 'link'))).toBe('ledger.jsonl');
+  });
+
+  it('carries over a link to a folder added after the run', async () => {
+    seedOthers();
+    const out = await dream();
+    const outside = join(root, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'f.txt'), 'f');
+    symlinkSync(outside, join(mem, 'shared'));
+    symlinkSync('old', join(mem, 'relative'));
+    // An output made by an earlier version holds the link with a rewritten target.
+    symlinkSync(join(mem, 'old'), join(out, 'relative'));
+    const a = await apply(out);
+    expect(a.carriedOver).toEqual(['relative', 'shared']);
+    expect(readlinkSync(join(mem, 'shared'))).toBe(outside);
+    expect(readlinkSync(join(mem, 'relative'))).toBe('old');
+    expect(read('old', 'deep', 'x.txt')).toBe('x');
+  });
+
+  it('never deletes through a folder that was replaced by a link', async () => {
+    seedOthers();
+    const out = await dream();
+    const moved = join(root, 'moved');
+    renameSync(join(mem, 'old'), moved);
+    symlinkSync(moved, join(mem, 'old'));
+    await apply(out);
+    expect(readlinkSync(join(mem, 'old'))).toBe(moved);
+    expect(readFileSync(join(moved, 'deep', 'x.txt'), 'utf-8')).toBe('x');
+  });
+
+  it('never removes a note copy through a linked archive folder', async () => {
+    seed(FIXTURE, INDEX);
+    const shelf = join(root, 'shelf');
+    mkdirSync(shelf);
+    writeFileSync(join(shelf, 'feedback_a.md'), 'shelved');
+    symlinkSync(shelf, join(mem, 'archive'));
+    const r = recoverFromTranscripts({ projectsDir: root, memoryDir: mem, now: at(10) });
+    appendFileSync(join(mem, 'feedback_a.md'), 'changed\n');
+    await apply(r.outputDir);
+    expect(readFileSync(join(shelf, 'feedback_a.md'), 'utf-8')).toBe('shelved');
+  });
+
+  it('adds a live archive file beside the files this run archived', async () => {
+    seed(FIXTURE, INDEX);
+    const out = await dream();
+    mkdirSync(join(mem, 'archive'));
+    writeFileSync(join(mem, 'archive', 'project_live.md'), 'archived live');
+    await apply(out);
+    expect(read('archive', 'project_live.md')).toBe('archived live');
+    expect(existsSync(join(mem, 'archive', 'project_old.md'))).toBe(true);
+  });
+
+  it('keeps edited and added index lines of unchanged notes, once', async () => {
+    seed(FIXTURE, INDEX);
+    const out = await dream();
+    const edited = '- [Rule A](feedback_a.md) — edited after the run';
+    const gone = '- [Old handoff](project_old.md) — written for an archived note';
+    seed({}, `${INDEX.replace('- [Rule A](feedback_a.md) — a', edited)}\n${gone}`);
+    await apply(out);
+    const index = read('MEMORY.md');
+    expect(index.split('\n').filter((l) => l === edited)).toHaveLength(1);
+    expect(parseIndex(index).filter((e) => e.file === 'feedback_a.md')).toHaveLength(1);
+    expect(index).not.toContain('project_old.md');
+  });
+
+  it('applies a meta file without the recorded index lines and files', async () => {
+    seedOthers();
+    const out = await dream();
+    editMeta(out, ['indexLines', 'files']);
+    appendFileSync(join(mem, 'ledger.jsonl'), 'two\n');
+    seed({}, INDEX.replace('— a', '— not recorded'));
+    const a = await apply(out);
+    expect(a.carriedOver).toEqual(['ledger.jsonl']);
+    expect(read('ledger.jsonl')).toBe('one\ntwo\n');
+    expect(read('MEMORY.md')).not.toContain('not recorded');
+    expect(existsSync(join(mem, 'archive', 'project_old.md'))).toBe(true);
+  });
+
+  it('keeps the other files when applying a recovered folder', async () => {
+    seedOthers();
+    const projects = join(root, 'projects');
+    mkdirSync(projects);
+    const r = recoverFromTranscripts({ projectsDir: projects, memoryDir: mem, now: at(10) });
+    await apply(r.outputDir);
+    expect(read('ledger.jsonl')).toBe('one\n');
+    expect(read('old', 'deep', 'x.txt')).toBe('x');
+    expect(read('gone.txt')).toBe('delete me');
+  });
+
+  it('undo restores the folder as it was before the apply', async () => {
+    seedOthers();
+    const out = await dream();
+    appendFileSync(join(mem, 'ledger.jsonl'), 'two\n');
+    const files = (): string[] => (readdirSync(mem, { recursive: true }) as string[]).sort();
+    const before = { files: files(), index: read('MEMORY.md') };
+    await apply(out);
+    await undoDream({ liveDir: mem, now: at(12) });
+    expect({ files: files(), index: read('MEMORY.md') }).toEqual(before);
+    expect(read('ledger.jsonl')).toBe('one\ntwo\n');
   });
 });
 
