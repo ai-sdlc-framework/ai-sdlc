@@ -1,5 +1,13 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +21,16 @@ import {
 
 const REPO = resolve(fileURLToPath(import.meta.url), '../../../../..');
 const STUB = join(REPO, 'pipeline-cli/scripts/stub-codex.mjs');
+
+/**
+ * The fork PR sandbox mounts the workspace `noexec`, so the stub cannot start
+ * there. A stub that lost its execute bit still fails.
+ */
+const STUB_ON_NOEXEC =
+  (statSync(STUB).mode & 0o111) !== 0 &&
+  (spawnSync(STUB, { stdio: 'ignore' }).error as NodeJS.ErrnoException | undefined)?.code ===
+    'EACCES';
+const itStub = it.skipIf(STUB_ON_NOEXEC);
 
 let dir: string;
 
@@ -82,7 +100,7 @@ describe('doctor: codex', () => {
     }
   });
 
-  it('reports a healthy install and calls no model by default', () => {
+  itStub('reports a healthy install and calls no model by default', () => {
     installPlugin('ai-sdlc-codex', '1.0.0', { _generated: 'yes' });
     const r = doctor();
     expect(severities(r)).toEqual([
@@ -94,18 +112,18 @@ describe('doctor: codex', () => {
     expect(r.calls).not.toContain('"exec"');
   });
 
-  it('makes the denied call only on request', () => {
+  itStub('makes the denied call only on request', () => {
     const r = doctor({}, {}, true);
     expect(severities(r).at(-1)).toEqual(['denied-call', 'pass']);
     expect(r.calls).toContain('"exec"');
   });
 
-  it('only warns about guards where the plugin was never installed in Codex', () => {
+  itStub('only warns about guards where the plugin was never installed in Codex', () => {
     const r = doctor({ guards: { 'enforce-role-tools.sh': 'missing' } });
     expect(severities(r)).toContainEqual(['hooks', 'warn']);
   });
 
-  it('fails untrusted hooks and names the missing step', () => {
+  itStub('fails untrusted hooks and names the missing step', () => {
     installPlugin('ai-sdlc-codex', '1.0.0', { _generated: 'yes' });
     const r = doctor({ guards: { 'enforce-role-tools.sh': 'untrusted' } });
     const hooks = r.results.find((x) => nameOf(x.title) === 'hooks');
@@ -114,7 +132,7 @@ describe('doctor: codex', () => {
     expect(hooks?.remediation).toContain('Trust all and continue');
   });
 
-  it('warns about an old imported plugin', () => {
+  itStub('warns about an old imported plugin', () => {
     installPlugin('ai-sdlc-local', '0.29.0');
     const found = doctor().results.find((x) => x.title.includes('old imported'));
     expect(found?.severity).toBe('warn');
@@ -122,7 +140,7 @@ describe('doctor: codex', () => {
     expect(found?.remediation).toContain('codex plugin remove ai-sdlc@ai-sdlc-local');
   });
 
-  it('warns, not fails, on models where the project has no Codex table', () => {
+  itStub('warns, not fails, on models where the project has no Codex table', () => {
     execFileSync('git', ['-C', dir, 'update-ref', '-d', 'refs/remotes/origin/main']);
     const models = doctor().results.find((x) => nameOf(x.title) === 'models');
     expect(models?.severity).toBe('warn');

@@ -3,21 +3,13 @@
  * check-substrate-contract.conformance.test.mjs — RFC-0028 Phase 5 conformance suite.
  *
  * Comprehensive conformance tests verifying the substrate enforcement stack
- * shipped in AISDLC-452 (identityClass taxonomy), AISDLC-453 (CI integrity gate),
- * and AISDLC-454 (drift composition wiring). These tests assert against the REAL
+ * shipped in AISDLC-453 (CI integrity gate) and AISDLC-454 (drift composition wiring). These tests assert against the REAL
  * implementation modules — they are not fixture-only tests.
  *
  * Run with: `node --test scripts/check-substrate-contract.conformance.test.mjs`
  * Wired as: `pnpm test:substrate-contract-conformance`
  *
  * ## Coverage
- *
- * ### AC-5a — Canonical identityClass taxonomy (AISDLC-452)
- *   - Two-bucket taxonomy exactly matches RFC-0028 §7.1 v0.2 resolution
- *   - Every CORE_BUCKET field resolves to "core"
- *   - Every EVOLVING_BUCKET field resolves to "evolving"
- *   - Novel fields default to "core" (conservative default)
- *   - Warning hook fires on novel-field default
  *
  * ### AC-5b — All 5 type-registry CI assertions (AISDLC-453)
  *   - PASS path: each assertion returns passed=true on a valid contract
@@ -38,17 +30,12 @@
  *   - Post-30d-baseline: active detector can fire drifted=true
  *   - CI gate: cold-start = no contracts → passed=true, coldStart=true
  *
- * ### AC-5e — Tightening-only enforcement
- *   - assertTightenedCap throws when child loosens a numeric cap
- *   - assertTightenedCap passes when child tightens or holds equal
- *
  * ### AC-5f — RFC-0009 cross-ref pointers
  *   - RFC-0028 references RFC-0009 in §3 and §4 (design-contract dependency)
  *   - RFC-0009 contains "See also: RFC-0028" pointers in §3 and §7.2 (AISDLC-455)
  *
  * @see spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md §4, §7.1, §7.2
  * @see scripts/check-substrate-contract.mjs (the gate under test)
- * @see orchestrator/src/substrate/identity-class.ts (taxonomy module)
  * @see orchestrator/src/substrate/drift-composition.ts (drift composition module)
  */
 
@@ -80,7 +67,7 @@ const {
 
 function makeContract(overrides = {}) {
   return {
-    apiVersion: 'ai-sdlc/v1alpha1',
+    apiVersion: 'ai-sdlc.io/v1alpha1',
     kind: 'SubstrateContract',
     metadata: { name: 'soul-a' },
     spec: {
@@ -92,11 +79,13 @@ function makeContract(overrides = {}) {
       compliance: {
         vulnerableAudience: false,
       },
+      cadence: { observerCooldownMs: 300000 },
+      crossSoulPolicy: { scoringRule: 'min' },
       markerKeys: ['marker-alpha'],
       fields: [
         {
           name: 'observerCooldownMs',
-          namedConsumer: 'orchestrator/src/substrate/cadence.ts#getCooldown',
+          namedConsumer: 'scripts/check-substrate-contract.mjs#runGate',
           defaultFallback: 'Platform default 300000ms',
           identityClass: 'evolving',
         },
@@ -130,124 +119,6 @@ before(() => {
 
 after(() => {
   if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
-});
-
-// =============================================================================
-// AC-5a — Canonical identityClass taxonomy (AISDLC-452)
-// =============================================================================
-
-describe('AC-5a: canonical identityClass taxonomy', () => {
-  // Import the real taxonomy module from the orchestrator build — this asserts
-  // against the ACTUAL shipped implementation, not a test double.
-  const taxonomyPath = resolve(REPO_ROOT, 'orchestrator', 'src', 'substrate', 'identity-class.ts');
-  const taxonomyExists = existsSync(taxonomyPath);
-
-  it('orchestrator/src/substrate/identity-class.ts exists (AISDLC-452 shipped)', () => {
-    assert.ok(taxonomyExists, `Expected ${taxonomyPath} to exist — AISDLC-452 must be complete`);
-  });
-
-  it('taxonomy source file exposes IDENTITY_CLASSES, CORE_BUCKET, EVOLVING_BUCKET, CANONICAL_FIELD_CLASSIFICATIONS', () => {
-    if (!taxonomyExists) return;
-    const src = readFileSync(taxonomyPath, 'utf8');
-    assert.ok(src.includes('export const IDENTITY_CLASSES'), 'IDENTITY_CLASSES not exported');
-    assert.ok(src.includes('export const CORE_BUCKET'), 'CORE_BUCKET not exported');
-    assert.ok(src.includes('export const EVOLVING_BUCKET'), 'EVOLVING_BUCKET not exported');
-    assert.ok(
-      src.includes('export const CANONICAL_FIELD_CLASSIFICATIONS'),
-      'CANONICAL_FIELD_CLASSIFICATIONS not exported',
-    );
-  });
-
-  it('taxonomy source declares exactly two buckets: core and evolving', () => {
-    if (!taxonomyExists) return;
-    const src = readFileSync(taxonomyPath, 'utf8');
-    assert.ok(
-      src.includes("'core' | 'evolving'"),
-      "Expected type IdentityClass = 'core' | 'evolving'",
-    );
-    assert.ok(
-      src.includes("'core', 'evolving'"),
-      "Expected IDENTITY_CLASSES to contain 'core' and 'evolving'",
-    );
-  });
-
-  it('canonical core fields include all four RFC-0028 §7.1 core categories', () => {
-    if (!taxonomyExists) return;
-    const src = readFileSync(taxonomyPath, 'utf8');
-    // Categorical compliance locks
-    assert.ok(
-      src.includes("'requiresTenantPhysicalIsolation'"),
-      'Missing requiresTenantPhysicalIsolation in CORE_BUCKET',
-    );
-    assert.ok(
-      src.includes("'requiresVulnerableAudienceLockout'"),
-      'Missing requiresVulnerableAudienceLockout in CORE_BUCKET',
-    );
-    // Director identifiers
-    assert.ok(src.includes("'director'"), 'Missing director in CORE_BUCKET');
-    assert.ok(src.includes("'orchestratorAgentId'"), 'Missing orchestratorAgentId in CORE_BUCKET');
-    // complianceFloor lock
-    assert.ok(src.includes("'complianceFloor'"), 'Missing complianceFloor in CORE_BUCKET');
-  });
-
-  it('canonical evolving fields include all four RFC-0028 §7.1 evolving categories', () => {
-    if (!taxonomyExists) return;
-    const src = readFileSync(taxonomyPath, 'utf8');
-    // Operational cadence
-    assert.ok(
-      src.includes("'observerCooldownMs'"),
-      'Missing observerCooldownMs in EVOLVING_BUCKET',
-    );
-    assert.ok(
-      src.includes("'cadenceMinIntervalDays'"),
-      'Missing cadenceMinIntervalDays in EVOLVING_BUCKET',
-    );
-    // Scoring tuning weights
-    assert.ok(
-      src.includes("'bidDiversityWeight'"),
-      'Missing bidDiversityWeight in EVOLVING_BUCKET',
-    );
-    assert.ok(src.includes("'recencyHalfLife'"), 'Missing recencyHalfLife in EVOLVING_BUCKET');
-    // Similarity thresholds
-    assert.ok(
-      src.includes("'clustering.similarityThreshold'"),
-      'Missing clustering.similarityThreshold in EVOLVING_BUCKET',
-    );
-    // Quota quantities
-    assert.ok(src.includes("'tenantQuotaShare'"), 'Missing tenantQuotaShare in EVOLVING_BUCKET');
-  });
-
-  it('novel-field default is "core" (conservative default from RFC-0028 §7.1)', () => {
-    if (!taxonomyExists) return;
-    const src = readFileSync(taxonomyPath, 'utf8');
-    // The function defaultIdentityClassForNovelField must return 'core' for unknowns
-    assert.ok(
-      src.includes("const defaulted: IdentityClass = 'core'"),
-      'Novel-field default must be "core"',
-    );
-    assert.ok(
-      src.includes('export function defaultIdentityClassForNovelField'),
-      'defaultIdentityClassForNovelField not exported',
-    );
-  });
-
-  it('tightening-only primitives are exported: LockedBoolean, BoundedNumericCap, TightenedCategorical, assertTightenedCap', () => {
-    if (!taxonomyExists) return;
-    const src = readFileSync(taxonomyPath, 'utf8');
-    assert.ok(
-      src.includes('export type LockedBoolean = true'),
-      'LockedBoolean = true literal not exported',
-    );
-    assert.ok(src.includes('export type BoundedNumericCap'), 'BoundedNumericCap not exported');
-    assert.ok(
-      src.includes('export type TightenedCategorical'),
-      'TightenedCategorical not exported',
-    );
-    assert.ok(
-      src.includes('export function assertTightenedCap'),
-      'assertTightenedCap not exported',
-    );
-  });
 });
 
 // =============================================================================
@@ -557,84 +428,6 @@ describe('AC-5d: cold-start period handling', () => {
     assert.ok(src.includes('export const MEAN_FLOOR = 0.4'), 'MEAN_FLOOR must be 0.4');
     assert.ok(src.includes('export const STDDEV_CEILING = 0.15'), 'STDDEV_CEILING must be 0.15');
     assert.ok(src.includes('export const SUSTAINED_SPRINTS = 3'), 'SUSTAINED_SPRINTS must be 3');
-  });
-});
-
-// =============================================================================
-// AC-5e — Tightening-only enforcement
-// =============================================================================
-
-describe('AC-5e: tightening-only enforcement (RFC-0028 §6)', () => {
-  it('assertTightenedCap: does not throw when child max < parent max (valid tightening)', () => {
-    // Import check-substrate-contract for runGate; assertTightenedCap is in orchestrator/
-    const src = readFileSync(
-      resolve(REPO_ROOT, 'orchestrator', 'src', 'substrate', 'identity-class.ts'),
-      'utf8',
-    );
-    assert.ok(
-      src.includes('export function assertTightenedCap'),
-      'assertTightenedCap must be exported',
-    );
-    // Verify the assertion logic: throw when max > previousMax
-    assert.ok(
-      src.includes('cap.max > cap.previousMax'),
-      'assertTightenedCap must throw when max > previousMax (child loosens cap)',
-    );
-  });
-
-  it('assertTightenedCap: throws IdentityClassError when child loosens cap (max > previousMax)', () => {
-    const src = readFileSync(
-      resolve(REPO_ROOT, 'orchestrator', 'src', 'substrate', 'identity-class.ts'),
-      'utf8',
-    );
-    assert.ok(
-      src.includes('throw new IdentityClassError'),
-      'Must throw IdentityClassError on loosening',
-    );
-    assert.ok(
-      src.includes('Tightening-only violation'),
-      'Error message must include "Tightening-only violation"',
-    );
-  });
-
-  it('LockedBoolean = true literal (boolean locks typed as true — cannot be loosened to false)', () => {
-    const src = readFileSync(
-      resolve(REPO_ROOT, 'orchestrator', 'src', 'substrate', 'identity-class.ts'),
-      'utf8',
-    );
-    assert.ok(
-      src.includes('export type LockedBoolean = true'),
-      'LockedBoolean must be the `true` literal type (not `boolean`)',
-    );
-  });
-
-  it('BoundedNumericCap discriminated union forces tightening-intent declaration', () => {
-    const src = readFileSync(
-      resolve(REPO_ROOT, 'orchestrator', 'src', 'substrate', 'identity-class.ts'),
-      'utf8',
-    );
-    assert.ok(src.includes("kind: 'inherited'"), "BoundedNumericCap must have 'inherited' kind");
-    assert.ok(
-      src.includes("kind: 'tightened'"),
-      "BoundedNumericCap must have 'tightened' kind with previousMax",
-    );
-    assert.ok(
-      src.includes('previousMax: number'),
-      'BoundedNumericCap tightened variant must carry previousMax',
-    );
-  });
-
-  it('TightenedCategorical constrains child to a subset of parent union', () => {
-    const src = readFileSync(
-      resolve(REPO_ROOT, 'orchestrator', 'src', 'substrate', 'identity-class.ts'),
-      'utf8',
-    );
-    assert.ok(
-      src.includes(
-        'export type TightenedCategorical<Parent extends string, Child extends Parent> = Child',
-      ),
-      'TightenedCategorical must require Child extends Parent (subset enforcement)',
-    );
   });
 });
 

@@ -37,8 +37,8 @@
  *    detector (calibrating until the rolling window fills, then active).
  *
  * **AC-8 — no parallel event emitter.** This module does NOT import or write
- * to the catalog event log directly. Mirroring the Phase 1 `identity-class.ts`
- * audit and the Phase 2 `check-substrate-contract.mjs` gate, it produces
+ * to the catalog event log directly. Like the Phase 2
+ * `check-substrate-contract.mjs` gate, it produces
  * `DriftDecisionRequest` payloads (summary + scope + source + options) that
  * the *caller* forwards to the existing RFC-0035 substrate via
  * `node pipeline-cli/bin/cli-decisions.mjs add` (or `makeDecisionOpenedEvent`

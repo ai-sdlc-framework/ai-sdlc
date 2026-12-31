@@ -321,7 +321,14 @@ jobs:
       - name: Substrate contract integrity gate
         env:
           AI_SDLC_SKIP_DECISION_EMIT: '1'
-        run: node scripts/check-substrate-contract.mjs
+          # The base commit whose compliance locks must be preserved. The checkout is
+          # shallow, so fetch it; the gate fails when a given ref does not resolve.
+          AI_SDLC_SUBSTRATE_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if [ -n "${AI_SDLC_SUBSTRATE_BASE_REF:-}" ]; then
+            git fetch --no-tags --depth=1 origin "$AI_SDLC_SUBSTRATE_BASE_REF"
+          fi
+          node scripts/check-substrate-contract.mjs
       # AISDLC-1680: the desktop app's impeccable detector. Any desktop-app/ change is classified as
       # code, so this job runs for it on every non-draft PR.
       - name: Impeccable design detector (fails on any finding)

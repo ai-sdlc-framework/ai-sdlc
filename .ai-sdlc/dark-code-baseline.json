@@ -32,10 +32,6 @@
       "rfc": "RFC-0008"
     },
     {
-      "path": "orchestrator/src/substrate/identity-class.ts",
-      "rfc": "RFC-0028"
-    },
-    {
       "path": "orchestrator/src/tessellation/cross-soul-provenance-rule.ts",
       "rfc": "RFC-0009"
     },

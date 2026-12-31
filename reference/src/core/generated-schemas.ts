@@ -11003,7 +11003,7 @@ export const substrateContractV1Schema = {
   $id: 'https://ai-sdlc.io/schemas/v1alpha1/substrate-contract.v1.schema.json',
   title: 'AI-SDLC SubstrateContract',
   description:
-    'RFC-0028 Substrate Contract — typed, per-Soul-DID configuration object that shared substrate code reads from. Per-soul behavior emerges from contract values; the substrate has no soul-specific conditionals (the §7.2 AST scan target). Phase 1 (AISDLC-452) ships the minimum surface needed to declare the field-level `identityClass` discriminant with the canonical `core | evolving` taxonomy enumerated per §7.1 v0.2 resolution. Phases 2-5 (AISDLC-453..456) wire CI integrity assertions, structural drift detection, and operator runbooks against this schema.',
+    'RFC-0028 Substrate Contract — typed, per-Soul-DID configuration object that shared substrate code reads from. Per-soul behavior emerges from contract values; the substrate has no soul-specific conditionals (the §7.2 AST scan target). The CI gate (`scripts/check-substrate-contract.mjs`) validates every contract against this schema.',
   type: 'object',
   required: ['apiVersion', 'kind', 'metadata', 'spec'],
   additionalProperties: false,
@@ -11020,7 +11020,7 @@ export const substrateContractV1Schema = {
     },
     spec: {
       type: 'object',
-      required: ['soulId', 'fields'],
+      required: ['soulId', 'fields', 'council', 'cadence', 'compliance', 'crossSoulPolicy'],
       additionalProperties: false,
       properties: {
         soulId: {
@@ -11037,6 +11037,87 @@ export const substrateContractV1Schema = {
             $ref: '#/$defs/SubstrateContractField',
           },
           default: [],
+        },
+        council: {
+          type: 'object',
+          description: 'Council / Roster sub-contract (RFC-0028 §3.1).',
+          required: ['director', 'agentIds'],
+          additionalProperties: false,
+          properties: {
+            director: {
+              type: 'string',
+              minLength: 1,
+            },
+            agentIds: {
+              type: 'array',
+              minItems: 1,
+              items: {
+                type: 'string',
+                minLength: 1,
+              },
+            },
+          },
+        },
+        cadence: {
+          type: 'object',
+          description:
+            'Proactive / Cadence sub-contract (RFC-0028 §3.1): timing, cap and suppression values. Keys are platform-defined.',
+          minProperties: 1,
+          additionalProperties: {
+            type: ['number', 'boolean'],
+          },
+        },
+        compliance: {
+          type: 'object',
+          description:
+            'Compliance sub-contract (RFC-0028 §3.1, §5): per-soul regime declaration and tightening-only locks. The CI gate fails when a lock present on the base ref is removed or loosened.',
+          required: ['vulnerableAudience'],
+          additionalProperties: false,
+          properties: {
+            vulnerableAudience: {
+              type: 'boolean',
+            },
+            regimes: {
+              type: 'array',
+              uniqueItems: true,
+              items: {
+                type: 'string',
+                enum: ['HIPAA', 'PCI-DSS', 'SOC2', 'FedRAMP', 'GDPR'],
+              },
+            },
+            complianceFloor: {
+              type: 'string',
+              const: 'inherit',
+            },
+            locks: {
+              type: 'object',
+              description:
+                'Boolean compliance locks. A declared lock is always the literal true (RFC-0028 §6).',
+              additionalProperties: {
+                const: true,
+              },
+            },
+          },
+        },
+        crossSoulPolicy: {
+          type: 'object',
+          description: 'Cross-Soul Policy sub-contract (RFC-0028 §3.1).',
+          required: ['scoringRule'],
+          additionalProperties: false,
+          properties: {
+            scoringRule: {
+              type: 'string',
+              enum: ['min', 'weighted-traffic', 'weighted-revenue', 'max'],
+            },
+          },
+        },
+        markerKeys: {
+          type: 'array',
+          description: 'Substrate marker keys; each must be in the shared SSOT marker registry.',
+          items: {
+            type: 'string',
+            minLength: 1,
+          },
         },
       },
     },
@@ -11064,12 +11145,12 @@ export const substrateContractV1Schema = {
         identityClass: {
           $ref: '#/$defs/IdentityClass',
           description:
-            'Canonical inheritance class per RFC-0028 §7.1. Omit to opt into the novel-field default of `core` (a warning is emitted by `defaultIdentityClassForNovelField` to surface the missing classification to authors).',
+            'Canonical inheritance class per RFC-0028 §7.1. Omitted: a canonical name resolves to its RFC bucket and a novel name to `core`. The CI gate fails a canonical name with the other class and a novel name marked `evolving`.',
         },
         namedConsumer: {
           type: 'string',
           description:
-            'Repo-relative path or symbol identifying the substrate file/function that reads this value. Required per RFC-0028 §3.2 no-dead-wires rule.',
+            'Repo-relative file path that reads this value, optionally followed by `#symbol`. Required per RFC-0028 §3.2 no-dead-wires rule; the CI gate fails when the file does not exist.',
           minLength: 1,
         },
         defaultFallback: {

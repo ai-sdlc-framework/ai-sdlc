@@ -2,7 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +34,9 @@ function runStep(files) {
   try {
     mkdirSync(join(root, 'scripts'));
     copyFileSync(fileURLToPath(new URL(`../${SCRIPT}`, import.meta.url)), join(root, SCRIPT));
+    const here = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+    cpSync(here('spec/schemas'), join(root, 'spec', 'schemas'), { recursive: true });
+    symlinkSync(here('node_modules'), join(root, 'node_modules'));
     for (const [name, body] of Object.entries(files)) {
       mkdirSync(join(root, 'substrate-contracts'), { recursive: true });
       writeFileSync(join(root, 'substrate-contracts', name), JSON.stringify(body));
@@ -32,6 +44,8 @@ function runStep(files) {
     const env = { ...process.env, ...hits[0].step.env };
     delete env.AI_SDLC_BYPASS_ALL_GATES;
     delete env.AI_SDLC_SKIP_SUBSTRATE_GATE;
+    // The workflow value is an Actions expression; a fixture has no base commit.
+    delete env.AI_SDLC_SUBSTRATE_BASE_REF;
     return spawnSync('bash', ['-e', '-c', hits[0].step.run], {
       cwd: root,
       env,

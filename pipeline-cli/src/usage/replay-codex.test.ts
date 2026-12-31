@@ -16,6 +16,7 @@ import { readModelCalls, type ModelCallRecord } from '@ai-sdlc/reference';
 import { appendReviewLedgerRecord } from '../attestation/reviews-ledger.js';
 import { buildUsageCli } from '../cli/usage.js';
 import type { ProcessSpawner } from '../runtime/shell-claude-p-spawner.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
   CODEX_DISABLED_FEATURES,
@@ -44,6 +45,9 @@ const GIT_ENV = {
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8' }).trim();
 }
+
+// The `codex` stub is written to the temp directory (AISDLC-1760).
+const itStub = it.skipIf(!CAN_EXEC_TMP);
 
 let repo: string;
 let artifacts: string;
@@ -263,66 +267,72 @@ const ARGS = [
 const CONFIRMED = [...ARGS, '--confirm-spend'];
 
 describe('replay with a Codex candidate', () => {
-  it('scores known-defect and clean items for Codex and the Claude reference in one report', async () => {
-    await corpus();
-    const r = await run(CONFIRMED);
-    expect(r.err).not.toContain('Refusing');
-    expect(r.exit).toBe(0);
-    const file = readdirSync(join(artifacts, 'replay')).find((n) => n.startsWith('results-'));
-    const results = JSON.parse(readFileSync(join(artifacts, 'replay', file as string), 'utf8'));
-    expect(results.scores).toMatchObject([
-      { model: 'gpt-cand', cli: 'codex', recall: 1, falseBlockRate: 0, usageMissing: 0 },
-      { model: 'claude-ref', cli: 'claude', recall: 0, falseBlockRate: 0, usageMissing: 0 },
-    ]);
-    expect(r.out).toContain('gpt-cand (codex): recall 100%');
-    expect(claudeCalls).toHaveLength(2);
-    const records: ModelCallRecord[] = [];
-    for await (const rec of readModelCalls({}, { dir: usageDir })) records.push(rec);
-    expect(records.filter((x) => x.model === 'gpt-cand')).toMatchObject([
-      { provider: 'openai', tokens: { input: 600, cacheRead: 400, output: 100 } },
-      { provider: 'openai' },
-    ]);
-  });
+  itStub(
+    'scores known-defect and clean items for Codex and the Claude reference in one report',
+    async () => {
+      await corpus();
+      const r = await run(CONFIRMED);
+      expect(r.err).not.toContain('Refusing');
+      expect(r.exit).toBe(0);
+      const file = readdirSync(join(artifacts, 'replay')).find((n) => n.startsWith('results-'));
+      const results = JSON.parse(readFileSync(join(artifacts, 'replay', file as string), 'utf8'));
+      expect(results.scores).toMatchObject([
+        { model: 'gpt-cand', cli: 'codex', recall: 1, falseBlockRate: 0, usageMissing: 0 },
+        { model: 'claude-ref', cli: 'claude', recall: 0, falseBlockRate: 0, usageMissing: 0 },
+      ]);
+      expect(r.out).toContain('gpt-cand (codex): recall 100%');
+      expect(claudeCalls).toHaveLength(2);
+      const records: ModelCallRecord[] = [];
+      for await (const rec of readModelCalls({}, { dir: usageDir })) records.push(rec);
+      expect(records.filter((x) => x.model === 'gpt-cand')).toMatchObject([
+        { provider: 'openai', tokens: { input: 600, cacheRead: 400, output: 100 } },
+        { provider: 'openai' },
+      ]);
+    },
+  );
 
-  it('starts codex confined, without MCP, bypass or a variable naming the repository', async () => {
-    await corpus();
-    await run(CONFIRMED, {
-      AI_SDLC_ACTIVE_TASK_ID: 'AISDLC-1',
-      SOME_PATH: join(repo, 'x'),
-      CLAUDE_PROJECT_DIR: repo,
-      ANTHROPIC_API_KEY: 'k',
-      CODEX_THREAD_ID: 't',
-      CODEX_HOME: join(stubDir, 'home'),
-    });
-    expect(reviews()).toHaveLength(2);
-    for (const s of reviews()) {
-      expect(s.args[0]).toBe('exec');
-      for (const flag of ['--json', '--ephemeral', '--ignore-user-config', '--ignore-rules']) {
-        expect(s.args).toContain(flag);
+  itStub(
+    'starts codex confined, without MCP, bypass or a variable naming the repository',
+    async () => {
+      await corpus();
+      await run(CONFIRMED, {
+        AI_SDLC_ACTIVE_TASK_ID: 'AISDLC-1',
+        SOME_PATH: join(repo, 'x'),
+        CLAUDE_PROJECT_DIR: repo,
+        ANTHROPIC_API_KEY: 'k',
+        CODEX_THREAD_ID: 't',
+        CODEX_HOME: join(stubDir, 'home'),
+      });
+      expect(reviews()).toHaveLength(2);
+      for (const s of reviews()) {
+        expect(s.args[0]).toBe('exec');
+        for (const flag of ['--json', '--ephemeral', '--ignore-user-config', '--ignore-rules']) {
+          expect(s.args).toContain(flag);
+        }
+        const disabled = s.args.filter((_, i) => s.args[i - 1] === '--disable');
+        expect(disabled).toEqual([...CODEX_DISABLED_FEATURES]);
+        const config = s.args.filter((_, i) => s.args[i - 1] === '--config');
+        expect(config).toContain('default_permissions="ai-sdlc-replay"');
+        expect(config).toContain(
+          `permissions.ai-sdlc-replay.filesystem={":minimal"="read",${JSON.stringify(dirname(join(stubDir, 'codex')))}="read",":workspace_roots"={"."="read",".git"="deny"}}`,
+        );
+        expect(config).toContain('approval_policy="never"');
+        expect(s.args.join(' ')).not.toMatch(
+          /bypass|danger|full-auto|="write"|mcp_servers|--sandbox|--add-dir/,
+        );
+        expect(s.args[s.args.indexOf('--cd') + 1]).toContain('ai-sdlc-replay-');
+        expect(Object.values(s.env).filter((v) => v.includes(repo))).toEqual([]);
+        expect(
+          Object.keys(s.env).filter((k) => /^(AI_SDLC_|CLAUDE|ANTHROPIC_)|^CODEX_THREAD/.test(k)),
+        ).toEqual([]);
+        expect(s.env.CODEX_HOME).toBe(join(stubDir, 'home'));
+        expect(s.prompt).toContain('ROLE-INSTRUCTIONS');
+        expect(s.prompt).not.toContain('name: security-reviewer');
       }
-      const disabled = s.args.filter((_, i) => s.args[i - 1] === '--disable');
-      expect(disabled).toEqual([...CODEX_DISABLED_FEATURES]);
-      const config = s.args.filter((_, i) => s.args[i - 1] === '--config');
-      expect(config).toContain('default_permissions="ai-sdlc-replay"');
-      expect(config).toContain(
-        `permissions.ai-sdlc-replay.filesystem={":minimal"="read",${JSON.stringify(dirname(join(stubDir, 'codex')))}="read",":workspace_roots"={"."="read",".git"="deny"}}`,
-      );
-      expect(config).toContain('approval_policy="never"');
-      expect(s.args.join(' ')).not.toMatch(
-        /bypass|danger|full-auto|="write"|mcp_servers|--sandbox|--add-dir/,
-      );
-      expect(s.args[s.args.indexOf('--cd') + 1]).toContain('ai-sdlc-replay-');
-      expect(Object.values(s.env).filter((v) => v.includes(repo))).toEqual([]);
-      expect(
-        Object.keys(s.env).filter((k) => /^(AI_SDLC_|CLAUDE|ANTHROPIC_)|^CODEX_THREAD/.test(k)),
-      ).toEqual([]);
-      expect(s.env.CODEX_HOME).toBe(join(stubDir, 'home'));
-      expect(s.prompt).toContain('ROLE-INSTRUCTIONS');
-      expect(s.prompt).not.toContain('name: security-reviewer');
-    }
-  });
+    },
+  );
 
-  it('leaves no AGENTS.md, .codex or .agents of the replayed commit in the clone', async () => {
+  itStub('leaves no AGENTS.md, .codex or .agents of the replayed commit in the clone', async () => {
     await corpus();
     await run(CONFIRMED);
     expect(reviews()).toHaveLength(2);
@@ -332,7 +342,7 @@ describe('replay with a Codex candidate', () => {
     }
   });
 
-  it.each([
+  itStub.each([
     ['a missing flag', { missingFlag: '--ignore-user-config' }, '--ignore-user-config'],
     ['a missing feature', { missingFeature: 'hooks' }, '--disable hooks'],
     ['a sandbox that does not confine', { leaky: true }, "the clone's .git can be read"],
@@ -346,7 +356,7 @@ describe('replay with a Codex candidate', () => {
     expect(claudeCalls).toHaveLength(0);
   });
 
-  it('refuses when codex or the role instructions are absent', async () => {
+  itStub('refuses when codex or the role instructions are absent', async () => {
     await corpus();
     const none = await run(CONFIRMED, { PATH: '/nonexistent' });
     expect(none.err).toContain('no codex executable');
@@ -364,7 +374,7 @@ describe('replay with a Codex candidate', () => {
     expect(claudeCalls).toEqual([]);
   });
 
-  it('stops at --max-items, --max-units and a review without usage', async () => {
+  itStub('stops at --max-items, --max-units and a review without usage', async () => {
     await corpus();
     const limited = (flag: string, value: string) =>
       CONFIRMED.map((a, i) => (CONFIRMED[i - 1] === flag ? value : a));
@@ -391,7 +401,7 @@ describe('replay with a Codex candidate', () => {
 });
 
 describe('codex replay helpers', () => {
-  it('drops relative PATH entries and finds only an absolute codex', () => {
+  itStub('drops relative PATH entries and finds only an absolute codex', () => {
     const env = codexEnvFrom({ PATH: ['.', 'bin', stubDir].join(delimiter) });
     expect(env.PATH).toBe(stubDir);
     expect(findCodex(env.PATH)).toBe(join(stubDir, 'codex'));

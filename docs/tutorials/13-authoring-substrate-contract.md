@@ -13,7 +13,7 @@ By the end of this tutorial you will have:
 1. A `substrate-contracts/` directory with a valid `SubstrateContract` for one Soul DID.
 2. A `tessellation.json` soul-membership config that enables CI Assertion 2.
 3. A `marker-registry.json` marker SSOT that enables CI Assertion 5.
-4. All 5 CI integrity gate assertions passing.
+4. All CI integrity gate assertions passing.
 5. An understanding of how to classify field `identityClass` values.
 
 **Time estimate:** 30 minutes for a minimal contract; 1–2 hours for a production-grade contract.
@@ -70,11 +70,18 @@ If you have no marker keys yet, create the file with an empty `markers` array �
 
 ## Step 4 — Scaffold a minimal contract
 
-Create `substrate-contracts/consumer.json`:
+The gate fails a `namedConsumer` whose file does not exist. The examples use two substrate files; create them (or name your own):
+
+```bash
+mkdir -p src/substrate
+touch src/substrate/cadence.ts src/substrate/compliance.ts
+```
+
+Create `substrate-contracts/consumer.json`. The four sub-contracts (`council`, `cadence`, `compliance`, `crossSoulPolicy`) are required:
 
 ```json
 {
-  "apiVersion": "ai-sdlc/v1alpha1",
+  "apiVersion": "ai-sdlc.io/v1alpha1",
   "kind": "SubstrateContract",
   "metadata": { "name": "consumer" },
   "spec": {
@@ -82,6 +89,10 @@ Create `substrate-contracts/consumer.json`:
     "council": {
       "director": "agent-director-001",
       "agentIds": ["agent-director-001", "agent-member-002", "agent-member-003"]
+    },
+    "cadence": {
+      "observerCooldownMs": 300000,
+      "cadenceMinIntervalDays": 7
     },
     "compliance": {
       "vulnerableAudience": false
@@ -92,13 +103,13 @@ Create `substrate-contracts/consumer.json`:
     "fields": [
       {
         "name": "observerCooldownMs",
-        "namedConsumer": "orchestrator/src/substrate/cadence.ts#getCooldown",
+        "namedConsumer": "src/substrate/cadence.ts#getCooldown",
         "defaultFallback": "Platform default 300000ms when absent",
         "identityClass": "evolving"
       },
       {
         "name": "cadenceMinIntervalDays",
-        "namedConsumer": "orchestrator/src/substrate/cadence.ts#getMinInterval",
+        "namedConsumer": "src/substrate/cadence.ts#getMinInterval",
         "defaultFallback": "Platform default 7 days when absent",
         "identityClass": "evolving"
       }
@@ -142,7 +153,7 @@ Now add a second Soul — a vulnerable-audience Soul. Create `substrate-contract
 
 ```json
 {
-  "apiVersion": "ai-sdlc/v1alpha1",
+  "apiVersion": "ai-sdlc.io/v1alpha1",
   "kind": "SubstrateContract",
   "metadata": { "name": "children" },
   "spec": {
@@ -153,6 +164,9 @@ Now add a second Soul — a vulnerable-audience Soul. Create `substrate-contract
         "agent-director-children-001",
         "agent-safety-reviewer-002"
       ]
+    },
+    "cadence": {
+      "observerCooldownMs": 300000
     },
     "compliance": {
       "vulnerableAudience": true,
@@ -166,14 +180,14 @@ Now add a second Soul — a vulnerable-audience Soul. Create `substrate-contract
     "fields": [
       {
         "name": "requiresVulnerableAudienceLockout",
-        "namedConsumer": "orchestrator/src/substrate/compliance.ts#assertVulnerableAudienceLock",
+        "namedConsumer": "src/substrate/compliance.ts#assertVulnerableAudienceLock",
         "defaultFallback": "Absent = gate bypass, which FAILS CI — this field is required on vulnerable Souls",
         "identityClass": "core",
-        "complianceLockKind": "boolean"
+        "complianceLockKind": "boolean-locked"
       },
       {
         "name": "observerCooldownMs",
-        "namedConsumer": "orchestrator/src/substrate/cadence.ts#getCooldown",
+        "namedConsumer": "src/substrate/cadence.ts#getCooldown",
         "defaultFallback": "Platform default 300000ms when absent",
         "identityClass": "evolving"
       }
@@ -212,7 +226,7 @@ If you remove the compliance lock:
 }
 ```
 
-The gate outputs:
+The gate outputs (and, once the lock is on the base ref, also an `Assertion 8 FAIL`, because a committed lock cannot be removed):
 
 ```
 ::error::Assertion 3 FAIL (compliance lock missing): Soul "children" declares vulnerableAudience=true
@@ -242,7 +256,7 @@ When you add a categorical compliance lock field, it must be `"core"`. Here is t
 | `tenantQuotaShare` | `"evolving"` | Quota quantity |
 | A novel field | `"core"` (default) | Conservative; promote via RFC amendment if evidence warrants |
 
-The canonical taxonomy is in `orchestrator/src/substrate/identity-class.ts` (`CORE_BUCKET`, `EVOLVING_BUCKET`, `CANONICAL_FIELD_CLASSIFICATIONS`).
+The canonical names are in `scripts/check-substrate-contract.mjs` (`CANONICAL_CORE_FIELDS`, `CANONICAL_EVOLVING_FIELDS`). The gate fails a canonical field with the other class and a novel field marked `evolving`.
 
 ---
 
