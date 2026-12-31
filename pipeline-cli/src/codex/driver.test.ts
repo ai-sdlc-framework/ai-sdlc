@@ -29,7 +29,7 @@ import {
 import type { NextStepDeps } from '../next-step/next-step.js';
 import { bootstrapPromptFor } from '../next-step/review-prepare.js';
 import type { ReviewRoundState, SpawnedReviewer } from '../next-step/types.js';
-import { commitDeveloperWork, outsidePaths, readGitPointer } from './commit.js';
+import { blockedChanges, commitDeveloperWork, outsidePaths, readGitPointer } from './commit.js';
 import {
   codexRunStatePath,
   insideCodexSandbox,
@@ -61,6 +61,7 @@ const prompt = exec || args[0] === '-p' ? fs.readFileSync(0, 'utf8') : '';
 const after = (flag) => args[args.indexOf(flag) + 1];
 fs.appendFileSync(path.join(dir, 'calls.jsonl'), JSON.stringify({
   bin, args, prompt, cwd: process.cwd(), role: process.env.AI_SDLC_ROLE,
+  tmpdir: process.env.TMPDIR,
   keys: Object.keys(process.env).filter((k) => /API_KEY|AUTH_TOKEN|CODEX_SPAWN/.test(k)),
 }) + '\\n');
 const out = (v) => process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v));
@@ -103,6 +104,7 @@ else if (args[0] === 'login') {
     'noise\\n' + JSON.stringify({ type: 'turn_context', payload: { model } }) + '\\n');
   out(JSON.stringify({ type: 'thread.started', thread_id: id }) + '\\n');
   if (developer) {
+    if (process.env.TMPDIR) fs.writeFileSync(path.join(process.env.TMPDIR, 'scratch'), 'x');
     for (const [file, text] of Object.entries(cfg.files)) {
       const to = path.join(after('-C'), file);
       fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -123,6 +125,7 @@ interface Call {
   prompt: string;
   cwd: string;
   role?: string;
+  tmpdir?: string;
   keys: string[];
 }
 
@@ -173,6 +176,7 @@ beforeEach(() => {
   writeFileSync(join(repo, '.gitignore'), '.active-task\n.worktrees/\n');
   git(['add', '-A']);
   git(['commit', '-m', 'init']);
+  git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
   rmSync(join(stubDir, 'pre-commit.log'), { force: true });
   worktree = join(repo, '.worktrees', 'aisdlc-900');
   git(['worktree', 'add', worktree, '-b', 'ai-sdlc/aisdlc-900-demo-task']);
@@ -334,6 +338,12 @@ describe('one task from start to a draft pull request', () => {
     expect(after(developer!, '-C')).toBe(worktree);
     expect(after(developer!, '-m')).toBe('gpt-6.2-sol');
     expect(developer!.args).toContain('sandbox_workspace_write.network_access=false');
+    expect(developer!.args).toContain('sandbox_workspace_write.exclude_slash_tmp=true');
+    expect(developer!.args).toContain('sandbox_workspace_write.exclude_tmpdir_env_var=true');
+    // A private TMPDIR inside the worktree, gone after the run and never committed.
+    expect(developer!.tmpdir!.startsWith(join(worktree, '.codex-tmp-'))).toBe(true);
+    expect(existsSync(developer!.tmpdir!)).toBe(false);
+    for (const agent of agents()) expect(agent.args).toContain('web_search="disabled"');
     expect(developer!.prompt).toContain('TASK PROMPT');
     expect(developer!.prompt).toContain('Do not commit, push or open a pull request');
     expect(developer!.prompt).not.toMatch(/^---$\n^name:/m);
@@ -387,6 +397,54 @@ describe('one task from start to a draft pull request', () => {
     cfg.reviewerExit = 1;
     expect((await run()).action).toBe('done');
     expect(h.logs.join('\n')).toContain('Codex review not stored');
+  });
+
+  it('keeps going when a stored Codex review throws', async () => {
+    const base = deps();
+    const out = await run({
+      deps: {
+        ...base,
+        prepareReview: async (_c, _s, round) => {
+          const review = reviewRound(round);
+          // Reading a prompt file that is not there throws.
+          review.spawned[0]!.promptFile = join(h.root, 'no-prompt.md');
+          return { kind: 'spawn', review, classifierLine: '' };
+        },
+      },
+    });
+    expect(h.logs.join('\n')).toContain('Codex review not stored: code-reviewer: ENOENT');
+    expect(out.action).toBe('done');
+  });
+
+  it.each(['gh:12', '#12', '12', 'not a task'])('refuses the argument %s', async (task) => {
+    expect(reason(await run({ task }))).toContain('backlog task id only');
+    expect(calls()).toEqual([]);
+  });
+
+  it('reaches the pull request on a rerun after an abort that followed the commit', async () => {
+    cfg.claudeError = true;
+    expect(reason(await run())).toContain('Claude Code did not run the review');
+    expect(git(['log', '-1', '--format=%s'], worktree)).toBe('feat(x): demo task (AISDLC-900)');
+
+    cfg.claudeError = false;
+    cfg.files = {};
+    expect(await run()).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+    expect(h.runner.calls.some((c) => c.command === 'gh' && c.args[1] === 'create')).toBe(true);
+  });
+
+  it('refuses an empty first round beside a stale run folder', async () => {
+    const files = `${codexRunStatePath(env, 'AISDLC-900', repo)}.files`;
+    mkdirSync(files, { recursive: true });
+    writeFileSync(join(files, 'run-base'), BASE_SHA);
+    cfg.files = {};
+    expect(reason(await run())).toContain('the change is empty');
+  });
+
+  it('stops before the developer when an MCP server cannot be named', async () => {
+    mkdirSync(env.CODEX_HOME!, { recursive: true });
+    writeFileSync(join(env.CODEX_HOME!, 'config.toml'), '[mcp_servers."my server"]\n');
+    expect(reason(await run())).toContain('mcp_servers entry this run cannot switch off');
+    expect(agents()).toEqual([]);
   });
 
   it('stops the run when the developer process fails', async () => {
@@ -447,6 +505,7 @@ describe('the commit step (AC-4)', () => {
     pointer = readGitPointer(worktree),
     title = 'demo task',
     runBase?: string,
+    blockedBefore?: ReadonlyMap<string, string>,
   ) =>
     commitDeveloperWork({
       runner: defaultRunner,
@@ -458,6 +517,7 @@ describe('the commit step (AC-4)', () => {
       claimed,
       gitPointer: pointer,
       ...(runBase ? { runBase } : {}),
+      ...(blockedBefore ? { blockedBefore } : {}),
       messageFile: join(h.root, 'message.txt'),
       writeMessage: (p, t) => writeFileSync(p, t),
     });
@@ -565,6 +625,27 @@ describe('the commit step (AC-4)', () => {
     expect(out.action === 'done' && out.developer?.commitSha).toBe(
       git(['rev-parse', 'HEAD'], worktree),
     );
+  });
+
+  it('refuses a path in blockedPaths, and leaves an unchanged one uncommitted', async () => {
+    mkdirSync(join(repo, '.ai-sdlc'), { recursive: true });
+    writeFileSync(
+      join(repo, '.ai-sdlc', 'agent-role.yaml'),
+      "spec:\n  constraints:\n    blockedPaths:\n      - 'secret/**'\n",
+    );
+    mkdirSync(join(worktree, 'secret'));
+    writeFileSync(join(worktree, 'secret', 'ledger'), 'by the pipeline');
+    const before = await blockedChanges(defaultRunner, {}, repo, worktree);
+    writeFileSync(join(worktree, 'new.txt'), 'x');
+    expect(
+      await commit([], readGitPointer(worktree), 'demo task', undefined, before),
+    ).toMatchObject({ ok: true, files: ['new.txt'] });
+
+    writeFileSync(join(worktree, 'secret', 'ledger'), 'by the developer');
+    expect(await commit([], readGitPointer(worktree), 'demo task', undefined, before)).toEqual({
+      ok: false,
+      reason: 'commit: path in blockedPaths: secret/ledger',
+    });
   });
 
   it('takes a path inside, a deleted one included', () => {
@@ -692,6 +773,25 @@ describe('one codex exec', () => {
     );
     expect(userMcpServers(home)).toEqual(['backlog']);
     expect(userMcpServers(join(h.root, 'none'))).toEqual([]);
+    const config = (text: string) => {
+      writeFileSync(join(home, 'config.toml'), text);
+      return () => userMcpServers(home);
+    };
+    expect(
+      config('# mcp_servers\n[ mcp_servers.a ] # x\n[projects."/x/mcp_servers"]\n[[other]]\n')(),
+    ).toEqual(['a']);
+    for (const text of [
+      '[mcp_servers."my server"]',
+      '["mcp_servers".a]',
+      "[mcp_servers.'a']",
+      '["mcp\\u005fservers".a]',
+      '[mcp_servers]',
+      '[[mcp_servers.a]]',
+      'mcp_servers = { a = { command = "x" } }',
+      'mcp_servers.a.command = "x"',
+    ]) {
+      expect(config(text), text).toThrow('cannot switch off');
+    }
     const base = { model: 'm', cwd: '/w', schemaFile: 's', outFile: 'o', mcpServers: ['backlog'] };
     expect(codexExecArgs({ ...base, role: 'developer' })).toContain(
       'mcp_servers.backlog.enabled=false',

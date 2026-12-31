@@ -9,9 +9,19 @@
  * @module codex/commit
  */
 
-import { accessSync, constants, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  accessSync,
+  constants,
+  lstatSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+} from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
+import { readBlockedPaths } from '../hierarchy/auto-brief.js';
+import { matchesAnyGlob } from '../pipeline/ast-gate.js';
 import type { Runner } from '../runtime/exec.js';
 import { buildCommitMessage, loadCommitSettings } from '../steps/commit-message.js';
 
@@ -27,8 +37,10 @@ export interface CommitInput {
   claimed: readonly string[];
   /** Content of `<worktree>/.git` before the developer ran. */
   gitPointer: string;
-  /** HEAD before the first developer round of this run. */
+  /** Branch point of the work; a HEAD past it already holds a commit of this task. */
   runBase?: string;
+  /** {@link blockedChanges} from before the developer ran. */
+  blockedBefore?: ReadonlyMap<string, string>;
   messageFile: string;
   writeMessage: (path: string, text: string) => void;
 }
@@ -94,6 +106,38 @@ function changedPaths(porcelain: string): string[] {
   return paths;
 }
 
+/** A digest of what is at `path` now: a file, a link or nothing. */
+function digest(path: string): string {
+  try {
+    if (lstatSync(path).isSymbolicLink()) return `link:${readlinkSync(path)}`;
+    return createHash('sha256').update(readFileSync(path)).digest('hex');
+  } catch {
+    return 'gone';
+  }
+}
+
+/** Matches paths of the worktree against `blockedPaths` of the main checkout. */
+function blockedMatcher(workDir: string): (path: string) => boolean {
+  const globs = readBlockedPaths(workDir).map((g) => g.toLowerCase());
+  return (path) => matchesAnyGlob(path.toLowerCase(), globs);
+}
+
+const STATUS = ['status', '--porcelain', '-z', '--untracked-files=all'];
+
+/** The changed paths of `blockedPaths`, each with a digest of its content. */
+export async function blockedChanges(
+  runner: Runner,
+  env: NodeJS.ProcessEnv,
+  workDir: string,
+  worktreePath: string,
+): Promise<Map<string, string>> {
+  const status = await runner('git', STATUS, { cwd: worktreePath, env, allowFailure: true });
+  const paths = status.code === 0 ? changedPaths(status.stdout) : [];
+  return new Map(
+    paths.filter(blockedMatcher(workDir)).map((p) => [p, digest(join(worktreePath, p))]),
+  );
+}
+
 export async function commitDeveloperWork(input: CommitInput): Promise<CommitResult> {
   const { runner, env, worktreePath: wt } = input;
   const git = (args: string[], cwd = wt, timeout = 60_000) =>
@@ -116,11 +160,18 @@ export async function commitDeveloperWork(input: CommitInput): Promise<CommitRes
     return refuse('the worktree has no pre-commit hook, though the main checkout has one');
   }
 
-  const status = await git(['status', '--porcelain', '-z', '--untracked-files=all']);
+  const status = await git(STATUS);
   if (status.code !== 0) return refuse(`git status failed: ${status.stderr.trim()}`);
   // The task file carries the pipeline's own status flip; the finalize step commits it.
   const own = new RegExp(`^backlog/tasks/${input.taskId}[ -]`, 'i');
-  const files = changedPaths(status.stdout).filter((p) => p !== '.active-task' && !own.test(p));
+  const changed = changedPaths(status.stdout).filter((p) => p !== '.active-task' && !own.test(p));
+  const isBlocked = blockedMatcher(input.workDir);
+  const touched = changed.filter(
+    (p) => isBlocked(p) && input.blockedBefore?.get(p) !== digest(join(wt, p)),
+  );
+  if (touched.length > 0) return refuse(`path in blockedPaths: ${touched.join(', ')}`);
+  // An unchanged blocked path is the pipeline's own file: it is not the developer's to commit.
+  const files = changed.filter((p) => !isBlocked(p));
   if (files.length === 0) {
     // A later round may leave the tree unchanged: the work of this run is already committed.
     const head = await git(['rev-parse', 'HEAD']);

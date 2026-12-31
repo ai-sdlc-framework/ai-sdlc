@@ -141,6 +141,8 @@ the guards must deny is denied. A version newer than the last tested one warns.
 node pipeline-cli/bin/ai-sdlc-pipeline.mjs codex-run --task AISDLC-NNN
 ```
 
+`--task` takes a backlog task id only.
+
 In Codex, the skill `ai-sdlc:execute` asks for one approval and runs the same
 command through `scripts/codex-execute.sh`. The driver
 (`pipeline-cli/src/codex/driver.ts`) follows `next-step` and:
@@ -151,7 +153,11 @@ command through `scripts/codex-execute.sh`. The driver
   every child process;
 - starts one `codex exec` for the developer (`workspace-write`, no network, the
   model of the `codex:` table) and commits its files itself, with the git hooks
-  on. An empty change or a path outside the worktree is refused. The hooks and
+  on. An empty change, a path outside the worktree or a path in `blockedPaths`
+  is refused. The developer has no web search, `/tmp` is closed to it and its
+  `TMPDIR` is a folder in the worktree. MCP servers of `config.toml` are
+  switched off; write each as a `[mcp_servers.<name>]` table, any other form
+  stops the run. The hooks and
   the verification commands run files the developer could have changed, as in
   Claude Code;
 - sends each review to Claude Code (`claude -p`), which leaves the same

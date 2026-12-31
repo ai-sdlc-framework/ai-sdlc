@@ -14,7 +14,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -35,10 +35,12 @@ import type {
   StopInstruction,
 } from '../next-step/types.js';
 import { strippedSessionEnv } from '../hierarchy/session-env.js';
+import { parseExecuteArg } from '../next-step/args.js';
 import { loadCodexTable, type CodexTable, type LoadTableOptions } from '../routing/load-table.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
+import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { workflowEngineEnabled, workflowNextStep } from '../workflow/execute-host.js';
-import { commitDeveloperWork, readGitPointer } from './commit.js';
+import { blockedChanges, commitDeveloperWork, readGitPointer } from './commit.js';
 import { runCodexAgent, runProcess, type CodexAgentResult } from './exec.js';
 import { codexPreflight } from './preflight.js';
 
@@ -170,6 +172,8 @@ interface Run {
 
 /** The run cannot go on, for a reason that is not an agent's answer. */
 class DriverStop extends Error {}
+/** A session file names another model: it stops the run, a stored review included. */
+class WrongModel extends DriverStop {}
 
 function modelOf(run: Run, role: string): string {
   const model = run.table.cells[role]?.['*']?.model;
@@ -209,7 +213,7 @@ async function startCodex(
     env: { ...run.childEnv, ...env },
     timeoutMs: (role === 'developer' ? 90 : 30) * MINUTE,
   });
-  if (!result.ok && result.wrongModel) throw new DriverStop(result.reason);
+  if (!result.ok && result.wrongModel) throw new WrongModel(result.reason);
   return result;
 }
 
@@ -255,25 +259,26 @@ const codexNote = (worktree: string): string =>
     `- Write nothing outside ${worktree}.`,
   ].join('\n');
 
-/** HEAD before the first developer round, kept where the developer cannot write. */
-async function runBaseOf(run: Run, worktree: string): Promise<string> {
-  const file = join(run.ctx.filesDir, 'run-base');
-  if (existsSync(file)) return readFileSync(file, 'utf-8');
-  const head = await run.git('git', ['rev-parse', 'HEAD'], {
+/**
+ * The branch point of the work: a HEAD past it holds a commit of this task, also
+ * after a rerun. A fix of a pull request starts at the head on origin.
+ */
+async function branchPointOf(run: Run, worktree: string): Promise<string> {
+  const state = readState(run.ctx.statePath)!;
+  const target = state.fixesPr !== undefined ? state.branch : resolveTargetBranch(run.ctx.workDir);
+  const base = await run.git('git', ['merge-base', 'HEAD', `origin/${target}`], {
     cwd: worktree,
     env: run.childEnv,
     allowFailure: true,
   });
-  const sha = head.code === 0 ? head.stdout.trim() : '';
-  mkdirSync(run.ctx.filesDir, { recursive: true });
-  if (sha) writeFileSync(file, sha);
-  return sha;
+  return base.code === 0 ? base.stdout.trim() : '';
 }
 
 /** Start the developer, commit its files and give `next-step` the real commit id. */
 async function developerResult(run: Run, i: SpawnDeveloperInstruction): Promise<string> {
   const gitPointer = readGitPointer(i.cwd);
-  const runBase = await runBaseOf(run, i.cwd);
+  // Files of `blockedPaths` the pipeline itself wrote before this round.
+  const blockedBefore = await blockedChanges(run.git, run.childEnv, run.ctx.workDir, i.cwd);
   const prompt = [
     instructionsOf(run, 'developer'),
     codexNote(i.cwd),
@@ -303,7 +308,8 @@ async function developerResult(run: Run, i: SpawnDeveloperInstruction): Promise<
     title: state.task.title,
     claimed: Array.isArray(developer.filesChanged) ? developer.filesChanged.map(String) : [],
     gitPointer,
-    runBase,
+    runBase: await branchPointOf(run, i.cwd),
+    blockedBefore,
     messageFile: join(run.ctx.filesDir, 'commit-message.txt'),
     writeMessage: (path, text) => writeFileSync(path, text),
   });
@@ -375,21 +381,27 @@ async function storeCodexReviews(run: Run, i: SpawnReviewersInstruction): Promis
   await Promise.all(
     i.reviewers.map(async (r) => {
       const role = r.role.replace(/-codex$/, '');
-      const files = r.promptParts ?? [r.promptFile];
-      const prompt = [
-        instructionsOf(run, role),
-        ...files.map((f) => readFileSync(f, 'utf-8')),
-      ].join('\n\n---\n\n');
-      const answer = await startCodex(
-        run,
-        role,
-        state.worktreePath,
-        prompt,
-        REVIEW_SCHEMA,
-        `codex-advisory-r${i.round}-${role}`,
-        { AI_SDLC_ACTIVE_TASK_ID: i.taskId },
-      );
-      if (!answer.ok) run.ctx.logger.warn(`Codex review not stored: ${answer.reason}`);
+      try {
+        const files = r.promptParts ?? [r.promptFile];
+        const prompt = [
+          instructionsOf(run, role),
+          ...files.map((f) => readFileSync(f, 'utf-8')),
+        ].join('\n\n---\n\n');
+        const answer = await startCodex(
+          run,
+          role,
+          state.worktreePath,
+          prompt,
+          REVIEW_SCHEMA,
+          `codex-advisory-r${i.round}-${role}`,
+          { AI_SDLC_ACTIVE_TASK_ID: i.taskId },
+        );
+        if (!answer.ok) run.ctx.logger.warn(`Codex review not stored: ${answer.reason}`);
+      } catch (err) {
+        if (err instanceof WrongModel) throw err;
+        const reason = err instanceof Error ? err.message : String(err);
+        run.ctx.logger.warn(`Codex review not stored: ${role}: ${reason}`);
+      }
     }),
   );
 }
@@ -425,6 +437,10 @@ export async function runCodexTask(options: CodexDriverOptions): Promise<Instruc
   const { ctx, task } = options;
   const deny = (reason: string): StopInstruction => stopped(task, reason);
   if (insideCodexSandbox(ctx.env)) return deny(SANDBOXED_REASON);
+  const arg = parseExecuteArg(task);
+  if (!arg.ok || arg.form !== 'backlog-task') {
+    return deny(`codex-run takes a backlog task id only, not '${task}'`);
+  }
 
   removeApiKeys(ctx.env);
   // Every review goes to Claude Code, and no bridge may start a Codex review.

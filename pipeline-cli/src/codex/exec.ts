@@ -6,7 +6,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export interface ProcessResult {
@@ -70,10 +70,13 @@ export function codexExecArgs(a: CodexArgs): string[] {
     'approval_policy="never"',
     'model_provider="openai"',
     'forced_login_method="chatgpt"',
+    'web_search="disabled"',
     ...(writes
       ? [
           'sandbox_workspace_write.network_access=false',
           'sandbox_workspace_write.writable_roots=[]',
+          'sandbox_workspace_write.exclude_slash_tmp=true',
+          'sandbox_workspace_write.exclude_tmpdir_env_var=true',
           ...(a.mcpServers ?? []).map((n) => `mcp_servers.${n}.enabled=false`),
         ]
       : []),
@@ -102,7 +105,23 @@ export function codexExecArgs(a: CodexArgs): string[] {
   ];
 }
 
-/** Names of the `[mcp_servers.<name>]` tables of the user's Codex config. */
+const BARE_KEY = /^[A-Za-z0-9_-]+$/;
+
+/** The first key of `text`, unquoted; null when an escape hides what it says. */
+function firstKey(text: string): string | null {
+  const quote = text[0];
+  if (quote !== '"' && quote !== "'") return text.split(/[.\s=\]]/, 1)[0]!;
+  const end = text.indexOf(quote, 1);
+  const key = text.slice(1, end < 0 ? undefined : end);
+  return quote === '"' && key.includes('\\') ? null : key;
+}
+
+/**
+ * Names of the MCP servers of the user's Codex config. The package has no TOML
+ * parser, so only `[mcp_servers.<bare name>]` tables and their subtables are
+ * recognised. Any other form of an `mcp_servers` entry throws: a server that
+ * cannot be named cannot be switched off.
+ */
 export function userMcpServers(codexHome: string): string[] {
   let text: string;
   try {
@@ -110,7 +129,36 @@ export function userMcpServers(codexHome: string): string[] {
   } catch {
     return [];
   }
-  return [...text.matchAll(/^\[mcp_servers\.([A-Za-z0-9_-]+)\]/gm)].map((m) => m[1]!);
+  const names = new Set<string>();
+  for (const [index, raw] of text.split('\n').entries()) {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#')) continue;
+    const header = line.startsWith('[');
+    const key = firstKey(header ? line.replace(/^\[+\s*/, '') : line);
+    if (key !== null && key !== 'mcp_servers') continue;
+    // Recognised: `[mcp_servers.name]` or `[mcp_servers.name.sub]`, then at most a comment.
+    const close = line.indexOf(']');
+    const parts = line
+      .slice(1, close)
+      .split('.')
+      .map((p) => p.trim());
+    const rest = line.slice(close + 1).trim();
+    const known =
+      header &&
+      close > 0 &&
+      (rest === '' || rest.startsWith('#')) &&
+      parts[0] === 'mcp_servers' &&
+      BARE_KEY.test(parts[1] ?? '');
+    if (!known) {
+      throw new Error(
+        `line ${index + 1} of the Codex config.toml holds an mcp_servers entry this run cannot ` +
+          'switch off. Write each server as a [mcp_servers.<name>] table with a name of letters, ' +
+          'digits, `_` or `-`.',
+      );
+    }
+    names.add(parts[1]!);
+  }
+  return [...names];
 }
 
 /** Every model the session file of `threadId` records for its turns. */
@@ -174,18 +222,32 @@ export async function runCodexAgent(run: CodexAgentRun): Promise<CodexAgentResul
   const outFile = join(run.runDir, `${run.label}.last.txt`);
   writeFileSync(schemaFile, JSON.stringify(run.schema));
   rmSync(outFile, { force: true });
+  const writes = run.role === 'developer';
   const args = codexExecArgs({
     ...run,
     schemaFile,
     outFile,
-    mcpServers: userMcpServers(run.codexHome),
+    mcpServers: writes ? userMcpServers(run.codexHome) : [],
   });
-  const res = await runProcess(run.codexBin, args, {
-    cwd: run.cwd,
-    env: { ...run.env, AI_SDLC_ROLE: run.role },
-    input: run.prompt,
-    timeoutMs: run.timeoutMs,
-  });
+  // /tmp and TMPDIR are closed to the developer, so it gets a folder in its worktree.
+  const tmp = writes ? mkdtempSync(join(run.cwd, '.codex-tmp-')) : null;
+  let res: ProcessResult;
+  try {
+    // git ignores the folder, its own ignore file included.
+    if (tmp) writeFileSync(join(tmp, '.gitignore'), '*\n');
+    res = await runProcess(run.codexBin, args, {
+      cwd: run.cwd,
+      env: {
+        ...run.env,
+        AI_SDLC_ROLE: run.role,
+        ...(tmp ? { TMPDIR: tmp, TMP: tmp, TEMP: tmp } : {}),
+      },
+      input: run.prompt,
+      timeoutMs: run.timeoutMs,
+    });
+  } finally {
+    if (tmp) rmSync(tmp, { recursive: true, force: true });
+  }
   const threadId = threadIdOf(res.stdout);
   if (threadId) {
     const models = sessionModels(run.codexHome, threadId);
