@@ -32,6 +32,7 @@ import {
   synthesizerPromptForRun,
   countProbes,
 } from './pipeline.js';
+import { runGit } from '../review-plan/executor-git.js';
 import { parseDiff } from '../review-risk-map/diff.js';
 import { computeSeal, StagedIntegrityError } from './seal.js';
 import { RUN_FILES, readDispatchRecord, readRunJson, stagedRunDir } from './run-store.js';
@@ -53,7 +54,7 @@ interface Fixture {
 }
 
 /** A repo whose HEAD is one commit past `origin/main`, changing source and a test. */
-function makeFixture(opts: { extraFile?: string } = {}): Fixture {
+function makeFixture(opts: { extraFile?: string; caller?: boolean } = {}): Fixture {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), 'staged-pipeline-')));
   roots.push(repo);
   const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, stdio: 'ignore' });
@@ -64,10 +65,21 @@ function makeFixture(opts: { extraFile?: string } = {}): Fixture {
   mkdirSync(join(repo, 'src'));
   writeFileSync(join(repo, 'src', 'a.ts'), 'export const a = 1;\n');
   writeFileSync(join(repo, 'src', 'a.test.ts'), "test('a', () => {});\n");
+  if (opts.caller) {
+    writeFileSync(
+      join(repo, 'src', 'caller.ts'),
+      "import { b } from './a.js';\nexport function useB() {\n  return b();\n}\n",
+    );
+  }
   git('add', '-A');
   git('commit', '-q', '-m', 'base');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  writeFileSync(join(repo, 'src', 'a.ts'), 'export const a = 1;\nexport const b = 2;\n');
+  writeFileSync(
+    join(repo, 'src', 'a.ts'),
+    opts.caller
+      ? 'export const a = 1;\nexport function b() {\n  return 2;\n}\n'
+      : 'export const a = 1;\nexport const b = 2;\n',
+  );
   writeFileSync(join(repo, 'src', 'a.test.ts'), "test('a', () => {});\ntest('b', () => {});\n");
   if (opts.extraFile) writeFileSync(join(repo, opts.extraFile), 'export const x = 1;\n');
   git('add', '-A');
@@ -120,14 +132,18 @@ function recordingSpawner(): { spawner: ProbeSpawner; calls: ProbeSpawnOpts[] } 
 const runDirOf = (f: Fixture) => stagedRunDir(f.artifacts, TASK);
 
 /** Drive prepare, plan and execute to a finished evidence bundle. */
-async function throughExecute(f: Fixture) {
+async function throughExecute(
+  f: Fixture,
+  over: Partial<Parameters<typeof executeStagedReview>[0]> = {},
+  extraProbes: (baseline: Baseline) => Baseline['probes'] = () => [],
+) {
   const prep = await prepare(f);
   if (!prep.ok) throw new Error(`prepare failed: ${prep.reason}`);
   const baseline = await readRunJson<Baseline>(prep.runDir, RUN_FILES.baseline);
   const planOut = JSON.stringify({
     schemaVersion: 1,
     baselineVersion: baseline.version,
-    probes: baseline.probes,
+    probes: [...baseline.probes, ...extraProbes(baseline)],
   });
   const planned = await planStagedReview({
     taskId: TASK,
@@ -147,6 +163,7 @@ async function throughExecute(f: Fixture) {
     hooks: {
       runCommand: async () => ({ exitStatus: 0, output: 'ok', truncated: false, timedOut: false }),
     },
+    ...over,
   });
   f.seal = executed.seal;
   return { prep, baseline, planned, executed, calls, spawner };
@@ -350,10 +367,9 @@ describe('executeStagedReview', () => {
 
     expect(executed.probes.total).toBe(baseline.probes.length);
     expect(executed.probes).toEqual(countProbes(evidence));
-    // A trace probe needs a dependency query that is not wired, so it is refused, not run.
     const traces = evidence.entries.filter((e) => e.probeId.includes('trace'));
     expect(traces.length).toBeGreaterThan(0);
-    expect(traces.every((e) => e.status === 'refused')).toBe(true);
+    expect(traces.every((e) => e.status === 'ok')).toBe(true);
 
     expect(calls.length).toBe(executed.transcripts);
     expect(executed.transcripts).toBe(evidence.entries.filter((e) => e.status === 'ok').length);
@@ -382,6 +398,71 @@ describe('executeStagedReview', () => {
     const leaves = await readRunJson<{ probeId: string }[]>(runDirOf(f), RUN_FILES.executeLeaves);
     expect(leaves.length).toBe(executed.transcripts);
     expect(await readDispatchRecord(runDirOf(f))).toMatchObject({ status: 'executed' });
+  });
+
+  it('answers a trace probe with the callers of the changed code, with no hook passed', async () => {
+    const f = makeFixture({ caller: true });
+    const { calls } = await throughExecute(f, { hooks: undefined });
+    const traces = calls.filter((c) => c.probeType === 'trace').map((c) => c.prompt);
+    expect(traces.length).toBeGreaterThan(0);
+    expect(traces.every((t) => t.includes('dependency query result'))).toBe(true);
+    expect(traces.some((t) => t.includes('src/caller.ts#useB'))).toBe(true);
+    expect((await readDispatchRecord(runDirOf(f)))?.traceUnavailable).toBeUndefined();
+  });
+
+  it('looks up once what two trace probes ask', async () => {
+    const f = makeFixture({ caller: true });
+    let lookups = 0;
+    const { calls, baseline } = await throughExecute(
+      f,
+      {
+        dependencyLookup: {
+          git: async (args, o) => {
+            if (args[0] === 'ls-tree') lookups++;
+            return runGit(args, o);
+          },
+        },
+      },
+      (b) => {
+        const first = b.probes.find((p) => p.type === 'trace')!;
+        return [{ ...first, id: 'again', baseline: false }];
+      },
+    );
+    const traces = baseline.probes.filter((p) => p.type === 'trace').length;
+    expect(calls.filter((c) => c.probeType === 'trace')).toHaveLength(traces + 1);
+    expect(lookups).toBe(traces);
+  });
+
+  it('lets a lookup the caller passes replace the default one', async () => {
+    const f = makeFixture({ caller: true });
+    const { calls } = await throughExecute(f, {
+      hooks: { dependencyQuery: () => 'the caller supplied lookup' },
+    });
+    const trace = calls.find((c) => c.probeType === 'trace');
+    expect(trace?.prompt).toContain('the caller supplied lookup');
+    expect(trace?.prompt).not.toContain('src/caller.ts#useB');
+  });
+
+  it('refuses the trace probes and records it once when the parser cannot load', async () => {
+    const f = makeFixture({ caller: true });
+    const { executed, calls, baseline } = await throughExecute(f, {
+      dependencyLookup: { grammarPaths: { typescript: join(f.repo, 'no-such-grammar.wasm') } },
+    });
+    const traces = baseline.probes.filter((p) => p.type === 'trace');
+    expect(traces.length).toBeGreaterThan(0);
+    expect(calls.some((c) => c.probeType === 'trace')).toBe(false);
+    const evidence = await readRunJson<EvidenceBundle>(runDirOf(f), RUN_FILES.evidence);
+    for (const t of traces) {
+      expect(evidence.entries.find((e) => e.probeId === t.id)).toMatchObject({
+        status: 'refused',
+        refusals: [{ reason: 'dependency-query-unavailable' }],
+      });
+    }
+    expect(executed.probes.refused).toBe(traces.length);
+    expect((await readDispatchRecord(runDirOf(f)))?.traceUnavailable).toEqual({
+      reason: 'parser-unavailable',
+      probes: traces.length,
+    });
   });
 
   it('gives the executor the routed model, trust for run probes, and no Codex without a bridge', async () => {
@@ -484,7 +565,10 @@ describe('executeStagedReview', () => {
 describe('synthesizer prompt and finalize', () => {
   async function evidenceFixture() {
     const f = makeFixture();
-    await throughExecute(f);
+    // A parser that cannot load leaves the trace probes refused, so there is one of each.
+    await throughExecute(f, {
+      dependencyLookup: { grammarPaths: { typescript: join(f.repo, 'no-such-grammar.wasm') } },
+    });
     const evidence = await readRunJson<EvidenceBundle>(runDirOf(f), RUN_FILES.evidence);
     const okProbe = evidence.entries.find((e) => e.status === 'ok')!;
     const refusedProbe = evidence.entries.find((e) => e.status === 'refused')!;

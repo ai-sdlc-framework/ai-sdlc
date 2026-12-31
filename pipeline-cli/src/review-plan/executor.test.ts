@@ -41,6 +41,7 @@ import {
   toolsForProbe,
   validatePlan,
   DEFAULT_MAX_RUN_PROBES,
+  NARROWED_SCOPE_NOTE,
   type EvidenceBundle,
   type EvidenceEntry,
   type ExecutorHooks,
@@ -1823,6 +1824,57 @@ describe('executePlan: the file-less search allowlist', () => {
       git: big,
     });
     expect(entryFor(bundle, 's1').refusals![0]!.reason).toBe('scope-too-large');
+  });
+});
+
+describe('executePlan: a search over the scope limit', () => {
+  const search: Probe = {
+    id: 's1',
+    type: 'search',
+    target: { query: 'export' },
+    question: 'q',
+    covers: ['h1'],
+  };
+
+  /** A repo whose head changes `src/a.ts`, with a head tree listing replaced by `paths`. */
+  function bigRepo(paths: string[]): { dir: string; mergeBase: string; git: GitRunner } {
+    const { dir } = makeRepo();
+    const mergeBase = headSha(dir);
+    writeFileSync(join(dir, 'src', 'a.ts'), 'export const a = 2;\n');
+    commitAll(dir);
+    const listing = paths.map((p) => `100644 blob ${'a'.repeat(40)}\t${p}`).join('\0') + '\0';
+    const git: GitRunner = async (args, o) =>
+      args[0] === 'ls-tree' ? { stdout: Buffer.from(listing), truncated: false } : runGit(args, o);
+    return { dir, mergeBase, git };
+  }
+
+  const many = (folder: string): string[] =>
+    Array.from({ length: 5001 }, (_, i) => `${folder}/file${i}.ts`);
+
+  it('narrows it to the folders of the changed files, and tells the probe', async () => {
+    const { dir, mergeBase, git } = bigRepo([...many('vendor'), 'src/a.ts', 'src/b.ts']);
+    const { spawner, calls } = mockSpawner();
+    const bundle = await executePlan(plan([search]), spawner, limits(dir, { mergeBase }), {
+      ...noAdded,
+      git,
+    });
+    expect(entryFor(bundle, 's1').status).toBe('ok');
+    expect(calls[0]!.allowedPaths).toEqual(['src/a.ts', 'src/b.ts']);
+    expect(calls[0]!.prompt).toContain(NARROWED_SCOPE_NOTE);
+  });
+
+  it('refuses it when the narrowed scope is still too large', async () => {
+    const { dir, mergeBase, git } = bigRepo(many('src'));
+    const { spawner, calls } = mockSpawner();
+    const bundle = await executePlan(plan([search]), spawner, limits(dir, { mergeBase }), {
+      ...noAdded,
+      git,
+    });
+    expect(calls).toEqual([]);
+    expect(entryFor(bundle, 's1').refusals).toEqual([
+      { reason: 'scope-too-large', target: '5001 paths' },
+    ]);
+    expectValid(bundle);
   });
 });
 

@@ -108,6 +108,29 @@ function reasons(
   return r.valid ? [] : r.rejections.map((x) => x.reason);
 }
 
+describe('buildBaselineProbes: trace probes', () => {
+  it('has no trace probe for a Markdown, YAML or image hunk, high-risk or security-flagged', () => {
+    const files = ['docs/guide.md', 'config/ci.yaml', 'assets/logo.png'];
+    const b = buildBaselineProbes(
+      {
+        ...riskMap,
+        hunks: files.map((file, i) => ({
+          ...riskMap.hunks[0]!,
+          id: `n${i}`,
+          file,
+          fileClass: 'docs' as const,
+          flags: ['authentication', 'authorization'] as SecurityCategory[],
+        })),
+      },
+      { references: [] },
+      { riskThreshold: 0.5, commandAllowlist: ['pnpm test'] },
+    );
+    expect(b.probes.filter((p) => p.type === 'trace')).toEqual([]);
+    // The hunks are still read.
+    expect(b.probes.filter((p) => p.id.startsWith('hunk-read-'))).toHaveLength(files.length);
+  });
+});
+
 describe('buildBaselineProbes', () => {
   const b = baseline();
   const ids = b.probes.map((p) => p.id);

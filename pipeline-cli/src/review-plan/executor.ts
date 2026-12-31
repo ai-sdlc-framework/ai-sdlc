@@ -35,7 +35,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { constants as fsConstants, promises as fsp } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import { redactSecrets, validateReviewPlan } from '@ai-sdlc/reference';
 import { DEFAULT_EVIDENCE_BUDGET_BYTES, isSafeCommandString } from './config.js';
 import {
@@ -303,6 +303,8 @@ export const DEFAULT_DATA_BYTES = 100_000;
 export const DEFAULT_RUN_TIMEOUT_MS = 600_000;
 export const DATA_TRUNCATION_MARKER = '[data truncated at the size limit]';
 export const EVIDENCE_TRUNCATION_MARKER = '[evidence truncated to fit the review budget]';
+export const NARROWED_SCOPE_NOTE =
+  '[search scope narrowed to the folders of the changed files; the rest of the repository was not searched]';
 
 /** Probe types that may run on the Codex variant when it is available and the work is trusted. */
 const CODEX_ELIGIBLE: readonly ProbeType[] = ['read', 'search', 'trace', 'compare'];
@@ -1091,13 +1093,15 @@ export async function executePlan(
 
     try {
       let scopePaths: string[] | undefined;
+      let scopeNote: string | undefined;
       if (scoped) {
         const scope = await searchScope(probe);
         if ('refusals' in scope)
           return { ...emptyEntry(probe.id), status: 'refused', refusals: scope.refusals };
         scopePaths = scope.paths;
+        scopeNote = scope.note;
       }
-      return await runProbe(probe, harness, scopePaths);
+      return await runProbe(probe, harness, scopePaths, scopeNote);
     } catch {
       return {
         ...emptyEntry(probe.id),
@@ -1117,10 +1121,30 @@ export async function executePlan(
     return regularFiles;
   };
 
+  /** The folders that hold a file the change touches. Empty when they cannot be listed. */
+  const changedFolders = async (): Promise<Set<string>> => {
+    if (mergeBase === undefined || pinnedHead === undefined) return new Set();
+    const changed = await gitList(git, limits.repoRoot, [
+      'diff',
+      '--name-only',
+      '-z',
+      '--no-ext-diff',
+      '--no-renames',
+      mergeBase,
+      pinnedHead,
+      '--',
+    ]).catch(() => []);
+    return new Set(changed.map((c) => posix.dirname(c)));
+  };
+
+  const overScope = (paths: readonly string[]): boolean =>
+    paths.length > MAX_SCOPE_PATHS ||
+    paths.reduce((n, r) => n + byteLen(r) + 1, 0) > MAX_SCOPE_BYTES;
+
   /** The explicit allowlist for a probe that is given file tools, or why it is refused. */
   const searchScope = async (
     probe: Probe,
-  ): Promise<{ paths: string[] } | { refusals: EvidenceRefusal[] }> => {
+  ): Promise<{ paths: string[]; note?: string } | { refusals: EvidenceRefusal[] }> => {
     const regular = await getRegularFiles();
     if (regular === undefined)
       return { refusals: [{ reason: 'revision-unresolved', target: 'HEAD' }] };
@@ -1134,20 +1158,28 @@ export async function executePlan(
         };
       return { paths: named };
     }
-    const bytes = regular.reduce((n, r) => n + byteLen(r) + 1, 0);
-    if (regular.length > MAX_SCOPE_PATHS || bytes > MAX_SCOPE_BYTES)
-      return { refusals: [{ reason: 'scope-too-large', target: `${regular.length} paths` }] };
-    return { paths: [...regular].sort() };
+    if (!overScope(regular)) return { paths: [...regular].sort() };
+    // Too large to list whole: narrow to the files directly in the changed files' folders.
+    const folders = await changedFolders();
+    const narrowed = regular.filter((r) => folders.has(posix.dirname(r)));
+    if (narrowed.length === 0 || overScope(narrowed))
+      return {
+        refusals: [
+          { reason: 'scope-too-large', target: `${narrowed.length || regular.length} paths` },
+        ],
+      };
+    return { paths: narrowed.sort(), note: NARROWED_SCOPE_NOTE };
   };
 
   const runProbe = async (
     probe: Probe,
     harness: ExecutorHarness,
     scopePaths: string[] | undefined,
+    scopeNote: string | undefined,
   ): Promise<EvidenceEntry> => {
     const files = probe.target.files ?? [];
     const blocks: string[] = [];
-    const extraNotes: string[] = [];
+    const extraNotes: string[] = scopeNote ? [scopeNote] : [];
     const namedPaths = [...new Set(files.map((f) => f.path))];
 
     // 3. Read target files as committed at the pinned head. A path with no entry in that tree

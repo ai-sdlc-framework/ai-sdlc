@@ -49,6 +49,7 @@ import {
 import type {
   Baseline,
   PlanLimits,
+  Probe,
   Rejection,
   ReviewPlan,
   TaskInput,
@@ -75,6 +76,7 @@ import {
   writeRunJson,
   writeRunText,
   type ProbeCounts,
+  type StagedDispatchRecord,
 } from './run-store.js';
 import {
   buildLeafManifest,
@@ -85,6 +87,11 @@ import {
 import { applyCoverageGate, toReviewerVerdict } from './verdict.js';
 import type { EvaluateJudgmentContext } from '@ai-sdlc/reference';
 import type { StructuralProvider } from '../review-risk-map/structural.js';
+import { GrammarLoader, languageForPath } from '../review-risk-map/tree-sitter-languages.js';
+import {
+  createTreeSitterDependencyQuery,
+  type TreeSitterProviderOptions,
+} from '../review-risk-map/tree-sitter-provider.js';
 import type { RiskMapVerifications } from '../review-risk-map/types.js';
 
 /** Source kinds the staged review may run for. Everything else uses the existing set. */
@@ -490,6 +497,8 @@ export interface ExecuteStagedReviewOpts {
   /** Whether the Codex harness may run eligible probes. Default: a Codex bridge is configured. */
   codexAvailable?: boolean;
   hooks?: ExecutorHooks;
+  /** Options for the default dependency lookup. `hooks.dependencyQuery` replaces that lookup. */
+  dependencyLookup?: Pick<TreeSitterProviderOptions, 'git' | 'grammarPaths'>;
   limits?: Partial<ExecutorLimits>;
   now?: () => Date;
 }
@@ -553,6 +562,39 @@ function transcriptJsonl(t: ProbeTranscript, at: string): string {
   return lines.map((l) => JSON.stringify(l)).join('\n') + '\n';
 }
 
+/**
+ * The default lookup for one run. Several probes trace the same hunk or file, and each lookup
+ * searches and parses the repository, so identical queries are answered once.
+ */
+function oncePerQuery(
+  lookup: NonNullable<ExecutorHooks['dependencyQuery']>,
+): NonNullable<ExecutorHooks['dependencyQuery']> {
+  const answers = new Map<string, Promise<string>>();
+  return (query) => {
+    const key = JSON.stringify([query.symbols, query.files]);
+    let answer = answers.get(key);
+    if (!answer) {
+      answer = Promise.resolve(lookup(query));
+      answers.set(key, answer);
+    }
+    return answer;
+  };
+}
+
+/** False when no grammar that the trace probes' files need can be loaded. */
+async function parserLoads(
+  traces: readonly Probe[],
+  grammarPaths: TreeSitterProviderOptions['grammarPaths'],
+): Promise<boolean> {
+  const specs = traces
+    .flatMap((p) => p.target.files ?? [])
+    .flatMap((f) => languageForPath(f.path) ?? []);
+  if (specs.length === 0) return true;
+  const loader = new GrammarLoader(grammarPaths);
+  const loaded = await Promise.all(specs.map((s) => loader.load(s)));
+  return loaded.some((language) => language !== undefined);
+}
+
 export async function executeStagedReview(
   opts: ExecuteStagedReviewOpts,
 ): Promise<ExecuteStagedReviewResult> {
@@ -587,8 +629,19 @@ export async function executeStagedReview(
   await mkdir(files.transcriptDir, { recursive: true });
   await mkdir(files.verdictDir, { recursive: true });
 
+  // Without a lookup the executor refuses a trace probe, so the review never sees callers.
+  const traces = plan.probes.filter((p) => p.type === 'trace');
+  let dependencyQuery = opts.hooks?.dependencyQuery;
+  let traceUnavailable: StagedDispatchRecord['traceUnavailable'];
+  if (!dependencyQuery) {
+    if (await parserLoads(traces, opts.dependencyLookup?.grammarPaths))
+      dependencyQuery = oncePerQuery(createTreeSitterDependencyQuery(opts.dependencyLookup));
+    else traceUnavailable = { reason: 'parser-unavailable', probes: traces.length };
+  }
+
   const hooks: ExecutorHooks = {
     ...opts.hooks,
+    ...(dependencyQuery ? { dependencyQuery } : {}),
     captureTranscript: async (t) => {
       const paths = files.forProbe(t.probeId);
       await writeFile(paths.transcriptPath, transcriptJsonl(t, stamp), 'utf8');
@@ -623,7 +676,12 @@ export async function executeStagedReview(
   written.sort((a, b) => (a.probeId < b.probeId ? -1 : 1));
   await writeRunJson(runDir, RUN_FILES.executeLeaves, written);
   const probes = countProbes(bundle);
-  await updateDispatchRecord(runDir, base, { status: 'executed', probes }, opts.now);
+  await updateDispatchRecord(
+    runDir,
+    base,
+    { status: 'executed', probes, traceUnavailable },
+    opts.now,
+  );
   return {
     evidencePath,
     probes,

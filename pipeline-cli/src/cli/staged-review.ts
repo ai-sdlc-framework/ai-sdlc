@@ -282,6 +282,7 @@ export function buildStagedReviewCli(
             seal: args['seal'] as string,
             ...(routed.model ? { executorModel: routed.model } : {}),
             ...(deps.spawner ? { spawner: deps.spawner } : {}),
+            ...(deps.structural ? { dependencyLookup: deps.structural } : {}),
           }),
         );
       },

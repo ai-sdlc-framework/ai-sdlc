@@ -22,9 +22,10 @@ import type {
   SecurityCategory,
   TaskInput,
 } from './types.js';
+import { languageForPath } from '../review-risk-map/tree-sitter-languages.js';
 
 /** Bump when the checklist changes. Plans built against another version are rejected. */
-export const BASELINE_CHECKLIST_VERSION = '1';
+export const BASELINE_CHECKLIST_VERSION = '2';
 
 export const DEFAULT_TEST_COMMAND = 'pnpm test';
 
@@ -194,6 +195,9 @@ export function buildBaselineProbes(
     });
   });
 
+  // A trace probe asks for callers, which only a file in a parseable language can have.
+  const traceable = (h: RiskHunk): boolean => languageForPath(h.file) !== undefined;
+
   // Per high-risk hunk: read it and trace its callers.
   hunks.forEach((h, i) => {
     if (!isHighRisk(h, opts.riskThreshold)) return;
@@ -205,6 +209,7 @@ export function buildBaselineProbes(
       covers: [h.id],
       baseline: true,
     });
+    if (!traceable(h)) return;
     probes.push({
       id: `hunk-trace-${i}`,
       type: 'trace',
@@ -221,6 +226,7 @@ export function buildBaselineProbes(
     for (const cat of cats) {
       // An unknown flag is an input the checklist cannot cover: fail closed, never skip it.
       for (const check of securityChecksFor(cat)) {
+        if (check.type === 'trace' && !traceable(h)) continue;
         probes.push({
           id: `sec-${check.id}-${i}`,
           type: check.type,

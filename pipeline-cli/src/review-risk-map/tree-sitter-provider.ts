@@ -96,7 +96,7 @@ export interface ChangedFile {
   file: string;
   /** Changed line ranges. Absent means every declaration in the file. */
   ranges?: readonly LineRange[];
-  /** Only declarations with these bare names. */
+  /** Only declarations with these names, bare (`run`) or qualified (`Job.run`). */
   names?: readonly string[];
 }
 
@@ -472,7 +472,8 @@ export class TreeSitterStructuralProvider implements StructuralProvider {
 
     const names = change.names ? new Set(change.names) : undefined;
     const inRange = parsed.facts.declarations.filter((d) => {
-      if (names && !names.has(d.name)) return false;
+      // A hunk's symbols come from this provider's facts, which name them qualified.
+      if (names && !names.has(d.name) && !names.has(d.qualified)) return false;
       if (!change.ranges) return true;
       return change.ranges.some((r) => d.startLine <= r.end && d.endLine >= r.start);
     });
