@@ -1,0 +1,571 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0797",
+  "draftSha256": "7bf864f899a7ab5a1a8b9921245bcb85b50dc164dcc83c4e79fdeab90f623176",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-31T13:51:19Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "claim": "RFC-0028 section 7.2 rule 2: statistical drift surfaces to the operator",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md",
+        "line": 212,
+        "quote": "**Statistical drift (runtime) → SURFACES to operator"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "claim": "RFC-0028 section 7.2 rule 4: before 30 days of signal the detector emits calibrating and no Decisions",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md",
+        "line": 214,
+        "quote": "**Cold-start handling**: statistical drift detection requires baseline"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "claim": "RFC-0008 B.9.2 states the trigger: rolling 30-day mean of SA-1 below 0.4",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0008-ppa-triad-integration-final-combined.md",
+        "line": 3585,
+        "quote": "Rolling 30-day mean of SA-1 scores for admitted items drops"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "claim": "RFC-0008 B.9.2: or standard deviation over 0.15 for 3 consecutive sprints",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0008-ppa-triad-integration-final-combined.md",
+        "line": 3586,
+        "quote": "below 0.4 OR standard deviation exceeds 0.15 for 3 consecutive"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "claim": "The code implements the three sprints as three consecutive windows of 30 days",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/drift-monitor.ts",
+        "line": 28,
+        "quote": "export const DEFAULT_WINDOW_DAYS = 30;"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "claim": "Phase 2a scores are computed but not used in ranking",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0008-ppa-triad-integration-final-combined.md",
+        "line": 3475,
+        "quote": "| 2a: Shadow | 0.0 | 0.0 | Both computed, neither used in ranking |"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "claim": "The scorer gives phase 2a rows the weights (0, 0)",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/composite.ts",
+        "line": 49,
+        "quote": "return { wStructural: 0, wLlm: 0 };"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "claim": "SA-2 is a computable part, from design system status, plus half the blended part, so zero weights leave only the computable part (at most 0.5)",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/composite.ts",
+        "line": 208,
+        "quote": "const sa2 = clamp01(computableScore + 0.5 * llmComponent);"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "claim": "The only shadow caller asks for phase 2a",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/admission-shadow.ts",
+        "line": 40,
+        "quote": "phase: '2a',"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "claim": "The only code that writes did_scoring_events rows is scoreSoulAlignment, and its only caller is the phase 2a admission shadow",
+      "kind": "fact",
+      "source": {
+        "command": "git grep -n -E 'scoreSoulAlignment\\(|createSoulAlignmentShadow\\(|recordDidScoringEvent\\(' -- '*.ts' '*.mjs' '*.js' ':!*.test.ts'",
+        "output": "dogfood/src/cli-admit.ts:374:    createSoulAlignmentShadow({\norchestrator/src/sa-scoring/admission-shadow.ts:31:export function createSoulAlignmentShadow(\norchestrator/src/sa-scoring/admission-shadow.ts:35:    const pending = scoreSoulAlignment(\norchestrator/src/sa-scoring/index.ts:4: * `scoreSoulAlignment(input, deps)` runs the three-layer SA scorer end\norchestrator/src/sa-scoring/index.ts:98:export async function scoreSoulAlignment(\norchestrator/src/sa-scoring/index.ts:264:  store.recordDidScoringEvent({\norchestrator/src/state/store.ts:1421:  recordDidScoringEvent(record: DidScoringEventRecord): number {",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "claim": "The table did_scoring_events in this repository has no rows",
+      "kind": "fact",
+      "source": {
+        "command": "sqlite3 \"file:.ai-sdlc/state.db?mode=ro\" \"select count(*) from did_scoring_events\"",
+        "output": "0",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "claim": "The admission CLI passes the scorer no LLM client",
+      "kind": "fact",
+      "source": {
+        "file": "dogfood/src/cli-admit.ts",
+        "line": 377,
+        "quote": "deps: { depparse, stateStore },"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "claim": "Without an LLM client the LLM layer is skipped and reported degraded",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/index.ts",
+        "line": 135,
+        "quote": "reportCapabilityOutcome('sa.layer3', 'degraded'"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "claim": "A missing LLM layer contributes 0 to the score",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/index.ts",
+        "line": 160,
+        "quote": "domainIntent: layer3?.domainIntent ?? 0,"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "claim": "The shadow is skipped when there is no DesignIntentDocument",
+      "kind": "fact",
+      "source": {
+        "file": "dogfood/src/cli-admit.ts",
+        "line": 361,
+        "quote": "if (!did) return skip('no DesignIntentDocument');"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "claim": "This repository has no DesignIntentDocument or DesignSystemBinding in .ai-sdlc, so no shadow rows are written here",
+      "kind": "fact",
+      "source": {
+        "command": "grep -l -E \"^kind: *(DesignIntentDocument|DesignSystemBinding)\" .ai-sdlc/*.y*ml | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "claim": "With perfect inputs and no LLM layer SA-1 is 0 in 2a, 0.2 in 2b and 0.35 in 2c; SA-2 is 0.5, 0.6 and 0.675; a hard-gated item has SA-1 0",
+      "kind": "fact",
+      "source": {
+        "command": "node --input-type=module -e 'import {computeSoulAlignment as c} from \"./orchestrator/dist/sa-scoring/composite.js\";const a={hardGated:false,coreViolationCount:0,evolvingViolationCount:0,domainRelevance:1,domainIntent:0,subtleConflicts:[]};const b={tokenCompliance:1,catalogHealth:1,principleCoverage:1,principleAlignment:0,coreDesignAntiPatternCount:0,evolvingDesignAntiPatternCount:0,subtleDesignConflicts:[]};for(const phase of [\"2a\",\"2b\",\"2c\"])for(const hardGated of [false,true]){const r=c({phase,sa1:{...a,hardGated},sa2:b});console.log(phase,\"hardGated=\"+hardGated,\"sa1=\"+r.sa1.sa1,\"sa2=\"+r.sa2.sa2)}'",
+        "output": "2a hardGated=false sa1=0 sa2=0.5\n2a hardGated=true sa1=0 sa2=0.5\n2b hardGated=false sa1=0.2 sa2=0.6\n2b hardGated=true sa1=0 sa2=0.6\n2c hardGated=false sa1=0.35 sa2=0.675\n2c hardGated=true sa1=0 sa2=0.675",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "claim": "PR #4556 excludes phase 2a rows from drift with one function, isDriftSample",
+      "kind": "fact",
+      "source": {
+        "command": "git show db9de33fc1e48845e7f8aeb73e7c1bb6fed7a1fe:orchestrator/src/sa-scoring/drift-monitor.ts | grep -n -E \"isDriftSample|event.phase !== '2a'\"",
+        "output": "175:export function isDriftSample(event: DidScoringEventRecord): boolean {\n176:  return event.phase !== '2a';\n239:    .filter(isDriftSample);",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "claim": "PR #4556 reports calibrating only for souls that have rows or the admitting DID name",
+      "kind": "fact",
+      "source": {
+        "command": "git show db9de33fc1e48845e7f8aeb73e7c1bb6fed7a1fe:orchestrator/src/sa-scoring/soul-drift.ts | grep -n -E \"const soulIds|e\\.didName|soulIds\\.add\"",
+        "output": "43:  const soulIds = new Set(\n44:    stateStore.getDidScoringEvents({ limit: SAMPLE_LIMIT }).map((e) => e.didName),\n46:  if (opts.soulId) soulIds.add(opts.soulId);",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f20",
+      "status": "checked",
+      "claim": "PR #4556 prints the calibrating line to stderr for each such soul",
+      "kind": "fact",
+      "source": {
+        "command": "git show db9de33fc1e48845e7f8aeb73e7c1bb6fed7a1fe:dogfood/src/soul-drift.ts | grep -n -E \"calibrating\"",
+        "output": "39:      if (s.status === 'calibrating') {\n40:        console.error(`Soul drift: ${s.soulId} is calibrating. ${s.reason}`);",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f21",
+      "status": "checked",
+      "claim": "PR #4556 runs the check after a single-item admission when a state store is open",
+      "kind": "fact",
+      "source": {
+        "command": "git show db9de33fc1e48845e7f8aeb73e7c1bb6fed7a1fe:dogfood/src/cli-admit.ts | grep -n -A6 -E \"^  if \\(stateStore\\) \\{\"",
+        "output": "568:  if (stateStore) {\n569-    fileSoulDrift({\n570-      stateStore,\n571-      workDir: configRoot,\n572-      soulId: enrichment?.designIntentDocument?.metadata.name,\n573-    });\n574-  }",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f22",
+      "status": "checked",
+      "claim": "computeWindowStats reads score from the layer 2 result, which SA-2 rows do not have",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/drift-monitor.ts",
+        "line": 96,
+        "quote": "if (typeof parsed.score === 'number') structural.push(parsed.score);"
+      }
+    },
+    {
+      "id": "f23",
+      "status": "checked",
+      "claim": "SA-2 layer 2 results carry overallCoverage",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/layer2-structural.ts",
+        "line": 140,
+        "quote": "overallCoverage: number;"
+      }
+    },
+    {
+      "id": "f24",
+      "status": "checked",
+      "claim": "The limits are constants for the final score",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 83,
+        "quote": "export const MEAN_FLOOR = 0.4;"
+      }
+    },
+    {
+      "id": "f25",
+      "status": "checked",
+      "claim": "The deviation limit is 0.15",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 84,
+        "quote": "export const STDDEV_CEILING = 0.15;"
+      }
+    },
+    {
+      "id": "f26",
+      "status": "checked",
+      "claim": "RFC-0062 plans phase 2b after validatePhase2bExemplars passes; it gives no date",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0062-algorithm-improvement-directions.md",
+        "line": 145,
+        "quote": "applies), then phase 2b once `validatePhase2bExemplars` passes."
+      }
+    },
+    {
+      "id": "f27",
+      "status": "checked",
+      "claim": "The corrected AISDLC-1984 (PR #4560) skips rows without an LLM result except hard-gated ones, and a window breaches only with at least one row that has one; a soul with none is calibrating",
+      "kind": "fact",
+      "source": {
+        "command": "git show \"c090bd2eb433820165de88c7bf4ac71f0d84b65f:backlog/tasks/AISDLC-1984 - soul drift ignores rows without an LLM score.md\" | grep -n -E \"also skips a row|A window counts as breaching|Hard-gated rows count in a window\"",
+        "output": "40:- `isDriftSample` also skips a row with no Layer 3 result, unless Layer 1 hard-gated it (Layer 3 is skipped there on purpose, and 0 is the real score).\n41:- A window counts as breaching only when it holds at least one row with a Layer 3 result. A soul with no such row at all is calibrating.\n50:- [ ] #2 Hard-gated rows count in a window that also holds a row with a Layer 3 result; three windows with only hard-gated rows file nothing and report calibrating (test).",
+        "ranAt": "2026-12-31T13:51:18Z"
+      }
+    },
+    {
+      "id": "f28",
+      "status": "checked",
+      "claim": "The corrected AISDLC-1984 text is in PR #4560, which is not merged; main still has the text without the window rule",
+      "kind": "fact",
+      "source": {
+        "command": "gh pr view 4560 --json state,headRefOid,mergedAt",
+        "output": "{\"headRefOid\":\"c090bd2eb433820165de88c7bf4ac71f0d84b65f\",\"mergedAt\":null,\"state\":\"OPEN\"}",
+        "ranAt": "2026-12-31T13:51:19Z"
+      }
+    },
+    {
+      "id": "f29",
+      "status": "checked",
+      "claim": "AISDLC-1984 is not built: it is To Do",
+      "kind": "fact",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1984 - soul drift ignores rows without an LLM score.md",
+        "line": 4,
+        "quote": "status: To Do"
+      }
+    },
+    {
+      "id": "f30",
+      "status": "checked",
+      "claim": "AISDLC-1953 is not built: it is To Do",
+      "kind": "fact",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1953 - drift and flood tests.md",
+        "line": 4,
+        "quote": "status: To Do"
+      }
+    },
+    {
+      "id": "f31",
+      "status": "checked",
+      "claim": "AISDLC-1953 reads the layer 2 result of phase 2a rows",
+      "kind": "fact",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1953 - drift and flood tests.md",
+        "line": 33,
+        "quote": "Use the Layer 2 result that every row stores"
+      }
+    },
+    {
+      "id": "f32",
+      "status": "checked",
+      "claim": "AISDLC-1953 logs beside the current result, which still decides",
+      "kind": "fact",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1953 - drift and flood tests.md",
+        "line": 35,
+        "quote": "Both are logged beside the current result, which still decides."
+      }
+    },
+    {
+      "id": "f33",
+      "status": "checked",
+      "claim": "AISDLC-1953 files no decision",
+      "kind": "fact",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1953 - drift and flood tests.md",
+        "line": 49,
+        "quote": "this task only logs, it files no decision."
+      }
+    },
+    {
+      "id": "f34",
+      "status": "checked",
+      "claim": "No open task connects an LLM client to admission or starts phase 2b (search of backlog/tasks; hits are only the drift tasks and one unrelated SA-2 note)",
+      "kind": "fact",
+      "source": {
+        "command": "git grep -i -c -E \"LLMClient|llm client|layer.?3|phase.?2[bc]|validatePhase2bExemplars|sa\\.layer3|exemplar|soul.?alignment\" -- backlog/tasks",
+        "output": "backlog/tasks/AISDLC-1944 - statistical drift caller.md:1\nbacklog/tasks/AISDLC-1953 - drift and flood tests.md:1\nbacklog/tasks/AISDLC-1956 - journey rules at admission.md:1\nbacklog/tasks/AISDLC-1984 - soul drift ignores rows without an LLM score.md:4",
+        "ranAt": "2026-12-31T13:51:19Z"
+      }
+    },
+    {
+      "id": "f35",
+      "status": "checked",
+      "claim": "SA-2 computable part comes only from token compliance and catalog health",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/composite.ts",
+        "line": 195,
+        "quote": "const computableScore = 0.3 * tc + 0.2 * ch;"
+      }
+    },
+    {
+      "id": "f36",
+      "status": "checked",
+      "claim": "Those two inputs are design system binding status, not the work item",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/index.ts",
+        "line": 140,
+        "quote": "const tokenCompliance = input.dsb?.status?.tokenCompliance?.currentCoverage ?? 0;"
+      }
+    },
+    {
+      "id": "f37",
+      "status": "checked",
+      "claim": "A row scored without an LLM stores no layer 3 result",
+      "kind": "fact",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/index.ts",
+        "line": 271,
+        "quote": "layer3ResultJson: layer3Payload ? JSON.stringify(layer3Payload) : undefined,"
+      }
+    },
+    {
+      "id": "f38",
+      "status": "checked",
+      "claim": "The shadow also needs a dependency-parse sidecar URL",
+      "kind": "fact",
+      "source": {
+        "file": "dogfood/src/cli-admit.ts",
+        "line": 359,
+        "quote": "if (!baseUrl) return skip('AI_SDLC_DEPPARSE_URL is not set');"
+      }
+    },
+    {
+      "id": "f39",
+      "status": "checked",
+      "claim": "AISDLC-1953 is the separate task for a logged change-point test",
+      "kind": "fact",
+      "source": {
+        "record": "AISDLC-1953"
+      }
+    },
+    {
+      "id": "f40",
+      "claim": "The drift filter and evaluation build on the drift monitor; the PR #4556 parts are checked by command entries",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "drift monitor",
+      "exists": {
+        "path": "orchestrator/src/sa-scoring/drift-monitor.ts"
+      }
+    },
+    {
+      "id": "f41",
+      "claim": "The table exists in the state schema",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "did_scoring_events schema",
+      "exists": {
+        "path": "orchestrator/src/state/schema.ts"
+      }
+    },
+    {
+      "id": "f42",
+      "claim": "The scorer exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "Soul Alignment scorer",
+      "exists": {
+        "path": "orchestrator/src/sa-scoring/composite.ts"
+      }
+    },
+    {
+      "id": "f43",
+      "claim": "AISDLC-1984 is a follow-up the recommendation rests on",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "skip rows without an LLM score",
+      "prerequisite": "AISDLC-1984"
+    },
+    {
+      "id": "f44",
+      "claim": "AISDLC-1953 is a follow-up",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "change-point shadow test",
+      "prerequisite": "AISDLC-1953"
+    },
+    {
+      "id": "f45",
+      "claim": "Keeping the warning costs nothing while it waits",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f18", "f11"],
+      "falsifiedBy": "A measurable cost of the check on admissions, or upkeep work needed only for the idle warning"
+    },
+    {
+      "id": "f46",
+      "claim": "Nobody needs a drift warning before a later phase starts",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f11", "f16", "f26"],
+      "falsifiedBy": "A request for a drift warning"
+    },
+    {
+      "id": "f47",
+      "claim": "Warnings under shadow-measure would use limits nobody has checked against real rows",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f11"],
+      "falsifiedBy": "Real phase 2a rows with a reviewed calibration of the new limits"
+    },
+    {
+      "id": "f48",
+      "claim": "The scoring rows would show a later phase that started before AISDLC-1984, because they would have no LLM result",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f37", "f7"],
+      "falsifiedBy": "An operator does not read the rows, or the rows carry an LLM result while the warnings are still false"
+    },
+    {
+      "id": "f49",
+      "claim": "AISDLC-1984 lands before a later phase starts",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f34", "f27"],
+      "falsifiedBy": "A later phase starting while AISDLC-1984 is open"
+    },
+    {
+      "id": "f50",
+      "claim": "Today the other option would be just as silent as later-phase",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f11", "f16"],
+      "falsifiedBy": "did_scoring_events rows appearing in this repository"
+    }
+  ],
+  "draft": "Soul drift is a warning that the work being admitted moves away from what a product stands for. It is read from Soul Alignment scores. Today the only code that writes those scores does so in a trial mode, called phase 2a, whose scores are not used for ranking. PR #4556 (AISDLC-1944) adds the warning but skips trial rows, so it cannot fire yet. The question is whether it should read the trial rows after all.\n\n1. Requirement. RFC-0028 §7.2 rule 2 says that statistical drift surfaces to the operator. The limits come from RFC-0008 §B.9.2: a 30-day mean under 0.4, or a deviation over 0.15 for three sprints in a row; the code uses three 30-day windows. Both still hold. Deleting the warning is not needed: it costs nothing while it waits.\n\n2. Problem. The zero weights of a trial row empty its final score: SA-1 is always 0, and SA-2 never exceeds 0.5 and moves only with the state of the design system, not with the work item. The trade-off is a warning that works sooner against a warning that means something.\n\n3. Evidence. The scorer gives trial rows the weights (0, 0). The table `did_scoring_events` in this repository has no rows, and the only code that writes rows asks for phase 2a. Admission has no LLM client, so the LLM layer of the score is missing. A run of the scorer with perfect inputs and no LLM layer gave SA-1 = 0.2 in phase 2b and 0.35 in phase 2c, both under the 0.4 limit.\n\n4. Options.\n- later-phase: trial rows stay excluded and drift reports \"calibrating\" until a later phase writes rows with an LLM score. It builds nothing beyond PR #4556 now; AISDLC-1984 has to land before a later phase starts. Undo is easy, because one filter function holds the rule. The cost is that no drift warning can appear until then, and nothing is scheduled that would change it: no open task connects an LLM client to admission or starts phase 2b.\n- shadow-measure: drift reads another number from the trial rows, for example the text-match score of layer 2. It builds a second measure and new limits for it, because 0.4 and 0.15 were set for the final score. Undo is easy, because the measure can be removed again. The cost is warnings with limits that nobody has checked against real rows.\nWhat would make us reject both: a way to watch the trial rows without sending warnings. AISDLC-1953 is that way, and it is not built yet: it reads the layer 2 score too, but it only logs a change-point test beside the current rule and files nothing. It is a separate task and fits with either option.\n\n5. Recommendation: later-phase. The strongest case against it is that the warning stays silent for an unknown time, and a silent check looks like a healthy one. It survives because there are no rows to judge today, so the other option would be just as silent. In this repository not even trial rows are written, because it has no design intent document; where one is configured, each admission that runs the check says \"calibrating\" for the soul. Leaving phase 2a is not enough by itself: without the LLM layer, phases 2b and 2c would report drift for every soul. AISDLC-1984 closes that: it skips rows that lack an LLM score, and a window with only out-of-scope items does not count. Trace: the filter and the evaluation are in PR #4556, the table and the scorer exist, and the follow-ups are AISDLC-1984 and AISDLC-1953. Silent failure: a later phase could start before AISDLC-1984 lands and file false warnings; the scoring rows would show it, because they would have no LLM result. Assumption: nobody needs a drift warning before a later phase starts. A request for one would falsify it.\n\n6. Domain review. No separate owner: the option changes no limit and no rule of RFC-0008 or RFC-0028.\n",
+  "structure": {
+    "situation": "A team turns on Soul Alignment scoring at admission. The scores are trial rows (phase 2a), the drift warning skips them, and the question is whether it should read some other number from them.",
+    "links": [
+      {
+        "to": "DEC-0387",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "does so in a trial mode, called phase 2a",
+        "note": "DEC-0387 put the phase 2a rows in place and says what each one records; the draft does not name it."
+      }
+    ],
+    "options": [
+      {
+        "id": "later-phase",
+        "builds": {
+          "text": "Nothing beyond PR #4556; drift reports calibrating until a later phase writes rows with an LLM score; AISDLC-1984 has to land first.",
+          "quote": "It builds nothing beyond PR #4556 now; AISDLC-1984 has to land before a later phase starts."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "One filter function holds the rule.",
+          "quote": "Undo is easy, because one filter function holds the rule."
+        },
+        "effects": []
+      },
+      {
+        "id": "shadow-measure",
+        "builds": {
+          "text": "A second measure read from the trial rows, with new limits for it.",
+          "quote": "It builds a second measure and new limits for it"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The measure can be removed again.",
+          "quote": "Undo is easy, because the measure can be removed again."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
