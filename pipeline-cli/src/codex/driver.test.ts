@@ -44,6 +44,9 @@ const REPO = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const TABLE = readFileSync(join(REPO, '.ai-sdlc', 'model-routing.yaml'), 'utf-8');
 const PR = 'https://github.com/o/r/pull/9';
 const ROLES = ['code-reviewer', 'test-reviewer', 'security-reviewer'] as const;
+const HEAD_SHA = 'a'.repeat(40);
+const TREE_SHA = 'b'.repeat(40);
+const BASE_SHA = 'c'.repeat(40);
 
 /** A stand-in for both CLIs; `$STUB_DIR/cfg.json` sets the answers, `calls.jsonl` records them. */
 const STUB = `#!/usr/bin/env node
@@ -129,6 +132,8 @@ let worktree: string;
 let stubDir: string;
 let cfg: Record<string, unknown>;
 let env: NodeJS.ProcessEnv;
+/** The files of each verdict commit: the record, then its leaves. */
+let blobs: string[];
 
 const git = (args: string[], cwd = repo): string =>
   execFileSync('git', args, { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -193,7 +198,17 @@ beforeEach(() => {
   h.runner.on(/gh pr list --head/, ok('[]'));
   h.runner.on(/gh pr create/, ok(`${PR}\n`));
   h.runner.on(/^git diff --cached --quiet/, { code: 1, stdout: '', stderr: '' });
-  h.runner.on(/rev-parse HEAD/, ok('headsha\n'));
+  // What a verdict record needs, so that an approved run really builds one.
+  h.runner.on(/rev-parse HEAD\^\{tree\}/, ok(`${TREE_SHA}\n`));
+  h.runner.on(/rev-parse HEAD/, ok(`${HEAD_SHA}\n`));
+  h.runner.on(/^git merge-base/, ok(`${BASE_SHA}\n`));
+  h.runner.on(/config --get remote.origin.url/, ok('https://github.com/o/r.git\n'));
+  blobs = [];
+  h.runner.on(/^git hash-object/, (args) => {
+    blobs.push(readFileSync(args.at(-1)!, 'utf-8'));
+    return ok(`${'d'.repeat(40)}\n`);
+  });
+  h.runner.on(/^git commit-tree/, ok(`${'e'.repeat(40)}\n`));
   h.runner.on(/issues\/\d+\/comments/, ok('[]'));
   const wtAiSdlc = join(worktree, '.ai-sdlc');
   for (const role of ROLES) {
@@ -214,7 +229,7 @@ function reviewRound(round: number): ReviewRoundState {
     round,
     spawned,
     autoApproved: [],
-    headSha: 'headsha',
+    headSha: HEAD_SHA,
     nonce: 'n',
     harnessNote: '',
     classifier: { reviewers: ['testing', 'critic', 'security'], confidence: 1, fellOpen: false },
@@ -261,7 +276,7 @@ const deps = (): Partial<NextStepDeps> => ({
 
 function run(over: Partial<CodexDriverOptions> = {}) {
   writeFileSync(join(stubDir, 'cfg.json'), JSON.stringify(cfg));
-  const statePath = codexRunStatePath(env, 'AISDLC-900');
+  const statePath = codexRunStatePath(env, 'AISDLC-900', repo);
   Object.assign(h.ctx, {
     workDir: repo,
     env,
@@ -431,6 +446,7 @@ describe('the commit step (AC-4)', () => {
     claimed: string[] = [],
     pointer = readGitPointer(worktree),
     title = 'demo task',
+    runBase?: string,
   ) =>
     commitDeveloperWork({
       runner: defaultRunner,
@@ -441,6 +457,7 @@ describe('the commit step (AC-4)', () => {
       title,
       claimed,
       gitPointer: pointer,
+      ...(runBase ? { runBase } : {}),
       messageFile: join(h.root, 'message.txt'),
       writeMessage: (p, t) => writeFileSync(p, t),
     });
@@ -509,6 +526,47 @@ describe('the commit step (AC-4)', () => {
     });
   });
 
+  it('returns HEAD for an unchanged round after a commit of this run', async () => {
+    const runBase = git(['rev-parse', 'HEAD'], worktree);
+    writeFileSync(join(worktree, 'new.txt'), 'x');
+    await commit();
+    const sha = git(['rev-parse', 'HEAD'], worktree);
+    expect(await commit([], readGitPointer(worktree), 'demo task', runBase)).toEqual({
+      ok: true,
+      sha,
+      files: [],
+    });
+    expect(await commit([], readGitPointer(worktree), 'demo task', sha)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('keeps the commit when a later developer round changes nothing', async () => {
+    let verifyRuns = 0;
+    const green = deps().runVerify!;
+    const out = await run({
+      deps: {
+        ...deps(),
+        runVerify: async (o) => {
+          if (verifyRuns++ > 0) return green(o);
+          // A flaky failure: the fix round finds nothing to change.
+          cfg.files = {};
+          writeFileSync(join(stubDir, 'cfg.json'), JSON.stringify(cfg));
+          return {
+            ok: false,
+            results: [],
+            verifications: { build: 'passed', test: 'failed', lint: 'passed', format: 'passed' },
+          };
+        },
+      },
+    });
+    expect(developers()).toHaveLength(2);
+    expect(out).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+    expect(out.action === 'done' && out.developer?.commitSha).toBe(
+      git(['rev-parse', 'HEAD'], worktree),
+    );
+  });
+
   it('takes a path inside, a deleted one included', () => {
     expect(outsidePaths(worktree, ['src/gone.ts', join(worktree, 'a'), '/etc/hosts'])).toEqual([
       '/etc/hosts',
@@ -570,6 +628,19 @@ describe('a Codex review counts for nothing (AC-7)', () => {
   const verdictRefs = () =>
     h.runner.calls.filter((c) => c.args.join(' ').includes('refs/ai-sdlc/verdicts'));
 
+  it('records only the Claude Code reviewers when both approve', async () => {
+    expect(await run()).toMatchObject({ outcome: 'approved' });
+    expect(reviewers().length).toBeGreaterThan(0);
+    expect(verdictRefs().length).toBeGreaterThan(0);
+    const [record, leaves] = blobs;
+    const names = (JSON.parse(record!) as { reviewers: Array<{ name: string }> }).reviewers;
+    expect(names.map((r) => r.name).sort()).toEqual([...ROLES].sort());
+    for (const text of [record!, leaves!]) {
+      expect(text).not.toContain('codex');
+    }
+    for (const line of leaves!.trim().split('\n')) expect(line).toContain('claude');
+  });
+
   it('writes no verdict record when Codex approves and Claude Code does not', async () => {
     cfg.reports = ROLES.map((r) => report(r, false));
     const out = await run();
@@ -599,6 +670,15 @@ describe('a Codex review counts for nothing (AC-7)', () => {
     cfg.claudeError = true;
     expect(reason(await run())).toContain('Claude Code did not run the review');
     expect(reviewers()).toEqual([]);
+  });
+});
+
+describe('the run state path', () => {
+  it('differs between repositories with the same task id', () => {
+    const of = (dir: string) => codexRunStatePath(env, 'AISDLC-900', dir);
+    expect(of(repo)).not.toBe(of(stubDir));
+    expect(of(repo)).toBe(of(join(repo, '.')));
+    expect(of(join(h.root, 'gone'))).toContain('AISDLC-900-');
   });
 });
 

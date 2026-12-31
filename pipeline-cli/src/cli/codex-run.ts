@@ -33,7 +33,7 @@ export function codexRunCommand(): CommandModule {
       try {
         instruction = await runCodexTask({
           task,
-          ctx: buildContext(workDir, codexRunStatePath(process.env, task)),
+          ctx: buildContext(workDir, codexRunStatePath(process.env, task, workDir)),
           codexReviews: argv.codexReviews as boolean,
         });
       } catch (err) {

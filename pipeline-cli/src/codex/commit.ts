@@ -27,6 +27,8 @@ export interface CommitInput {
   claimed: readonly string[];
   /** Content of `<worktree>/.git` before the developer ran. */
   gitPointer: string;
+  /** HEAD before the first developer round of this run. */
+  runBase?: string;
   messageFile: string;
   writeMessage: (path: string, text: string) => void;
 }
@@ -119,7 +121,13 @@ export async function commitDeveloperWork(input: CommitInput): Promise<CommitRes
   // The task file carries the pipeline's own status flip; the finalize step commits it.
   const own = new RegExp(`^backlog/tasks/${input.taskId}[ -]`, 'i');
   const files = changedPaths(status.stdout).filter((p) => p !== '.active-task' && !own.test(p));
-  if (files.length === 0) return refuse('the change is empty');
+  if (files.length === 0) {
+    // A later round may leave the tree unchanged: the work of this run is already committed.
+    const head = await git(['rev-parse', 'HEAD']);
+    const sha = head.stdout.trim();
+    if (input.runBase && head.code === 0 && sha !== input.runBase) return { ok: true, sha, files };
+    return refuse('the change is empty');
+  }
   const outside = outsidePaths(wt, files);
   if (outside.length > 0) return refuse(`path outside the worktree: ${outside.join(', ')}`);
 

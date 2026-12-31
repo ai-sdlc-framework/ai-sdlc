@@ -13,9 +13,10 @@
  * @module codex/driver
  */
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import {
   extractJson,
@@ -78,9 +79,17 @@ export function codexHomeOf(env: NodeJS.ProcessEnv): string {
 }
 
 /** Where a run keeps its state: outside everything the developer's sandbox can write. */
-export function codexRunStatePath(env: NodeJS.ProcessEnv, task: string): string {
+export function codexRunStatePath(env: NodeJS.ProcessEnv, task: string, workDir: string): string {
   const name = task.replace(/[^A-Za-z0-9.-]/g, '_');
-  return join(codexHomeOf(env), 'ai-sdlc-codex-run', `${name}.json`);
+  let repo = resolve(workDir);
+  try {
+    repo = realpathSync(repo);
+  } catch {
+    // a missing folder keeps its resolved name
+  }
+  // CODEX_HOME is shared by every repository, and task ids repeat between them.
+  const key = createHash('sha256').update(repo).digest('hex').slice(0, 12);
+  return join(codexHomeOf(env), 'ai-sdlc-codex-run', `${name}-${key}.json`);
 }
 
 /** Codex marks its sandboxed children; a CODEX_HOME that cannot be written says the same. */
@@ -246,9 +255,25 @@ const codexNote = (worktree: string): string =>
     `- Write nothing outside ${worktree}.`,
   ].join('\n');
 
+/** HEAD before the first developer round, kept where the developer cannot write. */
+async function runBaseOf(run: Run, worktree: string): Promise<string> {
+  const file = join(run.ctx.filesDir, 'run-base');
+  if (existsSync(file)) return readFileSync(file, 'utf-8');
+  const head = await run.git('git', ['rev-parse', 'HEAD'], {
+    cwd: worktree,
+    env: run.childEnv,
+    allowFailure: true,
+  });
+  const sha = head.code === 0 ? head.stdout.trim() : '';
+  mkdirSync(run.ctx.filesDir, { recursive: true });
+  if (sha) writeFileSync(file, sha);
+  return sha;
+}
+
 /** Start the developer, commit its files and give `next-step` the real commit id. */
 async function developerResult(run: Run, i: SpawnDeveloperInstruction): Promise<string> {
   const gitPointer = readGitPointer(i.cwd);
+  const runBase = await runBaseOf(run, i.cwd);
   const prompt = [
     instructionsOf(run, 'developer'),
     codexNote(i.cwd),
@@ -278,15 +303,16 @@ async function developerResult(run: Run, i: SpawnDeveloperInstruction): Promise<
     title: state.task.title,
     claimed: Array.isArray(developer.filesChanged) ? developer.filesChanged.map(String) : [],
     gitPointer,
+    runBase,
     messageFile: join(run.ctx.filesDir, 'commit-message.txt'),
     writeMessage: (path, text) => writeFileSync(path, text),
   });
   return JSON.stringify({
     ...developer,
     commitSha: commit.ok ? commit.sha : null,
-    ...(commit.ok
-      ? { filesChanged: commit.files }
-      : { notes: [commit.reason, developer.notes].filter(Boolean).join('\n') }),
+    // An unchanged later round has no files of its own: the developer's list stays.
+    ...(commit.ok && commit.files.length > 0 ? { filesChanged: commit.files } : {}),
+    ...(commit.ok ? {} : { notes: [commit.reason, developer.notes].filter(Boolean).join('\n') }),
   });
 }
 
@@ -443,7 +469,7 @@ export async function runCodexTask(options: CodexDriverOptions): Promise<Instruc
   }
 
   const prior = readState(ctx.statePath);
-  if (prior && (prior.phase === 'done' || prior.phase === 'aborted')) {
+  if (!prior || prior.phase === 'done' || prior.phase === 'aborted') {
     rmSync(ctx.statePath, { force: true });
     rmSync(ctx.filesDir, { recursive: true, force: true });
   }
