@@ -7,7 +7,7 @@ created_date: '2026-12-31'
 labels:
   - ci
   - time-to-land
-priority: high
+priority: critical
 dependencies: []
 references:
   - .github/workflows/ai-sdlc-gate.yml
