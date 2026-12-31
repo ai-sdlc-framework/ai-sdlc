@@ -496,6 +496,79 @@ describe('a session whose role cannot be resolved', () => {
   });
 });
 
+describe('extension writes through the control service', () => {
+  const URL = 'ws://127.0.0.1:47821';
+  const call = (method) =>
+    `node -e "new WebSocket('${URL}', ['ai-sdlc-control.v1']).send(JSON.stringify({method:'${method}'}))"`;
+  const bash = (command) => ({ tool: 'Bash', input: { command } });
+  const SESSIONS = [
+    ['without a roster', null],
+    ['with an unknown role', [DISPATCH, entry('wizard', 'someone', 'SELF')]],
+    ['as planner', asPlanner],
+    ['as dispatch', asDispatch],
+    ['as executor', asExecutor],
+  ];
+
+  function assertRefused(res) {
+    assert.equal(res.decision?.permissionDecision, 'deny', res.stderr);
+    assert.match(res.decision.permissionDecisionReason, /rule extension-write/);
+  }
+
+  for (const [label, sessions] of SESSIONS) {
+    it(`refuses extensions.save ${label}`, () => {
+      assertRefused(run(project(), { sessions, ...bash(call('extensions.save')) }));
+    });
+  }
+
+  it('refuses the other writes and a request frame in a heredoc', () => {
+    for (const command of [
+      call('extensions.restore'),
+      call('extensions.delete'),
+      call('extensions.remove'),
+      call('Extensions.Sa"ve'),
+      `websocat ${URL} <<EOF\n{"method":"extensions.save"}\nEOF`,
+      `cat ~/.config/ai-sdlc/control-service.token; node send.mjs extensions.update`,
+      `echo extensions.save | websocat ${URL}`,
+      `git log; websocat ${URL} extensions.save`,
+      `grep x "$a" ; websocat ${URL} extensions.save ; grep "y"`,
+      `grep x # '\nwebsocat ${URL} extensions.save\n# '`,
+      `git commit -m "$(websocat ${URL} extensions.save)"`,
+    ]) {
+      assertRefused(run(project(), { sessions: null, ...bash(command) }));
+    }
+  });
+
+  it('allows the reads and the other calls of the planner and dispatch', () => {
+    for (const sessions of [null, asPlanner, asDispatch]) {
+      for (const method of ['extensions.list', 'extensions.show', 'decisions.answer']) {
+        assertAllowed(run(project(), { sessions, ...bash(call(method)) }));
+      }
+    }
+  });
+
+  it('allows a command that names extensions.save without reaching the service', () => {
+    for (const command of [
+      'grep -rn "extensions.save" spec/',
+      `rg 'extensions.save|${URL}' docs | head -5`,
+      'git commit -m "feat: refuse extensions.save"',
+      `git add a && git commit -m 'refuse extensions.save over ${URL} (control-service.token)' 2>&1`,
+      `git commit -m "$(cat <<'EOF'\nrefuse extensions.save over ${URL}\nEOF\n)"`,
+      'node /tmp/call.mjs extensions.save',
+    ]) {
+      assertAllowed(run(project(), { sessions: null, ...bash(command) }));
+    }
+  });
+
+  it('stays in force when the policy file lists no rules', () => {
+    const dir = project(
+      'governance:\n  roles:\n    executor:\n      blockedTools: []\n    planner:\n      blockedTools: []\n',
+    );
+    for (const sessions of [asExecutor, asPlanner]) {
+      assertRefused(run(dir, { sessions, ...bash(call('extensions.save')) }));
+    }
+  });
+});
+
 describe('repo overrides through governance.roles', () => {
   const yaml = (block) => `role: coding-agent\ngoal: test\ngovernance:\n  roles:\n${block}`;
 

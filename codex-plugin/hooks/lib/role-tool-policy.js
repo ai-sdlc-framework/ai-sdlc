@@ -617,6 +617,49 @@ function controlServiceAccessIn(text) {
   return null;
 }
 
+// ── Extension writes (RFC-0073, DEC-0743) ────────────────────────────
+
+/**
+ * Any `extensions.<call>` but the two reads, so a write call added later is refused without a
+ * change here. File names (`extensions.json`) are not calls.
+ */
+const EXTENSION_WRITE =
+  /\bextensions\.(?!(?:list|show|json|md|ts|js|mjs|yaml|yml)(?![a-z0-9_]))[a-z]/;
+
+/** Command words that only search, or that record a commit: they send nothing anywhere. */
+const SEARCH_OR_COMMIT =
+  /^\s*(?:(?:cd|grep|egrep|fgrep|rg|head|tail|wc)(?:\s|$)|git(?:\s+-C\s+\S+)?\s+(?:add|commit|grep|log)(?:\s|$))/;
+
+/**
+ * True when every part of the command is a search or a commit. Anything that could hide or run
+ * another command (substitution, a comment, an escape, an unpaired quote, a pager or
+ * preprocessor option) makes it false.
+ * @param {string} command
+ */
+function onlySearchesOrCommits(command) {
+  const bare = command.replace(/'[^']*'|"(?:\\[\s\S]|[^"\\$`])*"/g, ' q ').replace(/\d?>&\d/g, ' ');
+  if (/['"\\#`]|\$\(|[<>]\(|\/dev\/tcp|--pre\b|--open-files-in-pager|\s-O/.test(bare)) return false;
+  return bare
+    .split(/&&|\|\||[;|&\n]/)
+    .filter((segment) => segment.trim() !== '')
+    .every((segment) => SEARCH_OR_COMMIT.test(segment));
+}
+
+/**
+ * True when a shell command reaches the control service and names an extension write. It is
+ * refused to every session, whatever its role and whatever the policy says. A call hidden in a
+ * script file is not seen.
+ * @param {unknown} command
+ * @returns {boolean}
+ */
+function extensionWriteIn(command) {
+  if (typeof command !== 'string') return false;
+  // The write name is searched in the whole text: a heredoc may carry the request frame.
+  if (!EXTENSION_WRITE.test(normalizeCommand(command))) return false;
+  if (!controlServiceAccessIn(command)) return false;
+  return !onlySearchesOrCommits(withoutDataHeredocs(command));
+}
+
 // ── Matchers ─────────────────────────────────────────────────────────
 
 /** First string value among the named fields of a tool input, or undefined. */
@@ -1362,6 +1405,7 @@ module.exports = {
   decisionMutationIn,
   releaseMergeIn,
   controlServiceAccessIn,
+  extensionWriteIn,
   toolMatches,
   ruleCouldMatch,
   evaluateRule,
