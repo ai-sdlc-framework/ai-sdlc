@@ -355,7 +355,8 @@ describe('runVerdictCheck', () => {
     const calls: string[][] = [];
     const runner: Runner = async (cmd, args) => {
       calls.push([cmd, ...args]);
-      return bad;
+      // The policy listing succeeds, so the result is about the record, not the policy.
+      return args[0] === 'ls-tree' ? ok() : bad;
     };
     const res = await run(runner, { postStatus: false });
     expect(res.code).toBe('no-record');

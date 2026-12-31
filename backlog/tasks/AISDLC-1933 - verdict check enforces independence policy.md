@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1933
 title: 'fix(pipeline-cli): the verdict check enforces the repository independence policy'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:

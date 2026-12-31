@@ -34,7 +34,7 @@ inputs:
   required-independence-tier:
     description: >-
       Floor for the base policy's requiredTier (none|attested|isolated). The
-      tier itself is enforced by `cli-attestation independence-policy` against
+      tier itself is enforced by `cli-attestation verdict-check` against
       the consumer's .ai-sdlc/independence-policy.yaml.
     required: false
     default: none

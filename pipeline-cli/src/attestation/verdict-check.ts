@@ -7,6 +7,7 @@
  */
 
 import type { Runner } from '../runtime/exec.js';
+import { stricterTier } from './independence-policy.js';
 import { coverageMissing, requiredReviewersFor } from './review-coverage.js';
 import {
   INDEPENDENCE_TIERS,
@@ -26,6 +27,7 @@ export type VerdictFailCode =
   | 'coverage-short'
   | 'replay-dirty'
   | 'tier-short'
+  | 'policy-invalid'
   | 'not-clean-room';
 
 export interface VerdictCheckResult {
@@ -47,13 +49,17 @@ export interface VerdictCheckOpts {
   /** AISDLC-1468: `securityReview: always` read from the base branch (fails closed to true). */
   securityAlways?: boolean;
   requiredTier?: IndependenceTier;
+  /** AISDLC-1933: where the required tier came from, named in a `tier-short` detail. */
+  requiredTierSource?: string;
   /**
    * AISDLC-1268: a fork head passes only with a record the gate's clean-room path wrote
    * (`issuedBy.principal: ci-clean-room`). Carry-forward is not consulted for such a head.
    */
   requireCleanRoom?: boolean;
   /** AISDLC-1170 carry-forward; called once when no record exists for the head. */
-  carryForward?: (headSha: string) => Promise<{ from: string } | null>;
+  carryForward?: (
+    headSha: string,
+  ) => Promise<{ from: string; lowestTier?: IndependenceTier } | null>;
 }
 
 const fail = (code: VerdictFailCode, detail: string): VerdictCheckResult => ({
@@ -62,7 +68,33 @@ const fail = (code: VerdictFailCode, detail: string): VerdictCheckResult => ({
   detail,
 });
 
-const tierRank = (t: IndependenceTier): number => INDEPENDENCE_TIERS.indexOf(t);
+/** The weakest reviewer tier in a record (RFC-0046 weakest link). */
+export function lowestReviewerTier(
+  reviewers: ReadonlyArray<{ independenceTier: IndependenceTier }>,
+): IndependenceTier {
+  return reviewers.reduce<IndependenceTier>(
+    (min, r) =>
+      INDEPENDENCE_TIERS.indexOf(r.independenceTier) < INDEPENDENCE_TIERS.indexOf(min)
+        ? r.independenceTier
+        : min,
+    'isolated',
+  );
+}
+
+/** `tier-short` when `lowest` is below the required tier, else null. */
+function tierRefusal(
+  lowest: IndependenceTier,
+  { requiredTier = 'none', requiredTierSource }: TierRequirement,
+): VerdictCheckResult | null {
+  if (stricterTier(lowest, requiredTier) === lowest) return null;
+  const source = requiredTierSource ? ` (set by ${requiredTierSource})` : '';
+  return fail(
+    'tier-short',
+    `lowest reviewer tier ${lowest} is below required ${requiredTier}${source}`,
+  );
+}
+
+type TierRequirement = Pick<VerdictCheckOpts, 'requiredTier' | 'requiredTierSource'>;
 
 export async function checkVerdict(opts: VerdictCheckOpts): Promise<VerdictCheckResult> {
   const remote = opts.remote ?? 'origin';
@@ -73,6 +105,9 @@ export async function checkVerdict(opts: VerdictCheckOpts): Promise<VerdictCheck
     const carried =
       opts.carryForward && !opts.requireCleanRoom ? await opts.carryForward(opts.headSha) : null;
     if (carried) {
+      // AISDLC-1933: a carried record is held to the same tier as a record on the head.
+      const short = tierRefusal(carried.lowestTier ?? 'none', opts);
+      if (short) return short;
       return {
         code: `ok-carried:${carried.from}`,
         ok: true,
@@ -117,6 +152,7 @@ export function judgeVerdictRecord(
     | 'changedPaths'
     | 'securityAlways'
     | 'requiredTier'
+    | 'requiredTierSource'
     | 'requireCleanRoom'
   >,
 ): VerdictCheckResult {
@@ -166,13 +202,11 @@ export function judgeVerdictRecord(
     );
   }
 
-  const need = opts.requiredTier ?? 'none';
-  const lowest = parsed.reviewers.reduce<IndependenceTier>(
-    (min, r) => (tierRank(r.independenceTier) < tierRank(min) ? r.independenceTier : min),
-    'isolated',
+  return (
+    tierRefusal(lowestReviewerTier(parsed.reviewers), opts) ?? {
+      code: 'ok',
+      ok: true,
+      detail: 'valid record',
+    }
   );
-  if (tierRank(lowest) < tierRank(need)) {
-    return fail('tier-short', `lowest reviewer tier ${lowest} is below required ${need}`);
-  }
-  return { code: 'ok', ok: true, detail: 'valid record' };
 }
