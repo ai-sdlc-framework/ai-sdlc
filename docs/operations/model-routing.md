@@ -305,6 +305,8 @@ Estimate: no reviewer usage is on record, so no unit estimate is available.
 | `--role code\|test\|security\|correctness` | Reviewer role to replay (required)                              |
 | `--model <id>`                             | Candidate model (required)                                      |
 | `--reference-model <id>`                   | Also replay a reference model on the same items                 |
+| `--cli claude\|codex`                      | CLI that runs the candidate (default `claude`)                  |
+| `--reference-cli claude\|codex`            | CLI that runs the reference model (default `claude`)            |
 | `--max-items <n>`                          | Stop after this many corpus items (required)                    |
 | `--max-units <n>`                          | Stop once this many weighted units are spent (required)         |
 | `--corpus <file>`                          | Corpus file (default `<artifacts>/replay/corpus.json`)          |
@@ -328,6 +330,12 @@ With `--off-peak` and at least one `--off-peak-window` (for example `UTC@22-06`)
 
 For each model, a replay scores recall on known-defect commits (the share it blocked), the false-block rate on clean commits (the share it blocked wrongly) and units per review. Results are written to `<artifacts>/replay/results-<role>-<run>.json`. Feed them to `cli-usage scorecard --replay-results <file>` to see reviewer rows next to the developer rows.
 
+`--cli codex` runs the candidate in Codex, so one report can hold a Codex candidate and a Claude reference over the same items. The two model ids must differ. Each score records its CLI (`cli`). Weighted units for a model with no price row count at the reference weight.
+
+```console
+$ cli-usage replay --role security --cli codex --model gpt-6-luna --reference-model claude-opus-5-2 --max-items 5 --max-units 100000 --confirm-spend
+```
+
 Replay reviews are never written to the reviews ledger, the transcript leaves or any attestation, and the usage ingester skips transcripts made during a replay so the spend is not counted twice.
 
 ### Sandbox and its limits
@@ -335,6 +343,14 @@ Replay reviews are never written to the reviews ledger, the transcript leaves or
 Each replayed review runs `claude -p` with read-only tools only (Read, Grep, Glob), no MCP, user-level settings only, no slash commands, no session transcript and prompts denied. It never uses `bypassPermissions`. If the installed `claude` lacks any of these flags, the command refuses to run. The commit is checked out in a throwaway local clone with no remote, hooks off and user git config off. Every `.claude/`, `.mcp.json` and `CLAUDE.md` the commit carries is stripped, symlinks become plain files, and `CLAUDE_PROJECT_DIR`, `CLAUDECODE` and `AI_SDLC_*` are dropped from the environment. Only the diff comes from the replayed commit, and it is marked untrusted in the prompt.
 
 The residual risk is stated in `cli-usage replay --help`: the session is still a model reading untrusted code with read-only tools. A malicious diff could try to mislead the verdict or ask the model to echo file contents it can read inside the clone. The isolation is the CLI's own permission layer plus a throwaway clone. It is not an operating-system sandbox. The session still loads your user-level Claude settings (`--setting-sources=user`), so any user-level Read allow rules or additional directories you have configured apply, and what the session can read may be wider than the clone. Replay only commits from repositories you trust.
+
+### Codex sandbox
+
+Each Codex review is one `codex exec --ephemeral --ignore-user-config --ignore-rules` in the same throwaway clone, with hooks, plugins, apps and subagents disabled, so no MCP server, project configuration or user hook loads. `AGENTS.md`, `.codex/` and `.agents/` of the replayed commit are removed. The role instructions come from `codex-plugin/agents/` or `ai-sdlc-plugin/agents/` of your current checkout; without them the run is refused.
+
+The read-only sandbox is a permission profile: the session reads the clone (not its `.git`, which holds the later fix commits), the Codex binary directory and minimal system paths, writes nothing and has no network. `--sandbox read-only` is deliberately not passed, because it overrides the profile and lets the session read the whole disk. Before a run, `codex sandbox` probes the profile without calling a model. A missing flag or feature, or a probe that reads or writes what it must not, refuses the run. Tested with the standalone install of Codex 0.177.3 on macOS.
+
+Residual risk: Codex still loads what your `CODEX_HOME` adds outside `config.toml` (for example user skills), and the model reads untrusted code with a shell.
 
 ---
 

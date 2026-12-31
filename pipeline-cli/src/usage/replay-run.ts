@@ -58,6 +58,10 @@ export type StopReason =
   'completed' | 'max-items' | 'max-units' | 'interrupted' | 'usage-unreported';
 export type ReplayOutcome = 'block' | 'approve' | 'error';
 
+export const REPLAY_CLIS = ['claude', 'codex'] as const;
+/** The command line that runs a reviewer. */
+export type ReplayCli = (typeof REPLAY_CLIS)[number];
+
 export interface ItemResult {
   taskId: string;
   commitSha: string;
@@ -69,6 +73,8 @@ export interface ItemResult {
 export interface ModelScore {
   model: string;
   role: ReplayRole;
+  /** Absent in results written before Codex could be replayed; those ran `claude`. */
+  cli?: ReplayCli;
   reviews: number;
   errors: number;
   knownDefect: { items: number; blocked: number };
@@ -115,6 +121,9 @@ export interface RunReplayInput {
   role: ReplayRole;
   candidate: string;
   reference?: string;
+  /** CLI of each model; both default to `claude`. */
+  candidateCli?: ReplayCli;
+  referenceCli?: ReplayCli;
   maxItems: number;
   maxUnits: number;
   repoRoot: string;
@@ -201,6 +210,7 @@ export function scoreModel(
   items: readonly ItemResult[],
   unitsByReview: readonly number[],
   usageMissing: number,
+  cli: ReplayCli = 'claude',
 ): ModelScore {
   let defects = 0;
   let defectsBlocked = 0;
@@ -226,6 +236,7 @@ export function scoreModel(
   return {
     model,
     role,
+    cli,
     reviews: defects + clean,
     errors,
     knownDefect: { items: defects, blocked: defectsBlocked },
@@ -374,6 +385,8 @@ function signedPoints(d: number | null): string {
 
 export async function runReplay(input: RunReplayInput): Promise<ReplayResults> {
   const models = [input.candidate, ...(input.reference ? [input.reference] : [])];
+  const cliOf = (m: string): ReplayCli =>
+    (m === input.candidate ? input.candidateCli : input.referenceCli) ?? 'claude';
   // Computed once: the same value stamps every record and the results file.
   const repoId = (input.repoIdFor ?? repoIdFor)(input.repoRoot);
   const type = reviewerTypeFor(input.role);
@@ -479,7 +492,7 @@ export async function runReplay(input: RunReplayInput): Promise<ReplayResults> {
           recordModelCall(
             {
               ts: input.now().toISOString(),
-              provider: 'anthropic',
+              provider: cliOf(model) === 'codex' ? 'openai' : 'anthropic',
               model,
               tokens,
               sessionId: `replay-${input.runId}`,
@@ -532,7 +545,7 @@ export async function runReplay(input: RunReplayInput): Promise<ReplayResults> {
     skippedUnreachable,
     ...(skippedInvalid > 0 ? { skippedInvalid } : {}),
     scores: models.map((m) =>
-      scoreModel(m, input.role, results, units.get(m) ?? [], missing.get(m) ?? 0),
+      scoreModel(m, input.role, results, units.get(m) ?? [], missing.get(m) ?? 0, cliOf(m)),
     ),
     items: results,
   };
@@ -559,7 +572,7 @@ export function renderReplayResults(r: ReplayResults): string {
   ];
   for (const s of r.scores) {
     lines.push(
-      `${s.model}: recall ${pct(s.recall, s.knownDefect.blocked, s.knownDefect.items)}, ` +
+      `${s.model}${s.cli === 'codex' ? ' (codex)' : ''}: recall ${pct(s.recall, s.knownDefect.blocked, s.knownDefect.items)}, ` +
         `false-block ${pct(s.falseBlockRate, s.clean.blocked, s.clean.items)}, ` +
         `mean units/review ${s.meanUnitsPerReview === null ? '-' : Math.round(s.meanUnitsPerReview).toLocaleString('en-US')} ` +
         `over ${s.reviews} review(s)` +

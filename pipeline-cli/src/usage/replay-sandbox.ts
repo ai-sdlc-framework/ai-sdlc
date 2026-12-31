@@ -162,6 +162,8 @@ export interface TrackedSpawnerOptions {
   operatorRepo?: string;
   /** Source environment (tests). Defaults to the process environment. */
   env?: NodeJS.ProcessEnv;
+  /** Builds the child environment. Defaults to `sandboxEnvFrom`. */
+  environment?: typeof sandboxEnvFrom;
 }
 
 /** A process spawner that passes the scrubbed sandbox environment and tracks every child. */
@@ -170,7 +172,7 @@ export function trackedSpawner(
   opts: TrackedSpawnerOptions = {},
 ): ProcessSpawner {
   return (command, args, options) => {
-    const env = sandboxEnvFrom(opts.env ?? process.env, opts.operatorRepo);
+    const env = (opts.environment ?? sandboxEnvFrom)(opts.env ?? process.env, opts.operatorRepo);
     const child = inner(command, args, { ...options, env });
     children.add(child);
     const forget = (): void => void children.delete(child);
