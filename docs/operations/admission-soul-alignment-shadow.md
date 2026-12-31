@@ -32,3 +32,6 @@ store. Without `--enrich-from-state`, and in `--report-batch`, the shadow does n
 
 A failing sidecar never changes the score or the exit code. A slow one delays the command: each
 request times out after 5 seconds and is retried once.
+
+Soul drift detection skips these `2a` rows; see
+[substrate-contract.md](substrate-contract.md#where-it-runs).

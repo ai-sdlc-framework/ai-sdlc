@@ -197,6 +197,15 @@ A `soul-statistical-drift-detected` Decision fires when, for a given Soul DID:
 
 See `orchestrator/src/substrate/drift-composition.ts` (`MEAN_FLOOR`, `STDDEV_CEILING`, `SUSTAINED_SPRINTS`, `evaluateStatisticalDrift()`).
 
+### Where it runs
+
+The issue admission CLI (`dogfood/src/cli-admit.ts`) evaluates drift after a single-item admission with `--enrich-from-state`, over the `did_scoring_events` rows in `.ai-sdlc/state.db` of the config root. It does not run with `--report-batch` or on a schedule, so no admission means no evaluation.
+
+- A soul is one DID name. A sustained sprint is one of three consecutive 30-day windows.
+- Phase `2a` shadow rows are not read: their composite is fixed by the zero weights, not measured. A soul with only shadow rows reports `calibrating`.
+- A soul gets at most one open decision, and none within 7 days of the last one. It is filed with `defer` as the recommended option.
+- The step is advisory. A failure prints a warning and changes neither the verdict nor the exit code.
+
 ### The three reconciliation paths
 
 When a `soul-statistical-drift-detected` Decision appears in the catalog, choose exactly one:

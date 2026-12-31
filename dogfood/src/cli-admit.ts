@@ -35,6 +35,10 @@
  * With --enrich-from-state and AI_SDLC_DEPPARSE_URL set, a single-item
  * admission also runs the Soul Alignment engine in shadow (RFC-0062 Phase 1).
  * It only writes `did_scoring_events` rows and never changes the verdict.
+ *
+ * With --enrich-from-state, a single-item admission then evaluates statistical
+ * soul drift over those rows and files an advisory decision (RFC-0028 §7.2).
+ * It never changes the verdict or the exit code.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -67,6 +71,7 @@ import type {
   PriorityInput,
 } from '@ai-sdlc/reference';
 import { assertSafeReadPath, UnsafePathError } from './safe-path.js';
+import { fileSoulDrift } from './soul-drift.js';
 import { diagnoseAdmission, formatBatchReport, type BatchItem } from './admit-diagnostics.js';
 
 // ── Arg parsing ──────────────────────────────────────────────────────
@@ -560,6 +565,13 @@ async function main(): Promise<void> {
 
   const result = score(admissionInput!, backlogMapping, priorityOverrides);
   await Promise.all(pendingShadow);
+  if (stateStore) {
+    fileSoulDrift({
+      stateStore,
+      workDir: configRoot,
+      soulId: enrichment?.designIntentDocument?.metadata.name,
+    });
+  }
   stateStore?.close();
 
   // Attach quality flags from the Backlog mapping so renderers can
