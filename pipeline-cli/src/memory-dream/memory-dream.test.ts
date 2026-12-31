@@ -6,6 +6,7 @@ import {
   readFileSync,
   readdirSync,
   readlinkSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -754,6 +755,46 @@ describe('apply keeps live changes made after the run', () => {
     expect(a.carriedOver).toEqual(['gone.txt']);
     expect(statSync(join(mem, 'gone.txt')).isDirectory()).toBe(true);
     expect(readlinkSync(join(mem, 'link'))).toBe('ledger.jsonl');
+  });
+
+  it('carries over a link to a folder added after the run', async () => {
+    seedOthers();
+    const out = await dream();
+    const outside = join(root, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'f.txt'), 'f');
+    symlinkSync(outside, join(mem, 'shared'));
+    symlinkSync('old', join(mem, 'relative'));
+    // An output made by an earlier version holds the link with a rewritten target.
+    symlinkSync(join(mem, 'old'), join(out, 'relative'));
+    const a = await apply(out);
+    expect(a.carriedOver).toEqual(['relative', 'shared']);
+    expect(readlinkSync(join(mem, 'shared'))).toBe(outside);
+    expect(readlinkSync(join(mem, 'relative'))).toBe('old');
+    expect(read('old', 'deep', 'x.txt')).toBe('x');
+  });
+
+  it('never deletes through a folder that was replaced by a link', async () => {
+    seedOthers();
+    const out = await dream();
+    const moved = join(root, 'moved');
+    renameSync(join(mem, 'old'), moved);
+    symlinkSync(moved, join(mem, 'old'));
+    await apply(out);
+    expect(readlinkSync(join(mem, 'old'))).toBe(moved);
+    expect(readFileSync(join(moved, 'deep', 'x.txt'), 'utf-8')).toBe('x');
+  });
+
+  it('never removes a note copy through a linked archive folder', async () => {
+    seed(FIXTURE, INDEX);
+    const shelf = join(root, 'shelf');
+    mkdirSync(shelf);
+    writeFileSync(join(shelf, 'feedback_a.md'), 'shelved');
+    symlinkSync(shelf, join(mem, 'archive'));
+    const r = recoverFromTranscripts({ projectsDir: root, memoryDir: mem, now: at(10) });
+    appendFileSync(join(mem, 'feedback_a.md'), 'changed\n');
+    await apply(r.outputDir);
+    expect(readFileSync(join(shelf, 'feedback_a.md'), 'utf-8')).toBe('shelved');
   });
 
   it('adds a live archive file beside the files this run archived', async () => {

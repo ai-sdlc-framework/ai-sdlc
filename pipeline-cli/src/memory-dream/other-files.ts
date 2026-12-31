@@ -17,6 +17,7 @@ import {
   rmSync,
   rmdirSync,
   statSync,
+  symlinkSync,
   type Stats,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -45,6 +46,12 @@ function topLevelNames(dir: string): string[] {
   return readdirSync(dir).filter(
     (name) => name !== INDEX_FILE && !(name.endsWith('.md') && statSync(join(dir, name)).isFile()),
   );
+}
+
+/** False when a folder above `rel` is a link (or missing), so `rel` may lie outside `root`. */
+export function hasRealParents(root: string, rel: string): boolean {
+  const parts = rel.split('/').slice(0, -1);
+  return parts.every((_, i) => statOrNull(join(root, ...parts.slice(0, i + 1)))?.isDirectory());
 }
 
 /** Relative path (`/` separated) -> entry id, every folder before its content. */
@@ -94,14 +101,17 @@ export function mergeOtherFiles(
       mkdirSync(dest, { recursive: true });
     } else {
       mkdirSync(dirname(dest), { recursive: true });
-      cpSync(join(liveDir, rel), dest, { verbatimSymlinks: true });
+      // cpSync without `recursive` refuses a link that points at a folder.
+      if (id.startsWith('link:')) symlinkSync(readlinkSync(join(liveDir, rel)), dest);
+      else cpSync(join(liveDir, rel), dest);
     }
     copied.push(rel);
   }
   // Deepest first, so a deleted folder is empty by the time it is reached.
   for (const [rel, id] of Object.entries(recorded ?? {}).reverse()) {
     const dest = join(outputDir, rel);
-    if (rel in live || entryId(dest) !== id) continue;
+    // Never remove through a link: the file behind it is not the output's.
+    if (rel in live || !hasRealParents(outputDir, rel) || entryId(dest) !== id) continue;
     if (id !== DIR) rmSync(dest);
     else if (readdirSync(dest).length === 0) rmdirSync(dest);
   }

@@ -31,7 +31,7 @@ import {
   parseNote,
   readMemoryFolder,
 } from './notes.js';
-import { mergeOtherFiles } from './other-files.js';
+import { hasRealParents, mergeOtherFiles } from './other-files.js';
 
 export const MIN_KEEP = 3;
 
@@ -174,7 +174,9 @@ export async function applyDream(opts: {
     const changed = live.notes.filter((n) => meta.snapshot[n.file] !== n.hash);
     for (const n of changed) {
       writeFileSync(join(opts.outputDir, n.file), n.raw);
-      rmSync(join(opts.outputDir, 'archive', n.file), { force: true });
+      if (hasRealParents(opts.outputDir, `archive/${n.file}`)) {
+        rmSync(join(opts.outputDir, 'archive', n.file), { force: true });
+      }
     }
     // After the notes: an archive copy that changed live is brought back.
     const files = mergeOtherFiles(liveDir, opts.outputDir, meta.files);
