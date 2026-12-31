@@ -11,7 +11,12 @@ const cfg = JSON.parse(readFileSync(process.env.STUB_CODEX, 'utf8'));
 const args = process.argv.slice(2);
 appendFileSync(`${process.env.STUB_CODEX}.calls`, `${JSON.stringify(args)}\n`);
 
-const GUARDS = ['enforce-blocked-actions.sh', 'enforce-role-tools.sh', 'parent-on-main.sh'];
+const GUARDS = [
+  'enforce-blocked-actions.sh',
+  'enforce-role-tools.sh',
+  'parent-on-main.sh',
+  'codex-session-start.sh',
+];
 
 /** `guards` maps a script to missing, disabled, untrusted or modified; the rest are healthy. */
 function hooks() {
@@ -19,7 +24,7 @@ function hooks() {
   return GUARDS.filter((g) => cfg.guards?.[g] !== 'missing').map((g) => ({
     source: 'plugin',
     pluginId: 'ai-sdlc@ai-sdlc-codex',
-    eventName: 'preToolUse',
+    eventName: g === 'codex-session-start.sh' ? 'sessionStart' : 'preToolUse',
     handlerType: 'command',
     command: `bash "${root}/${g}"`,
     sourcePath: `${root}/hooks.json`,

@@ -130,8 +130,8 @@ AISDLC-1918). Do not install anything into the plugin folder.
 
 `codexPreflight` (`pipeline-cli/src/codex/preflight.ts`) refuses a run, naming
 the missing step, unless: the version is at least 0.177.3 and readable; the
-`hooks/list` of `codex app-server` shows each guard as present, enabled and
-trusted; `model/list` offers each model the run needs; and one `touch` call that
+`hooks/list` of `codex app-server` shows each guard (the three `PreToolUse`
+hooks and the `SessionStart` marker hook) as present, enabled and trusted; `model/list` offers each model the run needs; and one `touch` call that
 the guards must deny is denied. A version newer than the last tested one warns.
 `doctor` runs the first three; a task run runs all four (AISDLC-1920).
 
@@ -163,11 +163,30 @@ command through `scripts/codex-execute.sh`. The driver
 - sends each review to Claude Code (`claude -p`), which leaves the same
   evidence as `/ai-sdlc execute`;
 - stores a `read-only` Codex review beside it in the run folder. It counts for
-  nothing; `--no-codex-reviews` skips it;
+  nothing; `--no-codex-reviews` skips it. Its proof trial is below;
 - stops when a session file names another model than the table.
 
 The run state is under `$CODEX_HOME/ai-sdlc-codex-run/`, which no agent's
 sandbox can write.
+
+### Review proof trial (AISDLC-1921)
+
+For each stored Codex review the driver writes a start record (role, reviewed
+commit, nonce, hash of the role instructions on the target branch, session id)
+and `checkCodexReview` (`pipeline-cli/src/attestation/codex-review-proof.ts`)
+runs nine checks over it, the Codex session file and the hook marker:
+`session-id`, `new-session`, `round-marker-and-commit`, `role-instructions`,
+`outside-the-sandbox`, `age`, `read-only-single-turn`, `final-answer`,
+`hook-marker`. The result goes to
+`$CODEX_HOME/ai-sdlc-codex-review/trials/`. It is a trial: it changes neither
+the round nor a verdict record.
+
+**Known gap (Codex 0.177.3):** the reviewer is started with
+`--ignore-user-config --disable plugins`, so the plugin's `SessionStart` hook
+does not run in it, and Codex keeps hook trust in the user config that is
+ignored. Real trials therefore fail `age` and `hook-marker`. The pipeline never
+supplies a trust record itself. Closing the gap needs a way to load this one
+trusted hook without giving the reviewer an MCP tool.
 
 ## Positioning
 
