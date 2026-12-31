@@ -17,6 +17,7 @@ import { canonicalJson, sha256Hex } from './question-hash.js';
 import { judgmentCacheKey, type JudgmentCache } from './cache.js';
 import type { JudgmentCircuit } from './circuit.js';
 import { redactJsonValue as redactValue } from './redact-json.js';
+import { recordModelCall } from '../usage/reporter.js';
 import type {
   JsonValue,
   JudgmentAnswer,
@@ -79,6 +80,12 @@ export interface JudgmentEvaluationRecord {
 }
 
 const ERROR_MESSAGE_MAX = 300;
+
+/**
+ * Longest a usage report waits for the ledger lock. The wait blocks the event
+ * loop, so a report that cannot get the lock in time is dropped.
+ */
+const USAGE_LOCK_WAIT_MS = 200;
 
 /** A short, key-free description of a thrown provider error. Never includes request or state. */
 function describeProviderError(err: unknown): { errorKind: string; errorMessage: string } {
@@ -585,6 +592,19 @@ export async function evaluateJudgment<I, D>(
           ? null
           : (rec.inputTokens * provider.capabilities.inputCostPer1MTokens) / 1_000_000;
       if (typeof response?.modelVersion === 'string') rec.modelVersion = response.modelVersion;
+      // RFC-0050 A2: counts, ids and attribution only. Never throws.
+      recordModelCall(
+        {
+          provider: provider.name,
+          model: rec.modelVersion || model,
+          tokens: { input: rec.inputTokens ?? 0, output: rec.outputTokens ?? 0 },
+          billingPool: 'pay-per-token',
+          agentRole: `judgment:${definition.id}`,
+          scope: 'framework',
+          ...(ctx.taskId ? { taskId: ctx.taskId } : {}),
+        },
+        { lockWaitMs: USAGE_LOCK_WAIT_MS },
+      );
       if (!response || !response.answers) {
         rec.failedQuestionIds = Object.keys(questions);
         rec.failedQuestionReason = 'no-answers';
