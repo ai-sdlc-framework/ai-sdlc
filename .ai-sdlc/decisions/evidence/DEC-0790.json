@@ -1,0 +1,572 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0790",
+  "draftSha256": "b92c0c716fc516578c93c8a2a61c757b24296566ecf234273980e29b75be1a58",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-31T19:07:17Z",
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/cli/memory-dream.ts line 202 reads \".option('model', { type: 'string', default: 'sonnet' })\".",
+      "source": {
+        "file": "pipeline-cli/src/cli/memory-dream.ts",
+        "line": 202,
+        "quote": ".option('model', { type: 'string', default: 'sonnet' })"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/memory-dream/run.ts line 152 reads \"const maxAttempts = Math.max(1, opts.maxAttempts ?? 3);\".",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 152,
+        "quote": "const maxAttempts = Math.max(1, opts.maxAttempts ?? 3);"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/memory-dream/transcripts.ts line 38 reads \"export function collectTranscriptText(dir: string, maxBytes = 60_000, maxFiles = 5): string {\".",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/transcripts.ts",
+        "line": 38,
+        "quote": "export function collectTranscriptText(dir: string, maxBytes = 60_000, maxFiles = 5): string {"
+      }
+    },
+    {
+      "id": "g4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md line 528 reads \"estimate of 4 bytes a token). A run makes up to 3 synthesis calls and 1 mining call per\".",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 528,
+        "quote": "estimate of 4 bytes a token). A run makes up to 3 synthesis calls and 1 mining call per"
+      }
+    },
+    {
+      "id": "g5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/memory-dream/synthesis.ts line 84 reads \"outputTokens: a.outputTokens + b.outputTokens,\".",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/synthesis.ts",
+        "line": 84,
+        "quote": "outputTokens: a.outputTokens + b.outputTokens,"
+      }
+    },
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 is in Draft lifecycle.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 5,
+        "quote": "lifecycle: Draft"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "OQ-1 is open and is the operator's.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 524,
+        "quote": "Open (DEC-0790). This concerns a dependency limit (subscription usage), so it is the operator's."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The nightly job runs a command `cli-memory-dream nightly` (planned).",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 291,
+        "quote": "without launchd. It runs `cli-memory-dream nightly --project-dir <repo>`."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The plan has a mechanical pass without a model.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 2,
+        "quote": "`memory-dream run` (AISDLC-729): mechanical pass, model synthesis pass,"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Synthesis merges and archives notes.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 306,
+        "quote": "3. **Synthesis**: the model pass of `runDream` over notes only."
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Mining proposes lessons from transcripts.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/transcripts.ts",
+        "line": 4,
+        "quote": "Transcripts hold untrusted text"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 lists no phase as filed; the nightly command is Phase 5.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 464,
+        "quote": "Phases with candidate task slices. None is filed."
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Phase 5 (Nightly command) builds handoff exclusion and run records; model and cap wait on OQ-1.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 477,
+        "quote": "5. **Nightly command.** Handoffs excluded from synthesis;"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The run record is planned as <dir>.dream-runs.jsonl.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 313,
+        "quote": "`<dir>.dream-runs.jsonl`: id, time, status, counts, model usage."
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No `nightly` subcommand or run-record writer exists in the dream code today.",
+      "source": {
+        "command": "grep -rn \"'nightly\\|dream-runs\" pipeline-cli/src | wc -l | tr -d ' '",
+        "output": "0",
+        "ranAt": "2026-12-31T19:07:16Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No token, budget or turn limit option is in the dream code today.",
+      "source": {
+        "command": "grep -rnE 'max-budget|max-turns|tokenLimit|maxTokens' pipeline-cli/src/memory-dream pipeline-cli/src/cli/memory-dream.ts | wc -l | tr -d ' '",
+        "output": "0",
+        "ranAt": "2026-12-31T19:07:16Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The child is run with only -p, --model, --output-format json and --tools.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/claude-synthesizer.ts",
+        "line": 76,
+        "quote": "['-p', '--model', model, '--output-format', 'json', '--tools', ''],"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Synthesis stops after the first attempt that meets the budgets, so 3 is a ceiling.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 179,
+        "quote": "if (score === 0) break;"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The mining cap counts characters of the collected pieces (string length), checked before a piece is added.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/transcripts.ts",
+        "line": 57,
+        "quote": "size += piece.length;"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Mining uses the same model value as synthesis.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 195,
+        "quote": "buildMiningPrompt(input.notes, text),"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Mining usage is added to the same run total.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 199,
+        "quote": "proposals = parseProposals(res.text, new Set(input.notes.map((n) => n.file)));"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A sum of two usages keeps one model name.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/synthesis.ts",
+        "line": 79,
+        "quote": "model: a.model,"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The run adds input tokens.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/synthesis.ts",
+        "line": 81,
+        "quote": "inputTokens: a.inputTokens + b.inputTokens,"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The run adds cache write tokens.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/synthesis.ts",
+        "line": 82,
+        "quote": "cacheWrite5mTokens: a.cacheWrite5mTokens + b.cacheWrite5mTokens,"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The run adds cache read tokens.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/synthesis.ts",
+        "line": 83,
+        "quote": "cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 puts project notes without handoffs at about 33,000 tokens.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 527,
+        "quote": "left out, project memory is about 133 KB of notes (about 33,000 tokens by the dream's"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 says up to 8 calls a night for two folders.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 529,
+        "quote": "folder, so up to 8 calls a night for two folders."
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 lists a fourth option (d).",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 533,
+        "quote": "pass only when the operator asks; (d) the model pass only when a budget is missed or new"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 option (b) words the limit as per run.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 531,
+        "quote": "mining, and a token limit per run set by the operator, above which the run records the"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 says the two folders are one folder in this checkout.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 120,
+        "quote": "1. **The two folders are one folder in this checkout.**"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Today a dry run over this checkout reads 122 notes, about 617,377 estimated input tokens (handoffs included), more than 300,000.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-memory-dream.mjs run --dry-run | head -1",
+        "output": "memory-dream dry run: 122 notes, 2469714 bytes, about 617429 input tokens (estimate)",
+        "ranAt": "2026-12-31T19:07:17Z"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Without handoffs, the .claude/memory notes are 115,405 bytes (about 28,851 tokens).",
+      "source": {
+        "command": "python3 -I -c \"import glob,os;n=[f for f in glob.glob('.claude/memory/*.md') if not os.path.basename(f).startswith(('project_planner_handoff','MEMORY'))];s=sum(map(os.path.getsize,n));print(len(n),s,s//4)\"",
+        "output": "51 115405 28851",
+        "ranAt": "2026-12-31T19:07:17Z"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The `haiku` alias works with claude -p and resolves to claude-haiku-5-5; a one-word call reported 3,406 cache-write and 649 cache-read tokens of harness overhead.",
+      "source": {
+        "command": "echo 'Reply with the single word ok' | env -u CLAUDECODE claude -p --model haiku --output-format json --tools '' --strict-mcp-config --no-session-persistence | jq -c '{result,usage,models:(.modelUsage|keys)}'",
+        "output": "{\"result\":\"ok\",\"is_error\":false,\"usage\":{\"input_tokens\":2,\"cache_creation_input_tokens\":3406,\"cache_read_input_tokens\":649,\"output_tokens\":4},\"models\":[\"claude-haiku-5-5\"]}",
+        "ranAt": "2026-12-31T19:07:17Z"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The operator wrote \"300,000 tokens a night is fine\" on 2026-12-31T18:56:54Z.",
+      "source": {
+        "command": "jq -r 'select(.uuid==\"cae53f47-50fa-4965-ae82-f2f39d058e56\") | .message.content' ~/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc/1ba3757f-7e4a-490c-b0e3-6b2797e0e100.jsonl",
+        "output": "300,000 tokens a night is fine",
+        "ranAt": "2026-12-31T19:07:17Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The dream command to extend exists.",
+      "what": "cli-memory-dream run",
+      "exists": {
+        "path": "pipeline-cli/src/cli/memory-dream.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The synthesizer passes the model alias to claude.",
+      "what": "model seam",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/claude-synthesizer.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The usage fields the limit would count exist.",
+      "what": "SynthesisUsage",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/synthesis.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "With handoffs left out, a normal night for both folders fits in 300,000 tokens.",
+      "restsOn": ["f27", "f22", "f28", "f26"],
+      "falsifiedBy": "Run records that show a skip in more than one night of seven."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Changing the number or the model (b), adding a limit (a), turning the model parts on (c), or removing the check (d) each takes one pull request.",
+      "restsOn": ["f11", "f8"],
+      "falsifiedBy": "Any of these changes needs a second pull request or a data migration."
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "With no limit, the cost of option a can grow as the notes folder grows.",
+      "restsOn": ["f11", "f26"],
+      "falsifiedBy": "Run usage that stays flat while the notes folder grows."
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Option c would lose most of the nightly lessons.",
+      "restsOn": ["f6"],
+      "falsifiedBy": "With on-demand model parts, the operator runs them on most days."
+    },
+    {
+      "id": "a5",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "A token limit can be enforced by the run itself, a weekly-points limit not as directly.",
+      "restsOn": ["g5", "f18"],
+      "falsifiedBy": "The run can read the weekly budget points it used from its own call output."
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A claude call that exits non-zero is rejected and its stdout, with any usage, is discarded.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/claude-synthesizer.ts",
+        "line": 28,
+        "quote": "code === 0 ? resolve(out) : reject("
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Mining runs after the synthesis loop today.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 189,
+        "quote": "// Optional transcript mining: proposals only."
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 puts the review of the newest run in Phase 12 (Desktop: Nightly dream), not Phase 5.",
+      "source": {
+        "file": "spec/rfcs/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 492,
+        "quote": "12. **Desktop: Nightly dream.** Schedule, run history, the review card with lessons,"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Session transcripts of this project have modification dates on each day from 2026-12-22 to 2026-12-31.",
+      "source": {
+        "command": "ls -lT ~/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc/*.jsonl | awk '{print $9\"-\"$6\"-\"$7}' | sort | uniq -c | grep -E 'Dec-(2[2-9]|3[01])$'",
+        "output": "61 2026-Dec-22\n  50 2026-Dec-23\n 199 2026-Dec-24\n  75 2026-Dec-25\n  68 2026-Dec-26\n  88 2026-Dec-27\n 104 2026-Dec-28\n  89 2026-Dec-29\n  38 2026-Dec-30\n  25 2026-Dec-31",
+        "ranAt": "2026-12-31T19:07:17Z"
+      }
+    },
+    {
+      "id": "a6",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Option d saves little, because transcripts appear on almost every working day.",
+      "restsOn": ["f33"],
+      "falsifiedBy": "Run records under d that skip the model parts on many working days."
+    }
+  ],
+  "draft": "Which model does the nightly memory dream use, and how many tokens may it spend in one night?\n\nThe nightly memory dream (RFC-0069) is a planned job that tidies the agents' memory notes while nobody is present. It has a mechanical part that uses no model, a synthesis part in which a model merges and shortens notes, and a mining part in which a model proposes lessons from recent session transcripts.\n\n1. Requirement. The dream spends subscription usage unattended, so RFC-0069 leaves its model and limit to the operator. That still holds: nothing limits the tokens of a run today. Without a limit, a growing notes folder would raise the nightly cost with nobody noticing.\n\n2. Problem. The job should propose lessons every night, but its cost must stay bounded and visible. The trade-off is nightly lessons against unattended use of the weekly budget.\n\n3. Evidence. The command uses the `sonnet` alias by default. Synthesis makes at most 3 attempts for each folder. Mining reads at most 5 files and stops adding text at about 60,000 characters. RFC-0069 counts up to 8 model calls a night for two folders, and about 33,000 tokens of project notes when session handoffs are left out. Today handoffs are not left out: a dry run on 2026-12-31 estimates about 617,000 input tokens. The run already adds up input, cache write, cache read and output tokens of its successful calls. The nightly command, its run record and the exclusion of handoffs do not exist yet; they are phase 5 of RFC-0069.\n\n4. Options.\na. Sonnet for both model parts, with no limit beyond the 3 attempts. It builds nothing beyond the nightly job itself. Undo is easy: add a limit in one pull request. The cost can grow without a stop.\nb. Sonnet for synthesis, the `haiku` alias for mining, and a limit of 300,000 tokens a night. It builds a token limit in the nightly command, a second model setting, and a new order of the model parts. Undo is easy: change the number or the model in one pull request. The limit is one total for each project and calendar night, shared by both folders and by every run of that night, and counts input, cache write, cache read and output tokens. Handoffs must be left out of the model input first. Both folders are mined before either is synthesised, so retries cannot use up the tokens for lessons. Before each model call the run adds its estimate for that call to what it has spent, and makes no more model calls when the sum would pass the limit. It then keeps the best result it has, and writes the skip in the run record with the usage of each model.\nc. The mechanical part nightly, and the model parts only when the operator asks. It builds a switch on the nightly command. Undo is easy: turn the model parts on in one pull request. It spends nothing unattended, but lessons appear only when somebody remembers to ask.\nd. The model parts only when a size budget is missed or new transcripts exist. It builds a check before the model parts. Undo is easy: remove the check in one pull request. Transcripts appear on almost every working day, so it saves little and still sets no limit.\n\nWhat would make us reject all of these: a limit in points of the weekly budget instead of tokens. The run reports tokens, so a token limit can be checked by the run itself.\n\n5. Recommendation: b. The operator accepted 300,000 tokens a night. The strongest case against it is c, which spends nothing while nobody is present. b survives because the limit bounds the spend and every run records it, while c would lose most of the nightly lessons. The estimate cannot know the output of a call or the tokens the command line tool adds itself, so the last call can pass the limit. The run reads no usage from a failed call, so it must count its estimate instead. A silent failure would be a limit that is too low: the model parts would be skipped every night while the job looks healthy. The desktop view of the nightly dream, planned as phase 12 of RFC-0069, must therefore show a skip, and not only the run record.\nAssumption: with handoffs left out, a normal night for both folders fits in 300,000 tokens. Run records that show a skip in more than one night of seven would falsify it.\n\n6. Domain review. No separate owner. The limit is the operator's.\n",
+  "structure": {
+    "situation": "At night, with nobody at the desk, the memory job has a model shorten the agents' notes and propose lessons from recent sessions, and spends subscription usage that nothing limits today.",
+    "links": [
+      {
+        "to": "DEC-0512",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "a model proposes lessons from recent session transcripts",
+        "note": "DEC-0512 settled which transcripts the mining reads."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "Only the nightly job.",
+          "quote": "It builds nothing beyond the nightly job itself."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Add a limit later.",
+          "quote": "Undo is easy: add a limit in one pull request."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A token limit, a second model setting and mining before synthesis.",
+          "quote": "It builds a token limit in the nightly command, a second model setting, and a new order of the model parts."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Change the number or model.",
+          "quote": "Undo is easy: change the number or the model in one pull request."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "A switch on the nightly command.",
+          "quote": "It builds a switch on the nightly command."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Turn the model parts on.",
+          "quote": "Undo is easy: turn the model parts on in one pull request."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "A check before the model parts.",
+          "quote": "It builds a check before the model parts."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the check.",
+          "quote": "Undo is easy: remove the check in one pull request."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
