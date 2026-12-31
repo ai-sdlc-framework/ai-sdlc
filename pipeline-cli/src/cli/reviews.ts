@@ -8,7 +8,7 @@
  *
  * Subcommands:
  *   analyze [--repo-root ...] [--json]  — compute + print the analysis
- *   compare [--bar] [--json]            — staged (shadow) vs gating reviewers, per case
+ *   compare [--bar] [--since <date>]    — staged (shadow) vs gating reviewers, per case
  *   check-config [--ref <ref>]          — validate `.ai-sdlc/reviewers.yaml` (RFC-0038)
  *
  * `--repo-root` may be repeated to aggregate a ledger corpus across multiple
@@ -37,7 +37,11 @@ import {
   summarizeRounds,
 } from '../incremental-review/review-rounds.js';
 import { analyzeReviewLedger, formatReviewAnalysis } from '../attestation/reviews-analysis.js';
-import { compareStagedToGating, formatComparison } from '../attestation/reviews-compare.js';
+import {
+  compareStagedToGating,
+  formatComparison,
+  parseSince,
+} from '../attestation/reviews-compare.js';
 import { writeEvent, type OrchestratorEvent } from '../orchestrator/events.js';
 import { loadReviewerRegistry, REVIEWERS_CONFIG_PATH } from '../steps/reviewer-registry.js';
 
@@ -166,6 +170,12 @@ export function buildReviewsCli(
             default: false,
             describe: 'Report compared PRs and act-band precision against 50 PRs and 0.95.',
           })
+          .option('since', {
+            type: 'string',
+            describe:
+              'Count only rounds whose staged run was recorded from this ISO date ' +
+              '(YYYY-MM-DD, UTC) or date-time (with Z or an offset) on.',
+          })
           .option('events', {
             type: 'boolean',
             default: true,
@@ -173,8 +183,18 @@ export function buildReviewsCli(
           })
           .option('json', { type: 'boolean', default: false }),
       (args) => {
+        const sinceArg = args['since'] as string | undefined;
+        const since = sinceArg === undefined ? undefined : parseSince(sinceArg);
+        if (since === null) {
+          process.stderr.write(
+            `invalid --since '${sinceArg}': use YYYY-MM-DD or an ISO date-time with Z or an offset\n`,
+          );
+          process.exitCode = 2;
+          return;
+        }
         const report = compareStagedToGating(
           loadCorpus((args['repo-root'] as string[] | undefined) ?? []),
+          since ? { since } : {},
         );
         if (args['events']) {
           for (const c of report.cases.filter((x) => x.flagged)) {

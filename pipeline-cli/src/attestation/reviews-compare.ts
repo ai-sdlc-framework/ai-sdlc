@@ -14,6 +14,13 @@
  * did not raise at all; flagged cases are listed first and are what the operator
  * re-evaluates. Pure functions, no IO.
  *
+ * ## Start date
+ *
+ * With `since`, only cycles whose staged row was recorded at or after that instant are
+ * compared, so runs of an earlier version of the staged set leave the cases, the bar and
+ * the security section. The staged row decides, not the gating rows: it is the run under
+ * test.
+ *
  * ## Kinds of staged block
  *
  * A finding block holds a critical or major finding. A coverage block holds none and carries
@@ -149,8 +156,27 @@ function blockKind(rec: ReviewLedgerRecord): StagedBlockKind | null {
   return rec.reason === 'incomplete-coverage' ? 'coverage' : 'other';
 }
 
+const SINCE_PATTERN = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/;
+
+/**
+ * Parse a `--since` value: `YYYY-MM-DD` (midnight UTC) or an ISO date-time with `Z` or an
+ * offset. Returns null for anything else, including a day the calendar does not have.
+ */
+export function parseSince(value: string): Date | null {
+  const day = SINCE_PATTERN.exec(value)?.[1];
+  if (!day) return null;
+  const midnight = new Date(`${day}T00:00:00Z`);
+  // `Date` rolls 02-30 over into March, so the day has to survive a round trip.
+  if (Number.isNaN(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day) return null;
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
 /** Compare every cycle that has both a staged row and at least one gating row. */
-export function compareStagedToGating(records: ReviewLedgerRecord[]): ComparisonReport {
+export function compareStagedToGating(
+  records: ReviewLedgerRecord[],
+  opts: { since?: Date } = {},
+): ComparisonReport {
   const cycles = new Map<string, Partial<Record<ReviewLedgerRole, ReviewLedgerRecord>>>();
   for (const r of records) {
     const key = `${r.taskId}::${r.commitSha}::${r.iteration}`;
@@ -169,6 +195,8 @@ export function compareStagedToGating(records: ReviewLedgerRecord[]): Comparison
       .filter((role) => role !== 'staged')
       .map((role) => cycle[role] as ReviewLedgerRecord);
     if (!stagedRec || standalone.length === 0) continue;
+    // A row whose timestamp cannot be read cannot be shown to be recent, so it is left out.
+    if (opts.since && !(Date.parse(stagedRec.timestamp) >= opts.since.getTime())) continue;
 
     const overall = diffSides([stagedRec], standalone);
     const securityRec = cycle.security;
