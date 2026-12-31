@@ -1,5 +1,5 @@
 {
-  "description": "Generated from ai-sdlc-plugin/plugin.json by ai-sdlc-plugin/scripts/generate-codex-plugin.mjs. Do not edit. Source hooks 57588f3fc73dbea6.",
+  "description": "Generated from ai-sdlc-plugin/plugin.json by ai-sdlc-plugin/scripts/generate-codex-plugin.mjs. Do not edit. Source hooks fc7375d94c008981.",
   "hooks": {
     "PreToolUse": [
       {

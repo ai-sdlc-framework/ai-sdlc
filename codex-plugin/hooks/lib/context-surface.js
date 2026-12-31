@@ -153,6 +153,26 @@ function readCompactSummary(transcriptPath) {
   return '';
 }
 
+const compactSummary = (input) =>
+  String(input.summary || readCompactSummary(input.transcript_path) || '');
+
+/**
+ * RFC-0053 section C: drop from the load ledger what the compaction summary lost, so the retrieval
+ * that follows can return it again. Fail-open: a failed rebuild never stops the query.
+ */
+function rebuildLedger(cli, projectDir, session, summary, spawn) {
+  try {
+    const res = spawn(
+      cli.cmd,
+      [...cli.pre, 'session-compact', session, '--project-dir', projectDir],
+      { input: summary, encoding: 'utf-8', timeout: 3000, cwd: projectDir },
+    );
+    if (res && res.status !== 0 && res.stderr) process.stderr.write(String(res.stderr));
+  } catch {
+    // fail open
+  }
+}
+
 /** Split a shell command into segments of tokens; quotes are honoured, operators split segments. */
 function shellSegments(command) {
   const segments = [[]];
@@ -278,7 +298,7 @@ function extractKey(moment, input, env, projectDir) {
     case 'taskClaim':
       return String(input.prompt || input.description || env.AI_SDLC_ACTIVE_TASK_ID || '');
     case 'compaction':
-      return String(input.summary || readCompactSummary(input.transcript_path) || '');
+      return compactSummary(input);
     default:
       return [env.AI_SDLC_ACTIVE_TASK_ID, basename(projectDir)].filter(Boolean).join(' ');
   }
@@ -416,12 +436,18 @@ function surface(moment, input, env, projectDir, spawn = spawnSync) {
     const budget = (profile.budget && profile.budget[moment]) || DEFAULT_BUDGET[moment];
     const minScore = typeof profile.minScore === 'number' ? profile.minScore : 0;
     const session = String(input.session_id || env.CLAUDE_SESSION_ID || 'unknown');
+    const cli = resolveCli(env);
+    // Only the moment that retrieves after a compaction gets here, so the rebuild runs once. It
+    // runs before the rate cap: a capped turn must not leave the old ledger for later moments.
+    if (cli && input.source === 'compact' && ['compaction', 'sessionStart'].includes(moment)) {
+      const summary = compactSummary(input).trim();
+      if (summary) rebuildLedger(cli, projectDir, session, summary, spawn);
+    }
     const cap = openRateCap(projectDir, session, profile.maxInjectionsPerNTurns);
     if (cap && cap.capped) {
       recordRateCapped(projectDir, session, moment, cap.turn, profile.maxInjectionsPerNTurns);
       return null;
     }
-    const cli = resolveCli(env);
     const queryKey = key.slice(0, 2000);
     if (!cli) {
       recordFailedQuery(projectDir, session, moment, queryKey, 'error');

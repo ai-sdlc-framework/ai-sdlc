@@ -85,7 +85,6 @@ describe('manifests', () => {
       const hooks = JSON.parse(readFileSync(join(PLUGIN_ROOT, file), 'utf-8')).hooks;
       for (const ev of [
         'UserPromptSubmit',
-        'PreCompact',
         'SessionStart',
         'SubagentStart',
         'PreToolUse',
@@ -96,7 +95,7 @@ describe('manifests', () => {
       }
       const cmds = (ev) => JSON.stringify(hooks[ev]);
       assert.match(cmds('UserPromptSubmit'), /context-surface\.sh\\" userPrompt/);
-      assert.match(cmds('PreCompact'), /context-surface\.sh\\" compaction/);
+      assert.doesNotMatch(JSON.stringify(hooks.PreCompact ?? []), /context-surface/);
       assert.match(cmds('SessionStart'), /context-surface\.sh\\" compaction/);
       assert.match(cmds('SubagentStart'), /subagent-start\.sh/);
       assert.match(cmds('SessionStart'), /session-start\.sh/);
@@ -111,7 +110,7 @@ describe('query call and rendering', () => {
       const res = run(moment, input, { role: 'planner' });
       assert.equal(res.status, 0);
       const args = readFileSync(argsLog, 'utf-8');
-      assert.match(args, /^query /);
+      assert.match(args, /^query /m);
       assert.match(args, /--session s1/);
       assert.match(args, /--budget \d+/);
       assert.match(args, /--min-score 0\.4/);
@@ -263,6 +262,62 @@ describe('compaction', () => {
     const res = run('compaction', { source: 'compact', transcript_path: tp });
     assert.match(readFileSync(argsLog, 'utf-8'), /SUMMARY-MARKER/);
     assert.equal(JSON.parse(res.stdout).hookSpecificOutput.hookEventName, 'SessionStart');
+  });
+
+  /** Run surface() after a compaction and return the CLI calls it made. */
+  function compactRun(moment, { profiles, extra = {}, failRebuild = false } = {}) {
+    const calls = [];
+    const spawn = (_cmd, args, opts) => {
+      calls.push({ args, input: opts.input });
+      if (args[0] === 'session-compact' && failRebuild) return { status: 1, stderr: '' };
+      return { status: 0, stdout: '{"results":[{"id":"DEC-0038","score":0.9}]}' };
+    };
+    const p = project(profiles);
+    const env = { AI_SDLC_CONTEXT_ROLE: 'planner', AI_SDLC_CONTEXT_CLI: 'x' };
+    const input = { session_id: 'c1', source: 'compact', summary: 'SUMMARY text', ...extra };
+    const out = surface(moment, input, env, p, spawn);
+    return { p, calls, out };
+  }
+
+  it('runs session-compact with the summary before query (AISDLC-1926)', () => {
+    const { p, calls } = compactRun('compaction');
+    assert.deepEqual(
+      calls.map((c) => c.args[0]),
+      ['session-compact', 'query'],
+    );
+    assert.deepEqual(calls[0].args, ['session-compact', 'c1', '--project-dir', p]);
+    assert.equal(calls[0].input, 'SUMMARY text');
+  });
+
+  it('rebuilds once: the yielding session-start run does not call the CLI', () => {
+    assert.deepEqual(compactRun('sessionStart').calls, []);
+  });
+
+  it('rebuilds on session start when the profile has no compaction moment', () => {
+    const { calls } = compactRun('sessionStart', {
+      profiles: 'profiles:\n  planner:\n    moments: [sessionStart]\n',
+    });
+    assert.deepEqual(
+      calls.map((c) => c.args[0]),
+      ['session-compact', 'query'],
+    );
+  });
+
+  it('a failed rebuild still queries', () => {
+    const { calls, out } = compactRun('compaction', { failRebuild: true });
+    assert.equal(calls.length, 2);
+    assert.match(out.hookSpecificOutput.additionalContext, /DEC-0038/);
+  });
+
+  it('a capped turn still rebuilds the ledger', () => {
+    const { calls } = compactRun('compaction', {
+      profiles:
+        'profiles:\n  planner:\n    moments: [compaction]\n    maxInjectionsPerNTurns: { n: 3, max: 0 }\n',
+    });
+    assert.deepEqual(
+      calls.map((c) => c.args[0]),
+      ['session-compact'],
+    );
   });
 
   it('injects nothing on PreCompact or a non-compact SessionStart', () => {

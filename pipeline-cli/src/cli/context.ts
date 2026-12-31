@@ -20,7 +20,7 @@
  *                     (`--depth`, `--type`, `--direction out|in|both`, `--json`) (AISDLC-1539.8).
  *   graph [id]      — the relation subgraph as `--format mermaid|dot|json`, by `<id> --depth`,
  *                     `--trunk` or `--type`. related and graph refuse on a non-files backend.
- *   session-reset / session-compact — clear / PreCompact handling of the session load ledger (AISDLC-780).
+ *   session-reset / session-compact — clear / compaction handling of the session load ledger (AISDLC-780).
  *   eval            — score the golden set (recall at 5, MRR, nDCG); `--gate` applies the ranking
  *                     gate; `--set synthetic` reports without gating (AISDLC-778).
  *   mine / synthesize / citation-rate — evaluator-only quarantine feeds and the report-only
@@ -997,7 +997,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'session-compact <session>',
-      'Rebuild the session load ledger from a compaction summary (PreCompact)',
+      'Rebuild the session load ledger from a compaction summary',
       (y) =>
         y
           .positional('session', { type: 'string', demandOption: true })

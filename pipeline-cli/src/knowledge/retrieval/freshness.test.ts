@@ -93,6 +93,42 @@ describe('the files backend keeps its index current (AISDLC-1925)', () => {
     expect(query('walrus ledger rotation')).toContain('first-entry');
   }, 60_000);
 
+  it('after a compaction returns what the summary lost and not what it kept (AISDLC-1926)', async () => {
+    project();
+    add('kept-entry', 'walrus ledger rotation');
+    add('lost-entry', 'pelican archive retention');
+    mkdirSync(join(root, '.ai-sdlc'), { recursive: true });
+    writeFileSync(
+      join(root, '.ai-sdlc/context-profiles.yaml'),
+      'profiles:\n  planner:\n    moments: [compaction]\n    minScore: 0\n',
+    );
+    await rebuildIndex(root);
+    const load = spawnSync(
+      process.execPath,
+      [BIN, 'query', 'walrus pelican', '--session', 's1', '--project-dir', root],
+      { encoding: 'utf-8' },
+    );
+    expect(load.stdout).toContain('kept-entry');
+    expect(load.stdout).toContain('lost-entry');
+    const { surface } = createRequire(import.meta.url)(
+      '../../../../ai-sdlc-plugin/hooks/lib/context-surface.js',
+    ) as {
+      surface: (...args: unknown[]) => { hookSpecificOutput: { additionalContext: string } };
+    };
+    const out = surface(
+      'compaction',
+      {
+        session_id: 's1',
+        source: 'compact',
+        summary: 'We kept walrus ledger rotation and were looking at pelican things.',
+      },
+      { PIPELINE_CLI_BIN: dirname(BIN), AI_SDLC_CONTEXT_ROLE: 'planner' },
+      root,
+    );
+    expect(out.hookSpecificOutput.additionalContext).toContain('lost-entry');
+    expect(out.hookSpecificOutput.additionalContext).not.toContain('kept-entry');
+  }, 60_000);
+
   it('does not rebuild an index that is up to date', async () => {
     project();
     add('first-entry', 'walrus ledger rotation');

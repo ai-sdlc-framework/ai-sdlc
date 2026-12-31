@@ -164,9 +164,24 @@ export function resetLedger(projectRoot: string, sessionId: string, now: Date = 
   locked(file, () => rewrite(file, premarkRows(projectRoot, now)));
 }
 
+/** Rows the surfacing hook wrote for a withheld injection; they name no entry. */
+function skipRows(file: string): LedgerRow[] {
+  if (!existsSync(file)) return [];
+  const rows: LedgerRow[] = [];
+  for (const line of readFileSync(file, 'utf-8').split('\n')) {
+    try {
+      const rec = JSON.parse(line) as { kind?: string };
+      if (rec.kind === 'skip') rows.push(rec as unknown as LedgerRow);
+    } catch {
+      // blank or torn line
+    }
+  }
+  return rows;
+}
+
 /**
- * `PreCompact`: keep the rows whose entry survives in the compaction summary, drop the rest so
- * they are eligible again. Pre-marked rows always stay.
+ * After a compaction: keep the rows whose entry survives in the summary, drop the rest so they are
+ * eligible again. Pre-marked rows always stay, and so do the surfacing hook's `skip` rows.
  */
 export function compactLedger(
   projectRoot: string,
@@ -181,7 +196,7 @@ export function compactLedger(
     const misses = all.filter((r) => !(r.id && r.contentHash));
     const rows = all.filter((r) => r.id && r.contentHash);
     const kept = rows.filter(survives);
-    rewrite(file, [...premarkRows(projectRoot, now), ...misses, ...kept]);
+    rewrite(file, [...premarkRows(projectRoot, now), ...skipRows(file), ...misses, ...kept]);
     return { kept: kept.length, dropped: rows.length - kept.length };
   });
 }

@@ -344,6 +344,17 @@ describe('session ledger', () => {
     expect(readLedgerRows(dir, 'm1').filter((x) => x.outcome === 'empty')).toHaveLength(1);
   });
 
+  it('compaction keeps the rows for withheld injections (AISDLC-1926)', async () => {
+    const dir = project(CORPUS);
+    await rebuildIndex(dir);
+    await queryIndex(dir, { text: 'gateway retries', sessionId: 'sk1' });
+    const file = join(dir, '.ai-sdlc/context/sessions/sk1.jsonl');
+    const skip = { kind: 'skip', reason: 'rate-capped', moment: 'userPrompt', turn: 4 };
+    writeFileSync(file, `${readFileSync(file, 'utf-8')}${JSON.stringify(skip)}\n{torn\n`);
+    compactSession(dir, 'sk1', 'nothing survives');
+    expect(readFileSync(file, 'utf-8')).toContain(JSON.stringify(skip));
+  });
+
   it('keeps a valid ledger under concurrent appends from two processes', async () => {
     const dist = fileURLToPath(
       new URL('../../../dist/knowledge/retrieval/ledger.js', import.meta.url),
