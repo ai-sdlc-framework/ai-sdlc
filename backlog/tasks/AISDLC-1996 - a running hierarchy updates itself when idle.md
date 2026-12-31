@@ -26,7 +26,7 @@ references:
 
 **Five-step review (requirements first).** 1. Requirement questioned: the operator named the planner as the one that holds, updates and releases. The need is that this happens safely; a model turn adds nothing to it and costs tokens, so code does it. 2. Deleted: the planner turn and any new scheduled job. 3. Simplified: the watchdog job, `hold`, `restart --all --include-planner` and the module of AISDLC-1995 are reused. 4. Accelerated: with nothing in flight the update starts at once. 5. Automated last: this is the automation.
 
-- The check runs in the watchdog job, which is plain code outside every session. It starts a separate detached process for the update, so a watchdog run stays short. It acts only with `hierarchy.autoUpdate: true`.
+- The check runs in the watchdog job, which is plain code outside every session. It starts a separate detached process for the update, so a watchdog run stays short. It acts unless the project opted out with `hierarchy.autoUpdate: false`, and reads the setting with the rules of AISDLC-1995 (on when absent; no update when the file or the value is invalid).
 - An update is due when the marketplace offers a newer version than the project's install, or when a running session is older than that install (another project may have updated a shared user install).
 - **Order.** (1) Install and prove the new version while the old sessions still run; if that fails, stop here. (2) Set a hold with `by: auto-update` and a reason that names both versions. (3) Wait until nothing is in flight; with nothing in flight this takes no time. (4) Restart dispatch, the reconcile scheduler and the webhook receiver, reload the watchdog job, and restart the planner last. (5) Check that the dispatch module loaded and that its version is the new one. (6) Release the hold.
 - **Holds.** A hold of the planner, the operator or a canary is never replaced or lifted. The update runs under it and leaves it in place. A budget hold may be replaced, because the pacer sets it again at its next sample. Only a hold with `by: auto-update` is released.
@@ -48,7 +48,7 @@ references:
 - [ ] #8 A refused planner restart does not keep the hold, and the planner is tried again (test).
 - [ ] #9 After the update the watchdog job, the scheduler and the webhook receiver run the new version (test).
 - [ ] #10 A failed restart gives exactly one planner notice, and the version is not tried again for 24 hours (test).
-- [ ] #11 With the setting absent nothing is checked or changed (test).
+- [ ] #11 With `autoUpdate: false`, or an invalid file or value, nothing is checked or changed; with the setting absent the update runs (test).
 - [ ] #12 `docs/operations/cli-hierarchy.md` ("Restarting after a plugin upgrade") describes the behaviour and how to turn it off.
 - [ ] #13 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
