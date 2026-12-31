@@ -135,6 +135,40 @@ trusted; `model/list` offers each model the run needs; and one `touch` call that
 the guards must deny is denied. A version newer than the last tested one warns.
 `doctor` runs the first three; a task run runs all four (AISDLC-1920).
 
+## Run one task
+
+```bash
+node pipeline-cli/bin/ai-sdlc-pipeline.mjs codex-run --task AISDLC-NNN
+```
+
+`--task` takes a backlog task id only.
+
+In Codex, the skill `ai-sdlc:execute` asks for one approval and runs the same
+command through `scripts/codex-execute.sh`. The driver
+(`pipeline-cli/src/codex/driver.ts`) follows `next-step` and:
+
+- stops before any agent when it runs inside a Codex sandbox, Codex or Claude
+  Code has no signed-in subscription, Claude Code lacks the ai-sdlc plugin or
+  the preflight fails. It removes API key variables from the environment of
+  every child process;
+- starts one `codex exec` for the developer (`workspace-write`, no network, the
+  model of the `codex:` table) and commits its files itself, with the git hooks
+  on. An empty change, a path outside the worktree or a path in `blockedPaths`
+  is refused. The developer has no web search, `/tmp` is closed to it and its
+  `TMPDIR` is a folder in the worktree. MCP servers of `config.toml` are
+  switched off; write each as a `[mcp_servers.<name>]` table, any other form
+  stops the run. The hooks and
+  the verification commands run files the developer could have changed, as in
+  Claude Code;
+- sends each review to Claude Code (`claude -p`), which leaves the same
+  evidence as `/ai-sdlc execute`;
+- stores a `read-only` Codex review beside it in the run folder. It counts for
+  nothing; `--no-codex-reviews` skips it;
+- stops when a session file names another model than the table.
+
+The run state is under `$CODEX_HOME/ai-sdlc-codex-run/`, which no agent's
+sandbox can write.
+
 ## Positioning
 
 RFC-0012 defines two execution tiers:

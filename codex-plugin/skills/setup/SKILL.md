@@ -9,7 +9,7 @@ description: "First-run setup after installing the plugin. Asks once whether age
 
 - `$ARGUMENTS` below is the text given with this skill ([--agent-merge yes|no]). Set it as a shell variable in the same call as a block that reads it.
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 
 Run `ai-sdlc setup --agent-merge <yes|no>` and surface its report verbatim. All
 logic lives in `orchestrator/src/cli/commands/setup.ts`. Re-running changes

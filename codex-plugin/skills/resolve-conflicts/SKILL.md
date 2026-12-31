@@ -9,7 +9,7 @@ description: "/ai-sdlc resolve-conflicts <pr-number> — manually invoke the ci-
 
 - `$ARGUMENTS` below is the text given with this skill (<pr-number>). Set it as a shell variable in the same call as a block that reads it.
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 - The plugin's agents are not Codex agents. To start `ci-conflict-resolver`, run one `codex exec` for it: the prompt is the body of `<plugin folder>/agents/<name>.md` followed by the task text, `-m` is the `model:` of that file, `-C` is the worktree, and `AI_SDLC_ROLE=developer` is set on the command for an agent that changes files. To commit in a linked worktree it also needs `--add-dir <repo>/.git --add-dir <repo>/.git/worktrees/<name>`. Its sandbox has no network, so do the push yourself after it returns.
 
 Manually invoke the `ci-conflict-resolver` subagent for PR

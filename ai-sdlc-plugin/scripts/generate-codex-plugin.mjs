@@ -49,7 +49,11 @@ export const LEFT_OUT_COMMANDS = Object.freeze({
   planner: HIERARCHY,
   'operator-dispatch': HIERARCHY,
   executor: HIERARCHY,
-  execute: 'waits for the Codex driver (AISDLC-1920)',
+});
+
+/** Commands whose Codex skill has a source of its own: Codex does them in another way. */
+export const CODEX_SOURCES = Object.freeze({
+  execute: 'codex-skills/execute.md',
 });
 
 /** PreToolUse hooks that refuse a call. Codex runs them for every tool name. */
@@ -155,7 +159,7 @@ function codexNotes(body, { hint, agents }) {
     );
   }
   if (/\/ai-sdlc [a-z]/.test(body)) {
-    notes.push('`/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.');
+    notes.push('`/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.');
   }
   const named = agents.filter((a) => new RegExp(`\`${a}\`|\\b${a} (sub)?agent\\b`).test(body));
   if (named.length > 0) {
@@ -343,7 +347,8 @@ export function build(root) {
   for (const f of list(root, `${SOURCE}/commands`, md)) {
     const name = f.slice(0, -3);
     if (LEFT_OUT_COMMANDS[name]) continue;
-    add(`skills/${name}/SKILL.md`, skill(root, `${SOURCE}/commands/${f}`, name, agents));
+    const source = CODEX_SOURCES[name] ?? `commands/${f}`;
+    add(`skills/${name}/SKILL.md`, skill(root, `${SOURCE}/${source}`, name, agents));
   }
   const isSkill = (d) => existsSync(join(root, SOURCE, 'skills', d, 'SKILL.md'));
   for (const name of list(root, `${SOURCE}/skills`, isSkill)) {

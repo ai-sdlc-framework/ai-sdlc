@@ -737,7 +737,7 @@ async function start(host: ExecuteHost, input: NextStepInput): Promise<Instructi
   if (ccr !== null) return stop(input.task, ccrRefusalMessage(ccr));
   const arg = parseExecuteArg(input.task);
   if (!arg.ok) return stop(input.task, arg.reason);
-  const chosen = await chooseDeveloperCli(ctx, input.cli);
+  const chosen = await chooseDeveloperCli(ctx, input.cli, input.codexDriver);
   if (!chosen.ok) return stop(input.task, chosen.reason);
   if (arg.form === 'gh-issue') return runGhIssue(ctx, arg.issueNumber, deps.ghIssue);
 

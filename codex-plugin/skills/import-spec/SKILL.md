@@ -9,7 +9,7 @@ description: "Import a spec-kit feature into the backlog. Reads `tasks.md` and w
 
 - `$ARGUMENTS` below is the text given with this skill (--from <path-to-spec-kit-feature>). Set it as a shell variable in the same call as a block that reads it.
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 
 Import a spec-kit feature into the AI-SDLC backlog. The spec-kit `tasks.md`
 at `--from <path>` is parsed; one backlog task is created per upstream task

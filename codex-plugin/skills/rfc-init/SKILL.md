@@ -9,7 +9,7 @@ description: "Scaffold a new adopter RFC from the framework template (RFC-0036 P
 
 - `$ARGUMENTS` below is the text given with this skill (<slug> [--title <title>] [--author <name>] [--rfc-dir <path>] [--force]). Set it as a shell variable in the same call as a block that reads it.
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 
 Scaffold a new adopter RFC from the canonical `framework-rfc.md`
 template. Writes to `<adopter-repo>/rfcs/<slug>.md` by default; honours
