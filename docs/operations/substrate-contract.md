@@ -23,11 +23,15 @@ A Substrate Contract is a JSON file stored in `substrate-contracts/<soulId>.json
 
 ```json
 {
-  "apiVersion": "ai-sdlc/v1alpha1",
+  "apiVersion": "ai-sdlc.io/v1alpha1",
   "kind": "SubstrateContract",
   "metadata": { "name": "<soulId>" },
   "spec": {
     "soulId": "<soulId>",
+    "council": { "director": "<agentId>", "agentIds": ["<agentId>"] },
+    "cadence": { "observerCooldownMs": 300000 },
+    "compliance": { "vulnerableAudience": false },
+    "crossSoulPolicy": { "scoringRule": "min" },
     "fields": [
       {
         "name": "<fieldName>",
@@ -48,16 +52,16 @@ Per RFC-0028 §3.1, every production Substrate Contract MUST compose at least th
 |---|---|---|
 | **Council / Roster** | `council.director`, `council.agentIds` | §8.1 `AgentRole.soulBindings` |
 | **Proactive / Cadence** | `cadenceMinIntervalDays`, `observerCooldownMs` | Engineering runtime maintenance per §4 |
-| **Compliance** | `compliance.vulnerableAudience`, `compliance.locks` | §7.1 Eρ₅ Compliance Clearance |
+| **Compliance** | `compliance.vulnerableAudience`, `compliance.regimes`, `compliance.complianceFloor`, `compliance.locks` | §7.1 Eρ₅ Compliance Clearance |
 | **Cross-Soul Policy** | `crossSoulPolicy.scoringRule` | §5.2 `crossSoulScoringRule` |
 
 ### Field-level `identityClass` annotation
 
-Every field MUST declare `identityClass: "core"` or `identityClass: "evolving"` — see [Section 2](#section-2--choosing-identityclass) for the canonical taxonomy. Omitting `identityClass` defaults to `"core"` with a warning (see `orchestrator/src/substrate/identity-class.ts#defaultIdentityClassForNovelField`).
+Declare `identityClass: "core"` or `identityClass: "evolving"` on each field — see [Section 2](#section-2--choosing-identityclass) for the canonical taxonomy. When omitted, a canonical name resolves to its RFC class and a novel name to `"core"`.
 
 ### No-dead-wires rule
 
-A field without a `namedConsumer` is inadmissible — it must be removed or wired before the contract ships. `namedConsumer` is a string in the format `<repo-relative-path>#<function-or-variable>`, e.g. `orchestrator/src/substrate/cadence.ts#getCooldown`.
+A field without a `namedConsumer` is inadmissible — it must be removed or wired before the contract ships. `namedConsumer` is a string in the format `<repo-relative-path>#<function-or-variable>`, e.g. `src/substrate/cadence.ts#getCooldown`. The gate fails when the file does not exist; it does not check the part after `#`.
 
 ### Supporting files
 
@@ -102,17 +106,13 @@ These fields are operational tuning — they move within tightening-only bounds:
 
 **Default `core` for novel fields.** Any field not yet classified resolves to `core` (conservative default). Promotion to `evolving` requires an RFC amendment with Design + Engineering sign-off — the burden of proof is "argue why this is operational, not identity."
 
-See the canonical lookup table in `orchestrator/src/substrate/identity-class.ts` (`CANONICAL_FIELD_CLASSIFICATIONS`, `CORE_BUCKET`, `EVOLVING_BUCKET`).
+The gate holds these names (`CANONICAL_CORE_FIELDS`, `CANONICAL_EVOLVING_FIELDS` in `scripts/check-substrate-contract.mjs`) and fails a field with the other class.
 
-### Tightening-only enforcement at the type system
+### Tightening-only enforcement
 
-RFC-0028 §6 + §7.1. When a field is `core` AND carries a categorical compliance lock:
+RFC-0028 §5 + §6. The schema types each entry of `compliance.locks` as the literal `true`. The gate also compares every contract with the base ref (`origin/main` locally, the pull request base in CI, or `--base-ref`) and fails when one of these is removed or changed: `compliance.vulnerableAudience: true`, `compliance.complianceFloor`, an entry of `compliance.regimes`, an entry of `compliance.locks`, a field's `complianceLockKind`.
 
-- **Boolean locks** are typed as `true` literals (`LockedBoolean`) — assigning `false` fails at compile time.
-- **Numeric caps** use bounded discriminated unions (`BoundedNumericCap`) — authors must declare `kind: 'tightened'` with `previousMax`, and `assertTightenedCap()` catches loosening at module-load time.
-- **Categorical inheritance** is enforced via TypeScript template-literal types (`TightenedCategorical<Parent, Child>`) — the child's value must be a provably strict subset of the parent union.
-
-Child Soul DIDs that attempt to loosen a `core` lock fail at compile time. See `orchestrator/src/substrate/identity-class.ts` for the type primitives.
+The contract has no parent field, so tightening between a parent and a child Soul is not checked.
 
 ---
 
@@ -121,7 +121,7 @@ Child Soul DIDs that attempt to loosen a `core` lock fail at compile time. See `
 > **RFC-0028 §4 — CI Integrity Gate (type-registry layer detection)**  
 > **RFC-0028 §7.2 OQ resolution — structural drift composition rule 1**
 
-The CI integrity gate is invoked by `node scripts/check-substrate-contract.mjs`. It implements 5 deterministic assertions — no LLM, no network I/O.
+The CI integrity gate is invoked by `node scripts/check-substrate-contract.mjs`. It implements 9 deterministic assertions — no LLM, no network I/O.
 
 **Where it runs.** The script runs twice:
 
@@ -141,7 +141,7 @@ Decision: substrate-structural-drift-detected (severity HIGH)
 Correct the listed drift(s) before pushing. See RFC-0028 §4 for assertion details.
 ```
 
-### The 5 assertions and their remediation
+### The assertions and their remediation
 
 | Assertion | Drift class | Failure message prefix | Remediation |
 |---|---|---|---|
@@ -150,6 +150,10 @@ Correct the listed drift(s) before pushing. See RFC-0028 §4 for assertion detai
 | **3** — Eρ₅ compliance locks inviolable on vulnerable Souls | Categorical gate bypass | `Assertion 3 FAIL (compliance lock missing / disabled)` | Set `spec.compliance.locks.requiresVulnerableAudienceLockout: true` in the contract |
 | **4** — Director ∈ council membership | Cross-soul authority leak | `Assertion 4 FAIL (cross-soul authority leak)` | Add the director agent ID to `spec.council.agentIds[]` |
 | **5** — Marker keys ∈ SSOT registry | Substrate contamination | `Assertion 5 FAIL (substrate contamination)` | Register the marker key(s) in `marker-registry.json#markers[]` OR remove unknown keys from `spec.markerKeys[]` |
+| **6** — Contract matches the schema | Incomplete or malformed contract | `Assertion 6 FAIL: ... schema violation` | Add the missing sub-contract, `namedConsumer` or `defaultFallback`; boolean locks are the literal `true` |
+| **7** — `namedConsumer` file exists | Dead wire | `Assertion 7 FAIL` | Point `namedConsumer` at the repo-relative file that reads the field, or remove the field |
+| **8** — Locks on the base ref are preserved | Loosened compliance lock | `Assertion 8 FAIL` | Restore the lock. Deleting a contract that declares locks fails too. |
+| **9** — Field class matches RFC-0028 §7.1 | Misclassified field | `Assertion 9 FAIL` | Use the canonical class; a novel field is never `evolving` |
 
 ### Structural drift Decision routing
 
@@ -318,11 +322,10 @@ Document the sign-off with a GitHub issue or Decision Catalog entry before filin
 
 ### RFC amendment
 
-1. Open a PR that edits the canonical taxonomy in `orchestrator/src/substrate/identity-class.ts`:
-   - Move the field name from the `CORE_BUCKET` list to the `EVOLVING_BUCKET` list (or add it to `EVOLVING_BUCKET` if not yet listed).
-   - Update the JSDoc rationale for the moved field.
+1. Open a PR that edits the canonical taxonomy in `scripts/check-substrate-contract.mjs`:
+   - Move the field name from `CANONICAL_CORE_FIELDS` to `CANONICAL_EVOLVING_FIELDS` (or add it to the latter if not yet listed).
 2. Reference the RFC-0028 §7.1 resolution + the sign-off evidence in the PR body.
-3. Re-run `pnpm --filter @ai-sdlc/orchestrator test` — the taxonomy enumeration tests must pass.
+3. Run `pnpm test:substrate-contract-gate`.
 
 > **Cross-link: RFC-0028 §7.1 resolution** — "Promotion to `evolving` requires RFC amendment with Design + Engineering sign-off (conservative default; burden-of-proof is 'argue why operational')."
 
@@ -333,7 +336,7 @@ Document the sign-off with a GitHub issue or Decision Catalog entry before filin
 | Topic | RFC section | Implemented in |
 |---|---|---|
 | Substrate Contract pattern | [RFC-0028 §3](../../spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md#3-substrate-contract-pattern) | `spec/schemas/substrate-contract.v1.schema.json` |
-| identityClass taxonomy (OQ-7.1) | [RFC-0028 §7.1](../../spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md#71-identityclass-core--evolving-at-substrate-field-level) | `orchestrator/src/substrate/identity-class.ts` |
+| identityClass taxonomy (OQ-7.1) | [RFC-0028 §7.1](../../spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md#71-identityclass-core--evolving-at-substrate-field-level) | `scripts/check-substrate-contract.mjs` |
 | CI integrity gate (OQ-7.2 rule 1) | [RFC-0028 §4](../../spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md#4-ci-integrity-gate--proposed-72-type-registry-layer-detection-candidate) | `scripts/check-substrate-contract.mjs` |
 | Statistical drift (OQ-7.2 rule 2) | [RFC-0028 §7.2](../../spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md#72-structural-vs-statistical-drift-pairing) | `orchestrator/src/substrate/drift-composition.ts` |
 | Cold-start (OQ-7.2 rule 4) | [RFC-0028 §7.2](../../spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md#72-structural-vs-statistical-drift-pairing) | `orchestrator/src/substrate/drift-composition.ts#evaluateStatisticalDrift` |

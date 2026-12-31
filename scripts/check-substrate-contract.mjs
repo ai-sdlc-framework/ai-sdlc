@@ -2,7 +2,7 @@
 /**
  * check-substrate-contract.mjs — RFC-0028 Phase 2 CI integrity gate.
  *
- * Runs 5 type-registry assertions against every Substrate Contract file
+ * Runs 9 type-registry assertions against every Substrate Contract file
  * discovered in the repository. These assertions implement the CI integrity
  * gate described in RFC-0028 §4 — the fourth drift-detection mechanism
  * complementing RFC-0009 §7.2's three orchestrator-side rules.
@@ -32,8 +32,24 @@
  *    Catches: substrate contamination (RFC-0009 §3 No-Soul-Conditionals-in-Substrate)
  *    Method: every key in `spec.markerKeys[]` must appear in the marker registry
  *
- * Cold-start behavior (AC-8): gate is a no-op when no substrate contracts exist.
- * Deterministic: no LLM, no network I/O. All 5 assertions run in <5s.
+ * 6. Contract validates against `spec/schemas/substrate-contract.v1.schema.json`
+ *    Catches: missing sub-contracts, fields without `namedConsumer` or
+ *    `defaultFallback`, and a boolean lock that is not the literal `true`
+ *
+ * 7. `namedConsumer` file exists (RFC-0028 §3.2 no-dead-wires)
+ *    Method: the path before any `#symbol` must be a file inside the repository
+ *
+ * 8. Compliance locks are preserved (RFC-0028 §5, §6)
+ *    Method: every lock a contract declares on the base ref is still declared,
+ *    with the same strength, in the working tree
+ *
+ * 9. Field classification matches RFC-0028 §7.1
+ *    Method: a canonical name carries its canonical `identityClass`; a novel
+ *    name is never `evolving`
+ *
+ * Cold-start behavior (AC-8): gate is a no-op when no substrate contracts exist
+ * (in the working tree and on the base ref).
+ * Deterministic: no LLM, no network I/O.
  *
  * Decision routing: assertion failure emits `Decision: substrate-structural-drift-detected`
  * via `cli-decisions.mjs add` (RFC-0035 default-on Decision Catalog). If
@@ -46,38 +62,22 @@
  *   node scripts/check-substrate-contract.mjs --tessellation <path>
  *   node scripts/check-substrate-contract.mjs --marker-registry <path>
  *   node scripts/check-substrate-contract.mjs --repo-root <path>
+ *   node scripts/check-substrate-contract.mjs --base-ref <ref>
  *
  * Environment variables:
  *   AI_SDLC_BYPASS_ALL_GATES=1    — bypass this gate (and all others)
  *   AI_SDLC_SKIP_SUBSTRATE_GATE=1 — skip just this gate
  *   AI_SDLC_SKIP_DECISION_EMIT=1  — skip Decision Catalog emission on failure
+ *   AI_SDLC_SUBSTRATE_BASE_REF    — base ref for assertion 8 (default origin/main).
+ *                                   A ref given explicitly must resolve.
  *
  * Exit codes:
  *   0 — all assertions passed, OR no substrate contracts discovered (cold-start)
  *   1 — one or more assertions failed
  *
- * Contract file format (substrate-contracts/<soulId>.json):
- * {
- *   "apiVersion": "ai-sdlc/v1alpha1",
- *   "kind": "SubstrateContract",
- *   "metadata": { "name": "<soulId>" },
- *   "spec": {
- *     "soulId": "<soulId>",
- *     // Optional sub-contracts for CI assertions:
- *     "council": {
- *       "director": "<agentId>",         // Assertion 4
- *       "agentIds": ["<agentId>", ...]   // Assertion 4
- *     },
- *     "compliance": {
- *       "vulnerableAudience": true,      // Assertion 3 trigger
- *       "locks": {
- *         "requiresVulnerableAudienceLockout": true  // Assertion 3 required lock
- *       }
- *     },
- *     "markerKeys": ["<markerKey>", ...],  // Assertion 5
- *     "fields": [...]                       // Phase 1 field metadata (RFC-0028 §3.2)
- *   }
- * }
+ * Contract file format (substrate-contracts/<soulId>.json): see
+ * spec/schemas/substrate-contract.v1.schema.json and
+ * docs/tutorials/13-authoring-substrate-contract.md.
  *
  * Tessellation config (substrate-contracts/tessellation.json):
  * { "souls": ["<soulId>", ...] }
@@ -89,9 +89,10 @@
  */
 
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
-import { join, basename, dirname, resolve, relative } from 'node:path';
+import { join, basename, dirname, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = resolve(__dirname, '..');
@@ -99,6 +100,30 @@ const DEFAULT_CONTRACTS_SUBDIR = 'substrate-contracts';
 const TESSELLATION_FILENAME = 'tessellation.json';
 const MARKER_REGISTRY_FILENAME = 'marker-registry.json';
 const EXPECTED_KIND = 'SubstrateContract';
+const DEFAULT_BASE_REF = 'origin/main';
+const SCHEMA_DIR = join(__dirname, '..', 'spec', 'schemas');
+
+/** Field names per canonical class, RFC-0028 §7.1. Any other name is novel and `core`. */
+export const CANONICAL_CORE_FIELDS = [
+  'requiresTenantPhysicalIsolation',
+  'requiresVulnerableAudienceLockout',
+  'HIPAA',
+  'PCI-DSS',
+  'SOC2',
+  'FedRAMP',
+  'GDPR',
+  'director',
+  'orchestratorAgentId',
+  'complianceFloor',
+];
+export const CANONICAL_EVOLVING_FIELDS = [
+  'observerCooldownMs',
+  'cadenceMinIntervalDays',
+  'bidDiversityWeight',
+  'recencyHalfLife',
+  'clustering.similarityThreshold',
+  'tenantQuotaShare',
+];
 
 // ── Types (JSDoc shapes for IDE / documentation) ─────────────────────────────
 
@@ -115,7 +140,7 @@ const EXPECTED_KIND = 'SubstrateContract';
 /**
  * @typedef {{
  *   passed: boolean;
- *   assertionId: 1|2|3|4|5;
+ *   assertionId: 1|2|3|4|5|6|7|8|9;
  *   soulId: string;
  *   field?: string;
  *   message: string;
@@ -468,7 +493,7 @@ export function runAssertion4(contract) {
 export function runAssertion5(contract, markerRegistry) {
   const soulId = contract.spec.soulId;
   const markerKeys = contract.spec.markerKeys;
-  if (!markerKeys || markerKeys.length === 0) {
+  if (!Array.isArray(markerKeys) || markerKeys.length === 0) {
     return {
       passed: true,
       assertionId: 5,
@@ -506,10 +531,197 @@ export function runAssertion5(contract, markerRegistry) {
   };
 }
 
+// ── Schema, consumer, lock and classification assertions (6-9) ───────────────
+
+let cachedValidator;
+
+/** Compiled lazily so a repository with no contracts needs neither ajv nor the schema. */
+function contractValidator() {
+  if (!cachedValidator) {
+    const require = createRequire(import.meta.url);
+    const Ajv2020 = require('ajv/dist/2020.js').default;
+    const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
+    const read = (name) => JSON.parse(readFileSync(join(SCHEMA_DIR, name), 'utf8'));
+    ajv.addSchema(read('common.schema.json'));
+    cachedValidator = ajv.compile(read('substrate-contract.v1.schema.json'));
+  }
+  return cachedValidator;
+}
+
+function failure(assertionId, soulId, field, detail) {
+  const message = `Assertion ${assertionId} FAIL: Soul "${soulId}" ${detail}`;
+  return {
+    passed: false,
+    assertionId,
+    soulId,
+    field,
+    message,
+    decisionSummary: `Substrate-structural-drift-detected: ${message}`,
+  };
+}
+
+const declaredFields = (contract) =>
+  (Array.isArray(contract?.spec?.fields) ? contract.spec.fields : []).filter(
+    (f) => f && typeof f === 'object',
+  );
+
+/** Assertion 6: the contract validates against the SubstrateContract schema. */
+export function checkSchema(contract) {
+  const validate = contractValidator();
+  if (validate(contract)) return [];
+  const soulId = contract.spec.soulId;
+  return validate.errors.map((e) => {
+    const path = e.instancePath || '/';
+    const extra = e.params?.additionalProperty ? ` ("${e.params.additionalProperty}")` : '';
+    return failure(6, soulId, path, `schema violation at ${path}: ${e.message}${extra}`);
+  });
+}
+
+/** Assertion 7: every `namedConsumer` names a file inside the repository. */
+export function checkNamedConsumers(contract, repoRoot) {
+  const failures = [];
+  for (const field of declaredFields(contract)) {
+    if (typeof field.namedConsumer !== 'string' || field.namedConsumer === '') continue;
+    const path = field.namedConsumer.split('#')[0];
+    const full = resolve(repoRoot, path);
+    const rel = relative(resolve(repoRoot), full);
+    const inside = rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+    if (path && inside && existsSync(full) && statSync(full).isFile()) continue;
+    failures.push(
+      failure(
+        7,
+        contract.spec.soulId,
+        'spec.fields.namedConsumer',
+        `field "${String(field.name)}" names consumer "${field.namedConsumer}" but no such file exists in the repository`,
+      ),
+    );
+  }
+  return failures;
+}
+
+/** Assertion 9: `identityClass` agrees with the RFC-0028 §7.1 taxonomy. */
+export function checkFieldClasses(contract) {
+  const failures = [];
+  for (const { name, identityClass } of declaredFields(contract)) {
+    if (identityClass === undefined) continue;
+    const canonical = CANONICAL_EVOLVING_FIELDS.includes(name) ? 'evolving' : 'core';
+    if (identityClass === canonical) continue;
+    const kind = CANONICAL_CORE_FIELDS.includes(name) || canonical === 'evolving';
+    failures.push(
+      failure(
+        9,
+        contract.spec.soulId,
+        'spec.fields.identityClass',
+        `${kind ? 'canonical' : 'novel'} field "${String(name)}" is marked "${String(identityClass)}" but must be "${canonical}" (RFC-0028 §7.1)`,
+      ),
+    );
+  }
+  return failures;
+}
+
+/** Every compliance lock a contract declares, as `id -> strength`. */
+function collectLocks(contract) {
+  const locks = new Map();
+  const compliance = contract?.spec?.compliance ?? {};
+  if (compliance.vulnerableAudience === true) locks.set('compliance.vulnerableAudience', 'true');
+  if (compliance.complianceFloor !== undefined) {
+    locks.set('compliance.complianceFloor', JSON.stringify(compliance.complianceFloor));
+  }
+  for (const regime of Array.isArray(compliance.regimes) ? compliance.regimes : []) {
+    locks.set(`compliance.regimes.${String(regime)}`, 'declared');
+  }
+  for (const [name, value] of Object.entries(compliance.locks ?? {})) {
+    // `false` is not a lock, so there is nothing to preserve.
+    if (value !== false) locks.set(`compliance.locks.${name}`, JSON.stringify(value));
+  }
+  for (const field of declaredFields(contract)) {
+    if (field.complianceLockKind !== undefined) {
+      locks.set(
+        `fields.${String(field.name)}.complianceLockKind`,
+        String(field.complianceLockKind),
+      );
+    }
+  }
+  return locks;
+}
+
+/** Assertion 8: no lock of the base contract is missing or changed. */
+export function checkLocksPreserved(baseContract, contract, soulId) {
+  const current = collectLocks(contract);
+  const failures = [];
+  for (const [id, strength] of collectLocks(baseContract)) {
+    if (current.get(id) === strength) continue;
+    failures.push(
+      failure(
+        8,
+        soulId,
+        `spec.${id}`,
+        `compliance lock "${id}" is on the base ref but is ${current.has(id) ? 'loosened' : 'missing'}`,
+      ),
+    );
+  }
+  return failures;
+}
+
+function git(repoRoot, args) {
+  // Hooks export GIT_DIR and friends, which would override `-C`.
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  delete env.GIT_COMMON_DIR;
+  return execFileSync('git', ['-C', repoRoot, ...args], {
+    env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+/**
+ * Read the contracts as they are on the base ref (its merge base with HEAD when
+ * history allows). A missing default ref skips the comparison; a missing
+ * explicit ref is an error.
+ *
+ * @returns {{ contracts: Map<string, object>; error: string | null }}
+ */
+export function loadBaseContracts(repoRoot, contractsDir, baseRef) {
+  const contracts = new Map();
+  const dir = relative(resolve(repoRoot), resolve(contractsDir)).split('\\').join('/');
+  if (dir.startsWith('..') || isAbsolute(dir)) return { contracts, error: null };
+  let ref = baseRef || DEFAULT_BASE_REF;
+  try {
+    git(repoRoot, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  } catch {
+    const error = baseRef ? `base ref "${baseRef}" does not resolve to a commit` : null;
+    return { contracts, error };
+  }
+  try {
+    ref = git(repoRoot, ['merge-base', ref, 'HEAD']).trim();
+  } catch {
+    // Shallow checkout: compare with the ref itself.
+  }
+  const names = git(repoRoot, ['ls-tree', '--name-only', ref, '--', `${dir || '.'}/`])
+    .split('\n')
+    .filter(Boolean)
+    .map((p) => basename(p))
+    .filter(
+      (f) => f.endsWith('.json') && f !== TESSELLATION_FILENAME && f !== MARKER_REGISTRY_FILENAME,
+    );
+  for (const name of names) {
+    try {
+      const raw = git(repoRoot, ['show', `${ref}:./${dir ? `${dir}/` : ''}${name}`]);
+      contracts.set(basename(name, '.json'), JSON.parse(raw));
+    } catch {
+      // Unparseable on the base ref: it declared no readable lock.
+    }
+  }
+  return { contracts, error: null };
+}
+
 // ── Orchestration ─────────────────────────────────────────────────────────────
 
 /**
- * Run all 5 assertions on a single contract.
+ * Run assertions 1-5 on a single contract.
  *
  * @param {SubstrateContract} contract
  * @param {string} registryKey Filename without extension (for Assertion 1)
@@ -535,6 +747,7 @@ export function runContractAssertions(contract, registryKey, tessellationConfig,
  *   contractsDir?: string;
  *   tessellationPath?: string;
  *   markerRegistryPath?: string;
+ *   baseRef?: string;
  * }} options
  * @returns {CheckResult}
  */
@@ -548,8 +761,10 @@ export function runGate(options = {}) {
   // Discover contract files
   const contractEntries = discoverContractFiles(contractsDir);
 
-  // Cold-start: no contracts → no-op
-  if (contractEntries.length === 0) {
+  const base = loadBaseContracts(repoRoot, contractsDir, options.baseRef);
+
+  // Cold-start: no contracts here or on the base ref → no-op
+  if (contractEntries.length === 0 && base.contracts.size === 0 && !base.error) {
     return { contractsFound: 0, failures: [], passed: true, coldStart: true };
   }
 
@@ -561,6 +776,14 @@ export function runGate(options = {}) {
 
   /** @type {AssertionResult[]} */
   const allFailures = [];
+
+  if (base.error) {
+    allFailures.push(failure(8, '<base-ref>', 'base-ref', base.error));
+  }
+  const present = new Set(contractEntries.map((e) => e.registryKey));
+  for (const [key, baseContract] of base.contracts) {
+    if (!present.has(key)) allFailures.push(...checkLocksPreserved(baseContract, null, key));
+  }
 
   // Report config-file parse errors as failures so they block the gate
   if (tessellationResult.error) {
@@ -608,6 +831,15 @@ export function runGate(options = {}) {
       if (!result.passed) {
         allFailures.push(result);
       }
+    }
+    allFailures.push(
+      ...checkSchema(contract),
+      ...checkNamedConsumers(contract, repoRoot),
+      ...checkFieldClasses(contract),
+    );
+    const baseContract = base.contracts.get(registryKey);
+    if (baseContract) {
+      allFailures.push(...checkLocksPreserved(baseContract, contract, contract.spec.soulId));
     }
   }
 
@@ -732,13 +964,14 @@ export function findVendorDefaultViolations(repoRoot) {
 
 /**
  * Parse CLI arguments from process.argv.
- * @returns {{ repoRoot: string; contractsDir: string | undefined; tessellationPath: string | undefined; markerRegistryPath: string | undefined; }}
+ * @returns {{ repoRoot: string; contractsDir: string | undefined; tessellationPath: string | undefined; markerRegistryPath: string | undefined; baseRef: string | undefined; }}
  */
 export function parseArgs(argv = process.argv.slice(2)) {
   let repoRoot = DEFAULT_REPO_ROOT;
   let contractsDir;
   let tessellationPath;
   let markerRegistryPath;
+  let baseRef = process.env['AI_SDLC_SUBSTRATE_BASE_REF'] || undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const next = argv[i + 1];
@@ -754,9 +987,12 @@ export function parseArgs(argv = process.argv.slice(2)) {
     } else if (arg === '--marker-registry' && next) {
       markerRegistryPath = resolve(next);
       i++;
+    } else if (arg === '--base-ref' && next) {
+      baseRef = next;
+      i++;
     }
   }
-  return { repoRoot, contractsDir, tessellationPath, markerRegistryPath };
+  return { repoRoot, contractsDir, tessellationPath, markerRegistryPath, baseRef };
 }
 
 /**

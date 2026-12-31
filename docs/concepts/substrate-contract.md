@@ -85,7 +85,7 @@ Every field in a Substrate Contract must carry `identityClass: "core"` or `ident
 - **`core`** — changing this field is a Soul pivot event. Full re-scoring fires. Use for fields that define who the Soul is: compliance locks, regime declarations, the director, the `complianceFloor` lock.
 - **`evolving`** — changing this field is normal operational tuning. Admission re-score only. Use for operational cadence, scoring tuning weights, similarity thresholds, quota quantities.
 
-Getting `identityClass` wrong in the `core` direction causes false-positive Soul pivots — a similarity-threshold adjustment triggers full re-scoring at 100x the cost. Getting it wrong in the `evolving` direction misses actual Soul pivots. The canonical taxonomy lives in `orchestrator/src/substrate/identity-class.ts`.
+Getting `identityClass` wrong in the `core` direction causes false-positive Soul pivots — a similarity-threshold adjustment triggers full re-scoring at 100x the cost. Getting it wrong in the `evolving` direction misses actual Soul pivots. The CI gate (`scripts/check-substrate-contract.mjs`) holds the canonical names.
 
 **Cross-layer exemption.** The substrate taxonomy defaults an undeclared `identityClass` to `core`, because there the class decides whether a change triggers rescoring and the conservative choice is full rescoring. The DID compiler (`orchestrator/src/sa-scoring/did-compiler.ts`) deliberately defaults to `evolving` instead: in the compiler the class is a similarity weight (`core` counts 2x), and weight 1 is the neutral choice for unlabeled data. The compiler emits one warning per unlabeled field, naming it, so the gap is visible without changing any score.
 
@@ -95,13 +95,17 @@ Novel fields not yet in the taxonomy default to `"core"` (conservative). Promoti
 
 ## The CI integrity gate
 
-When you add or modify Substrate Contracts, the CI gate at `scripts/check-substrate-contract.mjs` (wired into `pnpm test:substrate-contract-gate`) runs 5 deterministic assertions:
+When you add or modify Substrate Contracts, the CI gate at `scripts/check-substrate-contract.mjs` (wired into `pnpm test:substrate-contract-gate`) runs 9 deterministic assertions:
 
 1. **Registry key matches `soulId`** — filename must match `spec.soulId`.
 2. **`soulId` in soul-membership set** — every registered Soul must appear in `tessellation.json`.
 3. **Compliance locks inviolable on vulnerable Souls** — `vulnerableAudience: true` requires `requiresVulnerableAudienceLockout: true`.
 4. **Director in council** — `council.director` must be in `council.agentIds[]`.
 5. **Marker keys in SSOT registry** — all `spec.markerKeys[]` entries must appear in `marker-registry.json`.
+6. **Schema** — the contract matches `substrate-contract.v1.schema.json`, including the four sub-contracts.
+7. **Consumers exist** — every `namedConsumer` names a file in the repository.
+8. **Locks preserved** — no compliance lock on the base ref is removed or changed.
+9. **Field classes** — `identityClass` matches RFC-0028 §7.1.
 
 The gate is a **hard pre-push gate** — assertion failure blocks the push with exit code 1. It emits a `substrate-structural-drift-detected` Decision (severity HIGH) to the RFC-0035 Decision Catalog for operator routing.
 
@@ -125,16 +129,11 @@ During the **cold-start period** (first 30 days), statistical detection is inact
 
 ---
 
-## Schema and type primitives
+## Schema
 
-**JSON schema:** `spec/schemas/substrate-contract.v1.schema.json` — declares the `SubstrateContractField` shape with the `identityClass` discriminant.
+**JSON schema:** `spec/schemas/substrate-contract.v1.schema.json` declares the four sub-contracts, `markerKeys`, and the field shape with the `identityClass` discriminant. Boolean locks are `const: true`.
 
-**TypeScript type primitives** in `orchestrator/src/substrate/identity-class.ts`:
-- `LockedBoolean = true` — boolean locks typed as `true` literal; assigning `false` fails at compile time.
-- `BoundedNumericCap` — discriminated union for numeric caps that may only decrease; `assertTightenedCap()` catches loosening at authoring time.
-- `TightenedCategorical<Parent, Child>` — template-literal type for categorical inheritance; the child must be a strict subset of the parent union.
-
-These primitives enforce RFC-0028 §6 (tightening-only inheritance) at the TypeScript type system level — child Soul DIDs cannot loosen `core` locks.
+RFC-0028 §6 (tightening-only inheritance) is enforced by the schema and by the gate's comparison with the base ref.
 
 ---
 

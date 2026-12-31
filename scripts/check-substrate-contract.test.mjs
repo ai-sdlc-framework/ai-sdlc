@@ -27,7 +27,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   discoverContractFiles,
@@ -55,15 +55,19 @@ const SCRIPT = join(__dirname, 'check-substrate-contract.mjs');
  */
 function makeContract(overrides = {}) {
   return {
-    apiVersion: 'ai-sdlc/v1alpha1',
+    apiVersion: 'ai-sdlc.io/v1alpha1',
     kind: 'SubstrateContract',
     metadata: { name: 'soul-a' },
     spec: {
       soulId: 'soul-a',
+      council: { director: 'agent-1', agentIds: ['agent-1'] },
+      cadence: { observerCooldownMs: 300000 },
+      compliance: { vulnerableAudience: false },
+      crossSoulPolicy: { scoringRule: 'min' },
       fields: [
         {
           name: 'observerCooldownMs',
-          namedConsumer: 'substrate/cadence.ts#getCooldown',
+          namedConsumer: 'package.json#name',
           defaultFallback: 'Falls back to platform default 300000ms',
           identityClass: 'evolving',
         },
@@ -85,6 +89,8 @@ function makeMarkerRegistry(markers = ['marker-alpha', 'marker-beta']) {
 function writeTempJson(dir, filename, obj) {
   const path = join(dir, filename);
   writeFileSync(path, JSON.stringify(obj, null, 2));
+  // Fixture roots need the file the contract names as its consumer.
+  if (basename(dir) === 'substrate-contracts') writeFileSync(join(dir, '..', 'package.json'), '{}');
   return path;
 }
 
@@ -219,7 +225,7 @@ describe('loadTessellationConfig', () => {
 
   it('loads structured { spec: { souls: [...] } } format', () => {
     const p = writeTempJson(join(tmpDir), 'tess-structured.json', {
-      apiVersion: 'ai-sdlc/v1alpha1',
+      apiVersion: 'ai-sdlc.io/v1alpha1',
       kind: 'TessellationConfig',
       spec: { souls: ['soul-a', 'soul-b'] },
     });
@@ -891,7 +897,7 @@ describe('all 5 assertions — composition and interaction', () => {
     const contractsDir = join(root, 'substrate-contracts');
 
     writeTempJson(contractsDir, 'soul-full.json', {
-      apiVersion: 'ai-sdlc/v1alpha1',
+      apiVersion: 'ai-sdlc.io/v1alpha1',
       kind: 'SubstrateContract',
       metadata: { name: 'soul-full' },
       spec: {
@@ -905,10 +911,12 @@ describe('all 5 assertions — composition and interaction', () => {
           locks: { requiresVulnerableAudienceLockout: true },
         },
         markerKeys: ['marker-alpha', 'marker-beta'],
+        cadence: { observerCooldownMs: 300000 },
+        crossSoulPolicy: { scoringRule: 'min' },
         fields: [
           {
             name: 'observerCooldownMs',
-            namedConsumer: 'substrate/cadence.ts#getCooldown',
+            namedConsumer: 'package.json#name',
             defaultFallback: 'falls back to 300000ms',
             identityClass: 'evolving',
           },
@@ -939,7 +947,7 @@ describe('all 5 assertions — composition and interaction', () => {
     // Assertion 4: director 'ghost' not in agentIds                → FAIL
     // Assertion 5: no markerKeys → SKIP (pass)
     writeTempJson(contractsDir, 'wrong-key.json', {
-      apiVersion: 'ai-sdlc/v1alpha1',
+      apiVersion: 'ai-sdlc.io/v1alpha1',
       kind: 'SubstrateContract',
       metadata: { name: 'wrong-key' },
       spec: {
@@ -957,5 +965,171 @@ describe('all 5 assertions — composition and interaction', () => {
     assert.ok(assertionIds.includes(2), 'Assertion 2 must fail');
     assert.ok(assertionIds.includes(3), 'Assertion 3 must fail');
     assert.ok(assertionIds.includes(4), 'Assertion 4 must fail');
+  });
+});
+
+// ── Schema, consumers, preserved locks, field classes (AISDLC-1943) ──────────
+
+/** A fixture repository holding one full four-block contract. */
+function fixtureRepo(overrides = {}) {
+  const root = mkdtempSync(join(tmpDir, 'repo-'));
+  mkdirSync(join(root, 'substrate-contracts'));
+  writeTempJson(join(root, 'substrate-contracts'), 'soul-a.json', makeContract(overrides));
+  return root;
+}
+
+const failureIds = (result) => [...new Set(result.failures.map((f) => f.assertionId))];
+const field = (extra) => ({
+  name: 'observerCooldownMs',
+  namedConsumer: 'package.json',
+  defaultFallback: 'platform default',
+  ...extra,
+});
+
+describe('schema and named consumers', () => {
+  it('passes a full four-block contract', () => {
+    const result = runGate({ repoRoot: fixtureRepo({ markerKeys: ['m'] }) });
+    assert.equal(result.passed, true, JSON.stringify(result.failures));
+  });
+
+  for (const block of ['council', 'cadence', 'compliance', 'crossSoulPolicy']) {
+    it(`fails a contract without ${block}`, () => {
+      const result = runGate({ repoRoot: fixtureRepo({ [block]: undefined }) });
+      assert.equal(result.passed, false);
+      assert.match(result.failures[0].message, new RegExp(block));
+    });
+  }
+
+  for (const key of ['namedConsumer', 'defaultFallback']) {
+    it(`fails a field without ${key}`, () => {
+      const root = fixtureRepo({ fields: [field({ [key]: undefined })] });
+      const result = runGate({ repoRoot: root });
+      assert.deepEqual(failureIds(result), [6]);
+      assert.match(result.failures[0].message, new RegExp(key));
+    });
+  }
+
+  it('fails a boolean lock that is not true', () => {
+    const root = fixtureRepo({ compliance: { vulnerableAudience: false, locks: { x: false } } });
+    assert.deepEqual(failureIds(runGate({ repoRoot: root })), [6]);
+  });
+
+  for (const namedConsumer of ['src/missing.ts#read', '../outside.ts', '#symbolOnly']) {
+    it(`fails the consumer "${namedConsumer}"`, () => {
+      const root = fixtureRepo({ fields: [field({ namedConsumer })] });
+      assert.deepEqual(failureIds(runGate({ repoRoot: root })), [7]);
+    });
+  }
+});
+
+describe('field classification (RFC-0028 §7.1)', () => {
+  const run = (name, identityClass) =>
+    runGate({ repoRoot: fixtureRepo({ fields: [field({ name, identityClass })] }) });
+
+  it('passes observerCooldownMs marked evolving, and an omitted class', () => {
+    assert.equal(run('observerCooldownMs', 'evolving').passed, true);
+    assert.equal(run('observerCooldownMs', undefined).passed, true);
+    assert.equal(run('novelField', 'core').passed, true);
+  });
+
+  for (const [name, identityClass, kind] of [
+    ['director', 'evolving', 'canonical'],
+    ['observerCooldownMs', 'core', 'canonical'],
+    ['novelField', 'evolving', 'novel'],
+    ['toString', 'evolving', 'novel'],
+  ]) {
+    it(`fails ${name} marked ${identityClass}`, () => {
+      const result = run(name, identityClass);
+      assert.deepEqual(failureIds(result), [9]);
+      assert.match(result.failures[0].message, new RegExp(`${kind} field "${name}"`));
+    });
+  }
+});
+
+describe('compliance locks are preserved against the base ref', () => {
+  const locked = {
+    compliance: {
+      vulnerableAudience: true,
+      regimes: ['HIPAA'],
+      complianceFloor: 'inherit',
+      locks: { requiresVulnerableAudienceLockout: true, requiresTenantPhysicalIsolation: true },
+    },
+    fields: [field({ complianceLockKind: 'boolean-locked' })],
+  };
+
+  function committedRepo(overrides = locked) {
+    const root = fixtureRepo(overrides);
+    const git = (...args) => {
+      const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    git('init', '-q');
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base', '--no-gpg-sign');
+    return root;
+  }
+  const contractsOf = (root) => join(root, 'substrate-contracts');
+  const rewrite = (root, overrides) =>
+    writeTempJson(contractsOf(root), 'soul-a.json', makeContract(overrides));
+
+  it('passes when the locks are unchanged or added', () => {
+    const root = committedRepo();
+    rewrite(root, {
+      ...locked,
+      compliance: { ...locked.compliance, regimes: ['HIPAA', 'SOC2'] },
+    });
+    const result = runGate({ repoRoot: root, baseRef: 'HEAD' });
+    assert.equal(result.passed, true, JSON.stringify(result.failures));
+  });
+
+  it('fails when one lock is removed', () => {
+    const root = committedRepo();
+    rewrite(root, {
+      ...locked,
+      compliance: {
+        ...locked.compliance,
+        locks: { requiresVulnerableAudienceLockout: true },
+      },
+    });
+    const result = runGate({ repoRoot: root, baseRef: 'HEAD' });
+    assert.deepEqual(failureIds(result), [8]);
+    assert.match(result.failures[0].message, /requiresTenantPhysicalIsolation.*missing/);
+  });
+
+  it('fails when the compliance block and the lock field kind are dropped', () => {
+    const root = committedRepo();
+    rewrite(root, {});
+    const result = runGate({ repoRoot: root, baseRef: 'HEAD' });
+    assert.equal(result.failures.filter((f) => f.assertionId === 8).length, 6);
+  });
+
+  it('fails when the whole contract or directory is deleted', () => {
+    const root = committedRepo();
+    rmSync(contractsOf(root), { recursive: true });
+    const result = runGate({ repoRoot: root, baseRef: 'HEAD' });
+    assert.equal(result.coldStart, false);
+    assert.deepEqual(failureIds(result), [8]);
+  });
+
+  it('CLI takes the base ref from the flag or the environment', () => {
+    const root = committedRepo();
+    rewrite(root, {});
+    for (const [args, env] of [
+      [['--base-ref', 'HEAD'], {}],
+      [[], { AI_SDLC_SUBSTRATE_BASE_REF: 'HEAD' }],
+    ]) {
+      const result = spawnSync(process.execPath, [SCRIPT, '--repo-root', root, ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, ...env, AI_SDLC_SKIP_DECISION_EMIT: '1' },
+      });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Assertion 8 FAIL/);
+    }
+  });
+
+  it('fails on an explicit base ref that does not resolve, skips a missing default', () => {
+    const root = committedRepo();
+    assert.deepEqual(failureIds(runGate({ repoRoot: root, baseRef: 'nope' })), [8]);
+    assert.equal(runGate({ repoRoot: root }).passed, true);
   });
 });
