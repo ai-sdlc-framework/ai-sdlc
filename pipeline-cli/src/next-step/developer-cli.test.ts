@@ -1,6 +1,6 @@
 /**
  * RFC-0074: instructions any CLI can run, and a run that keeps the CLI it started with. Every
- * flow test runs through both the Machine and the workflow engine.
+ * flow test runs through the workflow engine.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,7 +15,7 @@ import {
 import type { AggregatedVerdict } from '../types.js';
 import { workflowNextStep } from '../workflow/execute-host.js';
 import { chooseDeveloperCli, DEVELOPER_CLI_CONFIG_PATH, freshRunRefusal } from './developer-cli.js';
-import { neutralShape, nextStep, readState, writeState, type NextStepDeps } from './next-step.js';
+import { neutralShape, readState, writeState, type NextStepDeps } from './next-step.js';
 import { bootstrapPromptFor } from './review-prepare.js';
 import { STAGED_REPORT_SHAPE } from './staged-round.js';
 import type { Instruction, NextStepContext, ReviewRoundState } from './types.js';
@@ -166,10 +166,9 @@ describe('neutral report shapes', () => {
   });
 });
 
-describe.each([
-  ['the machine', nextStep],
-  ['the workflow engine', workflowNextStep],
-])('%s', (_name, step) => {
+describe('the next-step protocol', () => {
+  const step = workflowNextStep;
+
   beforeEach(noBaseFiles);
 
   const start = async (): Promise<Instruction> => (await step(ctx, { task }, deps)).instruction;

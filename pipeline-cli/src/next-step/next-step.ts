@@ -1,25 +1,20 @@
 /**
- * The `ai-sdlc-pipeline next-step` state machine (AISDLC-762).
+ * The `ai-sdlc-pipeline next-step` protocol and the collaborators behind it (AISDLC-762).
  *
- * One call advances the run as far as it can without an LLM and returns ONE
- * instruction:
+ * The workflow engine (`workflow/execute-host.ts`) drives the run; this module holds what
+ * its step implementations share: the replaceable steps, the state file, the instruction
+ * builders, the machine verify gate and the terminal stop. One call returns ONE instruction:
  *
  *   spawn-developer  hand `promptFile` to the `developer` agent
  *   spawn-reviewers  hand each prompt file to its reviewer agent, in one message
  *   done             PR exists (or the task is parked for a human)
  *   stop             cannot continue; `reason` is for the operator
  *
- * State lives in a JSON file between calls, so the model keeps no pipeline
- * state in its context. A happy-path run costs 3 `next-step` calls (start,
- * developer result, reviewer result), a worst-case run (two developer passes
- * plus a post-rebase re-review) 6, well inside the 15-call budget (AC-2).
- *
  * @module next-step/next-step
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { consumeDeveloperRound } from '../dispatch/board.js';
 import {
   applyVerifyRun,
   claimedGreenButRed,
@@ -40,35 +35,25 @@ import {
 import { loadVerification } from '../steps/verification-config.js';
 import { verificationCommandList } from '../steps/verify-defaults.js';
 import { buildDeveloperPrompt } from '../steps/05-build-dev-prompt.js';
-import { DEFAULT_MAX_ITERATIONS } from '../steps/09-iterate.js';
 import { findTaskFile } from '../steps/01-validate.js';
 import { patchFrontmatterStatus } from '../steps/04-flip-status.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
-import { parseDeveloperReturn } from '../steps/06-parse-dev-return.js';
-import { formatFeedback } from '../steps/08-aggregate-verdicts.js';
 import {
   recordDeveloperResponse,
   recordRoundFromVerdicts,
 } from '../incremental-review/review-rounds.js';
-import { ccrRefusalMessage, detectCcr, parseExecuteArg } from './args.js';
-import { chooseDeveloperCli, otherCliRefusal, type DeveloperCli } from './developer-cli.js';
-import { runGhIssue, type GhIssueDeps, defaultGhIssueDeps } from './gh-issue.js';
+import type { DeveloperCli } from './developer-cli.js';
+import { STAGED_REPORT_SHAPE } from './staged-round.js';
+import { type GhIssueDeps, defaultGhIssueDeps } from './gh-issue.js';
 import { initTask, writeRunFile, type InitFailure, type InitSuccess } from './init.js';
 import { defaultArtifactsDir, resolveProjectRoot } from '../routing/artifacts-dir.js';
-import { decideResumeReview } from './resume-decision.js';
-import { restoreRejectedPush } from './rejected-push.js';
 import { bootstrapPromptFor, prepareReview, type ReviewPrepareResult } from './review-prepare.js';
 import {
-  aggregateRound,
-  attachVerdictRecordDraft,
-  enforceReviewerCoverage,
   finalizeReview,
-  parseReviewReports,
   type ReviewFinalizeResult,
   type ReviewerReport,
 } from './review-finalize.js';
-import { advanceStagedRound, STAGED_REPORT_SHAPE } from './staged-round.js';
-import { checkCancelSignal, refreshClaimHeartbeat, startHeartbeat } from './session.js';
+import { refreshClaimHeartbeat } from './session.js';
 import { leasePreflightStep, preSignRebase, shipTask, type PreSignRebaseResult } from './ship.js';
 import type { DeveloperReturn } from '../types.js';
 import type { LeasePreflight } from '../hierarchy/lease-preflight.js';
@@ -259,7 +244,7 @@ export type VerifyGateOutcome =
  * AISDLC-1086: run the verification commands in the worktree after the developer returns. The
  * machine result replaces the developer's claim; a red run builds the next developer prompt from
  * the failing command's output tail (a fix round, capped by `maxIterations`) and never reaches a
- * reviewer. Shared by the Machine and the workflow engine host.
+ * reviewer.
  */
 export async function runVerifyGate(
   ctx: NextStepContext,
@@ -358,7 +343,7 @@ export async function runVerifyGate(
 
 /**
  * Stop the run: drop the sentinel (the implicit try/finally of Step 4), persist the
- * stop as the result and return it. Shared by the Machine and the workflow engine.
+ * stop as the result and return it.
  */
 export async function failRun(
   ctx: NextStepContext,
@@ -470,462 +455,6 @@ export function buildSpawnReviewers(
     outputShape: neutralShape(replyShape),
     reply: resumeCommand(ctx, state.taskId),
   };
-}
-
-// ── the machine ─────────────────────────────────────────────────────
-
-export async function nextStep(
-  ctx: NextStepContext,
-  input: NextStepInput,
-  overrides: Partial<NextStepDeps> = {},
-): Promise<NextStepOutput> {
-  const deps: NextStepDeps = { ...defaultNextStepDeps, ...overrides };
-  const machine = new Machine(ctx, deps);
-  const instruction = await machine.run(input);
-  return { instruction, exitCode: exitCodeFor(instruction) };
-}
-
-class Machine {
-  private state: NextStepState | null = null;
-
-  constructor(
-    private readonly ctx: NextStepContext,
-    private readonly deps: NextStepDeps,
-  ) {}
-
-  async run(input: NextStepInput): Promise<Instruction> {
-    const stopHeartbeat = startHeartbeat(this.ctx, () => this.state?.taskIdLower);
-    try {
-      return await this.runInner(input);
-    } catch (err) {
-      // A throw after the task began must still drop the sentinel and revert status.
-      const state = this.state;
-      if (state === null || state.phase === 'aborted' || state.phase === 'done') throw err;
-      const reason = err instanceof Error ? err.message : String(err);
-      await this.rollbackStatus(state);
-      return this.fail(state, 'aborted', reason);
-    } finally {
-      stopHeartbeat();
-    }
-  }
-
-  private async runInner(input: NextStepInput): Promise<Instruction> {
-    const existing = readState(this.ctx.statePath);
-    if (existing === null) return this.start(input);
-
-    // Before `this.state`: a refused call writes nothing, the heartbeat included.
-    const refusal = otherCliRefusal(existing, input.cli);
-    if (refusal) return this.early(existing.taskId, refusal);
-
-    this.state = existing;
-    const s = existing;
-    s.calls += 1;
-    const argTaskId = input.task.trim().toLowerCase();
-    if (argTaskId !== s.taskIdLower && argTaskId !== s.taskId.toLowerCase()) {
-      return this.fail(
-        s,
-        'aborted',
-        `state file ${this.ctx.statePath} belongs to ${s.taskId}, not '${input.task}'`,
-        { persist: false },
-      );
-    }
-    if ((s.phase === 'done' || s.phase === 'aborted') && s.result) return s.result;
-
-    if (input.result === undefined || input.result.trim() === '') {
-      // Nothing to act on: re-emit the pending instruction (idempotent re-call).
-      if (s.pending) return s.pending;
-      return this.fail(s, 'aborted', `next-step called with no result while ${s.phase}`);
-    }
-    if (s.phase === 'awaiting-developer') return this.onDeveloper(s, input.result);
-    if (s.phase === 'awaiting-reviewers') return this.onReviewers(s, input.result);
-    return this.fail(s, 'aborted', `unexpected phase ${s.phase}`);
-  }
-
-  // ── start ─────────────────────────────────────────────────────────
-
-  private async start({ task: rawArg, cli, codexDriver }: NextStepInput): Promise<Instruction> {
-    const { ctx, deps } = this;
-    const ccr = detectCcr({ env: ctx.env, homeDir: ctx.homeDir, exists: ctx.exists });
-    if (ccr !== null) return this.early(rawArg, ccrRefusalMessage(ccr));
-    const arg = parseExecuteArg(rawArg);
-    if (!arg.ok) return this.early(rawArg, arg.reason);
-    const chosen = await chooseDeveloperCli(ctx, cli, codexDriver);
-    if (!chosen.ok) return this.early(rawArg, chosen.reason);
-    if (arg.form === 'gh-issue') return runGhIssue(ctx, arg.issueNumber, deps.ghIssue);
-    ctx.logger.progress('step-1', `detected ARG_FORM=backlog-task (${arg.taskId})`);
-    const init = await deps.initTask(ctx, arg.taskId);
-    if (!init.ok) return this.early(arg.taskId, init.reason, init.cause);
-
-    const state: NextStepState = {
-      schemaVersion: 1,
-      taskId: arg.taskId,
-      taskIdLower: arg.taskId.toLowerCase(),
-      sourceKind: 'backlog',
-      developerCli: chosen.cli,
-      phase: 'awaiting-developer',
-      workDir: ctx.workDir,
-      branch: init.branch,
-      worktreePath: init.worktreePath,
-      task: init.task,
-      fromStatus: init.fromStatus,
-      iteration: 1,
-      maxIterations: DEFAULT_MAX_ITERATIONS,
-      developer: null,
-      review: null,
-      verdict: null,
-      postRebaseReviewed: false,
-      needsHumanAttention: false,
-      classifierLine: '',
-      reviewRound: 0,
-      calls: 1,
-      ...(init.fixesPr !== undefined ? { fixesPr: init.fixesPr } : {}),
-      ...(init.leaseHead ? { leaseHead: init.leaseHead } : {}),
-    };
-    this.state = state;
-    refreshClaimHeartbeat(ctx, state.taskIdLower, '01-validated');
-    if (checkCancelSignal(ctx, state.taskIdLower, state.taskId)) {
-      return this.fail(
-        state,
-        'aborted',
-        'cancelled by operator signal at step boundary (AISDLC-481)',
-      );
-    }
-    if (init.resumed) {
-      // AISDLC-947: an unchanged patch id needs no developer and no reviewer.
-      const decision = await decideResumeReview(ctx, init.worktreePath, {
-        taskId: state.taskId,
-        ...(init.developerRound ? { developerRound: true } : {}),
-      });
-      ctx.logger.info(`[resume] ${decision.note}`);
-      if (decision.branch === 'developer-round') {
-        // The developer prompt already carries the resume note; the delta review is decided
-        // after the developer has run (onDeveloper).
-        state.developerRoundPending = true;
-      } else {
-        state.resumeReview = decision;
-      }
-      if (decision.branch === 'push-retry') {
-        // AISDLC-1777: the approved round is restored; only the push step's gates run again.
-        if (init.resume) state.unreadResume = init.resume;
-        restoreRejectedPush(state, decision.record);
-        return this.afterVerdict(state);
-      }
-      if (decision.branch === 'unchanged' || decision.branch === 'top-up') {
-        if (init.resume) state.unreadResume = init.resume;
-        const head = await ctx.runner('git', ['rev-parse', 'HEAD'], {
-          cwd: init.worktreePath,
-          allowFailure: true,
-        });
-        state.developer = {
-          summary: 'Resume: the head has a review verdict record; no developer run.',
-          filesChanged: [],
-          commitSha: head.code === 0 ? head.stdout.trim() : null,
-          verifications: { build: 'skipped', test: 'skipped', lint: 'skipped', format: 'skipped' },
-          acceptanceCriteriaMet: [],
-          notes: decision.note,
-        };
-        return this.review(state);
-      }
-    }
-    return this.spawnDeveloper(state, init.promptFile, init.model);
-  }
-
-  /** A failure before any state exists: nothing to persist, nothing to roll back. */
-  private early(taskId: string, reason: string, cause?: string): StopInstruction {
-    return {
-      action: 'stop',
-      taskId,
-      outcome: 'aborted',
-      reason,
-      ...(cause ? { cause } : {}),
-      prUrl: null,
-      notes: reason,
-    };
-  }
-
-  // ── developer ─────────────────────────────────────────────────────
-
-  private async spawnDeveloper(
-    state: NextStepState,
-    promptFile: string,
-    model?: string,
-  ): Promise<SpawnDeveloperInstruction> {
-    refreshClaimHeartbeat(this.ctx, state.taskIdLower, '05-dev-running');
-    const instruction = buildSpawnDeveloper(this.ctx, state, promptFile, model);
-    state.phase = 'awaiting-developer';
-    state.developerSpawnedAt = this.ctx.now().toISOString();
-    state.pending = instruction;
-    this.save(state);
-    return instruction;
-  }
-
-  /**
-   * AISDLC-1219 (DEC-0392): a developer round longer than its budget is an `iterate-needed` verdict
-   * note carrying the elapsed minutes. The next round reuses this worktree; nothing restarts from zero.
-   */
-  private async overBudgetIterate(state: NextStepState): Promise<Instruction | null> {
-    const { ctx, deps } = this;
-    if (!state.developerSpawnedAt || state.iteration >= state.maxIterations) return null;
-    const elapsedMin = Math.round(
-      (ctx.now().getTime() - Date.parse(state.developerSpawnedAt)) / 60000,
-    );
-    const budget = developerBudgetMinutes(ctx.env);
-    if (!(elapsedMin > budget)) return null;
-    const note = `iterate-needed: the developer round took ${elapsedMin} minutes, over the ${budget} minute budget (DEC-0392). Continue in the existing worktree ${state.worktreePath}; its commits and files stay, do not start over.`;
-    ctx.logger.warn(note);
-    state.iteration += 1;
-    state.postRebaseReviewed = false;
-    const built = await deps.buildDeveloperPrompt({
-      ...(state.fixesPr !== undefined ? { fixesPr: state.fixesPr } : {}),
-      taskId: state.taskId,
-      task: state.task,
-      branch: state.branch,
-      worktreePath: state.worktreePath,
-      iteration: state.iteration,
-      reviewerFeedback: note,
-      sourceKind: 'backlog',
-    });
-    const file = writeRunFile(ctx, `developer-prompt-${state.iteration}.md`, built.prompt);
-    return this.spawnDeveloper(
-      state,
-      file,
-      built.model && built.modelArm !== 'default' ? built.model : undefined,
-    );
-  }
-
-  private async onDeveloper(state: NextStepState, text: string): Promise<Instruction> {
-    const { ctx } = this;
-    delete state.pending;
-    refreshClaimHeartbeat(ctx, state.taskIdLower, '06-dev-done');
-    if (checkCancelSignal(ctx, state.taskIdLower, state.taskId)) {
-      return this.fail(
-        state,
-        'aborted',
-        'cancelled by operator signal at step boundary (AISDLC-481)',
-      );
-    }
-    const parsed = await parseDeveloperReturn({ developerReturn: extractJson(text) });
-    if (!parsed.ok || !parsed.developer) {
-      await this.rollbackStatus(state);
-      const reason = parsed.reason ?? 'developer subagent failed';
-      return this.fail(
-        state,
-        parsed.contractViolation ? 'developer-json-contract-violated' : 'developer-failed',
-        `${reason}. Worktree preserved at ${state.worktreePath}. To clean up: /ai-sdlc cleanup ${state.taskId}`,
-        { developer: parsed.developer ?? null },
-      );
-    }
-    const gate = await runVerifyGate(ctx, this.deps, state, parsed.developer);
-    if (gate.kind === 'halt') return gate.instruction;
-    if (gate.kind === 'fix') return this.spawnDeveloper(state, gate.file, gate.model);
-    state.developer = gate.developer;
-    this.recordDeveloperResponse(state);
-    const overBudget = await this.overBudgetIterate(state);
-    if (overBudget) return overBudget;
-    if (state.developerRoundPending) {
-      // AISDLC-1053: the ordered round ran. Clear the flag so a later resume of this manifest
-      // takes the normal path, then pick the review from the new patch id (delta, or full).
-      delete state.developerRoundPending;
-      consumeDeveloperRound(join(state.workDir, '.ai-sdlc', 'dispatch'), state.taskId);
-      state.resumeReview = await decideResumeReview(ctx, state.worktreePath);
-      ctx.logger.info(`[resume] ${state.resumeReview.note}`);
-    }
-    return this.review(state);
-  }
-
-  private recordRound(state: NextStepState): void {
-    recordRound(state);
-  }
-
-  private recordDeveloperResponse(state: NextStepState): void {
-    recordDeveloperResponseOf(state);
-  }
-
-  private async rollbackStatus(state: NextStepState): Promise<void> {
-    await rollbackStatus(this.ctx, state);
-  }
-
-  // ── review ────────────────────────────────────────────────────────
-
-  private async review(
-    state: NextStepState,
-    opts: { noStaged?: boolean } = {},
-  ): Promise<Instruction> {
-    const { ctx, deps } = this;
-    state.reviewRound += 1;
-    const prep = await deps.prepareReview(ctx, state, state.reviewRound, opts);
-    if (prep.kind === 'abort') return this.fail(state, 'aborted', prep.reason);
-    state.review = prep.review;
-    state.reviewRound = prep.review.round;
-    state.classifierLine = prep.classifierLine;
-    if (prep.kind === 'nothing-to-spawn') {
-      state.verdict = await aggregateRound(prep.verdicts, prep.review.harnessNote);
-      await attachVerdictRecordDraft(ctx, state, state.verdict);
-      if (!prep.review.staged) await enforceReviewerCoverage(ctx, state, state.verdict);
-      return this.afterVerdict(state);
-    }
-    refreshClaimHeartbeat(ctx, state.taskIdLower, '07-reviewers-running');
-    return this.spawnReviewers(state, prep.review);
-  }
-
-  private spawnReviewers(state: NextStepState, review: ReviewRoundState): Instruction {
-    const { ctx } = this;
-    const instruction = buildSpawnReviewers(ctx, state, review);
-    state.review = review;
-    state.phase = 'awaiting-reviewers';
-    state.pending = instruction;
-    this.save(state);
-    return instruction;
-  }
-
-  private async onReviewers(state: NextStepState, text: string): Promise<Instruction> {
-    const { ctx, deps } = this;
-    let reports: ReviewerReport[];
-    try {
-      reports = parseReviewReports(extractJson(text));
-    } catch (err) {
-      return this.fixReport(
-        state,
-        `reviewer result is not valid JSON (${(err as Error).message})`,
-        state.review?.staged && state.review.staged.stage !== 'security'
-          ? STAGED_REPORT_SHAPE
-          : REPORT_SHAPE,
-      );
-    }
-    if (state.review?.staged && state.review.staged.stage !== 'security') {
-      return this.onStagedStage(state, reports);
-    }
-    const fin = await deps.finalizeReview(ctx, state, reports);
-    if (!fin.ok) {
-      if (fin.rerun && state.review) return this.spawnReviewers(state, state.review);
-      return fin.recoverable
-        ? this.fixReport(state, fin.reason)
-        : this.fail(state, 'aborted', fin.reason);
-    }
-    delete state.pending;
-    delete state.reportRetries;
-    for (const w of fin.warnings) ctx.logger.warn(w);
-    state.verdict = fin.verdict;
-    this.recordRound(state);
-    refreshClaimHeartbeat(ctx, state.taskIdLower, '07c-leaves-emitted');
-    if (checkCancelSignal(ctx, state.taskIdLower, state.taskId)) {
-      return this.fail(
-        state,
-        'aborted',
-        'cancelled by operator signal at step boundary (AISDLC-481)',
-      );
-    }
-    return this.afterVerdict(state);
-  }
-
-  /** One model call of the staged review (RFC-0052) came back. */
-  private async onStagedStage(
-    state: NextStepState,
-    reports: ReviewerReport[],
-  ): Promise<Instruction> {
-    const { ctx } = this;
-    const artifactsDir =
-      ctx.env.ARTIFACTS_DIR || defaultArtifactsDir(resolveProjectRoot(state.worktreePath));
-    const next = await advanceStagedRound(ctx, state, reports, artifactsDir);
-    if (next.kind === 'fix') return this.fixReport(state, next.reason, STAGED_REPORT_SHAPE);
-    if (next.kind === 'abort') return this.fail(state, 'aborted', next.reason);
-    delete state.reportRetries;
-    if (next.kind === 'fallback') {
-      ctx.logger.warn(
-        `staged review fell back to the three-reviewer set (${next.reason}); see cli-staged-review status`,
-      );
-      delete state.pending;
-      return this.review(state, { noStaged: true });
-    }
-    return this.spawnReviewers(state, next.review);
-  }
-
-  private async fixReport(
-    state: NextStepState,
-    reason: string,
-    replyShape: string = REPORT_SHAPE,
-  ): Promise<Instruction> {
-    return fixReportOrFail(this.ctx, state, reason, replyShape);
-  }
-
-  /** Gate decision (Step 8) then Step 9 iteration or Step 10.5 + ship. */
-  private async afterVerdict(state: NextStepState): Promise<Instruction> {
-    const { ctx, deps } = this;
-    const verdict = state.verdict!;
-    if (verdict.decision === 'APPROVED') {
-      const lease = deps.leasePreflight(ctx, state);
-      if (lease.status === 'refused') {
-        if (lease.blocking) return this.fail(state, 'aborted', lease.message);
-        ctx.logger.warn(lease.message);
-      }
-      if (!state.postRebaseReviewed) {
-        const rebase = await deps.preSignRebase(ctx, state);
-        if (rebase.kind === 'failed') return this.fail(state, 'aborted', rebase.reason);
-        if (rebase.kind === 'changed') {
-          // The rebase moved content inside our files: the approval no longer binds.
-          state.postRebaseReviewed = true;
-          ctx.logger.progress(
-            'step-10.5',
-            `rebased; contentHash changed (${rebase.before} -> ${rebase.after}); re-running reviewers (1 round)`,
-          );
-          return this.review(state);
-        }
-      }
-      refreshClaimHeartbeat(ctx, state.taskIdLower, '10-signing');
-      return this.finish(state, false);
-    }
-
-    if (state.iteration < state.maxIterations) {
-      state.iteration += 1;
-      state.postRebaseReviewed = false;
-      const built = await deps.buildDeveloperPrompt({
-        ...(state.fixesPr !== undefined ? { fixesPr: state.fixesPr } : {}),
-        taskId: state.taskId,
-        task: state.task,
-        branch: state.branch,
-        worktreePath: state.worktreePath,
-        iteration: state.iteration,
-        reviewerFeedback: formatFeedback(verdict.verdicts),
-        sourceKind: 'backlog',
-        ...state.unreadResume,
-      });
-      delete state.unreadResume;
-      const file = writeRunFile(ctx, `developer-prompt-${state.iteration}.md`, built.prompt);
-      return this.spawnDeveloper(
-        state,
-        file,
-        built.model && built.modelArm !== 'default' ? built.model : undefined,
-      );
-    }
-    // Iteration cap reached: open the PR anyway, flagged for a human.
-    state.needsHumanAttention = true;
-    return this.finish(state, true);
-  }
-
-  // ── terminal states ───────────────────────────────────────────────
-
-  private async finish(state: NextStepState, needsHuman: boolean): Promise<Instruction> {
-    state.needsHumanAttention = needsHuman;
-    const result = await this.deps.ship(this.ctx, state);
-    state.phase = result.action === 'done' ? 'done' : 'aborted';
-    state.result = result;
-    delete state.pending;
-    this.save(state);
-    return result;
-  }
-
-  private async fail(
-    state: NextStepState,
-    outcome: StopInstruction['outcome'],
-    reason: string,
-    opts: { persist?: boolean; developer?: NextStepState['developer'] } = {},
-  ): Promise<StopInstruction> {
-    return failRun(this.ctx, state, outcome, reason, opts);
-  }
-
-  private save(state: NextStepState): void {
-    writeState(this.ctx.statePath, state);
-  }
 }
 
 /**

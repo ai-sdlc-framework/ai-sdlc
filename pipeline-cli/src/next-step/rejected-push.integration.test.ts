@@ -17,7 +17,7 @@ import {
 } from '../__test-helpers/next-step-fixtures.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { workflowNextStep } from '../workflow/execute-host.js';
-import { nextStep, type NextStepDeps } from './next-step.js';
+import type { NextStepDeps } from './next-step.js';
 import { matchRejectedPush, rejectedPushFile, saveRejectedPush } from './rejected-push.js';
 import { approvedWithoutReviewers } from './review-finalize.js';
 import type { NextStepContext, ReviewRoundState } from './types.js';
@@ -153,12 +153,8 @@ function deps(resumed: boolean): Partial<NextStepDeps> {
   };
 }
 
-const HOSTS = [
-  ['state machine', nextStep],
-  ['workflow engine', workflowNextStep],
-] as const;
-
-describe.skipIf(!CAN_EXEC_TMP).each(HOSTS)('rejected push, %s (AISDLC-1777)', (_name, run) => {
+describe.skipIf(!CAN_EXEC_TMP)('rejected push (AISDLC-1777)', () => {
+  const run = workflowNextStep;
   /** A first run up to and including its push. */
   async function firstRun() {
     const a = await run(ctx, { task: 'AISDLC-900' }, deps(false));

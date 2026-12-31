@@ -1,0 +1,23 @@
+{
+  "instructions": [
+    {
+      "action": "stop",
+      "taskId": "AISDLC-900",
+      "outcome": "aborted",
+      "reason": "dependency preflight failed for AISDLC-900",
+      "prUrl": null,
+      "notes": "dependency preflight failed for AISDLC-900"
+    }
+  ],
+  "exitCodes": [1],
+  "calls": {
+    "prepared": 0,
+    "finalized": 0,
+    "rebased": 0,
+    "devPrompts": [],
+    "finalizedWith": [],
+    "shipped": 0
+  },
+  "shipped": [],
+  "operatorLogs": []
+}

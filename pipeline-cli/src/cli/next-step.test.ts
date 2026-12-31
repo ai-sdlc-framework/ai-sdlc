@@ -12,7 +12,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCli } from './index.js';
-import { resetMachineDeprecationWarning } from '../workflow/execute-host.js';
 import {
   buildContext,
   defaultCliBinDir,
@@ -256,23 +255,11 @@ describe('handler', () => {
     expect(exitCode).toBe(1);
   });
 
-  it('runs the workflow engine by default (it does not leak the run state path into process.env, AISDLC-1155)', async () => {
-    delete process.env.AI_SDLC_WORKFLOW_ENGINE;
+  it('does not leak the run state path into process.env (AISDLC-1155)', async () => {
     delete process.env.AI_SDLC_WORKFLOW_STATE;
     const state = join(dir, 's.json');
     await run({ task: 'not-an-arg!', state });
     expect(process.env.AI_SDLC_WORKFLOW_STATE).toBeUndefined();
-    expect(JSON.parse(stdout).action).toBe('stop');
-  });
-
-  it('AI_SDLC_WORKFLOW_ENGINE=0 runs the legacy Machine and warns that it is deprecated', async () => {
-    resetMachineDeprecationWarning();
-    process.env.AI_SDLC_WORKFLOW_ENGINE = '0';
-    delete process.env.AI_SDLC_WORKFLOW_STATE;
-    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await run({ task: 'not-an-arg!', state: join(dir, 's.json') });
-    expect(process.env.AI_SDLC_WORKFLOW_STATE).toBeUndefined();
-    expect(err.mock.calls.flat().join('\n')).toContain('deprecated');
     expect(JSON.parse(stdout).action).toBe('stop');
   });
 

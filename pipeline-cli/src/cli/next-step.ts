@@ -1,7 +1,7 @@
 /**
  * `ai-sdlc-pipeline next-step --task <id> --state <file> [--result <file|->]`
- * (AISDLC-762). Thin yargs wrapper around the state machine in
- * `../next-step/next-step.ts`: it wires the real runner, resolves the plugin /
+ * (AISDLC-762). Thin yargs wrapper around the workflow engine in
+ * `../workflow/execute-host.ts`: it wires the real runner, resolves the plugin /
  * CLI directories, keeps stdout JSON-only and maps `stop` to exit code 1.
  *
  * @module cli/next-step
@@ -14,12 +14,7 @@ import { fileURLToPath } from 'node:url';
 import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 import { now } from '../clock.js';
 import { DEVELOPER_CLIS, freshRunRefusal, type DeveloperCli } from '../next-step/developer-cli.js';
-import { nextStep } from '../next-step/next-step.js';
-import {
-  warnMachineDeprecated,
-  workflowEngineEnabled,
-  workflowNextStep,
-} from '../workflow/execute-host.js';
+import { workflowNextStep } from '../workflow/execute-host.js';
 import type { NextStepContext } from '../next-step/types.js';
 import { defaultRunner } from '../runtime/exec.js';
 import type { PipelineLogger } from '../types.js';
@@ -110,7 +105,7 @@ export function nextStepCommand(): CommandModule {
   return {
     command: 'next-step',
     describe:
-      'AISDLC-762 — advance /ai-sdlc execute one LLM-needed instruction at a time (state machine over Steps 0-15).',
+      'AISDLC-762 — advance /ai-sdlc execute one LLM-needed instruction at a time (workflow engine over Steps 0-15).',
     builder: (y) =>
       y
         .option('task', {
@@ -163,9 +158,7 @@ export function nextStepCommand(): CommandModule {
             : resultArg === '-'
               ? await readStdin()
               : readFileSync(resolve(resultArg), 'utf8');
-        warnMachineDeprecated(process.env);
-        const run = workflowEngineEnabled(process.env) ? workflowNextStep : nextStep;
-        out = await run(buildContext(workDir, statePath), {
+        out = await workflowNextStep(buildContext(workDir, statePath), {
           task: argv.task as string,
           ...(cli !== undefined ? { cli } : {}),
           ...(result !== undefined ? { result } : {}),

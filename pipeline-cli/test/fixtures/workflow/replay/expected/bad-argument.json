@@ -1,0 +1,23 @@
+{
+  "instructions": [
+    {
+      "action": "stop",
+      "taskId": "not a task!",
+      "outcome": "aborted",
+      "reason": "invalid execute argument 'not a task!'. Accepted forms:\n  - <prefix>-<number>   e.g. 'AISDLC-393' (backlog task ID)\n  - <number> or #<number>   e.g. '612', '#612' (GitHub issue)\n  - gh:<number>   e.g. 'gh:612' (explicit GitHub issue routing)",
+      "prUrl": null,
+      "notes": "invalid execute argument 'not a task!'. Accepted forms:\n  - <prefix>-<number>   e.g. 'AISDLC-393' (backlog task ID)\n  - <number> or #<number>   e.g. '612', '#612' (GitHub issue)\n  - gh:<number>   e.g. 'gh:612' (explicit GitHub issue routing)"
+    }
+  ],
+  "exitCodes": [1],
+  "calls": {
+    "prepared": 0,
+    "finalized": 0,
+    "rebased": 0,
+    "devPrompts": [],
+    "finalizedWith": [],
+    "shipped": 0
+  },
+  "shipped": [],
+  "operatorLogs": []
+}

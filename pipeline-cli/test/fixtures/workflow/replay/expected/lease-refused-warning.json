@@ -1,0 +1,89 @@
+{
+  "instructions": [
+    {
+      "action": "spawn-developer",
+      "taskId": "AISDLC-900",
+      "role": "developer",
+      "outputShape": "{\"summary\":\"\",\"filesChanged\":[\"\"],\"commitSha\":\"<sha or null>\",\"verifications\":{\"build\":\"passed|failed|skipped\",\"test\":\"passed|failed|skipped\",\"lint\":\"passed|failed|skipped\",\"format\":\"passed|failed|skipped\"},\"acceptanceCriteriaMet\":[1],\"notes\":\"\"}",
+      "agent": "ai-sdlc:developer",
+      "iteration": 1,
+      "promptFile": "/files/developer-prompt-1.md",
+      "cwd": "<root>/.worktrees/aisdlc-900",
+      "model": "sonnet",
+      "reply": "node /cli/bin/ai-sdlc-pipeline.mjs next-step --task AISDLC-900 --state <run>/state.json --result -"
+    },
+    {
+      "action": "spawn-reviewers",
+      "taskId": "AISDLC-900",
+      "round": 1,
+      "reviewers": [
+        {
+          "role": "code-reviewer-codex",
+          "agent": "code-reviewer-codex",
+          "subagentType": "ai-sdlc:code-reviewer-codex",
+          "promptFile": "/files/review-r1-code.md",
+          "bootstrapPrompt": "Read `/files/review-r1-code.md` with the Read tool and carry out every instruction in it. The file holds your full review prompt, including the review marker you must echo in your response."
+        },
+        {
+          "role": "security-reviewer",
+          "agent": "security-reviewer",
+          "subagentType": "ai-sdlc:security-reviewer",
+          "promptFile": "/files/review-r1-sec.md",
+          "bootstrapPrompt": "Read `/files/review-r1-sec.md` with the Read tool and carry out every instruction in it. The file holds your full review prompt, including the review marker you must echo in your response.",
+          "model": "opus"
+        }
+      ],
+      "replyShape": "{\"reviewers\":[{\"agent\":\"<agent name>\",\"agentId\":\"<agentId the Agent tool returned>\",\"approved\":true|false,\"findings\":[{\"severity\":\"critical|major|minor|suggestion\",\"file\":\"\",\"line\":0,\"message\":\"\"}],\"summary\":\"\"}]}",
+      "outputShape": "{\"reviewers\":[{\"agent\":\"<role>\",\"agentId\":\"<id of the agent run>\",\"approved\":true|false,\"findings\":[{\"severity\":\"critical|major|minor|suggestion\",\"file\":\"\",\"line\":0,\"message\":\"\"}],\"summary\":\"\"}]}",
+      "reply": "node /cli/bin/ai-sdlc-pipeline.mjs next-step --task AISDLC-900 --state <run>/state.json --result -"
+    },
+    {
+      "action": "done",
+      "taskId": "AISDLC-900",
+      "branch": "ai-sdlc/aisdlc-900-demo-task",
+      "worktreePath": "<root>/.worktrees/aisdlc-900",
+      "outcome": "approved",
+      "prUrl": "https://github.com/o/r/pull/9",
+      "siblingPrUrls": [],
+      "iterations": 1,
+      "developer": {
+        "summary": "did the thing",
+        "filesChanged": ["src/a.ts"],
+        "commitSha": "abc1234",
+        "verifications": {
+          "build": "passed",
+          "test": "passed",
+          "lint": "passed",
+          "format": "passed"
+        },
+        "acceptanceCriteriaMet": [1, 2],
+        "notes": "none",
+        "verificationSummaries": {
+          "build": "passed",
+          "test": "passed",
+          "lint": "passed",
+          "format": "passed"
+        }
+      },
+      "reviews": null
+    }
+  ],
+  "exitCodes": [0, 0, 0],
+  "calls": {
+    "prepared": 1,
+    "finalized": 1,
+    "rebased": 1,
+    "devPrompts": [],
+    "finalizedWith": [["code-reviewer-codex", "security-reviewer"]],
+    "shipped": 1
+  },
+  "shipped": [
+    {
+      "iteration": 1,
+      "needsHumanAttention": false,
+      "reviewRound": 1,
+      "postRebaseReviewed": false
+    }
+  ],
+  "operatorLogs": ["warn: lease warning"]
+}

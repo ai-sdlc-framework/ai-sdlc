@@ -1,9 +1,7 @@
 /**
- * The execute-task host of the workflow engine (RFC-0056 phase 3), behind
- * the default engine path. It supplies what the engine does not own: the step
- * implementations (the same collaborators the Machine in `next-step/next-step.ts` calls),
- * the agent prompts, and the `next-step` reply protocol. With the flag off nothing here
- * runs; the Machine is untouched.
+ * The execute-task host of the workflow engine (RFC-0056 phase 3). It supplies what the
+ * engine does not own: the step implementations (the collaborators in
+ * `next-step/next-step.ts`), the agent prompts, and the `next-step` reply protocol.
  *
  * @module workflow/execute-host
  */
@@ -25,6 +23,7 @@ import {
   buildSpawnDeveloper,
   buildSpawnReviewers,
   defaultNextStepDeps,
+  developerBudgetMinutes,
   exitCodeFor,
   extractJson,
   failRun,
@@ -49,7 +48,7 @@ import {
   parseReviewReports,
   type ReviewerReport,
 } from '../next-step/review-finalize.js';
-import { checkCancelSignal, refreshClaimHeartbeat } from '../next-step/session.js';
+import { checkCancelSignal, refreshClaimHeartbeat, startHeartbeat } from '../next-step/session.js';
 import { advanceStagedRound, STAGED_REPORT_SHAPE } from '../next-step/staged-round.js';
 import type {
   Instruction,
@@ -73,33 +72,6 @@ import {
   type StepOutcome,
   type WorkflowRunState,
 } from './engine.js';
-
-/** The engine is the default (AISDLC-1077); `0` is the one-release escape hatch to the Machine. */
-export const WORKFLOW_ENGINE_FLAG = 'AI_SDLC_WORKFLOW_ENGINE';
-
-export function workflowEngineEnabled(env: NodeJS.ProcessEnv): boolean {
-  return env[WORKFLOW_ENGINE_FLAG] !== '0';
-}
-
-let deprecationWarned = false;
-
-/** Test seam: forget that the warning was already written in this process. */
-export function resetMachineDeprecationWarning(): void {
-  deprecationWarned = false;
-}
-
-/** One warning per process when the escape hatch selects the legacy Machine. */
-export function warnMachineDeprecated(
-  env: NodeJS.ProcessEnv,
-  write: (line: string) => void = (l) => console.error(l),
-): void {
-  if (workflowEngineEnabled(env) || deprecationWarned) return;
-  deprecationWarned = true;
-  write(
-    `warning: ${WORKFLOW_ENGINE_FLAG}=0 runs the legacy Machine, which is deprecated and ` +
-      'will be removed after one release; unset it to use the workflow engine (RFC-0056).',
-  );
-}
 
 /** Impl ids the execute host implements: the 14 steps of the default document. */
 export const EXECUTE_IMPLS: ReadonlySet<string> = new Set([
@@ -249,7 +221,7 @@ class ExecuteHost implements EngineHost {
     }
   }
 
-  /** Steps 0-5 in one call (the Machine's `start`), then the resume-unchanged shortcut. */
+  /** Steps 0-5 in one call, then the resume-unchanged shortcut. */
   private async init(run: WorkflowRunState): Promise<StepOutcome> {
     const { ctx, deps } = this;
     ctx.logger.progress('step-1', `detected ARG_FORM=backlog-task (${this.taskArg})`);
@@ -357,6 +329,13 @@ class ExecuteHost implements EngineHost {
     }
     state.developer = gate.developer;
     recordDeveloperResponseOf(state);
+    if (await this.overBudgetIterate(run)) {
+      return {
+        kind: 'invalidate',
+        nodes: ['develop', 'parse'],
+        detail: 'developer round over budget',
+      };
+    }
     if (state.developerRoundPending) {
       // AISDLC-1053: the ordered round ran; pick the review from the new patch id.
       delete state.developerRoundPending;
@@ -367,7 +346,48 @@ class ExecuteHost implements EngineHost {
     return { kind: 'ok' };
   }
 
-  /** Step 7: the Machine's `review()` up to the point where reviewers are spawned. */
+  /**
+   * AISDLC-1219 (DEC-0392): a developer round longer than its budget is an `iterate-needed` note
+   * carrying the elapsed minutes. The next round reuses this worktree; nothing restarts from zero.
+   * The round counts as a pass of the loop, so it spends the iteration cap.
+   */
+  private async overBudgetIterate(run: WorkflowRunState): Promise<boolean> {
+    const { ctx, deps } = this;
+    const state = this.s;
+    if (!state.developerSpawnedAt || state.iteration >= state.maxIterations) return false;
+    const elapsedMin = Math.round(
+      (ctx.now().getTime() - Date.parse(state.developerSpawnedAt)) / 60000,
+    );
+    const budget = developerBudgetMinutes(ctx.env);
+    if (!(elapsedMin > budget)) return false;
+    const note = `iterate-needed: the developer round took ${elapsedMin} minutes, over the ${budget} minute budget (DEC-0392). Continue in the existing worktree ${state.worktreePath}; its commits and files stay, do not start over.`;
+    ctx.logger.warn(note);
+    state.iteration += 1;
+    state.postRebaseReviewed = false;
+    const built = await deps.buildDeveloperPrompt({
+      ...(state.fixesPr !== undefined ? { fixesPr: state.fixesPr } : {}),
+      taskId: state.taskId,
+      task: state.task,
+      branch: state.branch,
+      worktreePath: state.worktreePath,
+      iteration: state.iteration,
+      reviewerFeedback: note,
+      sourceKind: 'backlog',
+    });
+    const file = writeRunFile(ctx, `developer-prompt-${state.iteration}.md`, built.prompt);
+    run.scratch.devPrompt = {
+      file,
+      ...(built.model && built.modelArm !== 'default' ? { model: built.model } : {}),
+    };
+    const loop = this.prepared.edges.find((e) => e.loop);
+    if (loop) {
+      const key = `${loop.from}->${loop.to}`;
+      run.loops[key] = (run.loops[key] ?? 0) + 1;
+    }
+    return true;
+  }
+
+  /** Step 7: up to the point where reviewers are spawned. */
   private async plan(run: WorkflowRunState): Promise<StepOutcome> {
     const { ctx, deps } = this;
     const state = this.s;
@@ -393,6 +413,8 @@ class ExecuteHost implements EngineHost {
       return { kind: 'halt', instruction: await failRun(ctx, state, 'aborted', prep.reason) };
     }
     state.review = prep.review;
+    // AISDLC-1335: the recorded-round plan names the round everywhere.
+    state.reviewRound = prep.review.round;
     state.classifierLine = prep.classifierLine;
     if (prep.kind === 'nothing-to-spawn') {
       state.verdict = await aggregateRound(prep.verdicts, prep.review.harnessNote);
@@ -489,6 +511,7 @@ class ExecuteHost implements EngineHost {
       refreshClaimHeartbeat(ctx, state.taskIdLower, '05-dev-running');
       const instruction = buildSpawnDeveloper(ctx, state, dev.file, dev.model);
       state.phase = 'awaiting-developer';
+      state.developerSpawnedAt = ctx.now().toISOString();
       state.pending = instruction;
       return { kind: 'spawn', instruction };
     }
@@ -675,8 +698,8 @@ class ExecuteHost implements EngineHost {
 const BASE_REF_ENV = 'AI_SDLC_WORKFLOW_BASE_REF';
 
 /**
- * `next-step` through the engine. Same inputs, same instruction protocol and the same
- * exit codes as `nextStep()`; the golden replay test holds the two in step.
+ * Advance the run by one `next-step` call. The golden replay test pins the instruction
+ * sequences and exit codes.
  */
 export async function workflowNextStep(
   ctx: NextStepContext,
@@ -700,6 +723,8 @@ async function runEngine(
   const refusal = existing && otherCliRefusal(existing, input.cli);
   if (existing && refusal) return stop(existing.taskId, refusal);
   const host = new ExecuteHost(ctx, deps, existing?.taskId ?? input.task.trim());
+  // AISDLC-1592: keep the claim heartbeat fresh while a long step runs.
+  const stopHeartbeat = startHeartbeat(ctx, () => host.state?.taskIdLower);
   try {
     return existing === null ? await start(host, input) : await resumeRun(host, existing, input);
   } catch (err) {
@@ -710,6 +735,8 @@ async function runEngine(
     const reason = err instanceof Error ? err.message : String(err);
     await rollbackStatus(ctx, state);
     return failRun(ctx, state, 'aborted', reason);
+  } finally {
+    stopHeartbeat();
   }
 }
 
@@ -768,6 +795,18 @@ async function resumeRun(
     );
   }
   if ((s.phase === 'done' || s.phase === 'aborted') && s.result) return s.result;
+  const wf = s.workflow;
+  if (!wf) {
+    // Not persisted: the refused run's state stays as it was.
+    return failRun(
+      ctx,
+      s,
+      'aborted',
+      `state file ${ctx.statePath} was written by the legacy state machine, which has been ` +
+        'removed; start a fresh run with --fresh (or delete the state file)',
+      { persist: false },
+    );
+  }
   if (input.result === undefined || input.result.trim() === '') {
     // Nothing to act on: re-emit the pending instruction (idempotent re-call).
     if (s.pending) return s.pending;
@@ -775,16 +814,6 @@ async function resumeRun(
   }
   if (s.phase !== 'awaiting-developer' && s.phase !== 'awaiting-reviewers') {
     return failRun(ctx, s, 'aborted', `unexpected phase ${s.phase}`);
-  }
-  const wf = s.workflow;
-  if (!wf) {
-    return failRun(
-      ctx,
-      s,
-      'aborted',
-      `state file ${ctx.statePath} was written by the Machine, not the workflow engine; ` +
-        `set ${WORKFLOW_ENGINE_FLAG}=0 to finish this run, or start a fresh one (--fresh)`,
-    );
   }
   host.run = wf;
   host.prepared = await load(host, wf.baseSha, {

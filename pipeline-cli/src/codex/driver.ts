@@ -33,7 +33,6 @@ import { now as clockNow } from '../clock.js';
 import {
   extractJson,
   failRun,
-  nextStep,
   readState,
   rollbackStatus,
   type NextStepDeps,
@@ -51,7 +50,7 @@ import { parseExecuteArg } from '../next-step/args.js';
 import { loadCodexTable, type CodexTable, type LoadTableOptions } from '../routing/load-table.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
-import { workflowEngineEnabled, workflowNextStep } from '../workflow/execute-host.js';
+import { workflowNextStep } from '../workflow/execute-host.js';
 import { blockedChanges, commitDeveloperWork, readGitPointer } from './commit.js';
 import { runCodexAgent, runProcess, type CodexAgentResult } from './exec.js';
 import { codexPreflight } from './preflight.js';
@@ -584,10 +583,9 @@ export async function runCodexTask(options: CodexDriverOptions): Promise<Instruc
     rmSync(ctx.statePath, { force: true });
     rmSync(ctx.filesDir, { recursive: true, force: true });
   }
-  const advance = workflowEngineEnabled(ctx.env) ? workflowNextStep : nextStep;
   let result: string | undefined;
   for (let n = 0; n < MAX_INSTRUCTIONS; n++) {
-    const { instruction } = await advance(
+    const { instruction } = await workflowNextStep(
       ctx,
       { task, cli: 'codex', codexDriver: true, ...(result !== undefined ? { result } : {}) },
       options.deps,

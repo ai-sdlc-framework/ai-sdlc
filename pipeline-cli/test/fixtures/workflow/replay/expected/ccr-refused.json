@@ -1,0 +1,23 @@
+{
+  "instructions": [
+    {
+      "action": "stop",
+      "taskId": "AISDLC-900",
+      "outcome": "aborted",
+      "reason": "/ai-sdlc execute cannot run in a CCR remote sandbox. (CLAUDE_REMOTE_EXECUTION=1 detected)\n\nRemote sandboxes are read-only by design. They lack:\n  - ~/.ai-sdlc/signing-key.pem (operator-machine-local, never in CCR)\n  - Plugin install (no mcp__plugin_ai-sdlc_ai-sdlc__* tools)\n  - Worktree filesystem (sandbox layout differs)\n  - Operator filesystem (.ai-sdlc/trusted-reviewers.yaml pubkeys)\n\nSupported alternatives from a CCR sandbox:\n  1. File a backlog task for local pickup: mcp__backlog__task_create (works in CCR)\n  2. File a GitHub issue for local pickup: mcp__github__create_issue (works in CCR)\nThen run /ai-sdlc execute <task-id> from a LOCAL Claude Code session.\n\nSee: docs/operations/remote-agents-readonly.md",
+      "prUrl": null,
+      "notes": "/ai-sdlc execute cannot run in a CCR remote sandbox. (CLAUDE_REMOTE_EXECUTION=1 detected)\n\nRemote sandboxes are read-only by design. They lack:\n  - ~/.ai-sdlc/signing-key.pem (operator-machine-local, never in CCR)\n  - Plugin install (no mcp__plugin_ai-sdlc_ai-sdlc__* tools)\n  - Worktree filesystem (sandbox layout differs)\n  - Operator filesystem (.ai-sdlc/trusted-reviewers.yaml pubkeys)\n\nSupported alternatives from a CCR sandbox:\n  1. File a backlog task for local pickup: mcp__backlog__task_create (works in CCR)\n  2. File a GitHub issue for local pickup: mcp__github__create_issue (works in CCR)\nThen run /ai-sdlc execute <task-id> from a LOCAL Claude Code session.\n\nSee: docs/operations/remote-agents-readonly.md"
+    }
+  ],
+  "exitCodes": [1],
+  "calls": {
+    "prepared": 0,
+    "finalized": 0,
+    "rebased": 0,
+    "devPrompts": [],
+    "finalizedWith": [],
+    "shipped": 0
+  },
+  "shipped": [],
+  "operatorLogs": []
+}

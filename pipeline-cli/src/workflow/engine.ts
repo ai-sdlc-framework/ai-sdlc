@@ -588,7 +588,7 @@ export class WorkflowEngine {
   }
 
   private loopFull(e: EngineEdge): boolean {
-    // `max` is the cap on passes through the loop body (the Machine's iteration cap).
+    // `max` is the cap on passes through the loop body (the developer iteration cap).
     return (this.run.loops[`${e.from}->${e.to}`] ?? 0) + 1 >= (e.loop?.max ?? 1);
   }
 

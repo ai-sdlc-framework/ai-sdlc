@@ -1,24 +1,21 @@
 # Workflow engine (RFC-0056 phase 3)
 
-The workflow engine is the default (AISDLC-1077): `ai-sdlc-pipeline next-step` runs it with no
+`ai-sdlc-pipeline next-step` runs the workflow engine (AISDLC-1077) with no
 environment flag (`pipeline-cli/src/workflow/engine.ts`, host in `execute-host.ts`), so every
 execute round gets the iteration cap, the review fan-out cap, the hygiene nodes and the frozen set.
 
-## Default, escape hatch, deprecation
+## One path
 
-- Default: engine. Run state holds `workflow.records`; the sign step adds `workflowDigest`.
-- Escape hatch: `AI_SDLC_WORKFLOW_ENGINE=0` runs the legacy Machine in `next-step/next-step.ts`
-  and prints one deprecation warning per process on stderr. Only the exact value `0` selects the
-  Machine; any other value (`false`, `off`, empty) keeps the engine.
-- Deprecation: the escape hatch and the Machine are removed after one release. A state file begun
-  by one path cannot be resumed by the other; start a fresh run (`--fresh`).
+The engine is the only `next-step` driver. The legacy state machine and its environment escape
+hatch were removed (AISDLC-1940). A state file begun by the state machine has no `workflow` key
+and is refused; start a fresh run with `--fresh`, or delete the state file.
 
 ## Reading a run's engine records
 
 Open the state JSON (`--state`, default under `.ai-sdlc/`): `workflow.path/sha256/baseSha` name the
 document, `workflow.records[]` has one entry per node run (node id, outcome, iteration), and
 `workflow.pending` is the instruction awaiting a reply. The signed envelope carries the same
-`workflowDigest`. An absent `workflow` key means the Machine produced the state.
+`workflowDigest`. An absent `workflow` key means the removed state machine produced the state.
 
 ## What the engine does
 
@@ -31,9 +28,9 @@ document, `workflow.records[]` has one entry per node run (node id, outcome, ite
   a fan-out whose `expect` is not `all` (a missing reviewer return fails the join closed).
 - Per call: computes the ready set over a Kahn order, runs `step` and `anchor` nodes in process,
   returns the first `agent` or `fanout` node as one spawn instruction (the same `--result` reply
-  protocol as the Machine).
+  protocol for every node).
 - Persists one record per node run in the state JSON under `workflow.records`; a resume replays
-  them. The loop `max` on an edge is the cap on developer passes (the Machine's iteration cap);
+  them. The loop `max` on an edge is the cap on developer passes (the developer iteration cap);
   when it is spent the run opens the PR flagged `needs-human-attention`.
 
 ## Non-gating (shadow) nodes
@@ -57,9 +54,10 @@ Envelopes without the field verify unchanged. The three path-exclusion lists
 
 ## Replay gate
 
-`pipeline-cli/src/workflow/replay.test.ts` runs in `pnpm test` and drives both paths over the
-fixtures in `pipeline-cli/test/fixtures/workflow/replay/`, asserting identical instruction
-sequences, exit codes and collaborator calls. Add a fixture for every Machine behaviour.
+`pipeline-cli/src/workflow/replay.test.ts` runs in `pnpm test` and drives the engine over the
+fixtures in `pipeline-cli/test/fixtures/workflow/replay/`, comparing instruction sequences, exit
+codes, collaborator calls and operator log lines with the recorded results in `expected/`. Change a
+recorded result only when the behaviour is meant to change.
 
 ## Removed with this phase
 

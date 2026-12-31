@@ -192,7 +192,7 @@ export interface NextStepState {
   pending?: SpawnDeveloperInstruction | SpawnReviewersInstruction | FixReportInstruction;
   /** Final result once `phase` is `done` or `aborted`. */
   result?: DoneInstruction | StopInstruction;
-  /** RFC-0056 phase 3: node records of a run driven by the workflow engine; absent for the Machine. */
+  /** RFC-0056 phase 3: node records of a run driven by the workflow engine. */
   workflow?: WorkflowRunState;
 }
 

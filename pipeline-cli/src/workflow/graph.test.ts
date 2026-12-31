@@ -7,7 +7,7 @@ import { DEFAULT_MAX_ITERATIONS } from '../steps/09-iterate.js';
 import { buildExecuteGraph, MACHINE_STEPS, renderMermaid, renderYaml } from './graph.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// Numbered step files the Machine never visits (no metadata by design).
+// Numbered step files the pipeline never visits (no metadata by design).
 const NOT_VISITED = new Set([
   '00-sweep.ts',
   '00-worktree-disposition.ts',
@@ -16,7 +16,7 @@ const NOT_VISITED = new Set([
 ]);
 
 describe('workflow graph', () => {
-  it('step ids equal the node impls the Machine visits', () => {
+  it('step ids equal the node impls the pipeline visits', () => {
     const ids = MACHINE_STEPS.map((s) => s.id).sort();
     const impls = Object.values(buildExecuteGraph().spec.nodes)
       .filter((n) => n.kind === 'step')

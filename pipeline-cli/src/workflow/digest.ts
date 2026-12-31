@@ -26,7 +26,7 @@ export function sha256Hex(text: string): string {
 
 /**
  * The digest of the run recorded in a `next-step` state file, or `undefined` when
- * the file is missing, unreadable, or holds no engine records (the Machine ran).
+ * the file is missing, unreadable, or holds no engine records.
  */
 export function workflowDigestFromStateFile(statePath: string): WorkflowDigest | undefined {
   if (!existsSync(statePath)) return undefined;
