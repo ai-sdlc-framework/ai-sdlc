@@ -13,6 +13,7 @@ priority: medium
 dependencies:
   - AISDLC-1920
   - AISDLC-1922
+  - AISDLC-1981
 assumes: [RFC-0074]
 blocked:
   reason: >-
