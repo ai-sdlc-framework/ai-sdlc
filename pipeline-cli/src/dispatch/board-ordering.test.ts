@@ -3,6 +3,7 @@
  */
 
 import {
+  mkdirSync,
   mkdtempSync,
   rmSync,
   writeFileSync,
@@ -80,6 +81,16 @@ beforeEach(() => {
 });
 afterEach(() => removeFixtureDir(path.dirname(board)));
 
+/** A board under the same temp root that opts back into `ranking: legacy` (removed with it). */
+function legacyBoard(): string {
+  const root = path.dirname(board);
+  const legacy = path.join(root, '.ai-sdlc', 'dispatch');
+  mkdirSync(path.join(root, 'backlog'), { recursive: true });
+  ensureBoardDirs(legacy);
+  writeFileSync(path.join(root, '.ai-sdlc', 'dispatch.yaml'), 'ranking: legacy\n');
+  return legacy;
+}
+
 describe('claim rules', () => {
   it('holds a manifest until every after id has a success verdict in done/', () => {
     writeManifest(board, mk('T-2', { after: ['T-1'] }));
@@ -133,6 +144,7 @@ describe('claim rules', () => {
   });
 
   it('claims by wave, then priority (lower first, absent last), then enqueue time', () => {
+    const board = legacyBoard();
     const specs: [string, Partial<DispatchManifest>, number][] = [
       ['T-1', { wave: 2 }, 1],
       ['T-2', { wave: 1, priority: 3 }, 2],
@@ -160,6 +172,7 @@ describe('claim rules', () => {
   });
 
   it('treats a malformed priority as absent so the order stays total', () => {
+    const board = legacyBoard();
     for (const [id, raw, t] of [
       ['T-1', '"abc"', 1],
       ['T-2', '2', 2],
@@ -728,6 +741,7 @@ describe('task id validation', () => {
 
 describe('legacy manifests', () => {
   it('claim in FIFO order and validate against the schema', () => {
+    const board = legacyBoard();
     const schemaPath = resolve(
       dirname(fileURLToPath(import.meta.url)),
       '..',

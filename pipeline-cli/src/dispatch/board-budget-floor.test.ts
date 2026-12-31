@@ -79,9 +79,9 @@ describe('claimNext honours the budget priority floor (RFC-0062 OQ-1)', () => {
     expect(claimNext(board, 'in-session-agent', now).claimed).toBe(false);
     // Recovery: utilization back under the first sample, no projection.
     await sample(40, clock + 6 * 60_000);
-    // A low task is claimable again.
-    const resumed = claimNext(board, 'in-session-agent', now);
-    expect(resumed.claimed && resumed.manifest?.taskId).toBe('AISDLC-1');
+    // Medium and low tasks are claimable again.
+    const resumed = [1, 2].map(() => claimNext(board, 'in-session-agent', now));
+    expect(resumed.map((r) => r.claimed && r.manifest?.taskId)).toEqual(['AISDLC-2', 'AISDLC-1']);
   });
 
   it('claims critical and highest tasks under a high floor', async () => {

@@ -86,8 +86,60 @@ describe('effective-priority ranking', () => {
     expect(res.manifest?.taskId).toBe('AISDLC-1');
   });
 
-  it('legacy mode keeps the old order and reports the divergence', () => {
-    const board = mkRepo(null, fixture);
+  it('with no config file the board orders by the RFC-0062 tuple', () => {
+    const board = mkRepo(null, [
+      { id: 'AISDLC-1', priority: 'low' },
+      { id: 'AISDLC-2', priority: 'critical', deps: ['AISDLC-1'] },
+      { id: 'AISDLC-3', priority: 'high' },
+      { id: 'AISDLC-4', priority: 'medium' },
+      { id: 'AISDLC-5', priority: 'medium' },
+      { id: 'AISDLC-6', priority: 'medium', deps: ['AISDLC-5'] },
+      { id: 'AISDLC-7', priority: 'critical' },
+    ]);
+    // Enqueue order is the reverse of the expected claim order.
+    enqueue(
+      board,
+      {
+        'AISDLC-4': 1000,
+        'AISDLC-5': 2000,
+        'AISDLC-3': 3000,
+        'AISDLC-1': 4000,
+        'AISDLC-7': 5000,
+      },
+      { 'AISDLC-7': { wave: 1 } },
+    );
+    expect(peekQueueOrder(board).map((e) => e.taskId)).toEqual([
+      'AISDLC-1',
+      'AISDLC-3',
+      'AISDLC-5',
+      'AISDLC-4',
+      'AISDLC-7',
+    ]);
+    expect(rankingShadow(board)).toBeUndefined();
+  });
+
+  it('ranking: legacy keeps wave, manifest priority, enqueue time', () => {
+    const board = mkRepo('legacy', fixture);
+    enqueue(
+      board,
+      { 'AISDLC-9': 1000, 'AISDLC-8': 2000, 'AISDLC-7': 3000, 'AISDLC-6': 4000 },
+      {
+        'AISDLC-9': { wave: 1, priority: 0 },
+        'AISDLC-8': { priority: 2 },
+        'AISDLC-7': { priority: 2 },
+        'AISDLC-6': { priority: 1 },
+      },
+    );
+    expect(peekQueueOrder(board).map((e) => e.taskId)).toEqual([
+      'AISDLC-6',
+      'AISDLC-8',
+      'AISDLC-7',
+      'AISDLC-9',
+    ]);
+  });
+
+  it('legacy mode reports the divergence', () => {
+    const board = mkRepo('legacy', fixture);
     enqueue(
       board,
       { 'AISDLC-3': 1000, 'AISDLC-1': 2000 },
@@ -119,7 +171,7 @@ describe('effective-priority ranking', () => {
   });
 
   it('shadow line says identical when orders agree', () => {
-    const board = mkRepo(null, [{ id: 'AISDLC-1', priority: 'high' }]);
+    const board = mkRepo('legacy', [{ id: 'AISDLC-1', priority: 'high' }]);
     enqueue(board, { 'AISDLC-1': 1000 });
     expect(rankingShadow(board)).toBe('ranking: identical');
   });
@@ -136,7 +188,7 @@ describe('ranking helpers', () => {
   });
 
   it('critical sorts first in legacy mode', () => {
-    const board = mkRepo(null, []);
+    const board = mkRepo('legacy', []);
     enqueue(
       board,
       { 'AISDLC-1': 1000, 'AISDLC-2': 2000 },
@@ -161,11 +213,14 @@ describe('ranking helpers', () => {
   });
 
   it('readRankingMode tolerates bad config and no root', () => {
-    expect(readRankingMode(undefined)).toBe('legacy');
+    expect(readRankingMode(undefined)).toBe('effective-priority');
     const board = mkRepo(null, []);
     const root = path.dirname(path.dirname(board));
-    writeFileSync(path.join(root, '.ai-sdlc', 'dispatch.yaml'), ': : [');
-    expect(readRankingMode(root)).toBe('legacy');
+    expect(readRankingMode(root)).toBe('effective-priority');
+    for (const body of [': : [', '', 'other: 1\n', 'ranking: nonsense\n']) {
+      writeFileSync(path.join(root, '.ai-sdlc', 'dispatch.yaml'), body);
+      expect(readRankingMode(root)).toBe('effective-priority');
+    }
   });
 
   it('shadowLine handles unequal lengths', () => {
