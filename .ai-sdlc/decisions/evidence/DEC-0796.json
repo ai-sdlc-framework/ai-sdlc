@@ -1,0 +1,673 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0796",
+  "draftSha256": "4274f87468806921721c5ef593b5de16809be4dd297840ca480beb36312bcfa8",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-31T10:14:39Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "A stored Codex review counts for nothing",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/codex-execution-path.md",
+        "line": 165,
+        "quote": "stores a `read-only` Codex review beside it in the run folder. It counts for"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "Nine named checks decide whether a Codex review is proven; any failure means no verdict",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 3,
+        "quote": "checks over three files. Any failure means no verdict."
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "The nine checks come from the operator answer to RFC-0074 OQ-3 (DEC-0750, option a)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": ". .ai-sdlc/dispatch/cli-env.sh && node \"$PIPELINE_CLI_BIN/cli-decisions.mjs\" show DEC-0750 | grep -E \"answer:|a \\(recommended\\)\"",
+        "output": "answer:      a by operator:dominique at 2026-12-29T16:45:16.719Z\n  - a (recommended): The Codex session file plus a record by the pipeline that started it. It builds a reader, a start record, one Codex hook and nine checks. Undo is easy: Codex reviews stop counting.",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "AISDLC-1920 required that a reviewer gets read-only and no MCP tool that can write",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1920 - codex task driver.md",
+        "line": 41,
+        "quote": "A reviewer gets `read-only` and no MCP tool that can write."
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "The driver starts a reviewer with --ignore-user-config",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/exec.ts",
+        "line": 97,
+        "quote": "...(writes ? [] : ['--ignore-user-config', '--ignore-rules']),"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "The driver starts a reviewer with plugins disabled",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/exec.ts",
+        "line": 85,
+        "quote": "const disabled = writes ? DISABLED_FEATURES : [...DISABLED_FEATURES, 'plugins'];"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "The reviewer isolation arguments arrived with AISDLC-1920",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git log --format=\"%h %s\" -S\"--ignore-user-config\" -- pipeline-cli/src/codex/exec.ts",
+        "output": "c20db1f34 feat(pipeline-cli): a driver runs one task in Codex, one sandboxed process per agent (AISDLC-1920) (#4533)",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "Checks 6 and 9 fail in every real trial",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/codex-execution-path.md",
+        "line": 187,
+        "quote": "ignored. Real trials therefore fail `age` and `hook-marker`. The pipeline never"
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "The reviews of the AISDLC-1923 tasks run in Claude Code",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1923 - three real codex tasks.md",
+        "line": 36,
+        "quote": "Their reviews run in Claude Code."
+      }
+    },
+    {
+      "id": "f10",
+      "claim": "AISDLC-1923 leaves whether a Codex review counts to the security reviewer",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1923 - three real codex tasks.md",
+        "line": 41,
+        "quote": "and letting a Codex review count. The security reviewer decides on that with the replay result."
+      }
+    },
+    {
+      "id": "f11",
+      "claim": "Check 6 (age) measures from the marker",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 332,
+        "quote": "return 'there is no start marker to measure from';"
+      }
+    },
+    {
+      "id": "f12",
+      "claim": "Check 9 (hook-marker) needs the marker",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 355,
+        "quote": "return 'the session-start hook wrote no marker for this session';"
+      }
+    },
+    {
+      "id": "f13",
+      "claim": "The marker is written by a session-start hook of the plugin",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/codex-session-start.js",
+        "line": 4,
+        "quote": "Writes one marker for each NEW Codex session"
+      }
+    },
+    {
+      "id": "f14",
+      "claim": "That hook does not run in the isolated reviewer process",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/codex-execution-path.md",
+        "line": 185,
+        "quote": "`--ignore-user-config --disable plugins`, so the plugin's `SessionStart` hook"
+      }
+    },
+    {
+      "id": "f15",
+      "claim": "Hook trust is given by the user; ai-sdlc never writes a trust record",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/codex-execution-path.md",
+        "line": 109,
+        "quote": "you can do this: ai-sdlc never writes a trust record and never skips the trust"
+      }
+    },
+    {
+      "id": "f16",
+      "claim": "The text of PR #4546 reports one real session, on a made-up diff, in which checks 6 and 9 failed and the other seven passed",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4546 --json body -q .body | sed -n '/## One real read-only session/,/^passed false/p'",
+        "output": "## One real read-only session on `gpt-6-luna`\n\n`codex exec` with the driver's reviewer arguments, `code-reviewer` instructions from `origin/main`, a two-line made-up diff. Session `01a2cb4f-fafa-7d01-966a-0727864dc2a1`:\n\n```\n1 session-id pass\n2 new-session pass\n3 round-marker-and-commit pass\n4 role-instructions pass\n5 outside-the-sandbox pass\n6 age FAIL check 6 (age): there is no start marker to measure from\n7 read-only-single-turn pass\n8 final-answer pass\n9 hook-marker FAIL check 9 (hook-marker): the session-start hook wrote no marker for this session\npassed false",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f17",
+      "claim": "The proof result is a trial; nothing there writes a verdict record",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 9,
+        "quote": "The result is a TRIAL: nothing here writes a verdict record, and no merge gate"
+      }
+    },
+    {
+      "id": "f18",
+      "claim": "No merge gate reads the trial",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 10,
+        "quote": "reads it. Known limit, as for the Claude Code evidence: a program outside the"
+      }
+    },
+    {
+      "id": "f19",
+      "claim": "A test in preflight.test.ts forbids shipping the trust bypass flag or a trust record",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/preflight.test.ts",
+        "line": 184,
+        "quote": "it('never passes the trust bypass flag and never writes a trust record', () => {"
+      }
+    },
+    {
+      "id": "f20",
+      "claim": "AISDLC-1983 hardens the checks and probes a separate Codex home for reviewers, shipping no code for the probe",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr diff 4549 | grep -E '^\\+- \\*\\*(Harden|Probe)|^\\+title|^\\+\\*\\*Not in this task'",
+        "output": "+title: 'fix(pipeline-cli): harden the Codex review proof, and find out whether a separate Codex home lets the marker hook run'\n+- **Harden the reader.** Check 7 fails when `permission_profile` is missing, and accepts only known values of it. The MCP call test of check 5 also matches `payload.type`. Check 5 also tests that the session file and the `used` folder lie outside every folder a sandboxed agent can write to.\n+- **Harden `mainInstructionsOf`.** Tell a target ref that does not exist from a role file that is absent on it. Only the second may fall back to the agent file of the installed plugin.\n+- **Probe a separate `CODEX_HOME` for reviewers**, by hand and with no code shipped: a folder that holds only the sign-in and the marker hook, with no MCP server and no other plugin, whose hook the user trusted through the review screen of Codex. Start one reviewer there without `--ignore-user-config`. Record whether the hook fires, whether any MCP tool is offered, and whether signing in twice is needed.\n+**Not in this task.** Passing a hook trust record or a trust bypass flag, loading the user config for reviewers, changing the nine checks, and letting a Codex review count.",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f21",
+      "claim": "Undo basis: the reviewer start arguments are built in one function",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/exec.ts",
+        "line": 67,
+        "quote": "export function codexExecArgs(a: CodexArgs): string[] {"
+      }
+    },
+    {
+      "id": "f22",
+      "claim": "Codex 0.177.3 ran a (user) hook under --ignore-user-config only when the caller passed the trust record",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4546 --json body -q .body | grep 'Tried with Codex'",
+        "output": "Tried with Codex 0.177.3 against an unreachable model provider: a user hook does not fire with `--ignore-user-config` (hook trust lives in the ignored config). It fires only when the caller passes the trust record itself on the command line, which this repository forbids (shipped-code test in `driver.test.ts`). The other route, loading the user config and switching off each MCP server and plugin, loosens the reviewer isolation of AISDLC-1920. Neither was done; the choice needs a planner decision.",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f23",
+      "claim": "The documentation says the pipeline never supplies a trust record itself",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/codex-execution-path.md",
+        "line": 188,
+        "quote": "supplies a trust record itself. Closing the gap needs a way to load this one"
+      }
+    },
+    {
+      "id": "f24",
+      "claim": "An MCP server runs outside the sandbox of the agent",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1981 - close the isolation and test gaps of the Codex driver.md",
+        "line": 31,
+        "quote": "An MCP server runs outside the sandbox of the agent."
+      }
+    },
+    {
+      "id": "f25",
+      "claim": "Today only the developer gets a list of user MCP servers to switch off",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/exec.ts",
+        "line": 230,
+        "quote": "mcpServers: writes ? userMcpServers(run.codexHome) : [],"
+      }
+    },
+    {
+      "id": "f26",
+      "claim": "The separate Codex home folder is untested and AISDLC-1983 probes it",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr diff 4549 | grep -E '^\\+- \\*\\*Probe|^\\+- \\[ \\] #6'",
+        "output": "+- **Probe a separate `CODEX_HOME` for reviewers**, by hand and with no code shipped: a folder that holds only the sign-in and the marker hook, with no MCP server and no other plugin, whose hook the user trusted through the review screen of Codex. Start one reviewer there without `--ignore-user-config`. Record whether the hook fires, whether any MCP tool is offered, and whether signing in twice is needed.\n+- [ ] #6 `docs/operations/codex-execution-path.md` states the result of the probe with the Codex version and the commands, or why the probe could not be run.",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f27",
+      "claim": "Each check is reported by its own number and name",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 371,
+        "quote": "detail: why === null ? '' : `check ${i + 1} (${name}): ${why}`,"
+      }
+    },
+    {
+      "id": "f28",
+      "claim": "The preflight guards include the marker hook",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/preflight.ts",
+        "line": 33,
+        "quote": "const SESSION_HOOK = 'codex-session-start.sh';"
+      }
+    },
+    {
+      "id": "f29",
+      "claim": "The preflight refuses an absent guard",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/preflight.ts",
+        "line": 231,
+        "quote": "if (!hook) return `${script} is missing`;"
+      }
+    },
+    {
+      "id": "f30",
+      "claim": "The preflight refuses an untrusted guard",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/preflight.ts",
+        "line": 234,
+        "quote": "return `${script} is untrusted`;"
+      }
+    },
+    {
+      "id": "f31",
+      "claim": "The user trusts all hooks of the plugin in one step",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/codex-execution-path.md",
+        "line": 108,
+        "quote": "hooks and choose \"Trust all and continue\". Leave every ai-sdlc hook on. Only"
+      }
+    },
+    {
+      "id": "f32",
+      "claim": "The code gives no verdict unless every check passed",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 376,
+        "quote": "const answer = passed ? answerOf(session as Session) : null;"
+      }
+    },
+    {
+      "id": "f33",
+      "claim": "RFC-0074: no Codex review counts until the security reviewer has accepted the reader",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0074-codex-cli-port.md",
+        "line": 213,
+        "quote": "No review from a Codex run counts at the merge gate until the security reviewer has accepted the"
+      }
+    },
+    {
+      "id": "f34",
+      "claim": "The driver only stores the trial result and logs it",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/codex/driver.ts",
+        "line": 447,
+        "quote": "writeProofFile(join(dirs.trials, name), result);"
+      }
+    },
+    {
+      "id": "d1",
+      "claim": "The proof reader exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "proof reader",
+      "exists": {
+        "path": "pipeline-cli/src/attestation/codex-review-proof.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "claim": "The reviewer start arguments are in exec.ts",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "reviewer start arguments",
+      "exists": {
+        "path": "pipeline-cli/src/codex/exec.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "claim": "The marker hook exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "marker hook",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/codex-session-start.js"
+      }
+    },
+    {
+      "id": "d4",
+      "claim": "The preflight exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "preflight",
+      "exists": {
+        "path": "pipeline-cli/src/codex/preflight.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "claim": "The test that forbids a trust record exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "shipped-code test",
+      "exists": {
+        "path": "pipeline-cli/src/codex/preflight.test.ts"
+      }
+    },
+    {
+      "id": "d6",
+      "claim": "The follow-up is AISDLC-1983",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "follow-up task: hardening and reviewer home probe",
+      "prerequisite": "AISDLC-1983"
+    },
+    {
+      "id": "f35",
+      "claim": "Check 2 (new-session) compares the marker only when there is one",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/attestation/codex-review-proof.ts",
+        "line": 302,
+        "quote": "if (marker && (marker.source !== 'startup' || !(firedMs >= startedMs - SKEW_MS))) {"
+      }
+    },
+    {
+      "id": "f36",
+      "claim": "AISDLC-1983 does not switch the driver, even if the probe works",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1983 - harden the Codex review proof and probe a reviewer home.md",
+        "line": 41,
+        "quote": "do not switch the driver in this task"
+      }
+    },
+    {
+      "id": "f37",
+      "claim": "The marker hook is registered by the ai-sdlc Codex plugin",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -A8 SessionStart codex-plugin/hooks/hooks.json",
+        "output": "25:    \"SessionStart\": [\n26-      {\n27-        \"hooks\": [\n28-          {\n29-            \"type\": \"command\",\n30-            \"command\": \"bash \\\"${CLAUDE_PLUGIN_ROOT}/hooks/codex-session-start.sh\\\"\"\n31-          }\n32-        ]\n33-      }",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f38",
+      "claim": "Disabling plugins also removes the guard hooks a plugin brings",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1981 - close the isolation and test gaps of the Codex driver.md",
+        "line": 44,
+        "quote": "`--disable plugins` also removes the guard hooks."
+      }
+    },
+    {
+      "id": "f39",
+      "claim": "The ai-sdlc plugin brings a tool server of its own",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "codex-plugin/.codex-plugin/plugin.json",
+        "line": 21,
+        "quote": "\"mcpServers\": \"./.mcp.json\","
+      }
+    },
+    {
+      "id": "f40",
+      "claim": "No record of a run of the plugin marker hook with a command-line trust record was found; PR #4546 reports a user hook only",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nIiE \"trust record|hooks\\.state|trusted_hash\" origin/main -- docs spec backlog .ai-sdlc; gh pr view 4546 --json body,comments,reviews",
+        "output": "Matches state the rule that ai-sdlc writes no trust record, the AISDLC-1914/1918 tasks (hand trust), AISDLC-1983 (excluded from scope) and the DEC-0796 / AISDLC-1921 notes that \"a hook\" fired only with a caller-supplied record. The PR body says \"a user hook\". No comment or review mentions it. A DEC-0383 match is an unrelated use of the words. No entry reports a plugin hook run that way.",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f42",
+      "claim": "The setting switches off the ai-sdlc plugin server and Codex still lists all four plugin hooks as enabled (untrusted in the test home, so none ran)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "CODEX_HOME=<temporary folder>; codex plugin marketplace add <repo>; codex plugin add ai-sdlc@ai-sdlc-codex; codex mcp list --json -c 'plugins={\"ai-sdlc@ai-sdlc-codex\"={enabled=true,mcp_servers={ai-sdlc={enabled=false}}}}'; same setting as a config.toml table; codex app-server hooks/list (both forms)",
+        "output": "codex-cli 0.177.3. Before: ai-sdlc enabled=true. With either form: ai-sdlc enabled=false. hooks/list with the server off: preToolUse x3 and sessionStart codex-session-start.sh, all enabled true, trustStatus untrusted. The dotted -c key form leaves the server enabled.",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f44",
+      "claim": "No run has shown the hooks fire with the plugin server switched off this way",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nIiE \"mcp_servers\\.[^ ]*enabled|plugins\\.[^ ]*mcp|without the hooks|invalid transport\" origin/main -- . \":!.ai-sdlc/_decisions\"; gh pr list --state open --search \"AISDLC-1981 OR AISDLC-1983\"",
+        "output": "Only the AISDLC-1981 task text and the user-config server switches in exec.ts and driver.test.ts; open PR list: []. The check recorded in f42 listed hooks and ran none.",
+        "ranAt": "2026-12-31T10:14:39Z"
+      }
+    },
+    {
+      "id": "f43",
+      "claim": "The Codex MCP documentation says user config controls on/off of a plugin-bundled server under plugins.<plugin>.mcp_servers.<server>",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/extend/mcp.md",
+        "readAt": "2026-12-31T10:14:39Z",
+        "quote": "transport command. User config can still control on/off state and tool policy"
+      }
+    },
+    {
+      "id": "a1",
+      "claim": "The reasons for the nine checks and for the isolation both still hold",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f3", "f4", "f24"],
+      "falsifiedBy": "A new operator answer on the checks, or a reviewer that needs no isolation"
+    },
+    {
+      "id": "a2",
+      "claim": "Nothing needs a passing trial today",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f9", "f10", "f17", "f18"],
+      "falsifiedBy": "A filed task or gate that requires a passed Codex trial"
+    },
+    {
+      "id": "a9",
+      "claim": "The trade-off is a trial that might pass sooner against the isolation and the rule that only the user trusts hooks",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f8", "f15", "f22"],
+      "falsifiedBy": "A way to make the trial pass that costs neither"
+    },
+    {
+      "id": "a3",
+      "claim": "keep-isolation-wait is easy to undo",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f21"],
+      "falsifiedBy": "A later change that depends on the present arguments"
+    },
+    {
+      "id": "a4",
+      "claim": "cli-hook-trust is easy to undo",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f21"],
+      "falsifiedBy": "A trust record that stays in the user configuration after the argument is removed"
+    },
+    {
+      "id": "a5",
+      "claim": "load-user-config is easy to undo by putting both flags back",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f5", "f6", "f21"],
+      "falsifiedBy": "Reviews already counted under looser isolation that cannot be taken back"
+    },
+    {
+      "id": "a10",
+      "claim": "A trust argument alone is probably not enough: plugins must come back on or the hook be defined on the command line",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f6", "f37", "f38", "f22"],
+      "falsifiedBy": "A real run where the plugin marker fires with only a trust argument added"
+    },
+    {
+      "id": "a6",
+      "claim": "A trial that always fails could hide a real fault, but the per-check report keeps the other seven results visible",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f27", "f16", "f35"],
+      "falsifiedBy": "A fault in a check that only shows when the marker exists"
+    },
+    {
+      "id": "a7",
+      "claim": "Nobody needs Codex reviews to count before the separate folder is tested and the driver uses it",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f10", "f33", "f36"],
+      "falsifiedBy": "A request to let Codex reviews count"
+    },
+    {
+      "id": "a8",
+      "claim": "This decision does not touch whether a Codex review may count and loosens nothing",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f17", "f33"],
+      "falsifiedBy": "An option under this decision that changes the gate or the reviewer isolation being taken without a new record"
+    }
+  ],
+  "draft": "Codex reviews are stored beside the real reviews as a trial that counts for nothing. Nine checks decide whether such a review is proven. Two of them can never pass in a real run, so the question is whether to change how a Codex reviewer is started.\n\n1. Requirement. The nine checks come from the operator's answer to open question 3 of RFC-0074 (DEC-0750, option a). The isolation of the reviewer comes from AISDLC-1920: the driver starts it with `--ignore-user-config` and with plugins disabled. Both reasons still hold. Dropping the two failing checks is not offered as an option, because the operator chose all nine. Nothing needs a passing trial today: the reviews of the three real Codex tasks in AISDLC-1923 run in Claude Code, and that task leaves the question whether a Codex review may count to the security reviewer.\n\n2. Problem. Checks 6 (age) and 9 (hook-marker) need a marker that a session-start hook of the plugin writes, and that hook does not run in the isolated reviewer process. The trade-off is a trial that might pass sooner against the isolation and the rule that only the user trusts hooks.\n\n3. Evidence. The text of PR #4546 reports one real session, on a made-up diff, in which checks 6 and 9 failed and the other seven passed. The proof code says that its result is a trial, that nothing in it writes a verdict record and that no merge gate reads it. A test in `pipeline-cli/src/codex/preflight.test.ts` forbids shipping the trust bypass flag or a trust record.\n\n4. Options.\n- keep-isolation-wait: change nothing in how the reviewer is started. It builds nothing now; AISDLC-1983 hardens the checks and tries a separate Codex home folder for reviewers. Undo is easy, because the start arguments can be changed at any later time. The cost is that every real trial keeps failing checks 6 and 9. AISDLC-1983 does not change that by itself: if the separate folder works, a further task has to switch the driver to it.\n- cli-hook-trust: the driver passes the trust record of the hook on the command line. It builds a trust argument in the driver and a change to the test that forbids it. That is probably not enough: the marker hook belongs to the plugin, and the reviewer runs with plugins disabled, so plugins would have to come back on or the hook would have to be defined on the command line too. No record of such a run was found. Undo is easy, because the argument can be removed. The cost is that ai-sdlc would trust its own hooks for the user, which its documentation says it never does.\n- load-user-config: the driver loads the user's Codex settings for reviewers, keeps the ai-sdlc plugin on because the marker hook comes from it, and switches off every tool server and every other plugin. It builds a list of things to switch off. The ai-sdlc plugin brings a tool server of its own. A documented setting switches that server off, and Codex still lists the hooks as enabled; no run has shown the hooks fire that way. Undo is easy, because both flags can be put back. The cost is looser isolation: a server the list misses would run outside the sandbox.\nWhat would make us reject all of these: a way to run the hook without the user's settings. The separate Codex home folder is that way if it works; it is untested, so AISDLC-1983 tests it first.\n\n5. Recommendation: keep-isolation-wait. The strongest case against it is that a trial that always fails gathers no evidence, so a real fault in the other checks could hide behind the two expected failures. It survives because each check is reported by its own number and name, so the other seven still give a result. One of them is weaker than it looks: check 2 (new-session) compares the marker only when there is one, so that part does not run in a real trial. The preflight also refuses a run when the marker hook is absent or untrusted. That stays: the user already trusts all hooks of the plugin in one step. Trace: the proof reader, the reviewer start arguments in `pipeline-cli/src/codex/exec.ts`, the marker hook and the preflight all exist; the follow-up is AISDLC-1983. Silent failure: somebody could later count the trial although two checks fail; the code gives no verdict unless every check passed. Assumption: nobody needs Codex reviews to count before the separate folder is tested and the driver uses it. A request to let them count would falsify it.\n\n6. Domain review. The security reviewer owns the question whether a Codex review may count. This decision does not touch it and loosens nothing.\n",
+  "structure": {
+    "situation": "A task developed in Codex is reviewed. The Codex review is stored as a trial, and two of its nine checks fail because the hook that writes the start marker does not run in the isolated reviewer.",
+    "links": [
+      {
+        "to": "DEC-0750",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "The nine checks come from the operator's answer to open question 3 of RFC-0074 (DEC-0750, option a)."
+      }
+    ],
+    "options": [
+      {
+        "id": "keep-isolation-wait",
+        "builds": {
+          "text": "Nothing now; AISDLC-1983 hardens the checks and probes a separate Codex home. A further task would switch the driver.",
+          "quote": "It builds nothing now; AISDLC-1983 hardens the checks and tries a separate Codex home folder for reviewers."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The start arguments can be changed later.",
+          "quote": "Undo is easy, because the start arguments can be changed at any later time."
+        },
+        "effects": []
+      },
+      {
+        "id": "cli-hook-trust",
+        "builds": {
+          "text": "A trust argument in the driver and a changed test; probably also plugins back on or the hook defined on the command line.",
+          "quote": "It builds a trust argument in the driver and a change to the test that forbids it."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the argument.",
+          "quote": "Undo is easy, because the argument can be removed."
+        },
+        "effects": []
+      },
+      {
+        "id": "load-user-config",
+        "builds": {
+          "text": "A list of things to switch off, keeping the ai-sdlc plugin on.",
+          "quote": "It builds a list of things to switch off."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Put both flags back.",
+          "quote": "Undo is easy, because both flags can be put back."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
