@@ -1,4 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { JudgmentCache } from './cache.js';
+import { readModelCalls } from '../usage/reader.js';
+import { USAGE_DIR_ENV } from '../usage/paths.js';
 import { FakeJudgmentProvider } from './fake-provider.js';
 import { JudgmentProviderError } from './errors.js';
 import {
@@ -689,5 +695,106 @@ describe('coerceScoreAnswers (AISDLC-1606)', () => {
     const out = coerceScoreAnswers(qs, input);
     expect(out).toEqual(input);
     expect(out).not.toBe(input);
+  });
+});
+
+describe('usage ledger reporting (AISDLC-1935)', () => {
+  let dir: string;
+  let saved: string | undefined;
+
+  beforeEach(() => {
+    saved = process.env[USAGE_DIR_ENV];
+    dir = mkdtempSync(join(tmpdir(), 'judgment-usage-'));
+    process.env[USAGE_DIR_ENV] = dir;
+  });
+  afterEach(() => {
+    if (saved === undefined) delete process.env[USAGE_DIR_ENV];
+    else process.env[USAGE_DIR_ENV] = saved;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const provider = () => new FakeJudgmentProvider().script('q1', YES);
+  const ledger = async () => {
+    const calls = [];
+    for await (const call of readModelCalls()) calls.push(call);
+    return calls;
+  };
+
+  it('writes one record per provider call, in shadow and in enforce mode', async () => {
+    const p = provider();
+    await run(makeDef(), cfg(), p, { taskId: 'AISDLC-1' });
+    expect(await ledger()).toHaveLength(1);
+    const { outcome } = await run(makeDef(), cfg(enforceSpec()), p);
+    expect(outcome.kind).toBe('act');
+    const calls = await ledger();
+    expect(calls).toHaveLength(p.requests.length);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({
+      provider: 'fake',
+      model: 'fake-1',
+      billingPool: 'pay-per-token',
+      agentRole: 'judgment:test.judgment',
+      scope: 'framework',
+      taskId: 'AISDLC-1',
+    });
+    expect(calls[1].taskId).toBeUndefined();
+  });
+
+  it('records a billed call whose answers do not match', async () => {
+    const p = new FakeJudgmentProvider().script('q1', { type: 'noul', probability: 2 });
+    p.evaluate = async () => ({
+      answers: { q1: { type: 'noul', probability: 2 } },
+      modelVersion: 'fake-1',
+      usage: { inputTokens: 11, outputTokens: 3 },
+      latencyMs: 0,
+    });
+    const { outcome } = await run(makeDef(), cfg(), p);
+    expect(outcome).toEqual({ kind: 'abstain', reason: 'answer-mismatch' });
+    expect(await ledger()).toMatchObject([{ tokens: { input: 11, output: 3 } }]);
+  });
+
+  it('writes no record when off, or when the answers come from the cache', async () => {
+    const p = provider();
+    await run(makeDef(), cfg({ defaults: { mode: 'off' } }), p);
+    const cache = {
+      get: () => ({ modelVersion: 'fake-1', answers: { q1: YES } }),
+      put: () => undefined,
+    } as unknown as JudgmentCache;
+    const { records } = await run(makeDef(), cfg({ defaults: { cache: true } }), p, { cache });
+    expect(records[0].cacheHit).toBe(true);
+    expect(p.requests).toHaveLength(0);
+    expect(await ledger()).toHaveLength(0);
+  });
+
+  it('does not change the result when the usage directory is unwritable', async () => {
+    const file = join(dir, 'not-a-directory');
+    writeFileSync(file, '');
+    const writable = await run(makeDef(), cfg(enforceSpec()), provider());
+    process.env[USAGE_DIR_ENV] = file;
+    const unwritable = await run(makeDef(), cfg(enforceSpec()), provider());
+    expect(unwritable.outcome).toEqual(writable.outcome);
+    expect(unwritable.outcome.kind).toBe('act');
+  });
+
+  it('holds no string taken from the state or the answers', async () => {
+    const p = new FakeJudgmentProvider().script('q1', {
+      type: 'choice',
+      choice: 'zebra-answer',
+      probabilities: { 'zebra-answer': 1 },
+      confidence: 1,
+    });
+    const def = makeDef({
+      questions: () => ({
+        q1: {
+          type: 'choice',
+          instructions: 'walrus-question',
+          options: { 'zebra-answer': 'walrus-option' },
+        },
+      }),
+    });
+    await run(def, cfg(), p, {}, { text: 'pelican-state' });
+    const calls = await ledger();
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(calls)).not.toMatch(/pelican|zebra|walrus/);
   });
 });

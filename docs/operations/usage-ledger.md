@@ -54,6 +54,10 @@ The ledger is machine-level, because a subscription belongs to an account and sp
 
 Set `AI_SDLC_USAGE_DIR` to use another directory. Every `cli-usage` command, the ingestion hook and the orchestrator honour it. The files are JSON lines, so `jq` reads them directly.
 
+## Judgment-layer calls
+
+The judgment layer (RFC-0049) reports its own provider calls: one record per provider response, in shadow and enforce mode, with billing pool `pay-per-token`, agent role `judgment:<judgmentId>` and the task id when the caller has one. A cache hit, an off-mode evaluation and a call that throws or times out (no token counts) write no record. No state, question or answer text is recorded. A failed write never changes the evaluation result.
+
 ## Two scopes
 
 Each call has one of two scopes, decided from the working directory the harness recorded.

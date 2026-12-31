@@ -23,6 +23,10 @@ for (const k of [
 // AI_SDLC_TIMINGS_FILE to a temporary file itself.
 process.env.AI_SDLC_TIMINGS_FILE = 'off';
 
+// AISDLC-1935: judgment evaluations report to the usage ledger; tests never write to the
+// operator's ledger (~/.ai-sdlc/usage).
+process.env.AI_SDLC_USAGE_DIR = join(tmpdir(), `ai-sdlc-test-usage-${process.pid}`);
+
 // AISDLC-1769: verify slots count per host, and `pnpm test` itself runs under one. A test that
 // took a real slot would wait for its own parent, so each worker gets its own slot root.
 process.env.AI_SDLC_VERIFY_SLOTS_ROOT = join(tmpdir(), `ai-sdlc-test-slots-${process.pid}`);
