@@ -6,6 +6,8 @@
  * Claude Code tags every such message `origin.kind: "human"`, whether it was typed at an idle
  * prompt, accepted from a suggestion or sent while the session was working. Task notifications,
  * messages from other sessions and text the plugin sends carry other tags.
+ * The one exception is the brief notice, typed into a pane and so tagged human; it is stripped
+ * by BRIEF_MESSAGE_PATTERN.
  * This module reads that record; it adds no ledger and no hook.
  *
  * It does not prove the operator typed it: a process with shell access could forge a transcript
