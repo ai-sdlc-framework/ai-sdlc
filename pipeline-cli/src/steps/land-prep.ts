@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { lateRebase } from './11-late-rebase.js';
+import { changesRequestedIn, readJson, readPages } from './pr-reviews.js';
 
 export interface LandPrepOptions {
   /** Absolute path to the PR's worktree. */
@@ -185,49 +186,6 @@ export interface FlipResult {
   reason?: string;
 }
 
-function readJson<T>(text: string): T | null {
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Split `gh api --paginate` output (one JSON document per page, back to back)
- * into its documents. Returns null when any page fails to parse.
- */
-function readPages(text: string): unknown[] | null {
-  const docs: unknown[] = [];
-  let depth = 0;
-  let inStr = false;
-  let esc = false;
-  let start = -1;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inStr) {
-      if (esc) esc = false;
-      else if (ch === '\\') esc = true;
-      else if (ch === '"') inStr = false;
-      continue;
-    }
-    if (ch === '"') inStr = true;
-    else if (ch === '{' || ch === '[') {
-      if (depth === 0) start = i;
-      depth++;
-    } else if (ch === '}' || ch === ']') {
-      depth--;
-      if (depth === 0 && start >= 0) {
-        const doc = readJson<unknown>(text.slice(start, i + 1));
-        if (doc === null) return null;
-        docs.push(doc);
-        start = -1;
-      }
-    }
-  }
-  return depth === 0 && docs.length > 0 ? docs : null;
-}
-
 /**
  * Flip a draft PR to ready, failing closed: CodeQL green on the head, an approved
  * aggregate verdict file, and no outstanding CHANGES_REQUESTED review.
@@ -268,21 +226,9 @@ export async function flipReady(opts: FlipOptions): Promise<FlipResult> {
   }
 
   const rv = await api([`${pull}/reviews`, '--paginate']);
-  const rvPages = rv.code === 0 ? readPages(rv.stdout) : null;
-  const reviews = rvPages
-    ? rvPages.flatMap((p) =>
-        Array.isArray(p) ? (p as Array<{ user?: { login?: string }; state: string }>) : [],
-      )
-    : null;
-  if (!reviews) return { ok: false, reason: 'cannot read reviews' };
-  const latest = new Map<string, string>();
-  for (const r of reviews) {
-    if (r.state === 'COMMENTED' || r.state === 'PENDING') continue;
-    latest.set(r.user?.login ?? '', r.state);
-  }
-  if ([...latest.values()].includes('CHANGES_REQUESTED')) {
-    return { ok: false, reason: 'a CHANGES_REQUESTED review is outstanding' };
-  }
+  const changes = rv.code === 0 ? changesRequestedIn(rv.stdout) : null;
+  if (changes === null) return { ok: false, reason: 'cannot read reviews' };
+  if (changes) return { ok: false, reason: 'a CHANGES_REQUESTED review is outstanding' };
 
   if (prInfo.draft === false) return { ok: true };
   const patch = await api(['-X', 'PATCH', pull, '-F', 'draft=false']);
