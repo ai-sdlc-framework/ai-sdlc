@@ -1,0 +1,676 @@
+{
+  "schemaVersion": 1,
+  "ref": "repair-slot",
+  "draftSha256": "77c54456ed5879d2a0f99c10f0308c971b6d21ab0786a0d194b87ecc0a35245e",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-31T19:05:03Z",
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/hierarchy/executor-cap.ts line 58 reads \"if (paces.some((p) => p.ahead > p.margin)) return 0;\".",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 58,
+        "quote": "if (paces.some((p) => p.ahead > p.margin)) return 0;"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/hierarchy/executor-cap.ts line 59 reads \"if (paces.some((p) => p.ahead >= -p.margin)) return 1;\".",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 59,
+        "quote": "if (paces.some((p) => p.ahead >= -p.margin)) return 1;"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/hierarchy/ephemeral-tick.ts line 273 reads \"let surplus = live.length - deps.cap(live.length);\".",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/ephemeral-tick.ts",
+        "line": 273,
+        "quote": "let surplus = live.length - deps.cap(live.length);"
+      }
+    },
+    {
+      "id": "g4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/dispatch/types.ts line 134 reads \"/** Pull request to update, when one exists. */\".",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/types.ts",
+        "line": 134,
+        "quote": "/** Pull request to update, when one exists. */"
+      }
+    },
+    {
+      "id": "g5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "PR #4562 (\"feat(ci): substrate gate checks schema, preserved locks and field classes (AISDLC-1943)\") merged on 2026-12-31 18:21:37 UTC.",
+      "source": {
+        "command": "gh pr view 4562 --json number,title,state,isDraft,createdAt,closedAt,mergedAt",
+        "output": "{\"closedAt\":\"2026-12-31T18:21:37Z\",\"createdAt\":\"2026-12-31T14:11:03Z\",\"isDraft\":false,\"mergedAt\":\"2026-12-31T18:21:37Z\",\"number\":4562,\"state\":\"MERGED\",\"title\":\"feat(ci): substrate gate checks schema, preserved locks and field classes (AISDLC-1943)\"}",
+        "ranAt": "2026-12-31T18:58:57.450Z"
+      }
+    },
+    {
+      "id": "g6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "PR #4484 (\"feat(plugin): one generator writes the Codex plugin from the Claude Code plugin (AISDLC-1915)\") merged on 2026-12-30 10:32:57 UTC.",
+      "source": {
+        "command": "gh pr view 4484 --json number,title,state,isDraft,createdAt,closedAt,mergedAt",
+        "output": "{\"closedAt\":\"2026-12-30T10:32:57Z\",\"createdAt\":\"2026-12-30T06:43:45Z\",\"isDraft\":false,\"mergedAt\":\"2026-12-30T10:32:57Z\",\"number\":4484,\"state\":\"MERGED\",\"title\":\"feat(plugin): one generator writes the Codex plugin from the Claude Code plugin (AISDLC-1915)\"}",
+        "ranAt": "2026-12-31T18:58:58.063Z"
+      }
+    },
+    {
+      "id": "g7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "PR #4451 (\"fix: the files backend keeps its retrieval index current (AISDLC-1925)\") merged on 2026-12-30 00:16:09 UTC.",
+      "source": {
+        "command": "gh pr view 4451 --json number,title,state,isDraft,createdAt,closedAt,mergedAt",
+        "output": "{\"closedAt\":\"2026-12-30T00:16:10Z\",\"createdAt\":\"2026-12-29T19:48:28Z\",\"isDraft\":false,\"mergedAt\":\"2026-12-30T00:16:09Z\",\"number\":4451,\"state\":\"MERGED\",\"title\":\"fix: the files backend keeps its retrieval index current (AISDLC-1925)\"}",
+        "ranAt": "2026-12-31T18:58:58.614Z"
+      }
+    },
+    {
+      "id": "e1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "An executor is spawned per eligible task claim.",
+      "source": {
+        "file": "spec/rfcs/RFC-0059-ephemeral-executors.md",
+        "line": 105,
+        "quote": "There are no standing executors. The dispatch tick spawns one executor per eligible"
+      }
+    },
+    {
+      "id": "e2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The pacer holds new claims while a window of account utilization is above a straight line to 100 percent at its reset plus a margin (seven-day line floored).",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 8,
+        "quote": "window start to 100 percent at its reset (the seven-day line never below a floor), plus a margin"
+      }
+    },
+    {
+      "id": "e3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "With no window at or above the lower edge of its band, the pacer allowance is unlimited.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 60,
+        "quote": "return Number.POSITIVE_INFINITY;"
+      }
+    },
+    {
+      "id": "e4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The pacer allowance is unlimited when there is no usage sample or the budget is overridden.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 56,
+        "quote": "if (!budget || budget.overridden) return Number.POSITIVE_INFINITY;"
+      }
+    },
+    {
+      "id": "e5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Allowance 0 or load headroom 0 gives cap 0; otherwise the cap is the minimum of max, ceiling, allowance and headroom, at least 1.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 88,
+        "quote": "return Math.max(1, Math.min(max, ceiling, allowance, headroom));"
+      }
+    },
+    {
+      "id": "e6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Load headroom refuses a further start unless the CPU was idle enough, and is 0 on low memory.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 103,
+        "quote": "return idle.percent !== null && idle.percent >= MIN_IDLE_PERCENT ? live + 1 : live;"
+      }
+    },
+    {
+      "id": "e7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The spawn step takes free slots as the cap minus the live dynamic executors.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/ephemeral-tick.ts",
+        "line": 220,
+        "quote": "let slots = deps.cap(live.length) - live.length;"
+      }
+    },
+    {
+      "id": "e8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The surplus step downs only executors named idle.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/ephemeral-tick.ts",
+        "line": 277,
+        "quote": "if (!idle.has(entry.name)) continue;"
+      }
+    },
+    {
+      "id": "e9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The dispatch loop has its own over-cap check that triggers the surplus step after two ticks.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/dispatch-loop.ts",
+        "line": 1054,
+        "quote": "dynamicExecutors(deps.boardDir).length > eph.cap(dynamicExecutors(deps.boardDir).length);"
+      }
+    },
+    {
+      "id": "e10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The loop canary also reads the cap to decide whether slots are full.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/loop-canary.ts",
+        "line": 303,
+        "quote": "limited: !started && live.length >= cap.cap,"
+      }
+    },
+    {
+      "id": "e11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The handoff report labels usage near pace by testing the allowance for exactly 1.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 110,
+        "quote": ": allowance === 1"
+      }
+    },
+    {
+      "id": "e12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The status cap line prints the cap, its four inputs and the winner.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 164,
+        "quote": "return `EXECUTOR CAP ${c.cap} (executors.max ${c.max}"
+      }
+    },
+    {
+      "id": "e13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A hold or a quota skip stops the spawn step only.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/dispatch-loop.ts",
+        "line": 1035,
+        "quote": "if (!quotaSkip && !held) {"
+      }
+    },
+    {
+      "id": "e14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A budget hold blocks new claims only; verdicts and landings continue and inflight manifests are untouched.",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1900,
+        "quote": "A budget hold blocks new claims only, like any hold; reports, verdicts and landings continue and inflight manifests are untouched."
+      }
+    },
+    {
+      "id": "e15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The operations doc states the band cap of one.",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1900,
+        "quote": "Inside the band the executor cap of one paces the drain."
+      }
+    },
+    {
+      "id": "e16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0059 states the cap formula with the budget allowance.",
+      "source": {
+        "file": "spec/rfcs/RFC-0059-ephemeral-executors.md",
+        "line": 106,
+        "quote": "claim, up to `cap = min(executors.max, budget allowance)`, where `executors.max` is the"
+      }
+    },
+    {
+      "id": "e17",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Queued tasks with an open pull request are already ordered first (AISDLC-1846).",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 1229,
+        "quote": "openPrFirst(boardDir, eligible);"
+      }
+    },
+    {
+      "id": "e18",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Open-PR ordering uses the resume PR number or fixesPr, else an open task landing record.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 1274,
+        "quote": "const pr = manifest.resume?.prNumber ?? manifest.fixesPr;"
+      }
+    },
+    {
+      "id": "e19",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "peekQueueOrder marks every manifest with a resume block as repair, with or without a pull request.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 1356,
+        "quote": "...(manifest.resume ? { repair: true as const } : {}),"
+      }
+    },
+    {
+      "id": "e20",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The resume block records a PR number only when one is known.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/resume.ts",
+        "line": 395,
+        "quote": "...(prNumber !== undefined ? { prNumber } : {}),"
+      }
+    },
+    {
+      "id": "e21",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A red-main resumption writes a resume block for a blocked task.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/red-main.ts",
+        "line": 209,
+        "quote": "priorOutcome: 'blocked',"
+      }
+    },
+    {
+      "id": "e22",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A re-entered task that never ran has its resume block removed.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reenter.ts",
+        "line": 264,
+        "quote": "const { resume: _resume, ...rest } = m;"
+      }
+    },
+    {
+      "id": "e23",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "fixesPr marks a task that fixes an existing pull request.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/types.ts",
+        "line": 72,
+        "quote": "/** PR number this task fixes; exempts the claim from the undelivered-PR pause (AISDLC-816). */"
+      }
+    },
+    {
+      "id": "e24",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The claim is a rename of the manifest from queue/ to inflight/, so its fields survive.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 673,
+        "quote": "renameSync(fullPath, inflightPath);"
+      }
+    },
+    {
+      "id": "e25",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "claimNext refuses a second claim only for the same worker.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 634,
+        "quote": "if (held !== undefined) throw new OneClaimPerWorkerError(hooks.workerId, held);"
+      }
+    },
+    {
+      "id": "e26",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A spawned executor claims only its pinned task.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-start.ts",
+        "line": 320,
+        "quote": "onlyTaskId: pinnedTask,"
+      }
+    },
+    {
+      "id": "e27",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A queued task overlapping an inflight task files is held back, repairs included.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 497,
+        "quote": "reason: `overlaps inflight ${hold.taskId} on ${renderPaths(hold.paths)}`,"
+      }
+    },
+    {
+      "id": "e28",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Changing a control that loosens beyond a recorded decision is a weakening; money is operator-only.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only (legal, money, credentials, actions only the operator's identity can perform)"
+      }
+    },
+    {
+      "id": "e30",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0702 is the time-to-land KPI record.",
+      "source": {
+        "record": "DEC-0702"
+      }
+    },
+    {
+      "id": "e31",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The time-to-land target became 1 hour on 2026-12-28.",
+      "source": {
+        "command": "grep -h '\"DEC-0702\"' .ai-sdlc/_decisions/events.jsonl .ai-sdlc/_decisions/events/* | grep kpi-acknowledged",
+        "output": "\"causeText\":\"Breach opened on long-tail pull requests under the 4.07h target; the target became 1h on 2026-12-28 (AISDLC-1847). The 7d window still holds slow pull requests from before the fixes",
+        "ranAt": "2026-12-31T19:02:30Z"
+      }
+    },
+    {
+      "id": "e34",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Recomputed: the #4484 repair waited about 80 minutes.",
+      "source": {
+        "command": "python3: done/AISDLC-1915.manifest.json and gh-calls.jsonl",
+        "output": "resumedAt 2026-12-30T07:27:16.038Z; executor first call 2026-12-30T08:47:08.495Z; 79.9 min",
+        "ranAt": "2026-12-31T19:02:30Z"
+      }
+    },
+    {
+      "id": "e35",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Recomputed: the #4451 repair waited about 80 minutes.",
+      "source": {
+        "command": "python3: done/AISDLC-1925.manifest.json and gh-calls.jsonl",
+        "output": "resumedAt 2026-12-29T20:49:19.087Z; executor first call 2026-12-29T22:09:34.201Z; 80.3 min",
+        "ranAt": "2026-12-31T19:02:30Z"
+      }
+    },
+    {
+      "id": "e36",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Every tick in the three wait windows recorded cap 1 pacer allowance for #4562 and #4484, and cap 3 board ceiling for #4451.",
+      "source": {
+        "command": "python3: count (cap, limitedBy) of tick rows in .ai-sdlc/dispatch/tick-log.jsonl per wait window",
+        "output": "4562 153 {(1,'pacer allowance'):153}; 4484 144 {(1,'pacer allowance'):144}; 4451 117 {(3,'board ceiling'):117}",
+        "ranAt": "2026-12-31T19:02:30Z"
+      }
+    },
+    {
+      "id": "e37",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Each repair started within a minute of the blocking task verdict: AISDLC-1947 for #4562, AISDLC-1903 for #4484, AISDLC-1917 for #4451.",
+      "source": {
+        "command": "python3: done/*.verdict.json completedAt against the repair executor first gh call",
+        "output": "1947 16:38:53 -> 16:39:37; 1903 08:46:54 -> 08:47:08; 1917 22:08:41 -> 22:09:34",
+        "ranAt": "2026-12-31T19:02:30Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The spawn cap code exists.",
+      "what": "spawn cap and pacer allowance",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/executor-cap.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The spawn and surplus steps exist.",
+      "what": "ephemeral executor tick steps",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/ephemeral-tick.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The dispatch loop over-cap check exists.",
+      "what": "over-cap surplus trigger",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/dispatch-loop.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The budget pacer exists.",
+      "what": "usage lines and budget hold",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The resume and fixesPr manifest fields exist.",
+      "what": "repair marker on the manifest",
+      "exists": {
+        "path": "pipeline-cli/src/dispatch/types.ts"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The operations doc for the executor cap exists.",
+      "what": "doc to update",
+      "exists": {
+        "path": "docs/operations/cli-hierarchy.md"
+      }
+    },
+    {
+      "id": "e33",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Recomputed from the board: the #4562 repair waited about 86 minutes (resumedAt to the repair executor first gh call).",
+      "source": {
+        "command": "python3: done/AISDLC-1943.manifest.json resume.resumedAt and first gh-calls.jsonl row of the repair executor",
+        "output": "resumedAt 2026-12-31T15:13:45.256Z; executor first call 2026-12-31T16:39:37.162Z; 85.9 min; landing/4562.json next real-failure entry 16:40:11.746Z",
+        "ranAt": "2026-12-31T19:02:30Z"
+      }
+    },
+    {
+      "id": "e38",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The three repair rounds ran about 79, 88 and 91 minutes.",
+      "source": {
+        "command": "python3: repair executor first gh call to verdict completedAt",
+        "output": "1943 16:39:37-17:58:57; 1915 08:47:08-10:15:27; 1925 22:09:34-23:40:15",
+        "ranAt": "2026-12-31T19:03:33Z"
+      }
+    },
+    {
+      "id": "e41",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The pacer reads both a five-hour and a seven-day used percentage.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 108,
+        "quote": "const body = (await res.json()) as { five_hour?: unknown; seven_day?: unknown };"
+      }
+    },
+    {
+      "id": "e42",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A queued pull request number counts as open unless a landing record marks it landed or closed.",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 1275,
+        "quote": "if (pr !== undefined) return !finished.has(pr);"
+      }
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Usage near the line rises sooner, so a full hold can come earlier.",
+      "restsOn": ["e2", "e14"],
+      "falsifiedBy": "Usage samples showing no faster climb while a second executor runs in the band."
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "No separate domain owner exists; the budget is the operator's to decide.",
+      "restsOn": ["e28"],
+      "falsifiedBy": "A recorded decision that gives pacer limits to another role."
+    },
+    {
+      "id": "e44",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Only the seven-day line has a floor.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 240,
+        "quote": "const line = name === 'sevenDay' ? Math.max(linear, lineFloor) : linear;"
+      }
+    },
+    {
+      "id": "e45",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The share of time under a budget hold can be computed from hold-events.jsonl; it was about 4.1 percent over the last 28 days.",
+      "source": {
+        "command": "python3: sum the intervals from a budget hold to its resume or override in .ai-sdlc/dispatch/hold-events.jsonl, over the last 28 days",
+        "output": "budget-hold share last 28 days: 4.1% (27.4 h), 25 intervals, events from 2026-10-31T19:03:30.647Z",
+        "ranAt": "2026-12-31T19:05:03Z"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "The extra slot moves usage forward and does not add much to it, because the repair would run later in any case.",
+      "restsOn": ["e14", "e37", "e38", "e45"],
+      "falsifiedBy": "The share of time under a full budget hold in the four weeks after the change is more than 10 points above the four weeks before it."
+    }
+  ],
+  "draft": "May one repair of an open pull request run beside the single executor that the budget pacer allows when usage is near its line?\n\nAn executor is an agent session that works on one task. The budget pacer compares the used percent of the five-hour and the seven-day allowance with a line that rises evenly to 100 percent at the reset, and never lies below a floor for the seven-day allowance. A repair is another round for a task whose pull request is already open, for example after a failed check.\n\n1. Requirement. The pacer keeps usage from running out before the reset. That still holds. What is in question is whether a repair must wait for an unrelated new task.\n\n2. Problem. Near the line the pacer allows one executor. When that executor is busy with a new task, a failed pull request waits until it finishes, although repairs are already first in the queue. The trade-off is time to land, with a target of 1 hour, against usage that rises sooner.\n\n3. Evidence. The pacer allows no executor when a window is above its line by more than its margin, one inside the margin band, and no limit when usage is clearly behind. Read from the board on 2026-12-31, the repair of pull request 4562 waited about 86 minutes and that of 4484 about 80 minutes, both while the pacer allowed one executor. Pull request 4451 waited about 80 minutes under the board ceiling of three, which this question does not change. These three repairs then ran for about 79 to 91 minutes, so a repair is not a short job.\n\n4. Options.\na. One extra slot, only for a repair. Inside the band a second executor may start only when it starts a repair and no other repair is running. New work never takes the extra slot. It builds a change in the spawn cap and in the places that read it: the steps that stop surplus executors, the loop canary, the handoff report, the status line and the docs. Undo is easy: remove the extra slot in one pull request. The maximum, the board ceiling, the CPU and memory limits and the full budget hold stay as they are.\nb. Keep one executor. It builds nothing. Undo is easy, because nothing changes. A failed pull request can wait more than an hour for an unrelated task.\nc. Allow two executors of any kind inside the band. It builds a change of one number. Undo is easy: change the number back in one pull request. New work would then use the budget faster near the line, which is what the band prevents.\n\nWhat would make us reject all of these: if repairs mostly waited for something other than an executor, such as test slots. In the two cases above the repair waited while the limit was one executor.\n\n5. Recommendation: a. A repair is work that has to be done anyway, so the extra slot mostly moves usage forward. The strongest case against it is that usage near the line rises sooner, so a full hold can come earlier, and a full hold starts no new work and no repair. a survives because it allows one extra session, only for a pull request that is already open, and never during a full hold. A silent failure would be a queue entry wrongly counted as a repair, which would give new work the second slot. So an entry counts as a repair only when it sends a task back to its own pull request and that pull request is still open, and the status line says when the extra slot is in use.\nThis loosens a budget control, so it needs the operator's answer.\nAssumption: the extra slot moves usage forward and does not add much to it, because the repair would run later in any case. If the share of time under a full budget hold in the four weeks after the change is more than 10 points above the four weeks before it, that would falsify it.\n\n6. Domain review. No separate owner. The budget is the operator's.\n",
+  "structure": {
+    "situation": "The budget pacer allows one executor because usage is near its line. That executor works on a new task when a check fails on an already open pull request. The repair waits until the new task is finished.",
+    "links": [
+      {
+        "to": "DEC-0702",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "The trade-off is time to land, with a target of 1 hour, against usage that rises sooner.",
+        "note": "DEC-0702 is the time-to-land KPI record; the draft does not name it."
+      },
+      {
+        "to": "DEC-0520",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "and never lies below a floor for the seven-day allowance",
+        "note": "DEC-0520 set the floor of the same seven-day line."
+      },
+      {
+        "to": "DEC-0696",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "the CPU and memory limits and the full budget hold stay as they are",
+        "note": "DEC-0696 set the CPU limit that would still apply to the extra slot."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "One extra slot inside the band that only a repair may take, while no other repair runs.",
+          "quote": "It builds a change in the spawn cap and in the places that read it: the steps that stop surplus executors, the loop canary, the handoff report, the status line and the docs."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the extra slot in one pull request.",
+          "quote": "Undo is easy: remove the extra slot in one pull request."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "b. Keep one executor. It builds nothing."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Nothing changes.",
+          "quote": "Undo is easy, because nothing changes."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "The band allowance changes from one to two.",
+          "quote": "It builds a change of one number."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Change the number back.",
+          "quote": "Undo is easy: change the number back in one pull request."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
