@@ -1768,8 +1768,8 @@ command per role is `/ai-sdlc:planner`, `/ai-sdlc operator-dispatch` and `/ai-sd
 
 In both modes a queued task with an open pull request is claimed before a task without one (AISDLC-1846): the manifest resumes or fixes a pull request, or `landing/` records an open task pull request for it. Within each of the two halves the order is set by `ranking:` in `.ai-sdlc/dispatch.yaml`. Eligibility, holds, the budget floor and the executor limits decide what may be claimed, as before:
 
-- `legacy` (default for one release): wave, manifest priority (`critical`, `high`, `medium`, `low`), then enqueue time. `cli-dispatch board` prints one extra line, `ranking: diverges at position N: legacy A, effective-priority B` or `ranking: identical`, comparing this order with the new one.
-- `effective-priority`: the tuple `(wave, effectivePriority desc, criticalPathLength desc, ageBonus desc, id)`. Effective priority is RFC-0014's `max` over downstream tasks (`critical` = 4), so a low leaf that unblocks a critical task outranks an unrelated high one. `ageBonus` is `clamp((ageDays - 30) / 180, 0, 1)` from the manifest's `dispatchedAt`. Manifest mtime is never a key.
+- `effective-priority` (default, also with no file or no key; AISDLC-1947): the tuple `(wave, effectivePriority desc, criticalPathLength desc, ageBonus desc, id)`. Effective priority is RFC-0014's `max` over downstream tasks (`critical` = 4), so a low leaf that unblocks a critical task outranks an unrelated high one. It is read from the backlog task's `priority:`; the manifest priority counts only for a task that is not in the backlog. `ageBonus` is `clamp((ageDays - 30) / 180, 0, 1)` from the manifest's `dispatchedAt`. Manifest mtime is never a key.
+- `legacy` (to go back, put `ranking: legacy` in `.ai-sdlc/dispatch.yaml`): wave, manifest priority (`critical`, `high`, `medium`, `low`), then enqueue time. `cli-dispatch board` prints one extra line, `ranking: diverges at position N: legacy A, effective-priority B` or `ranking: identical`, comparing this order with the new one.
 
 `critical` sorts first under both modes.
 
@@ -2984,7 +2984,9 @@ PRs. `executors.max`, the budget pacer, load headroom and the scale ceiling boun
 
 ## Claim order and reprioritize (AISDLC-904)
 
-A worker claims the eligible queue entry that sorts first by: an open pull request before none
+The default order is `effective-priority` ([Claim order and `ranking`](#claim-order-and-ranking-aisdlc-1208-rfc-0062)). `reprioritize` and the order in this section apply with `ranking: legacy`; under the default a new manifest priority does not move a task that is in the backlog, so change the task's `priority:` instead.
+
+With `ranking: legacy` a worker claims the eligible queue entry that sorts first by: an open pull request before none
 (AISDLC-1846), then `wave` ascending (absent is 0),
 then `priority` ascending (any finite number; an absent priority sorts last), then enqueue time
 (file mtime, oldest first). Inside one priority band the order is first-in-first-out, so a late

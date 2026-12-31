@@ -1788,11 +1788,21 @@ describe('runDispatchCli ordering commands', () => {
     expect((readLastJson(json.captured) as unknown[]).length).toBe(2);
   });
 
+  it('adds the shadow line under ranking: legacy', async () => {
+    const legacy = path.join(root, '.ai-sdlc', 'dispatch');
+    dispatchEnsureBoardDirs(legacy);
+    writeFileSync(path.join(root, '.ai-sdlc', 'dispatch.yaml'), 'ranking: legacy\n');
+    const { captured } = await captureStdout(() =>
+      runDispatchCli(['board', '--board-dir', legacy]),
+    );
+    expect(captured.raw).toBe('board is empty\nranking: identical\n');
+  });
+
   it('prints an empty board', async () => {
     const { captured } = await captureStdout(() =>
       runDispatchCli(['board', '--board-dir', boardDir]),
     );
-    expect(captured.raw).toBe('board is empty\nranking: identical\n');
+    expect(captured.raw).toBe('board is empty\n');
   });
 
   it('unblocks a parked manifest', async () => {

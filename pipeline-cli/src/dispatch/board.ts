@@ -604,7 +604,8 @@ export function findHeldClaim(boardDir: string, workerId: string): string | unde
  *      quota cool-down), or that fails the ordering rules (`blockedBy`,
  *      unmet `after`, busy `sequenceGroup`).
  *   3. Put tasks with an open pull request first (AISDLC-1846). Within that,
- *      order by `wave` (lower first), `priority` (lower first; a
+ *      order by the RFC-0062 tuple (the default, see `ranking.ts`). With
+ *      `ranking: legacy` order by `wave` (lower first), `priority` (lower first; a
  *      manifest with no priority sorts after every one that has one), then
  *      enqueue time (file mtime, oldest first). Manifests without the new
  *      fields all tie on wave and priority, so they stay FIFO.
@@ -1339,7 +1340,7 @@ export interface QueueOrderEntry {
   sequenceGroup?: string;
 }
 
-/** Eligible queue entries in claim order: wave, priority ascending (absent last), then enqueue time. */
+/** Eligible queue entries in claim order (see {@link claimNext}). */
 export function peekQueueOrder(
   boardDir: string,
   now: () => Date = () => clockNow(),

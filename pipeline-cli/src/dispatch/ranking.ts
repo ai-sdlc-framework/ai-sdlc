@@ -1,14 +1,14 @@
 /**
  * Live-path dispatch ranking (RFC-0062 Phase 1 item 1, DEC-0386).
  *
- * `effective-priority` mode orders the eligible queue by the tuple
+ * `effective-priority` mode (the default) orders the eligible queue by the tuple
  * `(wave, effectivePriority desc, criticalPathLength desc, ageBonus desc, id)`.
- * Manifest mtime is never a key. `legacy` mode keeps the historical
+ * Manifest mtime is never a key. `legacy` mode (opt-in) keeps the historical
  * `(wave, manifest priority, mtime)` order and only reports the first
  * divergence from the new order (the shadow line).
  *
- * The mode is read from `ranking:` in `<repo>/.ai-sdlc/dispatch.yaml`
- * (`legacy` is the default for one release).
+ * The mode is read from `ranking:` in `<repo>/.ai-sdlc/dispatch.yaml`;
+ * `ranking: legacy` goes back to the old order.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -25,16 +25,16 @@ const AGE_GRACE_DAYS = 30;
 const AGE_SPAN_DAYS = 180;
 const DAY_MS = 86_400_000;
 
-/** Read `ranking:` from `<root>/.ai-sdlc/dispatch.yaml`; anything else is `legacy`. */
+/** Read `ranking:` from `<root>/.ai-sdlc/dispatch.yaml`; only `legacy` opts out. */
 export function readRankingMode(root: string | undefined): RankingMode {
-  if (!root) return 'legacy';
+  if (!root) return 'effective-priority';
   const file = path.join(root, '.ai-sdlc', 'dispatch.yaml');
-  if (!existsSync(file)) return 'legacy';
+  if (!existsSync(file)) return 'effective-priority';
   try {
     const doc = yamlLoad(readFileSync(file, 'utf-8')) as { ranking?: unknown } | null;
-    return doc?.ranking === 'effective-priority' ? 'effective-priority' : 'legacy';
+    return doc?.ranking === 'legacy' ? 'legacy' : 'effective-priority';
   } catch {
-    return 'legacy';
+    return 'effective-priority';
   }
 }
 
