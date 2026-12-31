@@ -10,8 +10,9 @@ import {
 } from './event-log.js';
 import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import type { DecisionEvent } from './decision-record.js';
-import { recordSpendEvent } from '../kpi/spend.js';
+import { writeSpendFixture } from '../__test-helpers/spend-fixture.js';
 import {
+  attachSpend,
   buildOperatorDigest,
   gitProvenanceResolver,
   gitGovernanceChangeResolver,
@@ -528,25 +529,23 @@ describe('PRs needing a human section (AISDLC-888)', () => {
 });
 
 describe('spend block (AISDLC-885)', () => {
-  it('lists spend since the cutoff and mark resets the window', () => {
+  it('lists spend since the cutoff and mark resets the window', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'dg-spend-'));
     try {
+      const { usageDir } = writeSpendFixture(dir);
       const t1 = new Date('2026-10-16T12:00:00Z');
-      recordSpendEvent(dir, {
-        prNumber: 3,
-        rung: 4,
-        agent: 'developer',
-        model: 'sonnet',
-        inputTokens: 10,
-        outputTokens: 5,
-        ts: '2026-10-16T10:00:00Z',
-      });
       const opts = { workDir: dir, provenance: () => null, governanceChanges: () => [] };
-      const first = runOperatorDigest({ ...opts, now: t1, mark: true });
+      const first = await attachSpend(runOperatorDigest({ ...opts, now: t1, mark: true }), dir, {
+        usageDir,
+      });
       const md = renderOperatorDigestMarkdown(first);
       expect(md).toContain('Spend since last digest');
-      expect(md).toContain('#3: 15 tokens');
-      const next = runOperatorDigest({ ...opts, now: new Date(t1.getTime() + 1000) });
+      expect(md).toContain('#7: 145 tokens (developer 120, rung 4 145)');
+      const next = await attachSpend(
+        runOperatorDigest({ ...opts, now: new Date(t1.getTime() + 1000) }),
+        dir,
+        { usageDir },
+      );
       expect(next.spend).toEqual([]);
     } finally {
       removeFixtureDir(dir);
