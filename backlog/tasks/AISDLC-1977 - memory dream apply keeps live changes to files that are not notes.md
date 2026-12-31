@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1977
 title: 'fix(pipeline-cli): memory dream apply keeps live changes to files that are not notes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-30'
 labels:
