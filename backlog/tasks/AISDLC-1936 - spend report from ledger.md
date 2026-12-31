@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1936
 title: 'fix(pipeline-cli): the per-PR spend report reads the usage ledger instead of a ledger nothing writes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
