@@ -315,6 +315,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check
+      # AISDLC-1942: RFC-0028 OQ-7.2 rule 1, structural drift blocks the merge. The pre-push hook
+      # runs the same script, but a skipped or absent hook must not let a failing contract merge.
+      # No-op when there is no substrate-contracts/ directory.
+      - name: Substrate contract integrity gate
+        env:
+          AI_SDLC_SKIP_DECISION_EMIT: '1'
+        run: node scripts/check-substrate-contract.mjs
       # AISDLC-1680: the desktop app's impeccable detector. Any desktop-app/ change is classified as
       # code, so this job runs for it on every non-draft PR.
       - name: Impeccable design detector (fails on any finding)

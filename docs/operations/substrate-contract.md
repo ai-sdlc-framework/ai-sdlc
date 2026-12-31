@@ -121,7 +121,14 @@ Child Soul DIDs that attempt to loosen a `core` lock fail at compile time. See `
 > **RFC-0028 §4 — CI Integrity Gate (type-registry layer detection)**  
 > **RFC-0028 §7.2 OQ resolution — structural drift composition rule 1**
 
-The CI integrity gate runs as `pnpm test:substrate-contract-gate` and is invoked by `node scripts/check-substrate-contract.mjs`. It implements 5 deterministic assertions — no LLM, no network I/O.
+The CI integrity gate is invoked by `node scripts/check-substrate-contract.mjs`. It implements 5 deterministic assertions — no LLM, no network I/O.
+
+**Where it runs.** The script runs twice:
+
+- the pre-push hook (`.husky/pre-push`), for early feedback; skip with `AI_SDLC_SKIP_SUBSTRATE_GATE=1`;
+- the `Lint & Format` job of `.github/workflows/ai-sdlc-gate.yml`, which `ai-sdlc/pr-ready` needs, so a failing contract blocks the merge. Decision emission is off in CI (`AI_SDLC_SKIP_DECISION_EMIT=1`). The job is skipped on drafts and on docs-only changesets, which cannot change a contract.
+
+`pnpm test:substrate-contract-gate` runs the script's unit tests, not the gate against the repository.
 
 ### Gate output anatomy
 
