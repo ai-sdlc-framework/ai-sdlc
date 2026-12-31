@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: 'Dominique Legault'
 created: 2026-12-15
-updated: 2026-12-30
+updated: 2026-12-31
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0051, RFC-0053, RFC-0064, RFC-0066, RFC-0070]
@@ -17,11 +17,11 @@ requiresDocs:
 
 # RFC-0069: Memory lifecycle and the nightly dream, clean up, archive and a reviewed nightly pass over both memory folders
 
-**Status:** Draft (v0.2, 2026-12-30). OQ-2 to OQ-6 were answered on 2026-12-15 (DEC-0512 to DEC-0516). OQ-1 (model, cost and a limit per run) is open and is the operator's. The design follows a mockup the operator approved on 2026-12-15, together with nine planner defaults approved with it. The new write calls widen the closed write set of DEC-0482, so they need a decision record confirmed by the operator (see "Decisions needed").
+**Status:** Draft (v0.3, 2026-12-31). All six Open Questions are answered: OQ-2 to OQ-6 on 2026-12-15 (DEC-0512 to DEC-0516), and OQ-1 (model, cost and a limit) by the operator on 2026-12-31 (DEC-0790). The design follows a mockup the operator approved on 2026-12-15, together with nine planner defaults approved with it. The new write calls widen the closed write set of DEC-0482, so they need a decision record confirmed by the operator (see "Decisions needed").
 **Lifecycle:** Draft
 **Author:** Dominique Legault
 **Created:** 2026-12-15
-**Updated:** 2026-12-30
+**Updated:** 2026-12-31
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's direction of 2026-12-15, given in the planner session. The
@@ -148,7 +148,7 @@ own estimate).
   logs or PR text. `cli-memory-dream` prints counts and paths only.
 - **Billing rule (CLAUDE.md)**: never fall back silently to `ANTHROPIC_API_KEY` billing.
 - **Dependency limits**: a cap or throttle against a model limit needs an operator
-  decision record (prompt rule `dependency-limit`). OQ-1 is the operator's.
+  decision record (prompt rule `dependency-limit`). OQ-1 is that record (DEC-0790).
 
 ## Operator direction (2026-12-15)
 
@@ -307,7 +307,8 @@ install|remove|show` manages it, and `doctor` reports a schedule whose job is mi
    becomes `archived`, and merged inputs also move to `archive/`, so nothing leaves the
    folder except by an explicit archive.
 4. **Lessons**: mining over the day's sessions (OQ-2), plus every lesson carried from
-   earlier runs (default 2). Each lesson keeps its source sessions and the quoted text it
+   earlier runs (default 2). The nightly command mines both folders before it synthesises
+   either one (OQ-1), so step 4 of both folders runs before step 3 of the first. Each lesson keeps its source sessions and the quoted text it
    came from, as the mockup shows. Lessons are not written into the output folder.
 5. **Output**: the output folder, report and meta file, as today, plus a run record in
    `<dir>.dream-runs.jsonl`: id, time, status, counts, model usage.
@@ -318,7 +319,8 @@ install|remove|show` manages it, and `doctor` reports a schedule whose job is mi
 
 The model call strips `ANTHROPIC_API_KEY` from the child's environment and fails the run
 when subscription login is missing. A failed model call leaves the mechanical result, as
-`runDream` does today, and the run record says so. Model, cost and a cap are OQ-1.
+`runDream` does today, and the run record says so. The models and the limit of 300,000
+tokens a night are set by OQ-1 (DEC-0790).
 
 #### Review, apply, discard, undo
 
@@ -414,14 +416,14 @@ DEC-0482, which is a loosening, so the planner cannot record them alone.
 
 **2. The dream schedule (separate).** It needs its own record because it is the first
 app write that installs an operating-system job, and that job spends model usage every
-night with no person present. It should follow OQ-1. Proposed wording:
+night with no person present. OQ-1 is answered (DEC-0790), so it can now be asked. Proposed wording:
 
 > The control service gains one write call, `memory.dreamSchedule`, which turns the
 > nightly memory dream of RFC-0069 on or off for one registered project and sets its
 > local time. It writes the project's entry in a machine-local schedule file under the
 > user's configuration directory, never a tracked file, and installs or removes that
-> project's launchd job, as `cli-memory-dream schedule` does. The model and the limit per
-> run are those set under RFC-0069 OQ-1. The route goes through the security reviewer on
+> project's launchd job, as `cli-memory-dream schedule` does. The models and the limit
+> per night are those set under RFC-0069 OQ-1 (DEC-0790). The route goes through the security reviewer on
 > the implementing PR.
 
 ## Backward Compatibility
@@ -477,7 +479,10 @@ to the matching `shots/memories-*.png`.
 5. **Nightly command.** Handoffs excluded from synthesis; `dropped` and merged inputs to
    `archive/`; lessons file with carry and rejections; run records, replace and "nothing
    to do"; apply with lesson ids; discard; the `ANTHROPIC_API_KEY` strip. Mining scope,
-   undo and retention follow OQ-2, OQ-4 and OQ-5; the model and cap wait on OQ-1.
+   undo and retention follow OQ-2, OQ-4 and OQ-5. From OQ-1: a second model setting for
+   mining; both folders mined before synthesis; the limit of 300,000 tokens a night, checked
+   before each model call; usage per model in the run record; the estimate counted for a
+   failed call. Handoffs must be left out of the model input before the limit is useful.
 6. **Schedule job.** The launchd job per repository, the schedule file,
    `cli-memory-dream schedule`, the `doctor` check.
 7. **Contract and service, reads.** The new read calls with bounds tests.
@@ -490,8 +495,9 @@ to the matching `shots/memories-*.png`.
 11. **Desktop: Archive and Restore.** Archive buttons, old handoffs, the Archived group.
     Screenshot next to the mockup. Wiring waits on decision 1.
 12. **Desktop: Nightly dream.** Schedule, run history, the review card with lessons,
-    merges and archives, Apply all accepted, Discard, Undo last dream. Screenshot next
-    to the mockup. Wiring waits on decisions 1 and 2.
+    merges and archives, Apply all accepted, Discard, Undo last dream. A night whose model
+    parts were skipped for the limit is shown as skipped (OQ-1). Screenshot next to the
+    mockup. Wiring waits on decisions 1 and 2.
 13. **Docs.** Update `docs/operations/memory-dream.md` (it says scheduling is not
     automatic), an operator runbook section and a concept page.
 
@@ -521,8 +527,8 @@ AISDLC-1182, AISDLC-1522, AISDLC-1623.
 
 ### OQ-1: Model, cost and a limit per run for the nightly synthesis
 
-Open (DEC-0790). This concerns a dependency limit (subscription usage), so it is the operator's.
-Facts: one day (2026-12-13) left 87 transcript files, about 104 MB, in this project's
+This concerns a dependency limit (subscription usage), so it was the operator's.
+Facts (2026-12-15): one day (2026-12-13) left 87 transcript files, about 104 MB, in this project's
 transcript folder. Mining reads at most 5 files and 60,000 bytes today. With handoffs
 left out, project memory is about 133 KB of notes (about 33,000 tokens by the dream's
 estimate of 4 bytes a token). A run makes up to 3 synthesis calls and 1 mining call per
@@ -534,6 +540,16 @@ pass only when the operator asks; (d) the model pass only when a budget is misse
 transcripts exist. Recommendation: (b), with the limit chosen by the operator. It keeps
 lessons nightly and makes the cost visible in each run record. The counter-case is (c):
 it spends nothing unattended.
+
+**Resolution (2026-12-31, operator, class c): `sonnet` for synthesis, the `haiku` alias for mining, and a limit of 300,000 tokens a night (option b).** (DEC-0790)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0790.json`.
+
+- The limit is one total for each project and calendar night, shared by both folders and by every run of that night. It counts input, cache write, cache read and output tokens.
+- Handoffs are left out of the model input first. Both folders are mined before either is synthesised, so synthesis retries cannot use up the tokens for lessons.
+- Before each model call the run adds its estimate for that call to what it has spent. When the sum would pass the limit it makes no more model calls, keeps the best result it has, and writes the skip and the usage of each model in the run record. A failed call reports no usage, so its estimate is counted.
+
+**Counter-argument:** option (c) spends nothing while nobody is present, but would lose most of the nightly lessons. The limit bounds the spend, though the last call can pass it: the estimate knows neither the output nor the tokens the command line tool adds.
+**Check:** run records that show a skip in more than one night of seven falsify the assumption that a normal night fits. A dry run on 2026-12-31, with handoffs still included, estimated about 617,000 input tokens.
 
 ### OQ-2: Which sessions count as "the day's sessions", and how lessons are attributed
 
@@ -631,6 +647,8 @@ Evidence: `.ai-sdlc/decisions/evidence/DEC-0516.json`.
 - 2026-12-30: v0.2. Records the answers to OQ-2 to OQ-6 given on 2026-12-15, and follows
   RFC-0070: notes are read in place, not ingested. Filed 15 days late; the survey numbers are
   those of 2026-12-15.
+- 2026-12-31: v0.3. Records the operator's answer to OQ-1 (DEC-0790) and carries it into the
+  run steps and phases 5 and 12. No Open Question is left; two decision records are still needed.
 
 ## References
 
