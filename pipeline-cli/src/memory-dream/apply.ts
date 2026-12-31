@@ -2,9 +2,9 @@
  * `memory-dream apply` and `undo` (AISDLC-729).
  *
  * Apply swaps the reviewed output folder in for the live folder, keeps the
- * previous versions (at least three), carries over notes that sessions added
- * or changed while the dream ran, and takes a lock so two applies cannot
- * interleave. Undo swaps the newest previous version back in.
+ * previous versions (at least three), carries over what sessions added or
+ * changed while the dream ran (notes, index lines and other files), and takes
+ * a lock so two applies cannot interleave. Undo swaps the newest previous version back in.
  *
  * @module memory-dream/apply
  */
@@ -22,13 +22,23 @@ import {
 import { join } from 'node:path';
 import { now } from '../clock.js';
 import { metaPathFor, type RunMeta } from './run.js';
-import { INDEX_FILE, formatIndexLine, parseIndex, parseNote, readMemoryFolder } from './notes.js';
+import {
+  INDEX_FILE,
+  type MemoryFolder,
+  type Note,
+  formatIndexLine,
+  parseIndex,
+  parseNote,
+  readMemoryFolder,
+} from './notes.js';
+import { mergeOtherFiles } from './other-files.js';
 
 export const MIN_KEEP = 3;
 
 export interface ApplyResult {
   liveDir: string;
   previousVersion: string;
+  /** Notes and other paths taken from the live folder instead of the output. */
   carriedOver: string[];
   pruned: string[];
 }
@@ -100,6 +110,49 @@ function swap(liveDir: string, incoming: string, now: Date): string {
   return saved;
 }
 
+/**
+ * Puts live index lines written since the run into the output index, once per
+ * file, and adds a line for every carried note the output does not index.
+ */
+function mergeIndex(
+  outputDir: string,
+  live: MemoryFolder,
+  changed: Note[],
+  recorded: string[] | undefined,
+): void {
+  const path = join(outputDir, INDEX_FILE);
+  const text = existsSync(path) ? readFileSync(path, 'utf-8') : '';
+  const before = new Set(recorded);
+  const edited = new Map(
+    (recorded ? live.index : []).filter((e) => !before.has(e.line)).map((e) => [e.file, e.line]),
+  );
+  const indexed = new Set<string>();
+  const lines: string[] = [];
+  for (const line of text.split('\n')) {
+    const file = parseIndex(line)[0]?.file;
+    const replacement = file === undefined ? undefined : edited.get(file);
+    if (replacement === undefined) lines.push(line);
+    else if (!indexed.has(file as string)) lines.push(replacement);
+    if (file !== undefined) indexed.add(file);
+  }
+  const extra = new Map([...edited].filter(([file]) => existsSync(join(outputDir, file))));
+  const liveLines = new Map(live.index.map((e) => [e.file, e.line]));
+  for (const n of changed) {
+    extra.set(
+      n.file,
+      liveLines.get(n.file) ??
+        formatIndexLine(parseNote(n.file, n.raw).name, n.file, n.description),
+    );
+  }
+  const added = [...extra].filter(([file]) => !indexed.has(file)).map(([, line]) => line);
+  let next = lines.join('\n');
+  if (added.length > 0) {
+    if (next !== '' && !next.endsWith('\n')) next += '\n';
+    next += `${added.join('\n')}\n`;
+  }
+  if (next !== text) writeFileSync(path, next);
+}
+
 /** Runs inside the dream lock right after a swap (apply or undo), for example a re-ingest. */
 export type AfterSwap = (liveDir: string) => void | Promise<void>;
 
@@ -119,30 +172,22 @@ export async function applyDream(opts: {
   return withLock(liveDir, async () => {
     const live = readMemoryFolder(liveDir);
     const changed = live.notes.filter((n) => meta.snapshot[n.file] !== n.hash);
-    const outIndexPath = join(opts.outputDir, INDEX_FILE);
-    const outIndexText = existsSync(outIndexPath) ? readFileSync(outIndexPath, 'utf-8') : '';
-    const indexed = new Set(parseIndex(outIndexText).map((e) => e.file));
-    const liveEntries = new Map(live.index.map((e) => [e.file, e]));
-    const extra: string[] = [];
     for (const n of changed) {
       writeFileSync(join(opts.outputDir, n.file), n.raw);
       rmSync(join(opts.outputDir, 'archive', n.file), { force: true });
-      if (!indexed.has(n.file)) {
-        const e = liveEntries.get(n.file);
-        extra.push(
-          e ? e.line : formatIndexLine(parseNote(n.file, n.raw).name, n.file, n.description),
-        );
-      }
     }
-    if (extra.length > 0) {
-      const base =
-        outIndexText === '' || outIndexText.endsWith('\n') ? outIndexText : `${outIndexText}\n`;
-      writeFileSync(outIndexPath, `${base}${extra.join('\n')}\n`);
-    }
+    // After the notes: an archive copy that changed live is brought back.
+    const files = mergeOtherFiles(liveDir, opts.outputDir, meta.files);
+    mergeIndex(opts.outputDir, live, changed, meta.indexLines);
     const saved = swap(liveDir, opts.outputDir, at);
     await opts.afterSwap?.(liveDir);
     const pruned = prune(liveDir, opts.keep ?? MIN_KEEP);
-    return { liveDir, previousVersion: saved, carriedOver: changed.map((n) => n.file), pruned };
+    return {
+      liveDir,
+      previousVersion: saved,
+      carriedOver: [...changed.map((n) => n.file), ...files],
+      pruned,
+    };
   });
 }
 

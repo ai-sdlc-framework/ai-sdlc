@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { basename, join } from 'node:path';
 import { now } from '../clock.js';
 import { INDEX_FILE, parseIndex, readMemoryFolder } from './notes.js';
+import { copyOtherFiles, snapshotOtherFiles } from './other-files.js';
 import { type RunMeta, metaPathFor, outputDirFor } from './run.js';
 
 export interface RecoverResult {
@@ -150,11 +151,15 @@ export function recoverFromTranscripts(opts: {
     .filter((f) => !have.has(f));
   const snapshot = Object.fromEntries((live?.notes ?? []).map((n) => [n.file, n.hash]));
   mkdirSync(opts.memoryDir, { recursive: true });
+  const files = snapshotOtherFiles(opts.memoryDir);
+  copyOtherFiles(opts.memoryDir, outputDir);
   const meta: RunMeta = {
     version: 1,
     startedAt: at.toISOString(),
     inputDir: opts.memoryDir,
     snapshot,
+    files,
+    indexLines: (live?.index ?? []).map((e) => e.line),
   };
   writeFileSync(metaPathFor(outputDir), JSON.stringify(meta, null, 2));
   const report = [

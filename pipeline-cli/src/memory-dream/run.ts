@@ -6,12 +6,13 @@
  * @module memory-dream/run
  */
 
-import { cpSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { type Budgets, buildOutput, measureInput } from './build-output.js';
 import { now } from '../clock.js';
 import { runMechanicalPass } from './mechanical.js';
 import { INDEX_FILE, readMemoryFolder } from './notes.js';
+import { copyOtherFiles, snapshotOtherFiles } from './other-files.js';
 import { type DreamReport, indexSuggestion, renderReport } from './report.js';
 import {
   EMPTY_USAGE,
@@ -51,6 +52,10 @@ export interface RunMeta {
   inputDir: string;
   /** file -> sha256 of every input note at run start. */
   snapshot: Record<string, string>;
+  /** Every other file and folder at copy time; absent in older meta files. */
+  files?: Record<string, string>;
+  /** The index entry lines at run start; absent in older meta files. */
+  indexLines?: string[];
 }
 
 export interface RunResult {
@@ -105,24 +110,6 @@ function budgetFeedback(
         .join('\n')}`,
     );
   return lines.join('\n');
-}
-
-/**
- * Copies everything the dream does not own into the output: the live
- * `archive/` (earlier dreams' archived notes, kept on disk per AC 4) and any
- * other non-note file or subfolder. Entries the output already has win.
- */
-function carryForwardUntouched(inputDir: string, outputDir: string): void {
-  for (const name of readdirSync(inputDir)) {
-    if (name === INDEX_FILE || (name.endsWith('.md') && statSync(join(inputDir, name)).isFile())) {
-      continue;
-    }
-    cpSync(join(inputDir, name), join(outputDir, name), {
-      recursive: true,
-      force: false,
-      errorOnExist: false,
-    });
-  }
 }
 
 export async function runDream(opts: RunOptions): Promise<RunResult> {
@@ -242,12 +229,16 @@ export async function runDream(opts: RunOptions): Promise<RunResult> {
     for (const [f, c] of built.archive) writeFileSync(join(outputDir, 'archive', f), c);
   }
   writeFileSync(join(outputDir, INDEX_FILE), built.indexText);
-  carryForwardUntouched(opts.memoryDir, outputDir);
+  // Snapshot first: a write that lands during the copy then counts as a change.
+  const files = snapshotOtherFiles(opts.memoryDir);
+  copyOtherFiles(opts.memoryDir, outputDir);
   const meta: RunMeta = {
     version: 1,
     startedAt: report.startedAt,
     inputDir: opts.memoryDir,
     snapshot: Object.fromEntries(input.notes.map((n) => [n.file, n.hash])),
+    files,
+    indexLines: input.index.map((e) => e.line),
   };
   writeFileSync(metaPathFor(outputDir), JSON.stringify(meta, null, 2));
   const markdown = renderReport(report);
