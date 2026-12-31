@@ -3,7 +3,7 @@ id: AISDLC-1943
 title: >-
   feat(ci): the substrate gate checks the schema, preserved locks and field
   classes
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -51,14 +51,41 @@ drift_log:
 
 ## Acceptance Criteria
 
-- [ ] #1 A fixture field without `namedConsumer` or `defaultFallback` fails; a consumer path that does not exist fails.
-- [ ] #2 A full four-block fixture passes; one without cross-soul policy fails.
-- [ ] #3 Removing a lock that the base ref has fails.
-- [ ] #4 `observerCooldownMs` marked evolving passes, a director field marked evolving fails, a novel evolving field fails.
-- [ ] #5 With no `substrate-contracts/` directory the gate passes.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A fixture field without `namedConsumer` or `defaultFallback` fails; a consumer path that does not exist fails.
+- [x] #2 A full four-block fixture passes; one without cross-soul policy fails.
+- [x] #3 Removing a lock that the base ref has fails.
+- [x] #4 `observerCooldownMs` marked evolving passes, a director field marked evolving fails, a novel evolving field fails.
+- [x] #5 With no `substrate-contracts/` directory the gate passes.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** RFC-0028 3.1, 3.2, 5, 6 and 7.1. Design sign-off on the RFC is pending (Morgan Hirtle).
 - **Not covered.** Tightening of numeric caps between parent and child souls: the contract has no parent field. Rescoring on a field change: no contract-change event exists.
+
+## Final Summary
+
+## Summary
+
+Fixed the round 1 critical finding. The substrate gate's git calls and its decision-emission child now strip all seven git repository variables, including GIT_PREFIX, GIT_OBJECT_DIRECTORY and GIT_ALTERNATE_OBJECT_DIRECTORIES.
+
+## Changes
+
+- scripts/check-substrate-contract.mjs
+
+## Design decisions
+
+Committed but not pushed, because the PR already exists and the orchestrator pushes in a resumed round; the branch was already up to date with origin/main. The variable list is inline rather than imported from scripts/pre-push-patch-coverage.mjs, because substrate-contract-ci-gate.test.mjs copies the gate script into a fixture on its own and failed (2 of 3) with the import. The decision-emission child had the same inheritance and is fixed too. The untracked .ai-sdlc/reviews/aisdlc-1943.jsonl was left alone.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (9982 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
