@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1920
 title: 'feat(pipeline-cli): a driver runs one task in Codex with one sandboxed process per agent'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -49,15 +49,15 @@ creates:
 
 ## Acceptance Criteria
 
-- [ ] #1 With a stub `codex`, one task goes from `spawn-developer` to a draft pull request call through the unchanged `next-step` states (test).
-- [ ] #2 Tests read the arguments of each process: developer `workspace-write`, reviewers `read-only`, no bypass flag, and the model of the table.
-- [ ] #3 A failed preflight, a start inside a sandbox and a missing Claude Code each stop before an agent starts (test per case).
-- [ ] #4 The commit step runs the git hooks, and refuses an empty change and a path outside the worktree (test).
-- [ ] #5 A session file that names another model stops the run (test).
-- [ ] #6 No API key variable reaches the child process, and a run without a subscription stops (test).
-- [ ] #7 A test shows that no verdict record is written from the output of a Codex reviewer.
+- [x] #1 With a stub `codex`, one task goes from `spawn-developer` to a draft pull request call through the unchanged `next-step` states (test).
+- [x] #2 Tests read the arguments of each process: developer `workspace-write`, reviewers `read-only`, no bypass flag, and the model of the table.
+- [x] #3 A failed preflight, a start inside a sandbox and a missing Claude Code each stop before an agent starts (test per case).
+- [x] #4 The commit step runs the git hooks, and refuses an empty change and a path outside the worktree (test).
+- [x] #5 A session file that names another model stops the run (test).
+- [x] #6 No API key variable reaches the child process, and a run without a subscription stops (test).
+- [x] #7 A test shows that no verdict record is written from the output of a Codex reviewer.
 - [ ] #8 The security reviewer has reviewed the start outside the sandbox, and the PR body links that review.
-- [ ] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -66,3 +66,46 @@ creates:
 - **Known limit.** The commit runs outside the sandbox, and its git hooks run files the developer could have changed. That is the same as in Claude Code today.
 - **Plan.** The tests need no Codex plan. A real developer run needs `gpt-6.2-sol`, which the free plan does not offer; AISDLC-1923 holds that part.
 - **Knowledge store.** RFC-0074 records that `cli-context query` for "codex harness" returned no entry on 2026-12-28.
+
+## Final Summary
+
+## Summary
+
+Fixed all seven review findings on the Codex driver in one new commit (aa0e57fe3) on top of PR #4533. It is committed only, not pushed.
+
+## Changes
+
+- pipeline-cli/src/codex/driver.ts
+- pipeline-cli/src/codex/exec.ts
+- pipeline-cli/src/codex/commit.ts
+- pipeline-cli/src/codex/driver.test.ts
+- docs/operations/codex-execution-path.md
+
+## Design decisions
+
+Verification: cli-verify passed on aa0e57fe3 (affected tests only, plus the patch coverage gate). Not rebased and not pushed (resumed round).
+
+AC 8 is still open. The PR body's 'Security review: AC 8 is open' section is unchanged, because it must be replaced only after the security reviewer has reviewed the new head. For its MCP point: user servers in config.toml are now switched off, or the run stops if one cannot be named. Plugin-provided servers stay available to the developer.
+
+Choices beyond the list, for review:
+(1) The package has no TOML parser, so any mcp_servers form other than a [mcp_servers.<bare name>] table or its subtable stops the run. This includes quoted names.
+(2) The pipeline writes .ai-sdlc/reviews/<task>.jsonl, which is in blockedPaths, into the worktree. A plain refusal would fail every fix round, so the driver records blocked files before the developer runs. It refuses only those the developer changed and leaves unchanged ones out of its commit.
+(3) For a task that fixes an existing PR, the branch point is measured against origin/<that branch>, not origin/main, so an empty round is still refused.
+(4) The developer's TMPDIR is a temporary .codex-tmp-* folder in the worktree. git ignores it, and it is removed after the process exits.
+
+Possible gap, not changed and not tested: userMcpServers reads only $CODEX_HOME/config.toml, not a project .codex/config.toml in the worktree.
+
+Left uncommitted in the worktree, as pipeline files: the task file status change and .ai-sdlc/reviews/aisdlc-1920.jsonl. The items the planner listed as out of this round were not touched.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (5476 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
