@@ -9,18 +9,11 @@ import {
   makeTask,
   type Harness,
 } from '../__test-helpers/next-step-fixtures.js';
-import { nextStep, readState, type NextStepDeps } from '../next-step/next-step.js';
+import { readState, type NextStepDeps } from '../next-step/next-step.js';
 import type { AggregatedVerdict } from '../types.js';
 import type { DoneInstruction, NextStepContext, ReviewRoundState } from '../next-step/types.js';
 import { WORKFLOW_PATH, workflowDigestFromStateFile } from './digest.js';
-import {
-  EXECUTE_IMPLS,
-  readLedger,
-  resetMachineDeprecationWarning,
-  warnMachineDeprecated,
-  workflowEngineEnabled,
-  workflowNextStep,
-} from './execute-host.js';
+import { EXECUTE_IMPLS, readLedger, workflowNextStep } from './execute-host.js';
 import {
   loadWorkflowFromBase,
   prepareWorkflow,
@@ -439,24 +432,6 @@ describe('non-gating (shadow) nodes (AC-3)', () => {
 // ── host paths ───────────────────────────────────────────────────────
 
 describe('workflowNextStep host paths', () => {
-  it('is on by default and off only when the flag is exactly 0', () => {
-    expect(workflowEngineEnabled({ AI_SDLC_WORKFLOW_ENGINE: '1' })).toBe(true);
-    expect(workflowEngineEnabled({ AI_SDLC_WORKFLOW_ENGINE: 'true' })).toBe(true);
-    expect(workflowEngineEnabled({})).toBe(true);
-    expect(workflowEngineEnabled({ AI_SDLC_WORKFLOW_ENGINE: '0' })).toBe(false);
-  });
-
-  it('warns once per process when the escape hatch selects the Machine', () => {
-    resetMachineDeprecationWarning();
-    const lines: string[] = [];
-    warnMachineDeprecated({}, (l) => lines.push(l));
-    expect(lines).toHaveLength(0);
-    warnMachineDeprecated({ AI_SDLC_WORKFLOW_ENGINE: '0' }, (l) => lines.push(l));
-    warnMachineDeprecated({ AI_SDLC_WORKFLOW_ENGINE: '0' }, (l) => lines.push(l));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('deprecated');
-  });
-
   it('persists one record per node run and exposes the run digest for signing', async () => {
     await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, deps());
@@ -529,13 +504,24 @@ describe('workflowNextStep host paths', () => {
     expect(out.instruction.action === 'stop' && out.instruction.reason).toContain('no result');
   });
 
-  it('refuses to resume a state file the Machine wrote', async () => {
-    await nextStep(ctx, { task: 'AISDLC-900' }, deps());
-    const out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, deps());
+  it.each([
+    ['with a result', { task: 'AISDLC-900', result: DEV_JSON }],
+    ['without a result', { task: 'AISDLC-900' }],
+  ])('refuses a legacy state-machine state file %s (AISDLC-1940)', async (_name, input) => {
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const state = readState(ctx.statePath);
+    if (!state) throw new Error('no state');
+    // The removed state machine wrote the same file without the engine's `workflow` key.
+    delete state.workflow;
+    const legacy = JSON.stringify(state);
+    writeFileSync(ctx.statePath, legacy);
+    const out = await workflowNextStep(ctx, input, deps());
     expect(out.exitCode).toBe(1);
-    expect(out.instruction.action === 'stop' && out.instruction.reason).toContain(
-      'written by the Machine',
+    expect(out.instruction.action === 'stop' && out.instruction.reason).toBe(
+      `state file ${ctx.statePath} was written by the legacy state machine, which has been ` +
+        'removed; start a fresh run with --fresh (or delete the state file)',
     );
+    expect(readFileSync(ctx.statePath, 'utf8')).toBe(legacy);
   });
 
   it('stops with the refusal and writes no state when the document is refused', async () => {
@@ -548,7 +534,7 @@ describe('workflowNextStep host paths', () => {
     expect(() => readFileSync(ctx.statePath)).toThrow();
   });
 
-  it('refuses a CCR sandbox, a bad argument and a refused init like the Machine does', async () => {
+  it('refuses a CCR sandbox, a bad argument and a refused init before any state exists', async () => {
     const ccr = await workflowNextStep(
       { ...ctx, env: { CLAUDE_CODE_ENV: 'ccr' } },
       { task: 'AISDLC-900' },

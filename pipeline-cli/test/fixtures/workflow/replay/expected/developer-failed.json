@@ -1,0 +1,50 @@
+{
+  "instructions": [
+    {
+      "action": "spawn-developer",
+      "taskId": "AISDLC-900",
+      "role": "developer",
+      "outputShape": "{\"summary\":\"\",\"filesChanged\":[\"\"],\"commitSha\":\"<sha or null>\",\"verifications\":{\"build\":\"passed|failed|skipped\",\"test\":\"passed|failed|skipped\",\"lint\":\"passed|failed|skipped\",\"format\":\"passed|failed|skipped\"},\"acceptanceCriteriaMet\":[1],\"notes\":\"\"}",
+      "agent": "ai-sdlc:developer",
+      "iteration": 1,
+      "promptFile": "/files/developer-prompt-1.md",
+      "cwd": "<root>/.worktrees/aisdlc-900",
+      "model": "sonnet",
+      "reply": "node /cli/bin/ai-sdlc-pipeline.mjs next-step --task AISDLC-900 --state <run>/state.json --result -"
+    },
+    {
+      "action": "stop",
+      "taskId": "AISDLC-900",
+      "outcome": "developer-failed",
+      "reason": "developer reported null commitSha — task could not be completed: x. Worktree preserved at <root>/.worktrees/aisdlc-900. To clean up: /ai-sdlc cleanup AISDLC-900",
+      "branch": "ai-sdlc/aisdlc-900-demo-task",
+      "worktreePath": "<root>/.worktrees/aisdlc-900",
+      "prUrl": null,
+      "developer": {
+        "summary": "did the thing",
+        "filesChanged": ["src/a.ts"],
+        "commitSha": null,
+        "verifications": {
+          "build": "passed",
+          "test": "passed",
+          "lint": "passed",
+          "format": "passed"
+        },
+        "acceptanceCriteriaMet": [1, 2],
+        "notes": "x"
+      },
+      "notes": "developer reported null commitSha — task could not be completed: x. Worktree preserved at <root>/.worktrees/aisdlc-900. To clean up: /ai-sdlc cleanup AISDLC-900"
+    }
+  ],
+  "exitCodes": [0, 1],
+  "calls": {
+    "prepared": 0,
+    "finalized": 0,
+    "rebased": 0,
+    "devPrompts": [],
+    "finalizedWith": [],
+    "shipped": 0
+  },
+  "shipped": [],
+  "operatorLogs": []
+}

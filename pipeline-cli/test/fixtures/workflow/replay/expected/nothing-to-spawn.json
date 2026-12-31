@@ -1,0 +1,64 @@
+{
+  "instructions": [
+    {
+      "action": "spawn-developer",
+      "taskId": "AISDLC-900",
+      "role": "developer",
+      "outputShape": "{\"summary\":\"\",\"filesChanged\":[\"\"],\"commitSha\":\"<sha or null>\",\"verifications\":{\"build\":\"passed|failed|skipped\",\"test\":\"passed|failed|skipped\",\"lint\":\"passed|failed|skipped\",\"format\":\"passed|failed|skipped\"},\"acceptanceCriteriaMet\":[1],\"notes\":\"\"}",
+      "agent": "ai-sdlc:developer",
+      "iteration": 1,
+      "promptFile": "/files/developer-prompt-1.md",
+      "cwd": "<root>/.worktrees/aisdlc-900",
+      "model": "sonnet",
+      "reply": "node /cli/bin/ai-sdlc-pipeline.mjs next-step --task AISDLC-900 --state <run>/state.json --result -"
+    },
+    {
+      "action": "done",
+      "taskId": "AISDLC-900",
+      "branch": "ai-sdlc/aisdlc-900-demo-task",
+      "worktreePath": "<root>/.worktrees/aisdlc-900",
+      "outcome": "approved",
+      "prUrl": "https://github.com/o/r/pull/9",
+      "siblingPrUrls": [],
+      "iterations": 1,
+      "developer": {
+        "summary": "did the thing",
+        "filesChanged": ["src/a.ts"],
+        "commitSha": "abc1234",
+        "verifications": {
+          "build": "passed",
+          "test": "passed",
+          "lint": "passed",
+          "format": "passed"
+        },
+        "acceptanceCriteriaMet": [1, 2],
+        "notes": "none",
+        "verificationSummaries": {
+          "build": "passed",
+          "test": "passed",
+          "lint": "passed",
+          "format": "passed"
+        }
+      },
+      "reviews": null
+    }
+  ],
+  "exitCodes": [0, 0],
+  "calls": {
+    "prepared": 1,
+    "finalized": 0,
+    "rebased": 1,
+    "devPrompts": [],
+    "finalizedWith": [],
+    "shipped": 1
+  },
+  "shipped": [
+    {
+      "iteration": 1,
+      "needsHumanAttention": false,
+      "reviewRound": 1,
+      "postRebaseReviewed": false
+    }
+  ],
+  "operatorLogs": []
+}

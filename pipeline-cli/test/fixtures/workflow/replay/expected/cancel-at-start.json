@@ -1,0 +1,26 @@
+{
+  "instructions": [
+    {
+      "action": "stop",
+      "taskId": "AISDLC-900",
+      "outcome": "aborted",
+      "reason": "cancelled by operator signal at step boundary (AISDLC-481)",
+      "branch": "ai-sdlc/aisdlc-900-demo-task",
+      "worktreePath": "<root>/.worktrees/aisdlc-900",
+      "prUrl": null,
+      "developer": null,
+      "notes": "cancelled by operator signal at step boundary (AISDLC-481)"
+    }
+  ],
+  "exitCodes": [1],
+  "calls": {
+    "prepared": 0,
+    "finalized": 0,
+    "rebased": 0,
+    "devPrompts": [],
+    "finalizedWith": [],
+    "shipped": 0
+  },
+  "shipped": [],
+  "operatorLogs": []
+}

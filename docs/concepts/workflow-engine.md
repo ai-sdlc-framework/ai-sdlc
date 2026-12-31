@@ -25,10 +25,6 @@ A document with `metadata.extends: ai-sdlc/execute-task@<version>` is applied ov
 
 An agent node with `gating: false` runs beside the gating reviewers. Its report is set aside before the join and written to a comparison ledger, and `sample` limits how often it runs.
 
-## Escape hatch
-
-`AI_SDLC_WORKFLOW_ENGINE=0` selects the legacy machine and prints one deprecation warning per process. Only the exact value `0` does; a run begun on one path cannot be resumed on the other.
-
 ## Where to go next
 
 - [Two-tier pipeline](./two-tier-pipeline.md) describes the pipeline the document encodes.

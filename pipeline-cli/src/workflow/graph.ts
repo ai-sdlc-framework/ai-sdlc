@@ -1,5 +1,5 @@
 /**
- * Derive the current execute Machine (`next-step/next-step.ts`) as a Workflow
+ * Derive the execute pipeline as a Workflow
  * document and Mermaid (RFC-0056 phase 1). Read-only; nothing in the execute
  * path imports this module. Node `impl` ids come from the step metadata, the
  * loop cap from the single iteration constant.
@@ -23,7 +23,7 @@ import { SIBLING_PRS_STEP } from '../steps/12-sibling-prs.js';
 import { CLEANUP_STEP } from '../steps/13-cleanup.js';
 import type { StepMeta } from '../steps/step-meta.js';
 
-/** Every step the Machine visits, in execution order. */
+/** Every step the pipeline visits, in execution order. */
 export const MACHINE_STEPS: readonly StepMeta[] = [
   PARENT_UPKEEP_STEP,
   VALIDATE_STEP,
@@ -73,7 +73,7 @@ export interface WorkflowDocument {
   spec: { nodes: Record<string, WorkflowNode>; edges: WorkflowEdge[]; anchors?: string[] };
 }
 
-/** Reviewer fan-out cap of the Machine (security + code + test + staged slot). */
+/** Reviewer fan-out cap of the pipeline (security + code + test + staged slot). */
 export const REVIEW_FANOUT_CAP = 4;
 
 function step(meta: StepMeta): WorkflowNode {

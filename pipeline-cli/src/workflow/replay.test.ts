@@ -1,7 +1,7 @@
 /**
- * Golden replay (RFC-0056 phase 3): the workflow engine and the Machine are driven over the
- * same recorded fixtures with the same collaborators, and must emit the same instruction
- * sequence. This gates the Machine escape hatch (`AI_SDLC_WORKFLOW_ENGINE=0`); it runs in `pnpm test`.
+ * Golden replay (RFC-0056 phase 3): the workflow engine is driven over recorded fixtures and
+ * must emit the instruction sequences, exit codes, collaborator calls and operator log lines
+ * stored in `test/fixtures/workflow/replay/expected/`. It runs in `pnpm test`.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -14,7 +14,7 @@ import {
   makeTask,
   type Harness,
 } from '../__test-helpers/next-step-fixtures.js';
-import { nextStep, type NextStepDeps } from '../next-step/next-step.js';
+import type { NextStepDeps } from '../next-step/next-step.js';
 import type { AggregatedVerdict, ReviewerVerdict } from '../types.js';
 import type {
   DoneInstruction,
@@ -191,7 +191,7 @@ function depsFor(fx: Fixture): Partial<NextStepDeps> {
         classifierLine: 'Classifier decision: [x]',
       };
     },
-    // The join rule lives in the collaborator both paths share: every spawned reviewer must report.
+    // The join rule lives in the collaborator: every spawned reviewer must report.
     finalizeReview: async (_c, s, reports) => {
       counters.finalizedWith.push(reports.map((r) => r.agent));
       const missing = (s.review?.spawned ?? []).filter(
@@ -260,7 +260,7 @@ function devResultFor(fx: Fixture): string {
   return DEV_JSON;
 }
 
-type Step = typeof nextStep;
+type Step = typeof workflowNextStep;
 
 function writeCancel(): void {
   const dir = join(ctx.workDir, '.ai-sdlc', 'dispatch', 'sessions');
@@ -354,7 +354,26 @@ function reset(): void {
   };
 }
 
-describe('golden replay: engine vs Machine', () => {
+/** What a run shows the outside world, with the temporary paths made stable. */
+function observed(run: { instructions: Instruction[]; exitCodes: number[] }): unknown {
+  const doc = {
+    instructions: run.instructions,
+    exitCodes: run.exitCodes,
+    calls: { ...counters, shipped: counters.shipped.length },
+    shipped: counters.shipped.map((s) => ({
+      iteration: s.iteration,
+      needsHumanAttention: s.needsHumanAttention,
+      reviewRound: s.reviewRound,
+      postRebaseReviewed: s.postRebaseReviewed,
+    })),
+    operatorLogs: operatorLogs(),
+  };
+  return JSON.parse(
+    JSON.stringify(doc).replaceAll(`${h.root}-run`, '<run>').replaceAll(h.root, '<root>'),
+  );
+}
+
+describe('golden replay: workflow engine', () => {
   it('has the recorded fixtures', () => {
     expect(fixtures.length).toBeGreaterThanOrEqual(28);
     expect(fixtures.map((f) => f.name)).toContain('changes-requested-at-cap');
@@ -362,32 +381,12 @@ describe('golden replay: engine vs Machine', () => {
   });
 
   for (const fx of fixtures) {
-    it(`${fx.name}: identical instruction sequence, exit codes and collaborator calls`, async () => {
-      const machine = await drive(nextStep, fx);
-      const machineCounters = structuredClone({ ...counters, shipped: counters.shipped.length });
-      const machineShipped = counters.shipped.map((s) => ({
-        iteration: s.iteration,
-        needsHumanAttention: s.needsHumanAttention,
-        reviewRound: s.reviewRound,
-        postRebaseReviewed: s.postRebaseReviewed,
-      }));
-      const machineLogs = operatorLogs();
-      reset();
-      const engine = await drive(workflowNextStep, fx);
-      expect(operatorLogs()).toEqual(machineLogs);
-      expect(engine.instructions).toEqual(machine.instructions);
-      expect(engine.exitCodes).toEqual(machine.exitCodes);
-      expect(structuredClone({ ...counters, shipped: counters.shipped.length })).toEqual(
-        machineCounters,
-      );
-      expect(
-        counters.shipped.map((s) => ({
-          iteration: s.iteration,
-          needsHumanAttention: s.needsHumanAttention,
-          reviewRound: s.reviewRound,
-          postRebaseReviewed: s.postRebaseReviewed,
-        })),
-      ).toEqual(machineShipped);
+    it(`${fx.name}: matches the recorded sequence, exit codes and collaborator calls`, async () => {
+      const run = await drive(workflowNextStep, fx);
+      const expected = JSON.parse(
+        readFileSync(join(FIXTURES, 'expected', `${fx.name}.json`), 'utf8'),
+      ) as unknown;
+      expect(observed(run)).toEqual(expected);
     });
   }
 

@@ -10,6 +10,7 @@
 import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fail, ok } from '../__test-helpers/fake-runner.js';
 import * as resumeDecision from './resume-decision.js';
 import {
   DEV_RETURN,
@@ -26,11 +27,12 @@ import {
   DEFAULT_DEVELOPER_BUDGET_MINUTES,
   developerBudgetMinutes,
   extractJson,
-  nextStep,
   readState,
   writeState,
   type NextStepDeps,
 } from './next-step.js';
+import { HEARTBEAT_INTERVAL_MS } from './session.js';
+import { workflowNextStep } from '../workflow/execute-host.js';
 import type {
   DoneInstruction,
   Instruction,
@@ -228,7 +230,7 @@ async function drive(
   const instructions: Instruction[] = [];
   const exitCodes: number[] = [];
   const task = opts.task ?? 'AISDLC-900';
-  let out = await nextStep(ctx, { task, ...{} }, d);
+  let out = await workflowNextStep(ctx, { task, ...{} }, d);
   instructions.push(out.instruction);
   exitCodes.push(out.exitCode);
   for (let guard = 0; guard < 30; guard++) {
@@ -238,7 +240,7 @@ async function drive(
       i.action === 'spawn-developer'
         ? (opts.devResult?.(i.iteration) ?? DEV_JSON)
         : (opts.reviewResult?.(i.round) ?? reviewersJson());
-    out = await nextStep(ctx, { task, result }, d);
+    out = await workflowNextStep(ctx, { task, result }, d);
     instructions.push(out.instruction);
     exitCodes.push(out.exitCode);
   }
@@ -247,6 +249,8 @@ async function drive(
 
 beforeEach(() => {
   h = makeHarness();
+  h.runner.on(/^git rev-parse --verify origin\/main/, ok('a'.repeat(40)));
+  h.runner.on(/^git show /, fail('fatal: path does not exist'));
   ctx = h.ctx;
   worktree = join(h.root, '.worktrees', 'aisdlc-900');
   mkdirSync(worktree, { recursive: true });
@@ -433,7 +437,7 @@ describe('happy path', () => {
 describe('refusals before any state exists', () => {
   it('refuses a CCR sandbox with the supported alternatives and writes no state', async () => {
     ctx = { ...ctx, env: { CLAUDE_CODE_ENV: 'ccr' } };
-    const out = await nextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     expect(out.exitCode).toBe(1);
     expect(out.instruction).toMatchObject({ action: 'stop', outcome: 'aborted', prUrl: null });
     expect(out.instruction.action === 'stop' && out.instruction.reason).toContain(
@@ -444,19 +448,19 @@ describe('refusals before any state exists', () => {
 
   it('lets the CCR override through', async () => {
     ctx = { ...ctx, env: { CLAUDE_CODE_ENV: 'ccr', AI_SDLC_SKIP_CCR_GUARD: '1' } };
-    const out = await nextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     expect(out.instruction.action).toBe('spawn-developer');
   });
 
   it('rejects an argument that matches no accepted form', async () => {
-    const out = await nextStep(ctx, { task: 'not a task' }, deps());
+    const out = await workflowNextStep(ctx, { task: 'not a task' }, deps());
     expect(out.exitCode).toBe(1);
     expect(out.instruction.action === 'stop' && out.instruction.reason).toContain('Accepted forms');
     expect(existsSync(ctx.statePath)).toBe(false);
   });
 
   it('stops with the reason when init refuses (validation, preflight, hooks, ...)', async () => {
-    const out = await nextStep(
+    const out = await workflowNextStep(
       ctx,
       { task: 'AISDLC-900' },
       {
@@ -485,7 +489,7 @@ describe('refusals before any state exists', () => {
     h.present.add(join(h.root, 'dogfood', 'dist', 'dispatch-from-issue.js'));
     for (const arg of ['gh:612', '#612', '612']) {
       let asked = 0;
-      const out = await nextStep(
+      const out = await workflowNextStep(
         ctx,
         { task: arg },
         {
@@ -522,34 +526,34 @@ describe('refusals before any state exists', () => {
 
 describe('resuming and idempotence', () => {
   it('re-emits the pending developer instruction when called without a result', async () => {
-    const first = await nextStep(ctx, { task: 'AISDLC-900' }, deps());
-    const again = await nextStep(ctx, { task: 'AISDLC-900' }, deps());
-    const empty = await nextStep(ctx, { task: 'AISDLC-900', result: '  \n' }, deps());
+    const first = await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const again = await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const empty = await workflowNextStep(ctx, { task: 'AISDLC-900', result: '  \n' }, deps());
     expect(again.instruction).toEqual(first.instruction);
     expect(empty.instruction).toEqual(first.instruction);
     expect(counters.prepared).toBe(0);
   });
 
   it('re-emits the pending reviewer instruction without re-running review-prepare', async () => {
-    const first = await nextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const first = await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     expect(first.instruction.action).toBe('spawn-developer');
-    const rv = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, deps());
-    const again = await nextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const rv = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, deps());
+    const again = await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     expect(again.instruction).toEqual(rv.instruction);
     expect(counters.prepared).toBe(1);
   });
 
   it('replays the stored terminal instruction for a finished run', async () => {
     const { last } = await drive(deps());
-    const replay = await nextStep(ctx, { task: 'AISDLC-900', result: 'ignored' }, deps());
+    const replay = await workflowNextStep(ctx, { task: 'AISDLC-900', result: 'ignored' }, deps());
     expect(replay.instruction).toEqual(last);
     expect(shipped).toHaveLength(1);
   });
 
   it('refuses a state file that belongs to another task and leaves it untouched', async () => {
-    await nextStep(ctx, { task: 'AISDLC-900' }, deps());
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     const before = readFileSync(ctx.statePath, 'utf8');
-    const out = await nextStep(ctx, { task: 'AISDLC-901', result: DEV_JSON }, deps());
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-901', result: DEV_JSON }, deps());
     expect(out.exitCode).toBe(1);
     expect(out.instruction.action === 'stop' && out.instruction.reason).toContain(
       'belongs to AISDLC-900',
@@ -559,8 +563,8 @@ describe('resuming and idempotence', () => {
   });
 
   it('matches the task case-insensitively', async () => {
-    await nextStep(ctx, { task: 'AISDLC-900' }, deps());
-    const out = await nextStep(ctx, { task: 'aisdlc-900', result: DEV_JSON }, deps());
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const out = await workflowNextStep(ctx, { task: 'aisdlc-900', result: DEV_JSON }, deps());
     expect(out.instruction.action).toBe('spawn-reviewers');
   });
 
@@ -786,10 +790,10 @@ describe('iteration (Step 9) and the human-attention cap', () => {
     let t = Date.parse('2026-10-09T12:00:00.000Z');
     ctx.now = () => new Date(t);
     const d = deps();
-    let out = await nextStep(ctx, { task: 'AISDLC-900' }, d);
+    let out = await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
     expect(out.instruction.action).toBe('spawn-developer');
     t += 50 * 60_000;
-    out = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
     expect(out.instruction).toMatchObject({
       action: 'spawn-developer',
       iteration: 2,
@@ -800,8 +804,55 @@ describe('iteration (Step 9) and the human-attention cap', () => {
     expect(counters.devPrompts[0].feedback).toContain(worktree);
     expect(counters.prepared).toBe(0);
     t += 5 * 60_000;
-    out = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
     expect(out.instruction.action).toBe('spawn-reviewers');
+  });
+
+  it('counts an over-budget round as a loop pass, so the next rejection ships flagged', async () => {
+    let t = Date.parse('2026-10-09T12:00:00.000Z');
+    ctx.now = () => new Date(t);
+    const d = deps({ approvals: [false] });
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
+    t += 50 * 60_000;
+    await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    const out = await workflowNextStep(
+      ctx,
+      { task: 'AISDLC-900', result: reviewersJson(false) },
+      d,
+    );
+    expect(out.instruction).toMatchObject({ action: 'done', outcome: 'needs-human-attention' });
+  });
+
+  it('keeps the claim heartbeat fresh while a long step runs (AISDLC-1592)', async () => {
+    const inflight = join(ctx.workDir, '.ai-sdlc', 'dispatch', 'inflight');
+    mkdirSync(inflight, { recursive: true });
+    const claim = join(inflight, 'aisdlc-900.state.json');
+    writeFileSync(claim, '{}');
+    const beat = (): string =>
+      (JSON.parse(readFileSync(claim, 'utf8')) as { lastHeartbeat: string }).lastHeartbeat;
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
+    let during = '';
+    const base = deps();
+    vi.useFakeTimers();
+    try {
+      await workflowNextStep(
+        ctx,
+        { task: 'AISDLC-900', result: DEV_JSON },
+        {
+          ...base,
+          prepareReview: async (c, state, round) => {
+            ctx.now = () => new Date('2026-10-09T13:00:00.000Z');
+            vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+            during = beat();
+            return base.prepareReview!(c, state, round);
+          },
+        },
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(during).toBe('2026-10-09T13:00:00.000Z');
   });
 
   it('reads the budget from the environment, falling back to the default', () => {
@@ -825,19 +876,6 @@ describe('iteration (Step 9) and the human-attention cap', () => {
     expect(shipped[0].needsHumanAttention).toBe(true);
     // The cap path skips the pre-sign rebase (the human handles it).
     expect(counters.rebased).toBe(0);
-  });
-
-  it('respects maxIterations from state', async () => {
-    await nextStep(ctx, { task: 'AISDLC-900' }, deps());
-    const s = persisted();
-    writeState(ctx.statePath, { ...s, maxIterations: 1 });
-    await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, deps({ approvals: [false] }));
-    const out = await nextStep(
-      ctx,
-      { task: 'AISDLC-900', result: reviewersJson(false) },
-      deps({ approvals: [false] }),
-    );
-    expect(out.instruction).toMatchObject({ action: 'done', outcome: 'needs-human-attention' });
   });
 });
 
@@ -917,15 +955,15 @@ describe('pre-sign rebase (Step 10.5)', () => {
 
 describe('a fixable reviewer report asks for a corrected report instead of failing (fix-report)', () => {
   async function toReviewers(d: Partial<NextStepDeps>): Promise<void> {
-    await nextStep(ctx, { task: 'AISDLC-900' }, d);
-    const rv = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
+    const rv = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
     expect(rv.instruction.action).toBe('spawn-reviewers');
   }
 
   it('asks again when the report is not JSON, without respawning or advancing', async () => {
     const d = deps();
     await toReviewers(d);
-    const out = await nextStep(ctx, { task: 'AISDLC-900', result: 'looks good to me' }, d);
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: 'looks good to me' }, d);
     expect(out.exitCode).toBe(0);
     expect(out.instruction).toMatchObject({ action: 'fix-report', round: 1 });
     expect(out.instruction.action === 'fix-report' && out.instruction.reason).toContain(
@@ -938,7 +976,7 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
     expect(counters.prepared).toBe(1);
     expect(persisted()).toMatchObject({ phase: 'awaiting-reviewers', reportRetries: 1 });
     // A corrected report completes the run and clears the retry counter.
-    const ok = await nextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
+    const ok = await workflowNextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
     expect(ok.instruction.action).toBe('done');
     expect(persisted().reportRetries).toBeUndefined();
   });
@@ -957,20 +995,20 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
           : { ok: true as const, verdict: verdict(true), warnings: [] },
     };
     await toReviewers(d);
-    const first = await nextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
+    const first = await workflowNextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
     expect(first.instruction).toMatchObject({
       action: 'fix-report',
       reason: expect.stringContaining('agent id'),
     });
-    const second = await nextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
+    const second = await workflowNextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
     expect(second.instruction.action).toBe('done');
   });
 
   it('re-emits the fix-report when called without a result', async () => {
     const d = deps();
     await toReviewers(d);
-    const first = await nextStep(ctx, { task: 'AISDLC-900', result: 'oops' }, d);
-    const again = await nextStep(ctx, { task: 'AISDLC-900' }, d);
+    const first = await workflowNextStep(ctx, { task: 'AISDLC-900', result: 'oops' }, d);
+    const again = await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
     expect(again.instruction).toEqual(first.instruction);
   });
 
@@ -978,12 +1016,12 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
     const d = deps();
     await toReviewers(d);
     expect(
-      (await nextStep(ctx, { task: 'AISDLC-900', result: 'bad 1' }, d)).instruction.action,
+      (await workflowNextStep(ctx, { task: 'AISDLC-900', result: 'bad 1' }, d)).instruction.action,
     ).toBe('fix-report');
     expect(
-      (await nextStep(ctx, { task: 'AISDLC-900', result: 'bad 2' }, d)).instruction.action,
+      (await workflowNextStep(ctx, { task: 'AISDLC-900', result: 'bad 2' }, d)).instruction.action,
     ).toBe('fix-report');
-    const third = await nextStep(ctx, { task: 'AISDLC-900', result: 'bad 3' }, d);
+    const third = await workflowNextStep(ctx, { task: 'AISDLC-900', result: 'bad 3' }, d);
     expect(third).toMatchObject({ exitCode: 1 });
     expect(third.instruction.action === 'stop' && third.instruction.reason).toContain(
       'after 2 corrected reports',
@@ -1009,12 +1047,12 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
       const d = { ...deps(), finalizeReview };
       await toReviewers(d);
       for (let i = 0; i < 2; i++) {
-        const out = await nextStep(ctx, { task: 'AISDLC-900', result: failedJson() }, d);
+        const out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: failedJson() }, d);
         expect(out.instruction.action).toBe('fix-report');
         expect(persisted()).toMatchObject({ phase: 'awaiting-reviewers', reportRetries: i + 1 });
         expect(persisted().iteration).toBe(1);
       }
-      const third = await nextStep(ctx, { task: 'AISDLC-900', result: failedJson() }, d);
+      const third = await workflowNextStep(ctx, { task: 'AISDLC-900', result: failedJson() }, d);
       expect(third.exitCode).toBe(1);
       const reason = third.instruction.action === 'stop' ? third.instruction.reason : '';
       expect(reason).toContain('code-reviewer-codex');
@@ -1053,7 +1091,7 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
       const d = { ...deps(), finalizeReview };
       await toReviewers(d);
       const first = persisted().review!;
-      const out = await nextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
+      const out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
       expect(out.exitCode).toBe(0);
       if (out.instruction.action !== 'spawn-reviewers') throw new Error('expected a re-spawn');
       expect(out.instruction.reviewers.map((r) => r.agent)).toEqual(['security-reviewer']);
@@ -1061,7 +1099,7 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
       expect(out.instruction.round).toBe(first.round);
       expect(persisted().review?.nonce).toBe(first.nonce);
       expect(persisted().phase).toBe('awaiting-reviewers');
-      const done = await nextStep(ctx, { task: 'AISDLC-900', result: securityOnly() }, d);
+      const done = await workflowNextStep(ctx, { task: 'AISDLC-900', result: securityOnly() }, d);
       // The round completed: both reviewers are in the aggregate, exactly as with no retry.
       // (This two-reviewer fixture is short of the test-reviewer, so the coverage gate iterates.)
       expect(done.instruction.action).toBe('spawn-developer');
@@ -1081,10 +1119,10 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
       );
       const d = { ...deps(), finalizeReview };
       await toReviewers(d);
-      let out = await nextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
+      let out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
       for (let i = 0; i < 2; i++) {
         expect(out.instruction.action).toBe('spawn-reviewers');
-        out = await nextStep(ctx, { task: 'AISDLC-900', result: securityOnly() }, d);
+        out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: securityOnly() }, d);
       }
       expect(out.exitCode).toBe(1);
       const reason = out.instruction.action === 'stop' ? out.instruction.reason : '';
@@ -1136,7 +1174,7 @@ describe('a fixable reviewer report asks for a corrected report instead of faili
       finalizeReview: async () => ({ ok: false as const, reason: 'persist failed' }),
     };
     await toReviewers(d);
-    const out = await nextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
     expect(out.instruction).toMatchObject({ action: 'stop', reason: 'persist failed' });
   });
 });
@@ -1162,15 +1200,15 @@ describe('failures in the collaborators stop the run', () => {
           throw new Error('boom from ' + which);
         },
       } as NextStepDeps;
-      const first = await nextStep(ctx, { task: 'AISDLC-900' }, d);
+      const first = await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
       expect(first.instruction.action).toBe('spawn-developer');
-      let last: Awaited<ReturnType<typeof nextStep>>;
+      let last: Awaited<ReturnType<typeof workflowNextStep>>;
       if (which === 'finalizeReview') {
-        const rev = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+        const rev = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
         expect(rev.instruction.action).toBe('spawn-reviewers');
-        last = await nextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
+        last = await workflowNextStep(ctx, { task: 'AISDLC-900', result: reviewersJson() }, d);
       } else {
-        last = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+        last = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
       }
       expect(last.exitCode).toBe(1);
       expect(last.instruction).toMatchObject({ action: 'stop', reason: `boom from ${which}` });
@@ -1208,9 +1246,9 @@ describe('failures in the collaborators stop the run', () => {
   it('honours the cancel back-channel at a step boundary (AISDLC-481)', async () => {
     const sessions = join(h.root, '.ai-sdlc', 'dispatch', 'sessions');
     mkdirSync(sessions, { recursive: true });
-    await nextStep(ctx, { task: 'AISDLC-900' }, deps());
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     writeFileSync(join(sessions, 'aisdlc-900.cancel.json'), JSON.stringify({ reason: 'enough' }));
-    const out = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, deps());
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, deps());
     expect(out.exitCode).toBe(1);
     expect(out.instruction.action === 'stop' && out.instruction.reason).toContain('cancelled');
     expect(counters.prepared).toBe(0);
@@ -1220,7 +1258,7 @@ describe('failures in the collaborators stop the run', () => {
     const sessions = join(h.root, '.ai-sdlc', 'dispatch', 'sessions');
     mkdirSync(sessions, { recursive: true });
     writeFileSync(join(sessions, 'aisdlc-900.cancel.json'), '{}');
-    const out = await nextStep(ctx, { task: 'AISDLC-900' }, deps());
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-900' }, deps());
     expect(out.instruction).toMatchObject({ action: 'stop' });
   });
 });
@@ -1308,15 +1346,15 @@ describe('staged review stages (RFC-0052)', () => {
     });
     const plannerOut = join(h.root, 'planner-out.txt');
     writeFileSync(plannerOut, '{}', 'utf8');
-    const first = await nextStep(ctx, { task: 'AISDLC-900' }, d);
+    const first = await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
     expect(first.instruction.action).toBe('spawn-developer');
-    const planner = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    const planner = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
     if (planner.instruction.action !== 'spawn-reviewers')
       throw new Error('expected spawn-reviewers');
     expect(planner.instruction.reviewers.map((r) => r.agent)).toEqual(['review-planner']);
     expect(planner.instruction.replyShape).toContain('outputFile');
 
-    const fallback = await nextStep(
+    const fallback = await workflowNextStep(
       ctx,
       {
         task: 'AISDLC-900',
@@ -1345,9 +1383,9 @@ describe('staged review stages (RFC-0052)', () => {
         classifierLine: 'x',
       }),
     });
-    await nextStep(ctx, { task: 'AISDLC-900' }, d);
-    await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
-    const fix = await nextStep(
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
+    await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    const fix = await workflowNextStep(
       ctx,
       {
         task: 'AISDLC-900',
@@ -1406,8 +1444,8 @@ describe('ordered developer round on a resume (AISDLC-1053)', () => {
     const m = JSON.parse(readFileSync(manifestPath(), 'utf8')) as { resume: object };
     m.resume = { ...m.resume, resolveConflict: true, rebaseOntoMain: true };
     writeFileSync(manifestPath(), JSON.stringify(m));
-    await nextStep(ctx, { task: 'AISDLC-900' }, resumedDeps(true));
-    await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, resumedDeps(true));
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, resumedDeps(true));
+    await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, resumedDeps(true));
     const after = JSON.parse(readFileSync(manifestPath(), 'utf8')) as { resume: object };
     expect(after.resume).not.toHaveProperty('resolveConflict');
     expect(after.resume).not.toHaveProperty('rebaseOntoMain');
@@ -1419,12 +1457,16 @@ describe('ordered developer round on a resume (AISDLC-1053)', () => {
 
   it('runs the developer, clears the flag once it has run, then reviews', async () => {
     writeManifest(true);
-    const first = await nextStep(ctx, { task: 'AISDLC-900' }, resumedDeps(true));
+    const first = await workflowNextStep(ctx, { task: 'AISDLC-900' }, resumedDeps(true));
     expect(first.instruction.action).toBe('spawn-developer');
     expect(persisted().developerRoundPending).toBe(true);
     expect(flag()).toBe(true);
 
-    const second = await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, resumedDeps(true));
+    const second = await workflowNextStep(
+      ctx,
+      { task: 'AISDLC-900', result: DEV_JSON },
+      resumedDeps(true),
+    );
     expect(second.instruction.action).toBe('spawn-reviewers');
     expect(flag()).toBeUndefined();
     expect(persisted().developerRoundPending).toBeUndefined();
@@ -1433,7 +1475,7 @@ describe('ordered developer round on a resume (AISDLC-1053)', () => {
 
   it('without the flag a resume does not set the pending round or touch the manifest', async () => {
     writeManifest(false);
-    await nextStep(ctx, { task: 'AISDLC-900' }, resumedDeps(false));
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, resumedDeps(false));
     expect(persisted().developerRoundPending).toBeUndefined();
     expect(flag()).toBeUndefined();
   });

@@ -1,0 +1,23 @@
+{
+  "instructions": [
+    {
+      "action": "stop",
+      "taskId": "gh-issue-7",
+      "outcome": "aborted",
+      "reason": "/ai-sdlc execute <gh-issue> requires the `claude` CLI on PATH (subscription billing path). Refusing to fall back to ANTHROPIC_API_KEY-based dispatch without explicit operator opt-in.",
+      "prUrl": null,
+      "notes": "/ai-sdlc execute <gh-issue> requires the `claude` CLI on PATH (subscription billing path). Refusing to fall back to ANTHROPIC_API_KEY-based dispatch without explicit operator opt-in."
+    }
+  ],
+  "exitCodes": [1],
+  "calls": {
+    "prepared": 0,
+    "finalized": 0,
+    "rebased": 0,
+    "devPrompts": [],
+    "finalizedWith": [],
+    "shipped": 0
+  },
+  "shipped": [],
+  "operatorLogs": []
+}
