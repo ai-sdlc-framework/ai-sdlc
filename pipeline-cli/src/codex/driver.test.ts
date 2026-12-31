@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 import { fail, ok } from '../__test-helpers/fake-runner.js';
 import { codexProofDirs, type CodexReviewTrial } from '../attestation/codex-review-proof.js';
 import {
@@ -147,6 +148,9 @@ interface Call {
   tmpdir?: string;
   keys: string[];
 }
+
+// The CLI stubs and git hooks are written to the temp directory (AISDLC-1760).
+const itStub = it.skipIf(!CAN_EXEC_TMP);
 
 let h: Harness;
 let repo: string;
@@ -336,7 +340,7 @@ const reason = (i: Awaited<ReturnType<typeof run>>): string =>
   i.action === 'stop' ? i.reason : `not stopped: ${i.action}`;
 
 describe('one task from start to a draft pull request', () => {
-  it('goes from spawn-developer to a draft PR call through next-step (AC-1)', async () => {
+  itStub('goes from spawn-developer to a draft PR call through next-step (AC-1)', async () => {
     const out = await run();
     expect(out).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
 
@@ -350,46 +354,49 @@ describe('one task from start to a draft pull request', () => {
     expect(readFileSync(join(stubDir, 'pre-commit.log'), 'utf-8')).toBe('ran\n');
   });
 
-  it('starts each agent with its sandbox, the model of the table and no bypass flag (AC-2)', async () => {
-    await run();
-    const [developer] = developers();
-    expect(developers()).toHaveLength(1);
-    expect(after(developer!, '-s')).toBe('workspace-write');
-    expect(after(developer!, '-C')).toBe(worktree);
-    expect(after(developer!, '-m')).toBe('gpt-6.2-sol');
-    expect(developer!.args).toContain('sandbox_workspace_write.network_access=false');
-    expect(developer!.args).toContain('sandbox_workspace_write.exclude_slash_tmp=true');
-    expect(developer!.args).toContain('sandbox_workspace_write.exclude_tmpdir_env_var=true');
-    // A private TMPDIR inside the worktree, gone after the run and never committed.
-    expect(developer!.tmpdir!.startsWith(join(worktree, '.codex-tmp-'))).toBe(true);
-    expect(existsSync(developer!.tmpdir!)).toBe(false);
-    for (const agent of agents()) expect(agent.args).toContain('web_search="disabled"');
-    expect(developer!.prompt).toContain('TASK PROMPT');
-    expect(developer!.prompt).toContain('Do not commit, push or open a pull request');
-    expect(developer!.prompt).not.toMatch(/^---$\n^name:/m);
+  itStub(
+    'starts each agent with its sandbox, the model of the table and no bypass flag (AC-2)',
+    async () => {
+      await run();
+      const [developer] = developers();
+      expect(developers()).toHaveLength(1);
+      expect(after(developer!, '-s')).toBe('workspace-write');
+      expect(after(developer!, '-C')).toBe(worktree);
+      expect(after(developer!, '-m')).toBe('gpt-6.2-sol');
+      expect(developer!.args).toContain('sandbox_workspace_write.network_access=false');
+      expect(developer!.args).toContain('sandbox_workspace_write.exclude_slash_tmp=true');
+      expect(developer!.args).toContain('sandbox_workspace_write.exclude_tmpdir_env_var=true');
+      // A private TMPDIR inside the worktree, gone after the run and never committed.
+      expect(developer!.tmpdir!.startsWith(join(worktree, '.codex-tmp-'))).toBe(true);
+      expect(existsSync(developer!.tmpdir!)).toBe(false);
+      for (const agent of agents()) expect(agent.args).toContain('web_search="disabled"');
+      expect(developer!.prompt).toContain('TASK PROMPT');
+      expect(developer!.prompt).toContain('Do not commit, push or open a pull request');
+      expect(developer!.prompt).not.toMatch(/^---$\n^name:/m);
 
-    expect(
-      reviewers()
-        .map((c) => c.role)
-        .sort(),
-    ).toEqual([...ROLES].sort());
-    for (const reviewer of reviewers()) {
-      expect(after(reviewer, '-s')).toBe('read-only');
-      expect(after(reviewer, '-m')).toBe(
-        reviewer.role === 'security-reviewer' ? 'gpt-6.3-astra' : 'gpt-6.2-sol',
-      );
-      expect(reviewer.args).toContain('--ignore-user-config');
-      expect(reviewer.args.join(' ')).toContain('--disable plugins');
-      expect(reviewer.prompt).toContain(`review as ${reviewer.role}`);
-    }
-    for (const call of calls().filter((c) => c.bin === 'codex')) {
-      expect(call.args.join(' ')).not.toMatch(
-        /dangerously|danger-full-access|approve-for-me|--trust|--add-dir/,
-      );
-    }
-  });
+      expect(
+        reviewers()
+          .map((c) => c.role)
+          .sort(),
+      ).toEqual([...ROLES].sort());
+      for (const reviewer of reviewers()) {
+        expect(after(reviewer, '-s')).toBe('read-only');
+        expect(after(reviewer, '-m')).toBe(
+          reviewer.role === 'security-reviewer' ? 'gpt-6.3-astra' : 'gpt-6.2-sol',
+        );
+        expect(reviewer.args).toContain('--ignore-user-config');
+        expect(reviewer.args.join(' ')).toContain('--disable plugins');
+        expect(reviewer.prompt).toContain(`review as ${reviewer.role}`);
+      }
+      for (const call of calls().filter((c) => c.bin === 'codex')) {
+        expect(call.args.join(' ')).not.toMatch(
+          /dangerously|danger-full-access|approve-for-me|--trust|--add-dir/,
+        );
+      }
+    },
+  );
 
-  it('sends the reviews to Claude Code with the registered agents', async () => {
+  itStub('sends the reviews to Claude Code with the registered agents', async () => {
     await run();
     const [coordinator] = calls().filter((c) => c.bin === 'claude' && c.args[0] === '-p');
     expect(coordinator!.cwd.endsWith('repo')).toBe(true);
@@ -400,7 +407,7 @@ describe('one task from start to a draft pull request', () => {
     );
   });
 
-  it('asks the same Claude Code session to correct a report it cannot use', async () => {
+  itStub('asks the same Claude Code session to correct a report it cannot use', async () => {
     cfg.badReportOnce = true;
     expect((await run()).action).toBe('done');
     const claude = calls().filter((c) => c.bin === 'claude' && c.args[0] === '-p');
@@ -408,7 +415,7 @@ describe('one task from start to a draft pull request', () => {
     expect(after(claude[1]!, '--resume')).toBe('sess-1');
   });
 
-  it('runs no Codex review when they are switched off', async () => {
+  itStub('runs no Codex review when they are switched off', async () => {
     expect((await run({ codexReviews: false })).action).toBe('done');
     expect(reviewers()).toEqual([]);
   });
@@ -423,29 +430,32 @@ describe('one task from start to a draft pull request', () => {
   const records = (): string[] =>
     blobs.map((b) => b.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'TIME')).sort();
 
-  it('stores a passing trial that changes neither the round nor the verdict record', async () => {
-    const without = await run({ codexReviews: false });
-    const before = records();
-    expect(before.length).toBeGreaterThan(0);
-    h.cleanup();
-    setUp();
+  itStub(
+    'stores a passing trial that changes neither the round nor the verdict record',
+    async () => {
+      const without = await run({ codexReviews: false });
+      const before = records();
+      expect(before.length).toBeGreaterThan(0);
+      h.cleanup();
+      setUp();
 
-    // Every Codex reviewer says "not approved"; the round stays approved.
-    cfg.provableReviews = true;
-    const withTrial = await run({ writableRoots: () => [worktree] });
+      // Every Codex reviewer says "not approved"; the round stays approved.
+      cfg.provableReviews = true;
+      const withTrial = await run({ writableRoots: () => [worktree] });
 
-    const trials = trialsOf();
-    expect(trials).toHaveLength(ROLES.length);
-    for (const trial of trials) {
-      expect(trial.checks.filter((c) => !c.ok)).toEqual([]);
-      expect(trial).toMatchObject({ trial: true, passed: true, verdict: { approved: false } });
-    }
-    expect(withTrial).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
-    expect(without).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
-    expect(records()).toEqual(before);
-  });
+      const trials = trialsOf();
+      expect(trials).toHaveLength(ROLES.length);
+      for (const trial of trials) {
+        expect(trial.checks.filter((c) => !c.ok)).toEqual([]);
+        expect(trial).toMatchObject({ trial: true, passed: true, verdict: { approved: false } });
+      }
+      expect(withTrial).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+      expect(without).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+      expect(records()).toEqual(before);
+    },
+  );
 
-  it('records the failed checks when the session-start hook did not run', async () => {
+  itStub('records the failed checks when the session-start hook did not run', async () => {
     await run();
     const [trial] = trialsOf();
     expect(trial!.passed).toBe(false);
@@ -454,7 +464,7 @@ describe('one task from start to a draft pull request', () => {
     expect(h.logs.join('\n')).toContain('Codex review trial (does not count)');
   });
 
-  it('keeps going when a trial cannot be stored', async () => {
+  itStub('keeps going when a trial cannot be stored', async () => {
     mkdirSync(env.CODEX_HOME!, { recursive: true });
     writeFileSync(join(env.CODEX_HOME!, 'ai-sdlc-codex-review'), 'a file, not a folder');
     expect((await run()).action).toBe('done');
@@ -462,13 +472,13 @@ describe('one task from start to a draft pull request', () => {
     expect(reviewers()).toHaveLength(ROLES.length);
   });
 
-  it('keeps going when a stored Codex review fails', async () => {
+  itStub('keeps going when a stored Codex review fails', async () => {
     cfg.reviewerExit = 1;
     expect((await run()).action).toBe('done');
     expect(h.logs.join('\n')).toContain('Codex review not stored');
   });
 
-  it('keeps going when a stored Codex review throws', async () => {
+  itStub('keeps going when a stored Codex review throws', async () => {
     const base = deps();
     const out = await run({
       deps: {
@@ -490,18 +500,21 @@ describe('one task from start to a draft pull request', () => {
     expect(calls()).toEqual([]);
   });
 
-  it('reaches the pull request on a rerun after an abort that followed the commit', async () => {
-    cfg.claudeError = true;
-    expect(reason(await run())).toContain('Claude Code did not run the review');
-    expect(git(['log', '-1', '--format=%s'], worktree)).toBe('feat(x): demo task (AISDLC-900)');
+  itStub(
+    'reaches the pull request on a rerun after an abort that followed the commit',
+    async () => {
+      cfg.claudeError = true;
+      expect(reason(await run())).toContain('Claude Code did not run the review');
+      expect(git(['log', '-1', '--format=%s'], worktree)).toBe('feat(x): demo task (AISDLC-900)');
 
-    cfg.claudeError = false;
-    cfg.files = {};
-    expect(await run()).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
-    expect(h.runner.calls.some((c) => c.command === 'gh' && c.args[1] === 'create')).toBe(true);
-  });
+      cfg.claudeError = false;
+      cfg.files = {};
+      expect(await run()).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+      expect(h.runner.calls.some((c) => c.command === 'gh' && c.args[1] === 'create')).toBe(true);
+    },
+  );
 
-  it('refuses an empty first round beside a stale run folder', async () => {
+  itStub('refuses an empty first round beside a stale run folder', async () => {
     const files = `${codexRunStatePath(env, 'AISDLC-900', repo)}.files`;
     mkdirSync(files, { recursive: true });
     writeFileSync(join(files, 'run-base'), BASE_SHA);
@@ -509,14 +522,14 @@ describe('one task from start to a draft pull request', () => {
     expect(reason(await run())).toContain('the change is empty');
   });
 
-  it('stops before the developer when an MCP server cannot be named', async () => {
+  itStub('stops before the developer when an MCP server cannot be named', async () => {
     mkdirSync(env.CODEX_HOME!, { recursive: true });
     writeFileSync(join(env.CODEX_HOME!, 'config.toml'), '[mcp_servers."my server"]\n');
     expect(reason(await run())).toContain('mcp_servers entry this run cannot switch off');
     expect(agents()).toEqual([]);
   });
 
-  it('stops the run when the developer process fails', async () => {
+  itStub('stops the run when the developer process fails', async () => {
     cfg.developerExit = 1;
     expect(reason(await run())).toContain('codex exec for the developer failed (1)');
     expect(git(['log', '-1', '--format=%s'], worktree)).toBe('init');
@@ -524,7 +537,7 @@ describe('one task from start to a draft pull request', () => {
 });
 
 describe('stops before an agent starts (AC-3)', () => {
-  it('on a failed preflight', async () => {
+  itStub('on a failed preflight', async () => {
     cfg.guardsOff = true;
     expect(reason(await run())).toMatch(/preflight failed: guards not active.*Next step/);
     expect(agents()).toEqual([]);
@@ -546,7 +559,7 @@ describe('stops before an agent starts (AC-3)', () => {
     expect(insideCodexSandbox({ CODEX_SANDBOX_NETWORK_DISABLED: '1' })).toBe(true);
   });
 
-  it.each([
+  itStub.each([
     ['is not installed', { claudeBin: '/nonexistent/claude' }, {}, 'not available'],
     ['is signed out', {}, { auth: { loggedIn: false } }, 'no signed-in subscription'],
     [
@@ -591,7 +604,7 @@ describe('the commit step (AC-4)', () => {
       writeMessage: (p, t) => writeFileSync(p, t),
     });
 
-  it('runs the git hooks and returns the real commit id', async () => {
+  itStub('runs the git hooks and returns the real commit id', async () => {
     writeFileSync(join(worktree, 'new.txt'), 'x');
     const out = await commit(['new.txt']);
     expect(out).toEqual({
@@ -613,7 +626,7 @@ describe('the commit step (AC-4)', () => {
     expect(header.endsWith(' (AISDLC-900)')).toBe(true);
   });
 
-  it('refuses when a hook refuses', async () => {
+  itStub('refuses when a hook refuses', async () => {
     executable(join(h.root, 'hooks', 'pre-commit'), '#!/bin/sh\necho "lint broke" >&2\nexit 1\n');
     writeFileSync(join(worktree, 'new.txt'), 'x');
     expect(await commit()).toMatchObject({
@@ -643,7 +656,7 @@ describe('the commit step (AC-4)', () => {
     });
   });
 
-  it('refuses a changed .git pointer and a missing hook', async () => {
+  itStub('refuses a changed .git pointer and a missing hook', async () => {
     writeFileSync(join(worktree, 'new.txt'), 'x');
     expect(await commit([], 'gitdir: /elsewhere\n')).toMatchObject({ ok: false });
     git(['config', 'core.hooksPath', '.hooks']);
@@ -670,7 +683,7 @@ describe('the commit step (AC-4)', () => {
     });
   });
 
-  it('keeps the commit when a later developer round changes nothing', async () => {
+  itStub('keeps the commit when a later developer round changes nothing', async () => {
     let verifyRuns = 0;
     const green = deps().runVerify!;
     const out = await run({
@@ -723,7 +736,7 @@ describe('the commit step (AC-4)', () => {
     ]);
   });
 
-  it('ends the run through next-step when the developer changed nothing', async () => {
+  itStub('ends the run through next-step when the developer changed nothing', async () => {
     cfg.files = {};
     const out = await run();
     expect(out).toMatchObject({ action: 'stop', outcome: 'developer-failed' });
@@ -733,20 +746,20 @@ describe('the commit step (AC-4)', () => {
 });
 
 describe('model and billing', () => {
-  it('stops when the session file of the developer names another model (AC-5)', async () => {
+  itStub('stops when the session file of the developer names another model (AC-5)', async () => {
     cfg.developerModel = 'gpt-6-luna';
     expect(reason(await run())).toContain('names model gpt-6-luna, not gpt-6.2-sol');
     expect(git(['log', '-1', '--format=%s'], worktree)).toBe('init');
     expect(calls().some((c) => c.bin === 'claude' && c.args[0] === '-p')).toBe(false);
   });
 
-  it('stops when the session file of a reviewer names another model (AC-5)', async () => {
+  itStub('stops when the session file of a reviewer names another model (AC-5)', async () => {
     cfg.reviewerModel = 'gpt-6-luna';
     expect(reason(await run())).toContain('names model gpt-6-luna');
     expect(h.runner.calls.some((c) => c.args[1] === 'create')).toBe(false);
   });
 
-  it('gives no child an API key variable (AC-6)', async () => {
+  itStub('gives no child an API key variable (AC-6)', async () => {
     Object.assign(env, {
       OPENAI_API_KEY: 'x',
       CODEX_API_KEY: 'x',
@@ -778,7 +791,7 @@ describe('a Codex review counts for nothing (AC-7)', () => {
   const verdictRefs = () =>
     h.runner.calls.filter((c) => c.args.join(' ').includes('refs/ai-sdlc/verdicts'));
 
-  it('records only the Claude Code reviewers when both approve', async () => {
+  itStub('records only the Claude Code reviewers when both approve', async () => {
     expect(await run()).toMatchObject({ outcome: 'approved' });
     expect(reviewers().length).toBeGreaterThan(0);
     expect(verdictRefs().length).toBeGreaterThan(0);
@@ -791,7 +804,7 @@ describe('a Codex review counts for nothing (AC-7)', () => {
     for (const line of leaves!.trim().split('\n')) expect(line).toContain('claude');
   });
 
-  it('writes no verdict record when Codex approves and Claude Code does not', async () => {
+  itStub('writes no verdict record when Codex approves and Claude Code does not', async () => {
     cfg.reports = ROLES.map((r) => report(r, false));
     const out = await run();
     expect(reviewers().length).toBeGreaterThan(0);
@@ -799,7 +812,7 @@ describe('a Codex review counts for nothing (AC-7)', () => {
     expect(verdictRefs()).toEqual([]);
   });
 
-  it('writes no verdict record when only Codex reported', async () => {
+  itStub('writes no verdict record when only Codex reported', async () => {
     cfg.reports = [];
     const out = await run();
     expect(out).toMatchObject({ outcome: 'needs-human-attention' });
@@ -807,7 +820,7 @@ describe('a Codex review counts for nothing (AC-7)', () => {
     expect(verdictRefs()).toEqual([]);
   });
 
-  it('keeps the Codex output in the run folder only', async () => {
+  itStub('keeps the Codex output in the run folder only', async () => {
     await run();
     const stored = join(h.ctx.filesDir, 'codex-advisory-r1-code-reviewer.last.txt');
     expect(readFileSync(stored, 'utf-8')).toContain('codex says fine');
@@ -816,7 +829,7 @@ describe('a Codex review counts for nothing (AC-7)', () => {
     );
   });
 
-  it('stops with the reason when Claude Code cannot run the review', async () => {
+  itStub('stops with the reason when Claude Code cannot run the review', async () => {
     cfg.claudeError = true;
     expect(reason(await run())).toContain('Claude Code did not run the review');
     expect(reviewers()).toEqual([]);

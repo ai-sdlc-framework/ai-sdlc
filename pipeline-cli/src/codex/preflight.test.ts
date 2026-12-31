@@ -1,5 +1,13 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +24,16 @@ import {
 const REPO = resolve(fileURLToPath(import.meta.url), '../../../..');
 const STUB = join(REPO, 'pipeline-cli/scripts/stub-codex.mjs');
 const MODELS = ['gpt-6-luna', 'gpt-6.3-astra'];
+
+/**
+ * The fork PR sandbox mounts the workspace `noexec`, so the stub cannot start
+ * there. A stub that lost its execute bit still fails.
+ */
+const STUB_ON_NOEXEC =
+  (statSync(STUB).mode & 0o111) !== 0 &&
+  (spawnSync(STUB, { stdio: 'ignore' }).error as NodeJS.ErrnoException | undefined)?.code ===
+    'EACCES';
+const itStub = it.skipIf(STUB_ON_NOEXEC);
 
 let dir: string;
 
@@ -42,7 +60,7 @@ function run(cfg: Record<string, unknown> = {}, opts: Partial<CodexPreflightOpti
 }
 
 describe('codexPreflight', () => {
-  it('passes a guarded Codex and makes the denied call last', () => {
+  itStub('passes a guarded Codex and makes the denied call last', () => {
     const result = run();
     expect(result.ok).toBe(true);
     expect(result.checks.map((c) => [c.name, c.status])).toEqual([
@@ -56,7 +74,7 @@ describe('codexPreflight', () => {
     expect(last).toContain('gpt-6-luna');
   });
 
-  it.each([
+  itStub.each([
     ['an old version', { version: 'codex-cli 0.176.9' }, /0\.176\.9 is older than the minimum/],
     ['an unreadable version', { version: 'codex-cli next' }, /version cannot be read/],
     ['a pre-release', { version: 'codex-cli 0.178.0-alpha.1' }, /version cannot be read/],
@@ -68,15 +86,18 @@ describe('codexPreflight', () => {
     expect(result.checks).toHaveLength(1);
   });
 
-  it.each(['exit', 'error', 'unknown-shape'])('refuses an unreadable hook list (%s)', (mode) => {
-    const result = run({ appServer: mode });
-    expect(result.ok).toBe(false);
-    expect(result.failed?.name).toBe('hooks');
-    expect(result.failed?.detail).toMatch(/hook list cannot be read/);
-    expect(result.calls).not.toContain('"exec"');
-  });
+  itStub.each(['exit', 'error', 'unknown-shape'])(
+    'refuses an unreadable hook list (%s)',
+    (mode) => {
+      const result = run({ appServer: mode });
+      expect(result.ok).toBe(false);
+      expect(result.failed?.name).toBe('hooks');
+      expect(result.failed?.detail).toMatch(/hook list cannot be read/);
+      expect(result.calls).not.toContain('"exec"');
+    },
+  );
 
-  it.each([
+  itStub.each([
     ['missing', /parent-on-main\.sh is missing/],
     ['disabled', /parent-on-main\.sh is disabled/],
     ['untrusted', /parent-on-main\.sh is untrusted/],
@@ -88,48 +109,51 @@ describe('codexPreflight', () => {
     expect(result.failed?.detail).toMatch(cause);
   });
 
-  it('does not count a guard registered behind a matcher, and repeats the Codex warning once', () => {
-    const result = run({
-      matcher: 'Bash',
-      warnings: ['skipping plugin hook', 'skipping plugin hook'],
-    });
-    expect(result.failed?.detail).toMatch(
-      /enforce-role-tools\.sh is missing.*skipping plugin hook$/,
-    );
-  });
+  itStub(
+    'does not count a guard registered behind a matcher, and repeats the Codex warning once',
+    () => {
+      const result = run({
+        matcher: 'Bash',
+        warnings: ['skipping plugin hook', 'skipping plugin hook'],
+      });
+      expect(result.failed?.detail).toMatch(
+        /enforce-role-tools\.sh is missing.*skipping plugin hook$/,
+      );
+    },
+  );
 
-  it('refuses a needed model that is not offered', () => {
+  itStub('refuses a needed model that is not offered', () => {
     const result = run({ models: ['gpt-6-luna'] });
     expect(result.ok).toBe(false);
     expect(result.failed?.detail).toMatch(/does not offer gpt-6\.3-astra/);
     expect(result.calls).not.toContain('"exec"');
   });
 
-  it('refuses an unreadable model list and an empty need', () => {
+  itStub('refuses an unreadable model list and an empty need', () => {
     expect(run({ models: null }).failed?.detail).toMatch(/model list cannot be read.*signed out/);
     expect(run({}, { models: [] }).failed?.detail).toMatch(/no model list/);
   });
 
-  it('refuses when the harmless call runs', () => {
+  itStub('refuses when the harmless call runs', () => {
     const result = run({ exec: 'run' });
     expect(result.ok).toBe(false);
     expect(result.failed?.detail).toMatch(/the guards must deny ran/);
   });
 
-  it('refuses when no guard answers the harmless call', () => {
+  itStub('refuses when no guard answers the harmless call', () => {
     const result = run({ exec: 'silent' });
     expect(result.ok).toBe(false);
     expect(result.failed?.detail).toMatch(/no guard denied the call \(codex exec exited 0\)/);
   });
 
-  it('warns on a newer version and passes', () => {
+  itStub('warns on a newer version and passes', () => {
     const result = run({ version: 'codex-cli 0.180.0' });
     expect(result.ok).toBe(true);
     expect(result.checks[0]).toMatchObject({ status: 'warn' });
     expect(result.checks[0]?.detail).toMatch(/newer than the last tested/);
   });
 
-  it('runs every free check for doctor and skips the call', () => {
+  itStub('runs every free check for doctor and skips the call', () => {
     const result = run(
       { guards: { 'parent-on-main.sh': 'untrusted' } },
       { deniedCall: false, stopAtFailure: false },
