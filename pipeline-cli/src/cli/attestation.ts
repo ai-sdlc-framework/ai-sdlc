@@ -922,7 +922,7 @@ export function buildAttestationCli(argv: string[]): ReturnType<typeof yargs> {
       // ── verdict-check (RFC-0061 Phase 2: the required check) ─────────────────
       .command(
         'verdict-check',
-        'Check refs/ai-sdlc/verdicts/<head> and print a reason code (ok, ok-carried:<sha>, no-record, subject-mismatch, pr-mismatch, coverage-short, replay-dirty, tier-short, not-clean-room). --require-clean-room (fork heads) accepts only a clean-room record. --post-status posts the ai-sdlc/attestation status; exits 1 unless the result is ok.',
+        'Check refs/ai-sdlc/verdicts/<head> and print a reason code (ok, ok-carried:<sha>, no-record, subject-mismatch, pr-mismatch, coverage-short, replay-dirty, tier-short, not-clean-room, policy-invalid). The required tier is the stricter of --required-tier and .ai-sdlc/independence-policy.yaml at --base. --require-clean-room (fork heads) accepts only a clean-room record. --post-status posts the ai-sdlc/attestation status; exits 1 unless the result is ok.',
         (y: Argv) =>
           y
             .option('head', { type: 'string', demandOption: true })
@@ -953,7 +953,7 @@ export function buildAttestationCli(argv: string[]): ReturnType<typeof yargs> {
       )
       .demandCommand(
         1,
-        'Specify a subcommand (e.g. transcripts list, verdict-prune, emit-leaf, generate-nonce, nonce-marker, verify, independence-policy, reset-stack, reviewer-set, reviewer-set-window)',
+        'Specify a subcommand (e.g. transcripts list, verdict-prune, emit-leaf, generate-nonce, nonce-marker, verify, verdict-check, reset-stack, reviewer-set, reviewer-set-window)',
       )
       .help()
       .alias('h', 'help')

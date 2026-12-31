@@ -9,8 +9,13 @@
 import { now } from '../clock.js';
 import type { Runner } from '../runtime/exec.js';
 import { findCarriedVerdict, type ReplaySubject } from './clean-replay.js';
+import {
+  INDEPENDENCE_POLICY_PATH,
+  loadIndependencePolicyAt,
+  stricterTier,
+} from './independence-policy.js';
 import { securityReviewAlwaysAt } from './review-coverage.js';
-import { checkVerdict, type VerdictCheckResult } from './verdict-check.js';
+import { checkVerdict, lowestReviewerTier, type VerdictCheckResult } from './verdict-check.js';
 import {
   RECORD_FILE,
   VERDICT_REF_PREFIX,
@@ -32,6 +37,7 @@ export interface VerdictCheckRun {
   baseSha: string;
   /** The PR number under test (AISDLC-1270); scopes the record and the carry-forward search. */
   pullRequest: number;
+  /** A floor on top of the policy at `baseSha`; the stricter of the two applies. */
   requiredTier?: IndependenceTier;
   /** AISDLC-1268: the head is in a fork, so only a clean-room record passes. */
   requireCleanRoom?: boolean;
@@ -57,6 +63,7 @@ interface CachedRecord {
   at: string;
   approved: boolean;
   pullRequest: number;
+  lowestTier: IndependenceTier;
 }
 
 /** Reuse window: one `next-step` call shares one fetch between its callers. */
@@ -93,6 +100,7 @@ async function loadRecords(runner: Runner, cwd: string): Promise<CachedRecord[]>
         at: parsed.issuedBy.at,
         approved: parsed.verdict === 'approved' && parsed.coverage.satisfied,
         pullRequest: parsed.subject.pullRequest,
+        lowestTier: lowestReviewerTier(parsed.reviewers),
       });
     } catch {
       continue;
@@ -111,6 +119,27 @@ function sharedRecords(runner: Runner, cwd: string): Promise<CachedRecord[]> {
   return value;
 }
 
+async function earlierRecords(
+  runner: Runner,
+  cwd: string,
+  headSha: string,
+  pullRequest: number | undefined,
+): Promise<CachedRecord[]> {
+  const own = `${VERDICT_CACHE_PREFIX}${headSha}`;
+  const records = await sharedRecords(runner, cwd);
+  return records
+    .filter(
+      (r) =>
+        r.ref !== own && r.approved && (pullRequest === undefined || r.pullRequest === pullRequest),
+    )
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
+const subjectsOf = (records: CachedRecord[]): ReplaySubject[] =>
+  records
+    .slice(0, EARLIER_RECORD_LIMIT)
+    .map((r) => ({ headSha: r.subject.headSha, baseSha: r.subject.baseSha }));
+
 /**
  * Approved records for earlier heads of the same PR, newest first (best effort, never throws).
  * One batched fetch per process window serves every caller (AISDLC-1592).
@@ -121,37 +150,42 @@ export async function listEarlierSubjects(
   headSha: string,
   pullRequest: number | undefined,
 ): Promise<ReplaySubject[]> {
-  const own = `${VERDICT_CACHE_PREFIX}${headSha}`;
-  const records = await sharedRecords(runner, cwd);
-  return records
-    .filter(
-      (r) =>
-        r.ref !== own && r.approved && (pullRequest === undefined || r.pullRequest === pullRequest),
-    )
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, EARLIER_RECORD_LIMIT)
-    .map((r) => ({ headSha: r.subject.headSha, baseSha: r.subject.baseSha }));
+  return subjectsOf(await earlierRecords(runner, cwd, headSha, pullRequest));
 }
 
 /**
  * The AISDLC-1170 carry-forward callback: the single clean-replay rule decides, never a patch-id
  * comparison. Best effort: any failure (including git older than 2.40) declines to carry.
+ * AISDLC-1933: records that meet `requiredTier` are tried first; the result names the carried
+ * record's lowest tier so the check can refuse one that falls short.
  */
 export function makeCarryForward(
   runner: Runner,
   cwd: string,
   baseSha: string,
   pullRequest: number | undefined,
-): (headSha: string) => Promise<{ from: string } | null> {
+  requiredTier: IndependenceTier = 'none',
+): (headSha: string) => Promise<{ from: string; lowestTier: IndependenceTier } | null> {
   return async (headSha) => {
-    const earlier = await listEarlierSubjects(runner, cwd, headSha, pullRequest);
-    if (earlier.length === 0) return null;
-    try {
-      const carried = await findCarriedVerdict(runner, cwd, { headSha, baseSha }, earlier);
-      return carried.status === 'ok-carried' ? { from: carried.from } : null;
-    } catch {
-      return null;
+    const earlier = await earlierRecords(runner, cwd, headSha, pullRequest);
+    const meets = (r: CachedRecord) => stricterTier(r.lowestTier, requiredTier) === r.lowestTier;
+    for (const group of [earlier.filter(meets), earlier.filter((r) => !meets(r))]) {
+      if (group.length === 0) continue;
+      try {
+        const carried = await findCarriedVerdict(
+          runner,
+          cwd,
+          { headSha, baseSha },
+          subjectsOf(group),
+        );
+        if (carried.status !== 'ok-carried') continue;
+        const from = group.find((r) => r.subject.headSha === carried.from);
+        return { from: carried.from, lowestTier: from?.lowestTier ?? 'none' };
+      } catch {
+        return null;
+      }
     }
+    return null;
   };
 }
 
@@ -169,18 +203,43 @@ export async function runVerdictCheck(run: VerdictCheckRun): Promise<VerdictChec
   });
   const replayBase =
     mb.code === 0 && /^[0-9a-f]{40,64}$/i.test(mb.stdout.trim()) ? mb.stdout.trim() : run.baseSha;
-  const result = await checkVerdict({
-    runner: run.runner,
-    cwd: run.cwd,
-    headSha: run.headSha,
-    pullRequest: run.pullRequest,
-    changedPaths,
-    // AISDLC-1468: re-derive the reviewer set with the base branch's `securityReview: always`.
-    securityAlways: await securityReviewAlwaysAt(run.runner, run.cwd, run.baseSha),
-    requiredTier: run.requiredTier,
-    requireCleanRoom: run.requireCleanRoom,
-    carryForward: makeCarryForward(run.runner, run.cwd, replayBase, run.pullRequest),
-  });
+  // AISDLC-1933: the repository policy at the BASE ref and the flag; the stricter one applies.
+  let requiredTier: IndependenceTier = 'none';
+  let requiredTierSource: string | undefined;
+  let policyError: string | null = null;
+  try {
+    const policy = await loadIndependencePolicyAt(run.runner, run.cwd, run.baseSha);
+    requiredTier = stricterTier(policy.requiredTier, run.requiredTier);
+    if (policy.requiredTier !== 'none' && policy.requiredTier === requiredTier) {
+      requiredTierSource = `${INDEPENDENCE_POLICY_PATH} at the base ref`;
+    }
+  } catch (err) {
+    policyError = (err as Error).message;
+  }
+  const check = async (): Promise<VerdictCheckResult> =>
+    checkVerdict({
+      runner: run.runner,
+      cwd: run.cwd,
+      headSha: run.headSha,
+      pullRequest: run.pullRequest,
+      changedPaths,
+      // AISDLC-1468: re-derive the reviewer set with the base branch's `securityReview: always`.
+      securityAlways: await securityReviewAlwaysAt(run.runner, run.cwd, run.baseSha),
+      requiredTier,
+      requiredTierSource,
+      requireCleanRoom: run.requireCleanRoom,
+      carryForward: makeCarryForward(
+        run.runner,
+        run.cwd,
+        replayBase,
+        run.pullRequest,
+        requiredTier,
+      ),
+    });
+  const result: VerdictCheckResult =
+    policyError === null
+      ? await check()
+      : { code: 'policy-invalid', ok: false, detail: policyError };
 
   if (run.postStatus) {
     await run.runner(
