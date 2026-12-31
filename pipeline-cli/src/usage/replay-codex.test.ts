@@ -207,19 +207,8 @@ async function run(
   let out = '';
   let err = '';
   let exit = 0;
-  await buildUsageCli(args, {
-    stdout: (t) => void (out += t),
-    stderr: (t) => void (err += t),
-    setExitCode: (c) => void (exit = c),
-    now: () => new Date('2026-09-30T12:00:00Z'),
-    usageDir,
-    repoRoot: repo,
-    workDir: repo,
-    artifactsDir: artifacts,
-    tmpRoot,
-    handleSignals: false,
-    priceRows: [],
-    loadConfig: () => defaultUsageConfig(),
+  // Replay-only seams the CLI's dependency type does not name.
+  const extra: Record<string, unknown> = {
     claudeHelp: async () =>
       [
         '  --permission-mode <mode>  "dontAsk"',
@@ -233,6 +222,21 @@ async function run(
       ].join('\n'),
     processSpawn: claudeSpawn,
     codexEnv: { PATH: [stubDir, process.env.PATH].join(delimiter), ...env },
+  };
+  await buildUsageCli(args, {
+    stdout: (t) => void (out += t),
+    stderr: (t) => void (err += t),
+    setExitCode: (c) => void (exit = c),
+    now: () => new Date('2026-09-30T12:00:00Z'),
+    usageDir,
+    repoRoot: repo,
+    workDir: repo,
+    artifactsDir: artifacts,
+    tmpRoot,
+    handleSignals: false,
+    priceRows: [],
+    loadConfig: () => defaultUsageConfig(),
+    ...extra,
   }).parseAsync();
   return { out, err, exit };
 }
