@@ -20,12 +20,7 @@ import { join } from 'node:path';
 import { loadDecisionsConfig, resolveTimeboxConfig } from './decisions-config.js';
 import { readDecisionEvents, resolveDecisionsDir } from './event-log.js';
 import { formatHumanAttentionRow, type HumanAttentionRow } from '../hierarchy/human-attention.js';
-import {
-  filterSpend,
-  readSpendEvents,
-  renderSpendDigestBlock,
-  type SpendEvent,
-} from '../kpi/spend.js';
+import { loadSpendEvents, renderSpendDigestBlock, type SpendEvent } from '../kpi/spend.js';
 import {
   ALARM_SCOPE_PREFIX,
   countCauses,
@@ -663,10 +658,24 @@ export function runOperatorDigest(opts: RunOperatorDigestOpts): OperatorDigest {
   digest.governanceChanges = (opts.governanceChanges ?? gitGovernanceChangeResolver(opts.workDir))(
     since,
   );
-  digest.spend = filterSpend(readSpendEvents(opts.workDir), { since });
   const humanPrs = opts.humanPrs?.(now) ?? [];
   if (humanPrs.length > 0) digest.humanPrs = humanPrs;
   if (opts.mark) writeDigestMark(opts.workDir, digest.generatedAt);
+  return digest;
+}
+
+/** Add the spend of the digest window, read from the usage ledger. */
+export async function attachSpend(
+  digest: OperatorDigest,
+  workDir: string,
+  opts: { usageDir?: string; boardDir?: string } = {},
+): Promise<OperatorDigest> {
+  digest.spend = await loadSpendEvents({
+    dir: workDir,
+    since: digest.since,
+    until: digest.generatedAt,
+    ...opts,
+  });
   return digest;
 }
 

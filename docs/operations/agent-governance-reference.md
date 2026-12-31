@@ -99,17 +99,21 @@ Every file under `ai-sdlc-plugin/agents/` and `ai-sdlc-plugin/commands/` declare
 | 3 (Haiku, with `bounds:`) | every `model: haiku` file: `review-executor`, `review-executor-codex`, and the commands `version`, `doctor`, `init`, `hierarchy`, `cleanup`, `pipeline-status`, `triage`, `import-spec`, `rfc-init`, `memory-dream`, `execute-parallel`, `execute-parallel-status`, `execute-parallel-cleanup`, `orchestrator-tick`, `dispatch-worker` (the last five are retired stubs) |
 | 4 (strong model, plan/execute/synthesize) | every `model: sonnet` or `model: opus` file, and the three role commands without `model:`: all other agents (`developer`, the reviewers, `review-planner`, `review-synthesizer`, `rebase-resolver`, `ci-conflict-resolver`, `refinement-reviewer`) and commands (`execute`, `executor`, `operator-dispatch`, `planner`, `fix-pr`, `review-pr`, `detect-patterns`, `rebase`, `resolve-conflicts`) |
 
-### Per-PR, per-rung spend report (AISDLC-885)
+### Per-PR, per-rung spend report (AISDLC-885, AISDLC-1936)
 
-This change ships the ledger and its readers only. A model call is appended with `cli-kpi record-spend` (or `recordSpendEvent`) to `.ai-sdlc/kpi/spend.jsonl` as `{prNumber|taskId, rung, agent, model, inputTokens, outputTokens, calls, state, outcome, linkedTo}`. `rung` defaults to the `rung:` frontmatter of `--agent` (AISDLC-884). `outcome` (rung 2 and 3 only) is `answered`, `below-floor` or `escalated`; a rung-3 call recorded after an `escalated` rung-2 call on the same PR is linked to it through `linkedTo`.
+`cli-kpi spend` is a read-only view of the RFC-0050 usage ledger, which ingestion already fills with every call, its agent role and its task. It keeps no ledger of its own.
 
-- `cli-kpi spend --pr <n>` shows per-call detail, spend by rung and by agent, developer round as its own line. `cli-kpi spend --since <date> [--json]` adds the distribution (median, p90, max) of total, rung-4 and developer-round tokens per PR.
+- **Scope.** Framework calls of this repository (`repoId`, or the directory name on older records). A direct report that names no repository (the judgment layer) is included.
+- **Rung.** The `rung:` frontmatter of the record's agent role (AISDLC-884). `judgment:*` roles are rung 2. A role with none (`main-session`, `Explore`) is shown as `unrated` and counts in the totals.
+- **PR and state.** The record's task is matched to the `landing/<pr>.json` records (`--board-dir`, default `.ai-sdlc/dispatch`). A task with several PRs gets the one not yet landed or closed at the time of the call. The state is the last history entry at that time, or `pre-pr` before the first. A task without a PR is listed by task id; calls without a task are `unattributed` and left out of the per-PR distribution.
+- **Tokens.** Input (uncached, cache writes and cache reads) plus output.
+- `cli-kpi spend --pr <n>` shows spend by rung, the developer round as its own line, and one line per rung, role, model and PR state. `cli-kpi spend --since <date> [--json]` adds the distribution (median, p90, max) of total, rung-4 and developer-round tokens per PR.
 - The operator digest ends with "Spend since last digest": totals by rung and the five most expensive PRs; `--mark` resets the window.
 - v1 is report only. No cap, refusal or throttle exists anywhere.
 
-Wiring status: no pipeline stage calls `record-spend` yet, so the report is empty until the developer round, reviewers, judgment layer and staged review are wired to it (follow-up work, not part of this change). Callers record spend by invoking `cli-kpi record-spend` after each call.
+Rung-3 and rung-2 outcomes (answered, below floor, escalated) stay in the judgment log; the spend report does not carry them.
 
-Phase 3 rule (target, not built): a per-PR token budget, where rung-4 spend beyond the budget requires a logged rung-3 failure for the same typed question. The fields it needs are all in the report: `rung` and `agent` (rung-4 tokens per PR), `outcome` plus `linkedTo` (the logged rung-3 and rung-2 outcomes per typed question), `state` (budget by PR stage) and the per-PR distribution that sets the budget from data.
+Phase 3 rule (target, not built): a per-PR token budget, where rung-4 spend beyond the budget requires a logged rung-3 failure for the same typed question. The report gives rung-4 tokens per PR, the PR state and the per-PR distribution that sets the budget from data; the logged failure comes from the judgment log.
 
 On dispatch paths (`/ai-sdlc execute`, `/ai-sdlc executor`), code-review and test-review SHOULD be routed to the `-codex` variants (`code-reviewer-codex` / `test-reviewer-codex`) by default — Codex plan billing is zero Claude usage. Security review stays on the Claude-native `security-reviewer` at opus. Mechanical work (sign, reconcile, rebase) MUST NOT be wrapped in subagents.
 

@@ -2189,7 +2189,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
       async (argv) => {
         const { classifyHumanAttention, fetchHumanAttentionPrs } =
           await import('../hierarchy/human-attention.js');
-        const { renderOperatorDigestMarkdown, runOperatorDigest } =
+        const { attachSpend, renderOperatorDigestMarkdown, runOperatorDigest } =
           await import('../decisions/operator-digest.js');
 
         const workDir = String(argv['work-dir']);
@@ -2206,6 +2206,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             return classifyHumanAttention(prs ?? [], now);
           },
         });
+        await attachSpend(digest, workDir);
         if (String(argv.format) === 'json') {
           emit({ ok: true, digest });
         } else {
