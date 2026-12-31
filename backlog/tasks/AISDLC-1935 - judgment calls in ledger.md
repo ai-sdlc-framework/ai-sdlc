@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1935
 title: 'feat(usage): judgment-layer model calls are recorded in the usage ledger'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
