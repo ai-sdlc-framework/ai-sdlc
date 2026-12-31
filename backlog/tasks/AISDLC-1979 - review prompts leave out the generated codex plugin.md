@@ -7,7 +7,7 @@ created_date: '2026-12-30'
 labels:
   - review
   - token-cost
-priority: medium
+priority: critical
 dependencies: []
 references:
   - ai-sdlc-plugin/scripts/generate-codex-plugin.mjs
