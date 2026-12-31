@@ -428,6 +428,12 @@ sibling PRs, `gh pr ready`, sentinel cleanup). `gh:<n>` / `#<n>` / `<n>` run the
 composite inside the same call. The state file makes every call idempotent: calling again without a
 result re-emits the pending instruction, and a finished run replays its terminal instruction.
 
+`spawn-developer` and `spawn-reviewers` name a `role`, a `promptFile` and an `outputShape`
+without naming a tool (RFC-0074). The CLI that develops a task is `--cli claude|codex`, else
+`execute.developerCli` in `.ai-sdlc/execute.yaml` on the base branch, else `claude`. The state
+file records it, and a call from the other CLI (`--fresh` included) is refused until the pull
+request is open. `codex` stops with a message until its driver lands.
+
 A normal run costs 3 `next-step` calls (7 in the worst case), against the 15 allowed by the task.
 Code: `src/next-step/{args,session,init,review-prepare,review-finalize,ship,task-done,gh-issue,next-step}.ts`
 and `src/cli/next-step.ts`; tests sit beside each file. The slash body is

@@ -11,6 +11,7 @@
 
 import type { Runner } from '../runtime/exec.js';
 import type { VerdictReviewer } from '../attestation/verdict-record.js';
+import type { DeveloperCli } from './developer-cli.js';
 import type { ResumeReviewDecision } from './resume-decision.js';
 import type { WorkflowRunState } from '../workflow/engine.js';
 import type {
@@ -140,6 +141,8 @@ export interface NextStepState {
   taskId: string;
   taskIdLower: string;
   sourceKind: 'backlog';
+  /** RFC-0074: the CLI that develops this task; absent in older state files, meaning `claude`. */
+  developerCli?: DeveloperCli;
   phase: NextStepPhase;
   workDir: string;
   branch: string;
@@ -197,6 +200,10 @@ export interface NextStepState {
 export interface SpawnDeveloperInstruction {
   action: 'spawn-developer';
   taskId: string;
+  /** RFC-0074: with `promptFile` and `outputShape`, all a driver of any CLI needs. */
+  role: 'developer';
+  /** Shape of the agent's final message. */
+  outputShape: string;
   /** Registered subagent type: `<plugin name>:<agent file name>` (AISDLC-1369). */
   agent: 'ai-sdlc:developer';
   iteration: number;
@@ -213,6 +220,8 @@ export interface SpawnReviewersInstruction {
   taskId: string;
   round: number;
   reviewers: Array<{
+    /** RFC-0074: the role to run; the `agent` value of the report. */
+    role: string;
     agent: string;
     /** Registered subagent type to pass to the Agent tool (`ai-sdlc:<agent>`); report `agent` stays the bare name (AISDLC-1369). */
     subagentType: string;
@@ -225,6 +234,8 @@ export interface SpawnReviewersInstruction {
   }>;
   /** Shape of the result JSON the model must report. */
   replyShape: string;
+  /** RFC-0074: `replyShape` without the tool names of one CLI. */
+  outputShape: string;
   reply: string;
 }
 
@@ -239,6 +250,7 @@ export interface FixReportInstruction {
   round: number;
   reason: string;
   replyShape: string;
+  outputShape: string;
   reply: string;
 }
 

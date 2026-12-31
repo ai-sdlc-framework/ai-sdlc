@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 import { now } from '../clock.js';
+import { DEVELOPER_CLIS, freshRunRefusal, type DeveloperCli } from '../next-step/developer-cli.js';
 import { nextStep } from '../next-step/next-step.js';
 import {
   warnMachineDeprecated,
@@ -127,6 +128,13 @@ export function nextStepCommand(): CommandModule {
           default: false,
           describe: 'Discard any existing state file (and its files dir) before the first call.',
         })
+        .option('cli', {
+          type: 'string',
+          choices: DEVELOPER_CLIS,
+          describe:
+            'CLI that develops the task (RFC-0074); default: execute.developerCli in ' +
+            '.ai-sdlc/execute.yaml on the base branch, else claude.',
+        })
         .option('result', {
           type: 'string',
           describe:
@@ -141,7 +149,10 @@ export function nextStepCommand(): CommandModule {
       console.log = (...a: unknown[]) => console.error(...a);
       let out: { instruction: unknown; exitCode: number };
       try {
+        const cli = argv.cli as DeveloperCli | undefined;
         if (argv.fresh === true) {
+          const refusal = freshRunRefusal(statePath, cli, existsSync);
+          if (refusal) throw new Error(refusal);
           rmSync(statePath, { force: true });
           rmSync(`${statePath}.files`, { recursive: true, force: true });
         }
@@ -156,6 +167,7 @@ export function nextStepCommand(): CommandModule {
         const run = workflowEngineEnabled(process.env) ? workflowNextStep : nextStep;
         out = await run(buildContext(workDir, statePath), {
           task: argv.task as string,
+          ...(cli !== undefined ? { cli } : {}),
           ...(result !== undefined ? { result } : {}),
         });
       } catch (err) {
