@@ -163,7 +163,7 @@ export function resetSession(projectRoot: string, sessionId: string): void {
 const squash = (t: string): string => t.replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
- * `PreCompact`: an entry stays loaded when its id or its value text appears in the compaction
+ * After a compaction: an entry stays loaded when its id or its value text appears in the compaction
  * summary; the rest become eligible for injection again.
  */
 export function compactSession(
