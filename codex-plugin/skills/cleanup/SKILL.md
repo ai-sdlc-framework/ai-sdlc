@@ -9,7 +9,7 @@ description: "Remove worktrees under .worktrees/ — defaults to merged-PR sweep
 
 - `$ARGUMENTS` below is the text given with this skill ([<task-id>]). Set it as a shell variable in the same call as a block that reads it.
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 
 Companion to `/ai-sdlc execute`. Two modes:
 

@@ -33,10 +33,15 @@ async function projectDefault(ctx: NextStepContext): Promise<unknown> {
   return doc?.execute?.developerCli;
 }
 
-/** The CLI for a new run; refused when it cannot develop a task. */
+/**
+ * The CLI for a new run; refused when it cannot develop a task. Only the Codex
+ * driver (`codexDriver`) carries out instructions in Codex, so only it may start
+ * a Codex run.
+ */
 export async function chooseDeveloperCli(
   ctx: NextStepContext,
   option?: DeveloperCli,
+  codexDriver = false,
 ): Promise<DeveloperCliChoice> {
   const chosen = option ?? (await projectDefault(ctx)) ?? 'claude';
   if (chosen === 'claude') return { ok: true, cli: chosen };
@@ -47,11 +52,12 @@ export async function chooseDeveloperCli(
       reason: `unknown developer CLI '${String(chosen)}' in ${where}; use ${DEVELOPER_CLIS.join(' or ')}`,
     };
   }
+  if (codexDriver) return { ok: true, cli: chosen };
   return {
     ok: false,
     reason:
-      'Codex was chosen to develop this task, but the Codex driver has not landed yet (RFC-0074). ' +
-      `Start the run with \`--cli claude\`, or set ${where} to claude.`,
+      'Codex was chosen to develop this task. Start it with `ai-sdlc-pipeline codex-run --task <id>` ' +
+      `(RFC-0074), start this run with \`--cli claude\`, or set ${where} to claude.`,
   };
 }
 

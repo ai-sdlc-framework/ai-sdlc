@@ -9,7 +9,7 @@ description: "Audit this project's ai-sdlc configuration health — plugin/pin v
 
 - `$ARGUMENTS` below is the text given with this skill. Set it as a shell variable in the same call as a block that reads it.
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 
 Run `ai-sdlc doctor` — the config-health audit described in
 [`docs/operations/doctor.md`](../../docs/operations/doctor.md) — and surface

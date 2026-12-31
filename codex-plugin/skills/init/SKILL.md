@@ -9,7 +9,7 @@ description: "Scaffold the .ai-sdlc configuration this release requires (review 
 
 - `$ARGUMENTS` below is the text given with this skill ([--non-interactive] [--force]). Set it as a shell variable in the same call as a block that reads it.
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 
 Scaffold the required consumer configuration. The list of required files lives
 in one manifest (`pipeline-cli/src/config-manifest/manifest.ts`); the same list

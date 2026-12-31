@@ -134,7 +134,7 @@ describe('project default and launch option', () => {
   it('takes the project default over claude', async () => {
     baseDefault('codex');
     const got = await chooseDeveloperCli(ctx);
-    expect(got.ok === false && got.reason).toContain('Codex driver has not landed');
+    expect(got.ok === false && got.reason).toContain('codex-run');
   });
 
   it('is claude when neither is set', async () => {
@@ -290,9 +290,7 @@ describe.each([
 
   it('stops a new Codex run before any state exists', async () => {
     const out = await step(ctx, { task, cli: 'codex' }, deps);
-    expect(out.instruction.action === 'stop' && out.instruction.reason).toContain(
-      'Codex driver has not landed',
-    );
+    expect(out.instruction.action === 'stop' && out.instruction.reason).toContain('codex-run');
     expect(existsSync(ctx.statePath)).toBe(false);
   });
 });

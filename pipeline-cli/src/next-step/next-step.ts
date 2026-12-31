@@ -130,6 +130,8 @@ export interface NextStepInput {
   result?: string;
   /** RFC-0074: the launch option naming the CLI that develops the task. */
   cli?: DeveloperCli;
+  /** Set by the Codex driver, which carries out the instructions of a Codex run. */
+  codexDriver?: boolean;
 }
 
 export interface NextStepOutput {
@@ -509,7 +511,7 @@ class Machine {
 
   private async runInner(input: NextStepInput): Promise<Instruction> {
     const existing = readState(this.ctx.statePath);
-    if (existing === null) return this.start(input.task, input.cli);
+    if (existing === null) return this.start(input);
 
     // Before `this.state`: a refused call writes nothing, the heartbeat included.
     const refusal = otherCliRefusal(existing, input.cli);
@@ -541,13 +543,13 @@ class Machine {
 
   // ── start ─────────────────────────────────────────────────────────
 
-  private async start(rawArg: string, cli?: DeveloperCli): Promise<Instruction> {
+  private async start({ task: rawArg, cli, codexDriver }: NextStepInput): Promise<Instruction> {
     const { ctx, deps } = this;
     const ccr = detectCcr({ env: ctx.env, homeDir: ctx.homeDir, exists: ctx.exists });
     if (ccr !== null) return this.early(rawArg, ccrRefusalMessage(ccr));
     const arg = parseExecuteArg(rawArg);
     if (!arg.ok) return this.early(rawArg, arg.reason);
-    const chosen = await chooseDeveloperCli(ctx, cli);
+    const chosen = await chooseDeveloperCli(ctx, cli, codexDriver);
     if (!chosen.ok) return this.early(rawArg, chosen.reason);
     if (arg.form === 'gh-issue') return runGhIssue(ctx, arg.issueNumber, deps.ghIssue);
     ctx.logger.progress('step-1', `detected ARG_FORM=backlog-task (${arg.taskId})`);

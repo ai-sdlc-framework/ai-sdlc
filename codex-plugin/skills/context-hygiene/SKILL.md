@@ -8,7 +8,7 @@ description: "Audit the knowledge store for contradictions and stale entries; ra
 ## In Codex
 
 - Before a shell block, in the same call, `export AI_SDLC_PLUGIN_DIR=<plugin folder>`: the folder two levels above this SKILL.md.
-- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`. `execute` is not ported yet.
+- `/ai-sdlc <name>` means the skill `ai-sdlc:<name>`.
 
 Hygiene pass for the context engine (RFC-0053). Adapted from the knowledge-hygiene mechanics of the data-room kit. Run it monthly (`--monthly` runs the full audit) or on demand.
 
