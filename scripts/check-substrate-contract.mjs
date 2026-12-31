@@ -663,15 +663,30 @@ export function checkLocksPreserved(baseContract, contract, soulId) {
   return failures;
 }
 
-function git(repoRoot, args) {
-  // Hooks export GIT_DIR and friends, which would override `-C`.
+/**
+ * A copy of the environment without git's repository variables, which hooks
+ * export and which override `-C` (AISDLC-1129). The same list as `gitSafeEnv()`
+ * in pre-push-patch-coverage.mjs, held here so this script stays self-contained.
+ */
+function gitSafeEnv() {
   const env = { ...process.env };
-  delete env.GIT_DIR;
-  delete env.GIT_WORK_TREE;
-  delete env.GIT_INDEX_FILE;
-  delete env.GIT_COMMON_DIR;
+  for (const key of [
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_INDEX_FILE',
+    'GIT_COMMON_DIR',
+    'GIT_PREFIX',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  ]) {
+    delete env[key];
+  }
+  return env;
+}
+
+function git(repoRoot, args) {
   return execFileSync('git', ['-C', repoRoot, ...args], {
-    env,
+    env: gitSafeEnv(),
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -890,7 +905,7 @@ export function emitDecision(failure, repoRoot) {
         '--reason',
         'The assertion failed against the declared contract, so the field is what to correct.',
       ],
-      { cwd: repoRoot, stdio: 'pipe', timeout: 10_000 },
+      { cwd: repoRoot, env: gitSafeEnv(), stdio: 'pipe', timeout: 10_000 },
     );
   } catch (err) {
     process.stderr.write(
