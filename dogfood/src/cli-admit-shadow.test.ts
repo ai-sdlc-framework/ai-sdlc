@@ -165,6 +165,24 @@ describe('cli-admit Soul Alignment shadow', () => {
     expect(failing.exitCalls).toBe(0);
   });
 
+  it('keeps score and exit code when the drift detector fails', async () => {
+    const without = await admit('');
+    vi.restoreAllMocks();
+
+    vi.doMock('@ai-sdlc/orchestrator', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('@ai-sdlc/orchestrator')>()),
+      evaluateSoulDrift: () => {
+        throw new Error('database is locked');
+      },
+    }));
+    const failing = await admit('');
+    vi.doUnmock('@ai-sdlc/orchestrator');
+
+    expect(failing.stderr.join('\n')).toContain('soul drift evaluation failed');
+    expect(comparable(failing)).toBe(comparable(without));
+    expect(failing.exitCalls).toBe(0);
+  });
+
   it('skips with one line on an unusable URL', async () => {
     const run = await admit('file:///etc/passwd');
 

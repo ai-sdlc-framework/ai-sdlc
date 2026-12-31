@@ -11,6 +11,7 @@ import {
   computeWindowStats,
   describeDriftSource,
   detectSoulDrift,
+  parseScoringTimestamp,
   mean,
   stddev,
   type WindowStats,
@@ -469,5 +470,14 @@ describe('detectSoulDrift (AC #1, #2, #4)', () => {
     expect(DEFAULT_STDDEV_THRESHOLD).toBe(0.15);
     expect(DEFAULT_CONSECUTIVE_WINDOWS).toBe(3);
     expect(DEFAULT_WINDOW_DAYS).toBe(30);
+  });
+});
+
+describe('parseScoringTimestamp', () => {
+  it('reads a zone-less SQLite stamp as UTC and leaves ISO stamps alone', () => {
+    expect(parseScoringTimestamp('2026-01-02 03:04:05')).toBe(Date.parse('2026-01-02T03:04:05Z'));
+    expect(parseScoringTimestamp('2026-01-02T03:04:05+02:00')).toBe(
+      Date.parse('2026-01-02T01:04:05Z'),
+    );
   });
 });

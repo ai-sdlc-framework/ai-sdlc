@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1944
 title: 'feat(dogfood): soul drift is evaluated and filed as a decision'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -13,7 +13,6 @@ dependencies: []
 references:
   - spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md
   - orchestrator/src/substrate/drift-composition.ts
-  - orchestrator/src/substrate/drift-tui-surface.ts
   - orchestrator/src/sa-scoring/drift-monitor.ts
   - dogfood/src/cli-admit.ts
   - .ai-sdlc/dark-code-baseline.json

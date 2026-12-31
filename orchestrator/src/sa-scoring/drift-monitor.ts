@@ -167,10 +167,28 @@ export function describeDriftSource(windows: readonly WindowStats[]): {
   };
 }
 
+/**
+ * A phase 2a (shadow) row has weights (0, 0), so its composite is zero by
+ * construction (SA-1) or capped at the computable half (SA-2). Reading it as
+ * coherence would report drift that did not happen.
+ */
+export function isDriftSample(event: DidScoringEventRecord): boolean {
+  return event.phase !== '2a';
+}
+
+/** SQLite `datetime('now')` stamps are UTC but carry no zone marker. */
+export function parseScoringTimestamp(value: string): number {
+  return Date.parse(
+    /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value) ? `${value.replace(' ', 'T')}Z` : value,
+  );
+}
+
 // ── Detector orchestration ──────────────────────────────────────────
 
 export interface DriftDetectorDeps {
   stateStore: StateStore;
+  /** Restrict the evaluation to one soul (DID name). Defaults to all. */
+  didName?: string;
   /** Resolve the DSB that owns this DID (for notification principals). */
   getBinding?: (dimension: SaDimension) => DesignSystemBinding | undefined;
   /** Previous trigger timestamp (for hysteresis). */
@@ -211,11 +229,14 @@ export function detectSoulDrift(
 
   // Fetch events for the combined range.
   const since = new Date(earliestMs).toISOString();
-  const events = deps.stateStore.getDidScoringEvents({
-    saDimension: dimension,
-    since,
-    limit: 10_000,
-  });
+  const events = deps.stateStore
+    .getDidScoringEvents({
+      didName: deps.didName,
+      saDimension: dimension,
+      since,
+      limit: 10_000,
+    })
+    .filter(isDriftSample);
 
   // Partition into consecutive windows (newest → oldest).
   const windows: WindowStats[] = [];
@@ -223,7 +244,7 @@ export function detectSoulDrift(
     const endMs = nowMs - i * windowMs;
     const startMs = endMs - windowMs;
     const inWindow = events.filter((e) => {
-      const t = e.createdAt ? Date.parse(e.createdAt) : NaN;
+      const t = e.createdAt ? parseScoringTimestamp(e.createdAt) : NaN;
       return !Number.isNaN(t) && t >= startMs && t < endMs;
     });
     windows.push(computeWindowStats(inWindow, startMs, endMs, meanThreshold, stddevThreshold));

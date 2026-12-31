@@ -444,6 +444,11 @@ export {
   type DriftDetectorDeps,
 } from './sa-scoring/drift-monitor.js';
 export {
+  evaluateSoulDrift,
+  type SoulDriftEvaluation,
+  type SoulDriftStatus,
+} from './sa-scoring/soul-drift.js';
+export {
   classifyDrift,
   deriveApprovalPath,
   computeConfidence,
