@@ -1,7 +1,9 @@
 ---
 id: AISDLC-1943
-title: 'feat(ci): the substrate gate checks the schema, preserved locks and field classes'
-status: To Do
+title: >-
+  feat(ci): the substrate gate checks the schema, preserved locks and field
+  classes
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -14,11 +16,23 @@ references:
   - spec/rfcs/RFC-0028-engineering-axis-substrate-enforcement.md
   - scripts/check-substrate-contract.mjs
   - spec/schemas/substrate-contract.v1.schema.json
-  - orchestrator/src/substrate/identity-class.ts
   - .ai-sdlc/dark-code-baseline.json
   - docs/tutorials/13-authoring-substrate-contract.md
 assumes:
   - RFC-0028
+drift_status: flagged
+drift_checked: '2026-12-31'
+drift_log:
+  - date: '2026-12-31'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      orchestrator/src/substrate/identity-class.ts
+    resolution: flagged
+  - date: '2026-12-31'
+    type: dep-resolved
+    detail: Dependency AISDLC-1942 has been completed
+    resolution: flagged
 ---
 
 ## Description
