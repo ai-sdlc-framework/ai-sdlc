@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1977
 title: 'fix(pipeline-cli): memory dream apply keeps live changes to files that are not notes'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-30'
 labels:
@@ -41,17 +41,46 @@ The old content is still in `<memory>.dream-versions/`, but only the last three 
 
 ## Acceptance Criteria
 
-- [ ] #1 A test appends to a `.jsonl` file after the run; after apply the live file has the appended line and the result lists the file.
-- [ ] #2 A test creates a file and a subfolder after the run; both exist after apply.
-- [ ] #3 A test deletes a file that is not a note after the run; apply does not bring it back.
-- [ ] #4 A test adds an archive file live after the run; after apply it exists beside the files this run archived.
-- [ ] #5 A test edits an index line of an unchanged note after the run; the edited line is in `MEMORY.md` after apply, once.
-- [ ] #6 A test applies the output of `recover`; files that are not notes are still in the live folder.
-- [ ] #7 A meta file without the recorded index lines still applies.
-- [ ] #8 `undo` after such an apply restores the previous folder, with a test.
-- [ ] #9 "Apply and undo" in `docs/operations/memory-dream.md` says what apply carries over.
+- [x] #1 A test appends to a `.jsonl` file after the run; after apply the live file has the appended line and the result lists the file.
+- [x] #2 A test creates a file and a subfolder after the run; both exist after apply.
+- [x] #3 A test deletes a file that is not a note after the run; apply does not bring it back.
+- [x] #4 A test adds an archive file live after the run; after apply it exists beside the files this run archived.
+- [x] #5 A test edits an index line of an unchanged note after the run; the edited line is in `MEMORY.md` after apply, once.
+- [x] #6 A test applies the output of `recover`; files that are not notes are still in the live folder.
+- [x] #7 A meta file without the recorded index lines still applies.
+- [x] #8 `undo` after such an apply restores the previous folder, with a test.
+- [x] #9 "Apply and undo" in `docs/operations/memory-dream.md` says what apply carries over.
 
 ## Context
 
 - DEC-0513 and DEC-0516: answers to open questions of RFC-0069, the memory lifecycle RFC (draft in PR #4518). A nightly run makes the time between run and apply longer, so this fix comes first.
 - AISDLC-729 built run, apply and undo; AISDLC-1131 added `recover`.
+
+## Final Summary
+
+## Summary
+
+Fixed both round 1 findings. `apply` now recreates live links with `symlinkSync`, including links to folders, and never removes a file through a linked parent folder in the output.
+
+## Changes
+
+- pipeline-cli/src/memory-dream/apply.ts
+- pipeline-cli/src/memory-dream/other-files.ts
+- pipeline-cli/src/memory-dream/memory-dream.test.ts
+
+## Design decisions
+
+Committed but not pushed, since this is a resumed round and the orchestrator pushes. I added tests for a link to a folder added after the run, a relative folder link in an older output, and a folder moved outside and replaced by a link. I also applied the same parent-folder check to the removal of `archive/<note>` in apply.ts, with a test, so a linked `archive/` folder cannot lose files. `pnpm build` and `cli-verify` passed (affected tests, lint, format check); the patch-coverage step ran against the previous commit, fd8dc1725, not this one. I left the backlog task file's status edit and `.ai-sdlc/reviews/aisdlc-1977.jsonl` uncommitted because they are not my changes.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (20014 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
