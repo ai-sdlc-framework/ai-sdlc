@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1937
 title: 'fix(pipeline-cli): the reconciler flips a draft ready only with a green CodeQL run and no changes requested'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:

@@ -18,6 +18,9 @@ import {
   detectKind,
   DRAFT_HOLD_NOTE,
   DRAFT_TIMELINE_UNREAD_NOTE,
+  CHANGES_REQUESTED_NOTE,
+  CODEQL_NOT_GREEN_NOTE,
+  REVIEWS_UNREAD_NOTE,
   DOCS_ACTIONS,
   allowedAuthors,
   gatherFacts,
@@ -2256,6 +2259,9 @@ describe('a PR converted back to draft is not flipped ready (AISDLC-1385)', () =
         timelineCalls.push([...args]);
         return { ...timeline, stderr: '' };
       }
+      if (args[0] === 'api' && String(args[2] ?? '').endsWith('/reviews')) {
+        return { status: 0, stdout: '[]', stderr: '' };
+      }
       if (args[0] === 'api') return { status: 0, stdout: 'me', stderr: '' };
       if (args[1] === 'list') return { status: 0, stdout: JSON.stringify(listed), stderr: '' };
       if (args[1] === 'view') {
@@ -2685,5 +2691,107 @@ describe('superseded check is not repeated for an unchanged PR (AISDLC-1833)', (
     pass(close, undefined);
     pass(close, undefined);
     expect(close).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('the ready flip preconditions (AISDLC-1937)', () => {
+  const listed = [
+    {
+      number: 205,
+      title: 'feat: legal pages (AISDLC-9)',
+      headRefName: 'ai-sdlc/aisdlc-9-legal',
+      headRefOid: 'head205a',
+      isDraft: true,
+      isCrossRepository: false,
+      author: { login: 'me' },
+      mergeStateStatus: 'CLEAN',
+    },
+  ];
+  const ready = { name: 'ai-sdlc/pr-ready', status: 'COMPLETED', conclusion: 'SUCCESS' };
+  const analyze = { name: 'Analyze (go)', status: 'COMPLETED', conclusion: 'SUCCESS' };
+  const approved = JSON.stringify([{ user: { login: 'r' }, state: 'APPROVED' }]);
+  let repo: string;
+
+  beforeEach(() => {
+    repo = mkdtempSync(path.join(os.tmpdir(), 'flip-pre-'));
+    mkdirSync(path.join(repo, '.github', 'workflows'), { recursive: true });
+    writeFileSync(
+      path.join(repo, '.github', 'workflows', 'codeql.yml'),
+      'on: [pull_request]\njobs:\n  a:\n    steps:\n      - uses: github/codeql-action/analyze@v3\n',
+    );
+    writeVerdict(board, {
+      schemaVersion: 'v1',
+      taskId: 'AISDLC-9',
+      outcome: 'success',
+      prNumber: 205,
+      completedAt: '2026-10-14T00:00:00.000Z',
+    } as never);
+  });
+  afterEach(() => rmSync(repo, { recursive: true, force: true }));
+
+  const tick = (rollup: object[], reviews: { status: number; stdout: string }) => {
+    const run: CommandRunner = (_f, args) => {
+      const target = String(args[2] ?? '');
+      if (args[0] === 'api' && target.endsWith('/reviews')) return { ...reviews, stderr: '' };
+      if (args[0] === 'api' && target.endsWith('/timeline')) {
+        return { status: 0, stdout: '', stderr: '' };
+      }
+      if (args[0] === 'api') return { status: 0, stdout: 'me', stderr: '' };
+      if (args[1] === 'list') return { status: 0, stdout: JSON.stringify(listed), stderr: '' };
+      if (args[1] === 'view') {
+        return { status: 0, stdout: JSON.stringify({ statusCheckRollup: rollup }), stderr: '' };
+      }
+      return { status: 0, stdout: '{}', stderr: '' };
+    };
+    const facts = gatherFacts(run, repo, board)!;
+    const executed: string[] = [];
+    reconcile(facts, {
+      boardDir: board,
+      execute: (ctx) => {
+        executed.push(ctx.action);
+        return { ran: true };
+      },
+      now: fixedNow,
+    });
+    return { decision: decide(facts[0]!), executed };
+  };
+
+  it.each([
+    ['no CodeQL run', [ready]],
+    ['only a skipped CodeQL run', [ready, { ...analyze, conclusion: 'SKIPPED' }]],
+  ])('AC1: no flip with %s', (_name, rollup) => {
+    const { decision, executed } = tick(rollup, { status: 0, stdout: approved });
+    expect(decision).toMatchObject({ action: 'none', note: CODEQL_NOT_GREEN_NOTE });
+    expect(executed).toEqual([]);
+  });
+
+  it('AC2: no flip while changes are requested', () => {
+    const stdout = JSON.stringify([
+      { user: { login: 'r' }, state: 'CHANGES_REQUESTED' },
+      { user: { login: 'r' }, state: 'COMMENTED' },
+    ]);
+    const { decision, executed } = tick([ready, analyze], { status: 0, stdout });
+    expect(decision).toMatchObject({ action: 'route-to-planner', note: CHANGES_REQUESTED_NOTE });
+    expect(executed).not.toContain('flip-ready-takeover');
+  });
+
+  it.each([
+    ['the read fails', { status: 1, stdout: '' }],
+    ['the answer is not a list', { status: 0, stdout: '{"message":"x"}' }],
+  ])('AC2: no flip when %s', (_name, reviews) => {
+    const { decision, executed } = tick([ready, analyze], reviews);
+    expect(decision).toMatchObject({ action: 'none', note: REVIEWS_UNREAD_NOTE });
+    expect(executed).toEqual([]);
+  });
+
+  it('AC3: flips with green CodeQL, a success verdict and no changes requested', () => {
+    const { executed } = tick([ready, analyze], { status: 0, stdout: approved });
+    expect(executed).toEqual(['flip-ready-takeover']);
+  });
+
+  it('flips with no CodeQL run where pull requests start none (DEC-0290)', () => {
+    rmSync(path.join(repo, '.github'), { recursive: true });
+    const { executed } = tick([ready], { status: 0, stdout: '[]' });
+    expect(executed).toEqual(['flip-ready-takeover']);
   });
 });

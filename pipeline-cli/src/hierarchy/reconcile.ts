@@ -42,7 +42,8 @@ import {
   type PrFacts,
   type PrState,
 } from './pr-state.js';
-import { draftHeldMessage, draftHoldQuery } from './mark-ready.js';
+import { codeqlRunsOnPullRequests, draftHeldMessage, draftHoldQuery } from './mark-ready.js';
+import { changesRequestedIn } from '../steps/pr-reviews.js';
 import { collectVerdicts, readInflightManifest, readQueuedManifest } from '../dispatch/board.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { DECISIONS_SYNC_BRANCH } from '../decisions/remote-persist.js';
@@ -105,6 +106,10 @@ export const DOCS_ACTIONS: Record<PrState, string> = {
 export const DRAFT_HOLD_NOTE = 'converted to draft by hand: held, not flipped ready';
 /** AISDLC-1385: note when the convert-to-draft timeline could not be read; fail closed. */
 export const DRAFT_TIMELINE_UNREAD_NOTE = 'draft timeline unread: not flipped ready';
+/** AISDLC-1937: notes naming the unmet precondition of the ready flip (RFC-0054 OQ-7). */
+export const CODEQL_NOT_GREEN_NOTE = 'CodeQL is not green on the head: not flipped ready';
+export const REVIEWS_UNREAD_NOTE = 'reviews unread: not flipped ready';
+export const CHANGES_REQUESTED_NOTE = 'changes requested: not flipped ready';
 
 /** Docs action used instead of `route-to-planner` when the failing check is the DoR gate. */
 export const DOCS_DOR_ACTION = 'rerun-dor';
@@ -161,6 +166,12 @@ export interface ReconcilePr extends PrFacts {
   convertedToDraftBy?: string;
   /** AISDLC-1385: the timeline read for a convert-to-draft event failed; the draft is not flipped. */
   draftTimelineUnread?: boolean;
+  /** AISDLC-1937: CodeQL runs on pull requests here and no successful run is on the head. */
+  codeqlNotGreen?: boolean;
+  /** AISDLC-1937: a reviewer's latest review requests changes. */
+  changesRequested?: boolean;
+  /** AISDLC-1937: the reviews could not be read; the draft is not flipped. */
+  reviewsUnread?: boolean;
 }
 
 export interface LandingEntry {
@@ -448,6 +459,18 @@ export function decide(
     }
     if (f.draftTimelineUnread === true) {
       return { ...base, action: 'none', note: DRAFT_TIMELINE_UNREAD_NOTE };
+    }
+    if (f.changesRequested === true) {
+      return {
+        ...base,
+        action: 'route-to-planner',
+        failingLine: CHANGES_REQUESTED_NOTE,
+        note: CHANGES_REQUESTED_NOTE,
+      };
+    }
+    if (f.reviewsUnread === true) return { ...base, action: 'none', note: REVIEWS_UNREAD_NOTE };
+    if (f.codeqlNotGreen === true) {
+      return { ...base, action: 'none', note: CODEQL_NOT_GREEN_NOTE };
     }
   }
   if (action === 'reenter' && c.state === 'real-failure') {
@@ -2187,6 +2210,32 @@ export function convertedToDraftOf(
   return query.read(r.status, r.stdout);
 }
 
+/** A CodeQL check run: the code scanning result, or an `Analyze (<language>)` job. */
+const CODEQL_CHECK_RE = /^(codeql|analyze\b)/i;
+
+/**
+ * AISDLC-1937: the preconditions of the ready flip that `flipReady` also applies, read for a
+ * draft about to be taken over. A repo whose pull requests start no CodeQL run has none to
+ * wait for (DEC-0290). Reviews are read uncached: a stale answer would override a reviewer.
+ */
+function flipBlockers(
+  run: CommandRunner,
+  cwd: string,
+  pr: number,
+  checks: readonly PrCheck[],
+): Pick<ReconcilePr, 'codeqlNotGreen' | 'changesRequested' | 'reviewsUnread'> {
+  const codeql = dropSupersededCancelled(checks).filter((c) => CODEQL_CHECK_RE.test(c.name));
+  const codeqlGreen =
+    codeql.length > 0 && codeql.every((c) => c.conclusion === 'success' && c.skipped !== true);
+  const r = run('gh', ['api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/reviews`], { cwd });
+  const changes = r.status === 0 ? changesRequestedIn(r.stdout) : null;
+  return {
+    ...(!codeqlGreen && codeqlRunsOnPullRequests(cwd) ? { codeqlNotGreen: true } : {}),
+    ...(changes === true ? { changesRequested: true } : {}),
+    ...(changes === null ? { reviewsUnread: true } : {}),
+  };
+}
+
 /** List open PRs and their checks. Returns undefined when GitHub cannot be read. */
 export function gatherFacts(
   run: CommandRunner,
@@ -2322,10 +2371,8 @@ export function gatherFacts(
             : DRAFT_NO_CLAIM_REASON;
       }
     }
-    const draftHold =
-      executorDead && approvedVerdict && allGreen(checks)
-        ? convertedToDraftOf(run, cwd, p.number)
-        : undefined;
+    const flippable = executorDead && approvedVerdict && allGreen(checks);
+    const draftHold = flippable ? convertedToDraftOf(run, cwd, p.number) : undefined;
     const redCheck = checks.some((k) => k.conclusion === 'failure');
     const choreOnlySince =
       kind === 'task' && redCheck && !isDraft
@@ -2339,6 +2386,7 @@ export function gatherFacts(
       ...(executorDead ? { executorDead, approvedVerdict } : {}),
       ...(draftHold === null ? { draftTimelineUnread: true } : {}),
       ...(typeof draftHold === 'string' ? { convertedToDraftBy: draftHold } : {}),
+      ...(flippable ? flipBlockers(run, cwd, p.number, checks) : {}),
       ...(inflightManifest?.workerId ? { executor: inflightManifest.workerId } : {}),
       ...(onBoard?.branch === undefined
         ? {}
