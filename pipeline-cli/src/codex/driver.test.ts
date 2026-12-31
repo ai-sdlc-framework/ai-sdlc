@@ -9,6 +9,7 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -20,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { fail, ok } from '../__test-helpers/fake-runner.js';
+import { codexProofDirs, type CodexReviewTrial } from '../attestation/codex-review-proof.js';
 import {
   makeHarness,
   makeTask,
@@ -81,8 +83,8 @@ else if (args[0] === 'login') {
   process.exitCode = cfg.login.startsWith('Logged in') ? 0 : 1;
 } else if (args[0] === 'app-server') {
   const root = '/plugins/ai-sdlc/hooks';
-  const hooks = ['enforce-blocked-actions.sh', 'enforce-role-tools.sh', 'parent-on-main.sh'].map((g) => ({
-    source: 'plugin', pluginId: 'ai-sdlc@ai-sdlc-codex', eventName: 'preToolUse', handlerType: 'command',
+  const hooks = ['enforce-blocked-actions.sh', 'enforce-role-tools.sh', 'parent-on-main.sh', 'codex-session-start.sh'].map((g) => ({
+    source: 'plugin', pluginId: 'ai-sdlc@ai-sdlc-codex', eventName: g.startsWith('codex-') ? 'sessionStart' : 'preToolUse', handlerType: 'command',
     command: 'bash "' + root + '/' + g + '"', sourcePath: root + '/hooks.json', matcher: null,
     enabled: !cfg.guardsOff, trustStatus: 'trusted',
   }));
@@ -100,8 +102,25 @@ else if (args[0] === 'login') {
   const sessions = path.join(process.env.CODEX_HOME, 'sessions', '2026', '01', '01');
   fs.mkdirSync(sessions, { recursive: true });
   const model = (developer ? cfg.developerModel : cfg.reviewerModel) || after('-m');
-  fs.writeFileSync(path.join(sessions, 'rollout-2026-' + id + '.jsonl'),
-    'noise\\n' + JSON.stringify({ type: 'turn_context', payload: { model } }) + '\\n');
+  const file = path.join(sessions, 'rollout-2026-' + id + '.jsonl');
+  fs.writeFileSync(file, 'noise\\n' + JSON.stringify({ type: 'turn_context', payload: { model } }) + '\\n');
+  if (cfg.provableReviews && !developer) {
+    const verdict = JSON.stringify({ approved: false, findings: [] });
+    const lines = [
+      ['session_meta', { id, originator: 'codex_exec', source: 'exec', timestamp: new Date().toISOString() }],
+      ['event_msg', { type: 'task_started' }],
+      ['response_item', { type: 'additional_tools', tools: [{ name: 'exec' }] }],
+      ['response_item', { type: 'message', role: 'user', content: [{ text: prompt }],
+        internal_chat_message_metadata_passthrough: { content_item_kinds: ['user.text'] } }],
+      ['turn_context', { model, sandbox_policy: { type: 'read-only' } }],
+      ['event_msg', { type: 'task_complete', last_agent_message: verdict }],
+    ];
+    fs.writeFileSync(file, lines.map(([type, payload]) => JSON.stringify({ type, payload })).join('\\n'));
+    const markers = path.join(process.env.CODEX_HOME, 'ai-sdlc-codex-review', 'markers');
+    fs.mkdirSync(markers, { recursive: true });
+    fs.writeFileSync(path.join(markers, id + '.json'),
+      JSON.stringify({ sessionId: id, source: 'startup', firedAt: new Date().toISOString() }));
+  }
   out(JSON.stringify({ type: 'thread.started', thread_id: id }) + '\\n');
   if (developer) {
     if (process.env.TMPDIR) fs.writeFileSync(path.join(process.env.TMPDIR, 'scratch'), 'x');
@@ -154,7 +173,7 @@ const report = (agent: string, approved: boolean) => ({
   summary: 'claude',
 });
 
-beforeEach(() => {
+function setUp(): void {
   h = makeHarness();
   repo = join(h.root, 'repo');
   stubDir = join(h.root, 'stub');
@@ -219,7 +238,8 @@ beforeEach(() => {
     h.present.add(join(wtAiSdlc, 'transcripts', 'aisdlc-900', `${role}.jsonl`));
     h.present.add(join(wtAiSdlc, 'verdicts', `${role}-aisdlc-900.json`));
   }
-});
+}
+beforeEach(setUp);
 afterEach(() => h.cleanup());
 
 function reviewRound(round: number): ReviewRoundState {
@@ -391,6 +411,55 @@ describe('one task from start to a draft pull request', () => {
   it('runs no Codex review when they are switched off', async () => {
     expect((await run({ codexReviews: false })).action).toBe('done');
     expect(reviewers()).toEqual([]);
+  });
+
+  const trialsOf = (): CodexReviewTrial[] => {
+    const dir = codexProofDirs(env.CODEX_HOME!).trials;
+    return existsSync(dir)
+      ? readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf-8')))
+      : [];
+  };
+  /** A verdict record without the times of its run. */
+  const records = (): string[] =>
+    blobs.map((b) => b.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'TIME')).sort();
+
+  it('stores a passing trial that changes neither the round nor the verdict record', async () => {
+    const without = await run({ codexReviews: false });
+    const before = records();
+    expect(before.length).toBeGreaterThan(0);
+    h.cleanup();
+    setUp();
+
+    // Every Codex reviewer says "not approved"; the round stays approved.
+    cfg.provableReviews = true;
+    const withTrial = await run({ writableRoots: () => [worktree] });
+
+    const trials = trialsOf();
+    expect(trials).toHaveLength(ROLES.length);
+    for (const trial of trials) {
+      expect(trial.checks.filter((c) => !c.ok)).toEqual([]);
+      expect(trial).toMatchObject({ trial: true, passed: true, verdict: { approved: false } });
+    }
+    expect(withTrial).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+    expect(without).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+    expect(records()).toEqual(before);
+  });
+
+  it('records the failed checks when the session-start hook did not run', async () => {
+    await run();
+    const [trial] = trialsOf();
+    expect(trial!.passed).toBe(false);
+    expect(trial!.verdict).toBeNull();
+    expect(trial!.checks.find((c) => c.name === 'hook-marker')!.ok).toBe(false);
+    expect(h.logs.join('\n')).toContain('Codex review trial (does not count)');
+  });
+
+  it('keeps going when a trial cannot be stored', async () => {
+    mkdirSync(env.CODEX_HOME!, { recursive: true });
+    writeFileSync(join(env.CODEX_HOME!, 'ai-sdlc-codex-review'), 'a file, not a folder');
+    expect((await run()).action).toBe('done');
+    expect(h.logs.join('\n')).toContain('Codex review trial not stored');
+    expect(reviewers()).toHaveLength(ROLES.length);
   });
 
   it('keeps going when a stored Codex review fails', async () => {

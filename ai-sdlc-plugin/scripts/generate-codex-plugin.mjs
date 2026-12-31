@@ -63,6 +63,9 @@ export const GUARD_HOOKS = Object.freeze([
   'parent-on-main.sh',
 ]);
 
+/** A guard only Codex has: the marker a review proof needs (AISDLC-1921). */
+export const SESSION_HOOK = 'codex-session-start.sh';
+
 const CONTEXT = 'adds context, refuses no tool call';
 const RECORD = 'records or reports, refuses no tool call';
 
@@ -261,7 +264,16 @@ function hooksFile(manifest) {
   const hash = createHash('sha256').update(JSON.stringify(manifest.hooks)).digest('hex');
   return json({
     description: `${note(`${SOURCE}/plugin.json`)} Source hooks ${hash.slice(0, 16)}.`,
-    hooks: { PreToolUse: [{ hooks: [...guards.values()] }] },
+    hooks: {
+      PreToolUse: [{ hooks: [...guards.values()] }],
+      SessionStart: [
+        {
+          hooks: [
+            { type: 'command', command: `bash "\${CLAUDE_PLUGIN_ROOT}/hooks/${SESSION_HOOK}"` },
+          ],
+        },
+      ],
+    },
   });
 }
 

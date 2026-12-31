@@ -29,11 +29,18 @@ export const CODEX_MIN_VERSION = '0.177.3';
 /** A newer version than this one passes with a warning. */
 export const CODEX_LAST_TESTED_VERSION = '0.177.3';
 
-/** The PreToolUse hooks that refuse a call; `generate-codex-plugin.mjs` lists the same. */
+/** The SessionStart hook whose marker a review proof needs (AISDLC-1921). */
+const SESSION_HOOK = 'codex-session-start.sh';
+
+/**
+ * The guards: the PreToolUse hooks that refuse a call, and the session-start
+ * marker. `generate-codex-plugin.mjs` lists the same.
+ */
 export const CODEX_GUARD_HOOKS = [
   'enforce-blocked-actions.sh',
   'enforce-role-tools.sh',
   'parent-on-main.sh',
+  SESSION_HOOK,
 ] as const;
 
 export const CODEX_INSTALL_DOC = 'docs/operations/codex-execution-path.md';
@@ -198,7 +205,7 @@ interface HookEntry {
 
 /**
  * A guard counts only as the generated plugin registers it: from an ai-sdlc
- * plugin, before every tool call (no matcher), running its own script. An
+ * plugin, on its event with no matcher, running its own script. An
  * imported Claude Code plugin registers the same names with a matcher.
  */
 function registers(hook: HookEntry, script: string): boolean {
@@ -206,7 +213,7 @@ function registers(hook: HookEntry, script: string): boolean {
     hook.source === 'plugin' &&
     typeof hook.pluginId === 'string' &&
     hook.pluginId.startsWith('ai-sdlc@') &&
-    hook.eventName === 'preToolUse' &&
+    hook.eventName === (script === SESSION_HOOK ? 'sessionStart' : 'preToolUse') &&
     hook.handlerType === 'command' &&
     !hook.matcher &&
     typeof hook.sourcePath === 'string' &&

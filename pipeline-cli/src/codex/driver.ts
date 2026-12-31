@@ -5,7 +5,8 @@
  * The developer runs in `workspace-write` in the task worktree. No review by
  * Codex counts yet: each review round goes to Claude Code, which leaves the same
  * evidence as a Claude Code run, and a read-only Codex review beside it is only
- * stored in the run folder. `next-step` stays the only step sequence.
+ * stored in the run folder, with the trial result of its nine proof checks
+ * (AISDLC-1921). `next-step` stays the only step sequence.
  *
  * The driver runs outside every sandbox and never changes a sandbox setting of
  * Codex.
@@ -18,6 +19,17 @@ import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'no
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import {
+  checkCodexReview,
+  codexProofDirs,
+  instructionsHash,
+  roleInstructions,
+  sandboxWritableRoots,
+  writeProofFile,
+  type CodexStartRecord,
+} from '../attestation/codex-review-proof.js';
+import { nonceMarkerLiteral } from '../attestation/harness-transcript.js';
+import { now as clockNow } from '../clock.js';
 import {
   extractJson,
   failRun,
@@ -54,6 +66,8 @@ export interface CodexDriverOptions {
   deps?: Partial<NextStepDeps>;
   /** Runs the git commands of the commit step. */
   git?: Runner;
+  /** The folders a sandboxed agent can write to, for the trial checks. */
+  writableRoots?: (worktree: string) => string[];
   readBaseTable?: LoadTableOptions['readBaseTable'];
 }
 
@@ -80,18 +94,21 @@ export function codexHomeOf(env: NodeJS.ProcessEnv): string {
   return env.CODEX_HOME || join(env.HOME || homedir(), '.codex');
 }
 
-/** Where a run keeps its state: outside everything the developer's sandbox can write. */
-export function codexRunStatePath(env: NodeJS.ProcessEnv, task: string, workDir: string): string {
-  const name = task.replace(/[^A-Za-z0-9.-]/g, '_');
+/** A short name of the repository: CODEX_HOME is shared, and task ids repeat between them. */
+function repoKey(workDir: string): string {
   let repo = resolve(workDir);
   try {
     repo = realpathSync(repo);
   } catch {
     // a missing folder keeps its resolved name
   }
-  // CODEX_HOME is shared by every repository, and task ids repeat between them.
-  const key = createHash('sha256').update(repo).digest('hex').slice(0, 12);
-  return join(codexHomeOf(env), 'ai-sdlc-codex-run', `${name}-${key}.json`);
+  return createHash('sha256').update(repo).digest('hex').slice(0, 12);
+}
+
+/** Where a run keeps its state: outside everything the developer's sandbox can write. */
+export function codexRunStatePath(env: NodeJS.ProcessEnv, task: string, workDir: string): string {
+  const name = task.replace(/[^A-Za-z0-9.-]/g, '_');
+  return join(codexHomeOf(env), 'ai-sdlc-codex-run', `${name}-${repoKey(workDir)}.json`);
 }
 
 /** Codex marks its sandboxed children; a CODEX_HOME that cannot be written says the same. */
@@ -168,6 +185,7 @@ interface Run {
   table: CodexTable;
   git: Runner;
   codexReviews: boolean;
+  writableRoots: (worktree: string) => string[];
 }
 
 /** The run cannot go on, for a reason that is not an agent's answer. */
@@ -185,10 +203,21 @@ function modelOf(run: Run, role: string): string {
 /** The plugin's instructions for a role, without frontmatter and Claude Code only text. */
 function instructionsOf(run: Run, role: string): string {
   const file = join(run.ctx.pluginScriptsDir, '..', 'agents', `${role}.md`);
-  return readFileSync(file, 'utf-8')
-    .replace(/^---\n[\s\S]*?\n---\n/, '')
-    .replace(/<!-- claude-code -->[\s\S]*?<!-- \/claude-code -->/g, '')
-    .trim();
+  return roleInstructions(readFileSync(file, 'utf-8'));
+}
+
+/**
+ * The instructions of a role on the target branch. A project that does not hold
+ * the plugin in its repository has only the installed plugin's.
+ */
+async function mainInstructionsOf(run: Run, role: string): Promise<string> {
+  const ref = `origin/${resolveTargetBranch(run.ctx.workDir)}`;
+  const shown = await run.git('git', ['show', `${ref}:ai-sdlc-plugin/agents/${role}.md`], {
+    cwd: run.ctx.workDir,
+    env: run.childEnv,
+    allowFailure: true,
+  });
+  return shown.code === 0 ? roleInstructions(shown.stdout) : instructionsOf(run, role);
 }
 
 async function startCodex(
@@ -373,6 +402,64 @@ function reviewRequest(i: SpawnReviewersInstruction): string {
   ].join('\n\n');
 }
 
+/**
+ * Write the start record of one reviewer (AISDLC-1921). The returned function
+ * runs the nine checks and stores the result as a trial: it is not part of the
+ * round and no verdict record is written from it. A failure here is only logged.
+ */
+async function startTrial(
+  run: Run,
+  i: SpawnReviewersInstruction,
+  role: string,
+  commit: string,
+  nonce: string,
+): Promise<((sessionId: string, worktree: string) => void) | null> {
+  const warn = (err: unknown): void =>
+    run.ctx.logger.warn(
+      `Codex review trial not stored: ${role}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  try {
+    const instructions = await mainInstructionsOf(run, role);
+    const dirs = codexProofDirs(run.codexHome);
+    const name = `${repoKey(run.ctx.workDir)}-${i.taskId}-r${i.round}-${role}.json`;
+    const recordPath = join(dirs.records, name);
+    const record: CodexStartRecord = {
+      role,
+      commit,
+      nonce,
+      instructionsHash: instructionsHash(instructions),
+      startedAt: clockNow().toISOString(),
+      sessionId: null,
+    };
+    writeProofFile(recordPath, record);
+    return (sessionId, worktree) => {
+      try {
+        writeProofFile(recordPath, { ...record, sessionId });
+        const result = checkCodexReview({
+          codexHome: run.codexHome,
+          recordPath,
+          commit,
+          nonce,
+          role,
+          instructions,
+          writableRoots: run.writableRoots(worktree),
+        });
+        writeProofFile(join(dirs.trials, name), result);
+        const failed = result.checks.filter((c) => !c.ok).map((c) => c.detail);
+        run.ctx.logger.warn(
+          `Codex review trial (does not count): ${role}: ` +
+            (result.passed ? 'all nine checks passed' : failed.join('; ')),
+        );
+      } catch (err) {
+        warn(err);
+      }
+    };
+  } catch (err) {
+    warn(err);
+    return null;
+  }
+}
+
 /** A read-only Codex review of the same prompt. It is stored and counts for nothing. */
 async function storeCodexReviews(run: Run, i: SpawnReviewersInstruction): Promise<void> {
   if (!run.codexReviews) return;
@@ -382,21 +469,26 @@ async function storeCodexReviews(run: Run, i: SpawnReviewersInstruction): Promis
     i.reviewers.map(async (r) => {
       const role = r.role.replace(/-codex$/, '');
       try {
+        const { headSha, nonce } = state.review!;
         const files = r.promptParts ?? [r.promptFile];
         const prompt = [
           instructionsOf(run, role),
           ...files.map((f) => readFileSync(f, 'utf-8')),
+          nonceMarkerLiteral(nonce),
         ].join('\n\n---\n\n');
+        const label = `codex-advisory-r${i.round}-${role}`;
+        const trial = await startTrial(run, i, role, headSha, nonce);
         const answer = await startCodex(
           run,
           role,
           state.worktreePath,
           prompt,
           REVIEW_SCHEMA,
-          `codex-advisory-r${i.round}-${role}`,
+          label,
           { AI_SDLC_ACTIVE_TASK_ID: i.taskId },
         );
         if (!answer.ok) run.ctx.logger.warn(`Codex review not stored: ${answer.reason}`);
+        else trial?.(answer.threadId, state.worktreePath);
       } catch (err) {
         if (err instanceof WrongModel) throw err;
         const reason = err instanceof Error ? err.message : String(err);
@@ -462,6 +554,9 @@ export async function runCodexTask(options: CodexDriverOptions): Promise<Instruc
     table: table.table,
     git: options.git ?? defaultRunner,
     codexReviews: options.codexReviews !== false,
+    writableRoots:
+      options.writableRoots ??
+      ((worktree) => sandboxWritableRoots(ctx.env, [worktree, ctx.workDir])),
   };
 
   const signIn = await codexSignInProblem(run);

@@ -152,8 +152,13 @@ describe('committed Codex plugin', () => {
 
   it('registers the guards for every tool name', () => {
     const { hooks } = JSON.parse(readFileSync(join(repo, OUT_DIR, 'hooks/hooks.json'), 'utf-8'));
-    assert.deepEqual(Object.keys(hooks), ['PreToolUse']);
-    assert.ok(hooks.PreToolUse.every((g) => g.matcher === undefined));
+    assert.deepEqual(Object.keys(hooks), ['PreToolUse', 'SessionStart']);
+    assert.ok(Object.values(hooks).every((groups) => groups.every((g) => g.matcher === undefined)));
+    // AISDLC-1921: the marker hook of a review proof.
+    assert.deepEqual(
+      hooks.SessionStart.flatMap((g) => g.hooks.map((h) => h.command.match(/[\w-]+\.sh/)[0])),
+      ['codex-session-start.sh'],
+    );
     assert.deepEqual(
       hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command.match(/[\w-]+\.sh/)[0])).sort(),
       ['enforce-blocked-actions.sh', 'enforce-role-tools.sh', 'parent-on-main.sh'],
