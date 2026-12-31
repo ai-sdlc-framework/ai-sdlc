@@ -162,6 +162,25 @@ describe('buildOperatorDigest', () => {
     expect(md).toContain('  - operator prompt: "defer the Apple ID"');
     expect(md).toContain('(by planner)');
     expect(d.answered.find((a) => a.decisionId === 'DEC-3')!.recordedBy).toBeUndefined();
+    expect(md).not.toContain('said before this record was written');
+  });
+
+  it('marks an operator prompt that is older than the decision record', () => {
+    const early = {
+      ...(answered('DEC-1', '2026-10-04T12:00:00.000Z') as unknown as Record<string, unknown>),
+      by: 'operator',
+      operatorPrompt: {
+        uuid: 'u',
+        sessionId: 's',
+        timestamp: 't',
+        quote: 'yes to both',
+        beforeOpened: true,
+      },
+    } as unknown as DecisionEvent;
+    const d = buildOperatorDigest([opened('DEC-1'), early], '2026-10-03T00:00:00.000Z', NOW);
+    expect(renderOperatorDigestMarkdown(d)).toContain(
+      '  - operator prompt: "yes to both" (said before this record was written; check that it matches)',
+    );
   });
 
   it('renders empty sections', () => {

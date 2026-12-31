@@ -461,6 +461,8 @@ export interface OperatorPromptEvidence {
   sessionId: string;
   timestamp: string;
   quote: string;
+  /** Set when the operator approved in chat before the decision record was opened. */
+  beforeOpened?: true;
 }
 
 /**

@@ -264,18 +264,21 @@ A session cannot claim `--by operator` (AISDLC-1576). When the operator answers 
 
 ```bash
 cli-decisions answer DEC-NNNN <option> --by operator --rationale "<why>" \
-  --operator-prompt <transcript-line-uuid> --quote "<words the operator typed>"
+  --operator-prompt <transcript-line-uuid> --quote "<words the operator sent>"
 ```
 
 The answer is recorded at operator rank only when all of these hold; otherwise it is refused naming the failing condition:
 
-- the calling session's transcript (the harness registry gives its session id, and the file is `~/.claude/projects/<encoded cwd>/<sessionId>.jsonl`) has a line with that `uuid`, `type: "user"`, `origin.kind: "human"`, `promptSource: "typed"` and no `isMeta: true`;
-- the message text, with every `<system-reminder>`, `<task-notification>` and `<pasted_content>` block removed, contains the quote (whitespace-normalised, at least 3 words);
-- the prompt is newer than the decision's `opened` event.
+- a transcript of the calling session has a line with that `uuid`, `origin.kind: "human"` and no `isMeta: true`. The harness registry gives the session id, and the file is `~/.claude/projects/<encoded cwd>/<sessionId>.jsonl`. Transcripts in the same folder from before a `/clear` count when their `custom-title` is the same roster name;
+- the operator sent it in any of these ways: typed at the prompt (`promptSource: "typed"`), an accepted suggestion (`"suggestion_accepted"`), or sent while the session was working (`"queued"`, or a `queued_command` attachment with `humanTurn: true`). A slash command line, a task notification, a message from another session and text the plugin sends are refused;
+- the message text, with every `<system-reminder>`, `<task-notification>` and `<pasted_content>` block removed, contains the quote (whitespace-normalised). A quote has at least 3 words, or is the whole message, so a plain "yes" counts;
+- the prompt is at most 24 hours older than the decision's `opened` event. An approval given before the record was written is stored with `beforeOpened: true`, and the digest says so.
+
+Never ask the operator to repeat or retype an approval in a set form. Cite the message they sent; if the check refuses it, fix the check.
 
 The event stores `operatorPrompt: { uuid, sessionId, timestamp, quote }`, and the digest prints the quote, so the operator sees every answer made in their name. Without the flags the AISDLC-1576 cap is unchanged. A delegated answer also passes the escalation tier check, since the operator answered.
 
-**What this proves:** the quoted words sit in a prompt the harness tagged as typed by a human in this session, after the decision was opened, outside any injected or pasted block. **What it does not prove:** that a person typed it. A process with shell access could forge a transcript line or edit the file. The check raises the bar from typing a string to tampering with a harness-owned file, and the digest quote is the detective control. No gate requires a class (c) decision to be answered at operator rank today, and "a caller outside the roster is the operator" is unchanged.
+**What this proves:** the quoted words sit in a message the harness tagged as sent by a human to this session, outside any injected or pasted block. It does not prove that a message sent before the record was written approves its exact options; the digest marks those. **What it does not prove:** that a person sent it. A process with shell access could forge a transcript line or edit the file. The check raises the bar from typing a string to tampering with a harness-owned file, and the digest quote is the detective control. No gate requires a class (c) decision to be answered at operator rank today, and "a caller outside the roster is the operator" is unchanged.
 
 ## Weakening decisions: the control stays on a lapse
 

@@ -401,7 +401,7 @@ describe('answerDecision principal, scribe and delegated operator answer (AISDLC
     expect(r.ok ? '' : r.reason).toMatch(/origin\.kind "task-notification"/);
     transcript({ timestamp: '2000-01-01T00:00:00.000Z' });
     const old = delegated(root);
-    expect(old.ok ? '' : old.reason).toMatch(/not newer than the decision's opened/);
+    expect(old.ok ? '' : old.reason).toMatch(/more than 24 hours older/);
     expect(answeredEvents(root)).toHaveLength(0);
   });
 

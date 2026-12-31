@@ -169,6 +169,8 @@ export interface DigestAnswered {
   recordedBy?: string;
   /** AISDLC-1612 — the operator prompt quote a session cited to answer in the operator's name. */
   operatorPromptQuote?: string;
+  /** The quoted message is older than the decision record. */
+  operatorPromptBeforeOpened?: true;
   /** AISDLC-1576 — the answer this one replaced (a reversal); absent for a first answer. */
   replaced?: { chosenOptionId: string; answeredBy: string };
   reverse: string;
@@ -363,7 +365,12 @@ export function buildOperatorDigest(
         ? { recordedBy: ans.recordedBy }
         : {}),
       ...(ans.type === 'operator-answered' && ans.operatorPrompt
-        ? { operatorPromptQuote: ans.operatorPrompt.quote }
+        ? {
+            operatorPromptQuote: ans.operatorPrompt.quote,
+            ...(ans.operatorPrompt.beforeOpened
+              ? { operatorPromptBeforeOpened: true as const }
+              : {}),
+          }
         : {}),
       ...(replacedAnswers.has(id)
         ? {
@@ -530,7 +537,9 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
       `- **${a.decisionId}** (class ${a.decisionClass}) ${a.summary}`,
       `  - chose \`${a.chosenOptionId}\`: ${a.chosenDescription} (by ${a.answeredBy}${scribeSuffix(a.answeredBy, a.recordedBy)})`,
       ...(a.operatorPromptQuote !== undefined
-        ? [`  - operator prompt: "${a.operatorPromptQuote}"`]
+        ? [
+            `  - operator prompt: "${a.operatorPromptQuote}"${a.operatorPromptBeforeOpened ? ' (said before this record was written; check that it matches)' : ''}`,
+          ]
         : []),
       ...(a.replaced !== undefined
         ? [

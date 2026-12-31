@@ -3,7 +3,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -31,6 +31,23 @@ function line(over: Record<string, unknown> = {}): Record<string, unknown> {
     timestamp: '2026-12-14T09:00:00.000Z',
     message: { role: 'user', content: `Please ${QUOTE} for now.` },
     ...over,
+  };
+}
+
+/** A message the operator sent while the session was working. */
+function queued(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    uuid: 'u-1',
+    type: 'attachment',
+    timestamp: '2026-12-14T09:00:00.000Z',
+    attachment: {
+      type: 'queued_command',
+      prompt: `Yes, ${QUOTE}`,
+      commandMode: 'prompt',
+      origin: { kind: 'human' },
+      humanTurn: true,
+      ...over,
+    },
   };
 }
 
@@ -80,7 +97,13 @@ describe('checkOperatorPrompt', () => {
       /origin\.kind "task-notification"/,
     ],
     ['isMeta', line({ isMeta: true }), /isMeta/],
-    ['not typed', line({ promptSource: 'system' }), /promptSource "system"/],
+    ['system source', line({ promptSource: 'system' }), /promptSource "system"/],
+    ['slash command line', line({ promptSource: undefined }), /promptSource "undefined"/],
+    ['plugin text', line({ origin: { kind: 'plugin' } }), /origin\.kind "plugin"/],
+    ['queued peer message', queued({ origin: { kind: 'peer' } }), /origin\.kind "peer"/],
+    ['queued without humanTurn', queued({ humanTurn: undefined }), /promptSource "undefined"/],
+    ['queued isMeta', queued({ isMeta: true }), /isMeta/],
+    ['another attachment', line({ type: 'attachment' }), /not a user prompt/],
     ['no content', line({ message: {} }), /not present/],
     [
       'quote only in reminder',
@@ -103,9 +126,9 @@ describe('checkOperatorPrompt', () => {
       /not present in the prompt/,
     ],
     [
-      'older than opened',
-      line({ timestamp: '2026-12-14T07:00:00.000Z' }),
-      /not newer than the decision's opened/,
+      'more than a day older than opened',
+      line({ timestamp: '2026-12-13T07:59:59.000Z' }),
+      /more than 24 hours older/,
     ],
     ['no timestamp', line({ timestamp: undefined }), /no readable timestamp/],
   ])('refuses: %s', (_name, rec, message) => {
@@ -114,21 +137,61 @@ describe('checkOperatorPrompt', () => {
     expect(r.ok ? '' : r.reason).toMatch(message);
   });
 
-  it('refuses a quote under 3 words before reading anything', () => {
-    const r = checkOperatorPrompt({
-      uuid: 'u-1',
-      quote: 'two words',
-      openedAt: OPENED,
-      transcript: undefined,
+  it.each(['typed', 'suggestion_accepted', 'queued'])('accepts promptSource %s', (promptSource) => {
+    expect(check(line({ promptSource })).ok).toBe(true);
+  });
+
+  it('accepts a message sent while the session was working', () => {
+    expect(check(queued())).toMatchObject({
+      ok: true,
+      evidence: { timestamp: '2026-12-14T09:00:00.000Z', quote: QUOTE },
     });
-    expect(r.ok ? '' : r.reason).toMatch(/2 word\(s\); at least 3/);
-    const empty = checkOperatorPrompt({
-      uuid: 'u-1',
-      quote: '  ',
-      openedAt: OPENED,
-      transcript: undefined,
+  });
+
+  it('accepts a short quote only when it is the whole message', () => {
+    expect(check(line({ message: { content: 'Yes' } }), 'Yes').ok).toBe(true);
+    const part = check(line({ message: { content: 'Yes, but not now' } }), 'Yes,');
+    expect(part.ok ? '' : part.reason).toMatch(/1 word\(s\); quote at least 3, or the whole/);
+    const empty = check(line(), '  ');
+    expect(empty.ok ? '' : empty.reason).toMatch(/quote is empty/);
+  });
+
+  it('accepts and marks an approval given up to a day before the record was opened', () => {
+    const r = check(line({ timestamp: '2026-12-14T07:00:00.000Z' }));
+    expect(r).toMatchObject({ ok: true, evidence: { beforeOpened: true } });
+  });
+
+  describe('after a /clear', () => {
+    const title = (customTitle: string) => JSON.stringify({ type: 'custom-title', customTitle });
+    const cite = (name?: string) => {
+      writeFileSync(file, '');
+      return checkOperatorPrompt({
+        uuid: 'u-1',
+        quote: QUOTE,
+        openedAt: OPENED,
+        transcript: { file, sessionId: 'sess-1', name },
+      });
+    };
+
+    it('finds the prompt in an earlier transcript of the same session name', () => {
+      writeFileSync(
+        join(dir, 'old.jsonl'),
+        ['bad "custom-title"', title('planner'), JSON.stringify(line())].join('\n'),
+      );
+      expect(cite('planner')).toMatchObject({ ok: true, evidence: { sessionId: 'old' } });
+      expect(cite().ok).toBe(false);
     });
-    expect(empty.ok ? '' : empty.reason).toMatch(/0 word/);
+
+    it('refuses a transcript of another session name, and one last written too long ago', () => {
+      const old = join(dir, 'old.jsonl');
+      writeFileSync(old, [title('executor-1'), JSON.stringify(line())].join('\n'));
+      const other = cite('planner');
+      expect(other.ok ? '' : other.reason).toMatch(/no line with uuid/);
+      writeFileSync(old, [title('planner'), JSON.stringify(line())].join('\n'));
+      const stale = new Date('2026-12-13T07:00:00.000Z');
+      utimesSync(old, stale, stale);
+      expect(cite('planner').ok).toBe(false);
+    });
   });
 
   it('refuses without a transcript, and when the file is missing', () => {
@@ -163,6 +226,7 @@ describe('resolveCallerTranscript', () => {
     expect(resolveCallerTranscript('planner', '/fallback', dir)).toEqual({
       file: join(dir, 'projects', '-x-y', 'abc.jsonl'),
       sessionId: 'abc',
+      name: 'planner',
     });
     expect(resolveCallerTranscript('nobody', '/fallback', dir)).toBeUndefined();
   });
