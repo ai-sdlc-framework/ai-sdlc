@@ -297,6 +297,16 @@ describe('handler', () => {
     expect(exitCode).toBe(1);
   });
 
+  it('--fresh refuses to discard a run of the other CLI (RFC-0074)', async () => {
+    const state = join(dir, 's.json');
+    const saved = JSON.stringify({ taskId: 'AISDLC-1', phase: 'awaiting-developer' });
+    writeFileSync(state, saved);
+    await run({ task: 'AISDLC-1', state, fresh: true, cli: 'codex' });
+    expect(JSON.parse(stdout).reason).toContain('--cli claude');
+    expect(exitCode).toBe(1);
+    expect(readFileSync(state, 'utf8')).toBe(saved);
+  });
+
   it('--fresh discards a stale state file and its files directory first', async () => {
     const state = join(dir, 's.json');
     writeFileSync(state, JSON.stringify({ schemaVersion: 99 }));

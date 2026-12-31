@@ -51,6 +51,7 @@ import {
   recordRoundFromVerdicts,
 } from '../incremental-review/review-rounds.js';
 import { ccrRefusalMessage, detectCcr, parseExecuteArg } from './args.js';
+import { chooseDeveloperCli, otherCliRefusal, type DeveloperCli } from './developer-cli.js';
 import { runGhIssue, type GhIssueDeps, defaultGhIssueDeps } from './gh-issue.js';
 import { initTask, writeRunFile, type InitFailure, type InitSuccess } from './init.js';
 import { defaultArtifactsDir, resolveProjectRoot } from '../routing/artifacts-dir.js';
@@ -127,6 +128,8 @@ export interface NextStepInput {
   task: string;
   /** Raw text the model reports for the pending instruction (agent output). */
   result?: string;
+  /** RFC-0074: the launch option naming the CLI that develops the task. */
+  cli?: DeveloperCli;
 }
 
 export interface NextStepOutput {
@@ -152,6 +155,18 @@ export const PLUGIN_AGENT_PREFIX = 'ai-sdlc:';
 
 export const REPORT_SHAPE =
   '{"reviewers":[{"agent":"<agent name>","agentId":"<agentId the Agent tool returned>","approved":true|false,"findings":[{"severity":"critical|major|minor|suggestion","file":"","line":0,"message":""}],"summary":""}]}';
+
+/** RFC-0074: the developer's final message, for a driver that has only the instruction. */
+export const DEVELOPER_OUTPUT_SHAPE =
+  '{"summary":"","filesChanged":[""],"commitSha":"<sha or null>","verifications":{"build":"passed|failed|skipped","test":"passed|failed|skipped","lint":"passed|failed|skipped","format":"passed|failed|skipped"},"acceptanceCriteriaMet":[1],"notes":""}';
+
+/** A report shape without the wording of one CLI (RFC-0074). */
+export function neutralShape(replyShape: string): string {
+  return replyShape
+    .replace('<agent name>', '<role>')
+    .replace('<review-planner|review-synthesizer>', '<role>')
+    .replace('<agentId the Agent tool returned>', '<id of the agent run>');
+}
 
 // ── state persistence ───────────────────────────────────────────────
 
@@ -397,6 +412,7 @@ export async function fixReportOrFail(
     round: state.review?.round ?? 0,
     reason,
     replyShape,
+    outputShape: neutralShape(replyShape),
     reply: resumeCommand(ctx, state.taskId),
   };
   state.pending = instruction;
@@ -414,6 +430,8 @@ export function buildSpawnDeveloper(
   return {
     action: 'spawn-developer',
     taskId: state.taskId,
+    role: 'developer',
+    outputShape: DEVELOPER_OUTPUT_SHAPE,
     agent: 'ai-sdlc:developer',
     iteration: state.iteration,
     promptFile,
@@ -429,6 +447,8 @@ export function buildSpawnReviewers(
   state: NextStepState,
   review: ReviewRoundState,
 ): SpawnReviewersInstruction {
+  const replyShape =
+    review.staged && review.staged.stage !== 'security' ? STAGED_REPORT_SHAPE : REPORT_SHAPE;
   return {
     action: 'spawn-reviewers',
     taskId: state.taskId,
@@ -436,6 +456,7 @@ export function buildSpawnReviewers(
     reviewers: review.spawned
       .filter((r) => !review.rerun || review.rerun.includes(r.agent))
       .map((r) => ({
+        role: r.agent,
         agent: r.agent,
         subagentType: `${PLUGIN_AGENT_PREFIX}${r.agent}`,
         promptFile: r.promptFile,
@@ -443,8 +464,8 @@ export function buildSpawnReviewers(
         bootstrapPrompt: bootstrapPromptFor(r.promptFile, r.promptParts),
         ...(r.model ? { model: r.model } : {}),
       })),
-    replyShape:
-      review.staged && review.staged.stage !== 'security' ? STAGED_REPORT_SHAPE : REPORT_SHAPE,
+    replyShape,
+    outputShape: neutralShape(replyShape),
     reply: resumeCommand(ctx, state.taskId),
   };
 }
@@ -488,7 +509,11 @@ class Machine {
 
   private async runInner(input: NextStepInput): Promise<Instruction> {
     const existing = readState(this.ctx.statePath);
-    if (existing === null) return this.start(input.task);
+    if (existing === null) return this.start(input.task, input.cli);
+
+    // Before `this.state`: a refused call writes nothing, the heartbeat included.
+    const refusal = otherCliRefusal(existing, input.cli);
+    if (refusal) return this.early(existing.taskId, refusal);
 
     this.state = existing;
     const s = existing;
@@ -516,14 +541,15 @@ class Machine {
 
   // ── start ─────────────────────────────────────────────────────────
 
-  private async start(rawArg: string): Promise<Instruction> {
+  private async start(rawArg: string, cli?: DeveloperCli): Promise<Instruction> {
     const { ctx, deps } = this;
     const ccr = detectCcr({ env: ctx.env, homeDir: ctx.homeDir, exists: ctx.exists });
     if (ccr !== null) return this.early(rawArg, ccrRefusalMessage(ccr));
     const arg = parseExecuteArg(rawArg);
     if (!arg.ok) return this.early(rawArg, arg.reason);
+    const chosen = await chooseDeveloperCli(ctx, cli);
+    if (!chosen.ok) return this.early(rawArg, chosen.reason);
     if (arg.form === 'gh-issue') return runGhIssue(ctx, arg.issueNumber, deps.ghIssue);
-
     ctx.logger.progress('step-1', `detected ARG_FORM=backlog-task (${arg.taskId})`);
     const init = await deps.initTask(ctx, arg.taskId);
     if (!init.ok) return this.early(arg.taskId, init.reason, init.cause);
@@ -533,6 +559,7 @@ class Machine {
       taskId: arg.taskId,
       taskIdLower: arg.taskId.toLowerCase(),
       sourceKind: 'backlog',
+      developerCli: chosen.cli,
       phase: 'awaiting-developer',
       workDir: ctx.workDir,
       branch: init.branch,

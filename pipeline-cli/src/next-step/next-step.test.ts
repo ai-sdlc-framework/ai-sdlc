@@ -284,12 +284,14 @@ describe('happy path', () => {
     if (rv.action !== 'spawn-reviewers') throw new Error('unreachable');
     expect(rv.reviewers).toEqual([
       {
+        role: 'code-reviewer-codex',
         agent: 'code-reviewer-codex',
         subagentType: 'ai-sdlc:code-reviewer-codex',
         promptFile: '/files/review-r1-code.md',
         bootstrapPrompt: bootstrapPromptFor('/files/review-r1-code.md'),
       },
       {
+        role: 'security-reviewer',
         agent: 'security-reviewer',
         subagentType: 'ai-sdlc:security-reviewer',
         promptFile: '/files/review-r1-sec.md',

@@ -15,6 +15,8 @@ import { parseDeveloperReturn } from '../steps/06-parse-dev-return.js';
 import { formatFeedback } from '../steps/08-aggregate-verdicts.js';
 import { DEFAULT_MAX_ITERATIONS } from '../steps/09-iterate.js';
 import { ccrRefusalMessage, detectCcr, parseExecuteArg } from '../next-step/args.js';
+import { chooseDeveloperCli, otherCliRefusal } from '../next-step/developer-cli.js';
+import type { DeveloperCli } from '../next-step/developer-cli.js';
 import { runGhIssue } from '../next-step/gh-issue.js';
 import { writeRunFile } from '../next-step/init.js';
 import { decideResumeReview } from '../next-step/resume-decision.js';
@@ -148,6 +150,8 @@ class ExecuteHost implements EngineHost {
   prepared!: PreparedWorkflow;
   /** Developer envelope text between `develop` returning and `parse` running (same call). */
   private devText = '';
+  /** RFC-0074: chosen before the first step of a new run. */
+  developerCli: DeveloperCli = 'claude';
 
   constructor(
     readonly ctx: NextStepContext,
@@ -258,6 +262,7 @@ class ExecuteHost implements EngineHost {
       taskId: this.taskArg,
       taskIdLower: this.taskArg.toLowerCase(),
       sourceKind: 'backlog',
+      developerCli: this.developerCli,
       phase: 'awaiting-developer',
       workDir: ctx.workDir,
       branch: init.branch,
@@ -509,6 +514,7 @@ class ExecuteHost implements EngineHost {
           `Your verdict is recorded in the comparison ledger and never gates the run.\n`,
       );
       reviewers.push({
+        role: sh.role,
         agent: sh.role,
         subagentType: `${PLUGIN_AGENT_PREFIX}${sh.role}`,
         promptFile: file,
@@ -690,6 +696,9 @@ async function runEngine(
   input: NextStepInput,
 ): Promise<Instruction> {
   const existing = readState(ctx.statePath);
+  // RFC-0074: refused here, before the engine writes anything.
+  const refusal = existing && otherCliRefusal(existing, input.cli);
+  if (existing && refusal) return stop(existing.taskId, refusal);
   const host = new ExecuteHost(ctx, deps, existing?.taskId ?? input.task.trim());
   try {
     return existing === null ? await start(host, input) : await resumeRun(host, existing, input);
@@ -728,8 +737,11 @@ async function start(host: ExecuteHost, input: NextStepInput): Promise<Instructi
   if (ccr !== null) return stop(input.task, ccrRefusalMessage(ccr));
   const arg = parseExecuteArg(input.task);
   if (!arg.ok) return stop(input.task, arg.reason);
+  const chosen = await chooseDeveloperCli(ctx, input.cli);
+  if (!chosen.ok) return stop(input.task, chosen.reason);
   if (arg.form === 'gh-issue') return runGhIssue(ctx, arg.issueNumber, deps.ghIssue);
 
+  host.developerCli = chosen.cli;
   host.taskArg = arg.taskId;
   host.prepared = await load(host, ctx.env[BASE_REF_ENV] || 'origin/main');
   host.run = newRunState(host.prepared);
