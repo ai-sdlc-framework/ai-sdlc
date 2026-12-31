@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1974
 title: 'chore(review): turn the staged shadow review on again and count only runs after the fix'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-30'
 labels:

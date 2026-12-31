@@ -136,9 +136,12 @@ Read the comparison:
 ```bash
 node pipeline-cli/bin/cli-reviews.mjs compare
 node pipeline-cli/bin/cli-reviews.mjs compare --bar
+node pipeline-cli/bin/cli-reviews.mjs compare --bar --since 2026-12-31T00:26:24Z
 node pipeline-cli/bin/cli-reviews.mjs compare --json
 node pipeline-cli/bin/cli-reviews.mjs compare --no-events
 ```
+
+`--since` counts only rounds whose staged run was recorded at or after the value, so rounds from an earlier version of the staged set leave the cases, the flagged list and events, the block counts, the bar and the security section. The old rows stay in the ledger. It takes `YYYY-MM-DD` (midnight UTC) or an ISO date-time with `Z` or an offset; any other value exits with code 2. The current run restarted at `2026-12-31T00:26:24Z`, when the last of the AISDLC-1972 and AISDLC-1973 evidence fixes landed; use that value to judge the bar.
 
 For each review cycle the report lists findings only the staged set raised, findings only a gating reviewer raised, and agreed findings (matched on normalized title). The security comparison is its own section: staged findings against the standalone `security-reviewer`'s on the same PR.
 

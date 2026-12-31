@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +6,7 @@ import {
   appendReviewLedgerRecord,
   type ReviewLedgerRecord,
 } from '../attestation/reviews-ledger.js';
+import type { ComparisonReport } from '../attestation/reviews-compare.js';
 import { buildReviewsCli, loadCorpus, runReviewsCli } from './reviews.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
@@ -319,5 +320,88 @@ describe('compare', () => {
     ]);
     expect(none.bar.overall.actBandPrecision).toBeNull();
     expect(none.bar.overall.met).toBe(false);
+  });
+});
+
+describe('compare --since', () => {
+  const OLD = '2026-12-29T10:00:00.000Z';
+  const NEW = '2026-12-31T10:00:00.000Z';
+
+  /** One rejected-by-staged, approved-by-security cycle recorded at `at`. */
+  function cycle(taskId: string, at: string): void {
+    appendReviewLedgerRecord(rec({ taskId, role: 'security', timestamp: at }), tmpRoot);
+    appendReviewLedgerRecord(
+      rec({
+        taskId,
+        role: 'staged',
+        gating: false,
+        timestamp: at,
+        verdict: 'rejected',
+        findings: [{ severity: 'major', summary: 'bug', title: 'bug' }],
+      }),
+      tmpRoot,
+    );
+  }
+
+  async function run(...extra: string[]): Promise<{ report: ComparisonReport; events: unknown[] }> {
+    const events: unknown[] = [];
+    await buildReviewsCli(['compare', '--repo-root', tmpRoot, '--json', ...extra], {
+      emit: (e) => void events.push(e.taskId),
+    }).parseAsync();
+    return { report: JSON.parse(stdoutChunks.join('')) as ComparisonReport, events };
+  }
+
+  it('leaves earlier rounds out of the cases, events, bar and security section', async () => {
+    cycle('OLD-1', OLD);
+    cycle('NEW-1', NEW);
+    const { report, events } = await run('--bar', '--since', '2026-12-31');
+    expect(report.cases.map((c) => c.taskId)).toEqual(['NEW-1']);
+    expect(report.cases[0]!.security).not.toBeNull();
+    expect(events).toEqual(['NEW-1']);
+    expect(report.flaggedCases).toBe(1);
+    expect(report.stagedBlockKinds.finding).toBe(1);
+    expect(report.bar.overall).toMatchObject({ comparedPrs: 1, stagedBlocks: 1 });
+    expect(report.bar.security).toMatchObject({ comparedPrs: 1, stagedBlocks: 1 });
+  });
+
+  it('goes by the staged row and keeps a run recorded exactly at the start', async () => {
+    appendReviewLedgerRecord(rec({ taskId: 'EDGE', role: 'code', timestamp: OLD }), tmpRoot);
+    appendReviewLedgerRecord(
+      rec({ taskId: 'EDGE', role: 'staged', gating: false, timestamp: NEW }),
+      tmpRoot,
+    );
+    const { report } = await run('--since', '2026-12-31T03:00:00-07:00');
+    expect(report.cases.map((c) => c.taskId)).toEqual(['EDGE']);
+  });
+
+  it.each([
+    'yesterday',
+    '2026-02-30',
+    '2026-13-01',
+    '2026-12-31T10:00',
+    '2026-12-31T25:00Z',
+    '1',
+    '',
+  ])('refuses the invalid date %j', async (value) => {
+    cycle('NEW-1', NEW);
+    const errors: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((c) => {
+      errors.push(String(c));
+      return true;
+    });
+    const before = process.exitCode;
+    const events: unknown[] = [];
+    try {
+      await buildReviewsCli(['compare', '--repo-root', tmpRoot, `--since=${value}`], {
+        emit: (e) => void events.push(e),
+      }).parseAsync();
+      expect(process.exitCode).toBe(2);
+    } finally {
+      process.exitCode = before;
+      spy.mockRestore();
+    }
+    expect(errors.join('')).toContain('invalid --since');
+    expect(stdoutChunks).toEqual([]);
+    expect(events).toEqual([]);
   });
 });
