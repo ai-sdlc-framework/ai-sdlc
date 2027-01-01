@@ -142,6 +142,47 @@ describe('committed Codex plugin', () => {
     assert.equal(r.stdout, '');
   });
 
+  // AISDLC-1979: review prompts leave out the body of a linguist-generated file.
+  const generatedAttr = (paths) => {
+    const r = spawnSync('git', ['check-attr', '-z', '--stdin', 'linguist-generated'], {
+      cwd: repo,
+      input: paths.join('\0'),
+      encoding: 'utf-8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const fields = r.stdout.split('\0');
+    return Object.fromEntries(paths.map((path, i) => [path, fields[i * 3 + 2]]));
+  };
+
+  it('is marked linguist-generated in .gitattributes', () => {
+    assert.deepEqual(
+      generatedAttr([
+        `${OUT_DIR}/plugin.json`,
+        `${OUT_DIR}/hooks/lib/tool-call.js`,
+        `${OUT_DIR}/.mcp.json`,
+        'ai-sdlc-plugin/plugin.json',
+      ]),
+      {
+        [`${OUT_DIR}/plugin.json`]: 'set',
+        [`${OUT_DIR}/hooks/lib/tool-call.js`]: 'set',
+        [`${OUT_DIR}/.mcp.json`]: 'set',
+        'ai-sdlc-plugin/plugin.json': 'unspecified',
+      },
+    );
+  });
+
+  it('no tracked path outside it is marked linguist-generated', () => {
+    const ls = spawnSync('git', ['ls-files', '-z'], {
+      cwd: repo,
+      encoding: 'utf-8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    assert.equal(ls.status, 0, ls.stderr);
+    const outside = ls.stdout.split('\0').filter((p) => p && !p.startsWith(`${OUT_DIR}/`));
+    const marked = Object.entries(generatedAttr(outside)).filter(([, v]) => v !== 'unspecified');
+    assert.deepEqual(marked, []);
+  });
+
   it('takes its version from the Claude Code manifest', () => {
     const version = (rel) => JSON.parse(readFileSync(join(repo, rel), 'utf-8')).version;
     assert.equal(
