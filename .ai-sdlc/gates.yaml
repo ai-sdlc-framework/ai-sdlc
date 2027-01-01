@@ -59,6 +59,12 @@ gates:
     owner: engineering
     property: builds the unsigned Tauri desktop app on macOS and runs the web client tests, only when desktop-app/ or control-contract/ changes; every other PR skips the job and installs no Rust toolchain (RFC-0066 phase 4; the shell choice is DEC-0490)
     decision: DEC-0490
+  - id: gate-job:service-archive
+    surface: pr-ready-job
+    origin: AISDLC-1848, AISDLC-1961
+    owner: engineering
+    property: the control service archive builds and passes its install checks on all four platforms; runs only on the release-please PR and is skipped on every other PR (DEC-0655)
+    decision: DEC-0655
   - id: gate-job:integration
     surface: pr-ready-job
     origin: AISDLC-727, AISDLC-400
