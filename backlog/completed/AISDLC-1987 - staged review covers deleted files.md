@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1987
 title: 'fix(pipeline-cli): the staged review can cover the hunks of a deleted file'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-31'
 labels:
@@ -44,11 +44,11 @@ Saved runs, read on 2026-12-31:
 
 ## Acceptance Criteria
 
-- [ ] #1 For a diff that deletes a source file and its test, the baseline plan alone covers the hunks of both files (test).
-- [ ] #2 A path that is neither in the head commit nor deleted by the diff is still refused with `not-tracked` (test).
-- [ ] #3 A deletion probe that fails leaves its hunks uncovered and the verdict is `incomplete-coverage` (test).
-- [ ] #4 A diff that deletes one file and changes another keeps the `scope-search` and `criteria-vs-tests` probes runnable (test).
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 For a diff that deletes a source file and its test, the baseline plan alone covers the hunks of both files (test).
+- [x] #2 A path that is neither in the head commit nor deleted by the diff is still refused with `not-tracked` (test).
+- [x] #3 A deletion probe that fails leaves its hunks uncovered and the verdict is `incomplete-coverage` (test).
+- [x] #4 A diff that deletes one file and changes another keeps the `scope-search` and `criteria-vs-tests` probes runnable (test).
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -56,3 +56,40 @@ Saved runs, read on 2026-12-31:
 - **Decisions.** DEC-0040 (fail closed on coverage), DEC-0149 (staged leaves never gate).
 - **Related.** AISDLC-1986 changes the same plan code and lands first.
 - **Not covered.** Hunks have no risk score because `review.hunk-risk` runs in shadow mode by configuration; its promotion belongs to AISDLC-641.
+
+## Final Summary
+
+## Summary
+
+The staged review can now cover the hunks of deleted files. Each deleted file gets one baseline search probe that receives the removed text from the merge-base commit, and no other baseline probe names a deleted path.
+
+## Changes
+
+- pipeline-cli/src/review-plan/baseline.ts
+- pipeline-cli/src/review-plan/executor.ts
+- pipeline-cli/src/review-plan/types.ts
+- pipeline-cli/src/review-risk-map/build.ts
+- pipeline-cli/src/review-risk-map/diff.ts
+- pipeline-cli/src/review-risk-map/stage0.ts
+- pipeline-cli/src/review-risk-map/types.ts
+- pipeline-cli/src/review-staged/deleted-files.test.ts
+- spec/schemas/review-risk-map.v1.schema.json
+- reference/src/core/generated-schemas.ts
+- docs/operations/staged-review.md
+
+## Design decisions
+
+cli-verify passed build, tests (18070), gate tests and lint, and failed only on format for baseline.ts and executor.ts. After running prettier on those two files, format:check, lint, tsc and the 550 review tests passed; the full cli-verify was not re-run. The pre-push patch coverage was 139/139. One addition beyond the task text: when the tree is too large to list whole, the deletion probe's scope is the files that mention the deleted file's name or an exported name (git grep at the pinned head) plus the changed folders. Without it, references outside those folders would not be searched. The baseline checklist version is now 4. The task file in the worktree has an uncommitted status change (To Do to In Progress) that I did not make or commit, and I did not move the file to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed (720 passed)
+- `pnpm test` — passed (2260 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
