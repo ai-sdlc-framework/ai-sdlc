@@ -68,6 +68,8 @@ export interface CodexDriverOptions {
   /** The folders a sandboxed agent can write to, for the trial checks. */
   writableRoots?: (worktree: string) => string[];
   readBaseTable?: LoadTableOptions['readBaseTable'];
+  /** The instruction cap of a run. Default {@link MAX_INSTRUCTIONS}. */
+  maxInstructions?: number;
 }
 
 const MINUTE = 60_000;
@@ -287,6 +289,15 @@ const codexNote = (worktree: string): string =>
     `- Write nothing outside ${worktree}.`,
   ].join('\n');
 
+const refusedNote = (reason: string): string =>
+  [
+    '## The commit was refused',
+    '',
+    'Your changes are still in the working tree. Fix what the output below names, then answer as before.',
+    '',
+    reason,
+  ].join('\n');
+
 /**
  * The branch point of the work: a HEAD past it holds a commit of this task, also
  * after a rerun. A fix of a pull request starts at the head on origin.
@@ -311,43 +322,52 @@ async function developerResult(run: Run, i: SpawnDeveloperInstruction): Promise<
     instructionsOf(run, 'developer'),
     codexNote(i.cwd),
     readFileSync(i.promptFile, 'utf-8'),
-  ].join('\n\n---\n\n');
-  const answer = await startCodex(
-    run,
-    'developer',
-    i.cwd,
-    prompt,
-    DEVELOPER_SCHEMA,
-    `codex-developer-${i.iteration}`,
-    { AI_SDLC_ACTIVE_TASK_ID: i.taskId, AI_SDLC_PROJECT_ROOT: i.cwd },
-  );
-  if (!answer.ok) throw new DriverStop(answer.reason);
-  const parsed = parseJson(extractJson(answer.message));
-  // Not an envelope: next-step names the broken contract.
-  if (!parsed || typeof parsed !== 'object') return answer.message;
-  const developer = parsed as Record<string, unknown>;
-  const state = readState(run.ctx.statePath)!;
-  const commit = await commitDeveloperWork({
-    runner: run.git,
-    env: run.childEnv,
-    workDir: run.ctx.workDir,
-    worktreePath: i.cwd,
-    taskId: i.taskId,
-    title: state.task.title,
-    claimed: Array.isArray(developer.filesChanged) ? developer.filesChanged.map(String) : [],
-    gitPointer,
-    runBase: await branchPointOf(run, i.cwd),
-    blockedBefore,
-    messageFile: join(run.ctx.filesDir, 'commit-message.txt'),
-    writeMessage: (path, text) => writeFileSync(path, text),
-  });
-  return JSON.stringify({
-    ...developer,
-    commitSha: commit.ok ? commit.sha : null,
-    // An unchanged later round has no files of its own: the developer's list stays.
-    ...(commit.ok && commit.files.length > 0 ? { filesChanged: commit.files } : {}),
-    ...(commit.ok ? {} : { notes: [commit.reason, developer.notes].filter(Boolean).join('\n') }),
-  });
+  ];
+  // A refused commit gets one more developer round with the output of the hook.
+  let refusal: string | undefined;
+  for (let attempt = 0; ; attempt++) {
+    const answer = await startCodex(
+      run,
+      'developer',
+      i.cwd,
+      [...prompt, ...(refusal ? [refusedNote(refusal)] : [])].join('\n\n---\n\n'),
+      DEVELOPER_SCHEMA,
+      `codex-developer-${i.iteration}${attempt ? '-refused' : ''}`,
+      { AI_SDLC_ACTIVE_TASK_ID: i.taskId, AI_SDLC_PROJECT_ROOT: i.cwd },
+    );
+    if (!answer.ok) throw new DriverStop(answer.reason);
+    const parsed = parseJson(extractJson(answer.message));
+    // Not an envelope: next-step names the broken contract.
+    if (!parsed || typeof parsed !== 'object') return answer.message;
+    const developer = parsed as Record<string, unknown>;
+    const state = readState(run.ctx.statePath)!;
+    const commit = await commitDeveloperWork({
+      runner: run.git,
+      env: run.childEnv,
+      workDir: run.ctx.workDir,
+      worktreePath: i.cwd,
+      taskId: i.taskId,
+      title: state.task.title,
+      claimed: Array.isArray(developer.filesChanged) ? developer.filesChanged.map(String) : [],
+      gitPointer,
+      runBase: await branchPointOf(run, i.cwd),
+      blockedBefore,
+      messageFile: join(run.ctx.filesDir, 'commit-message.txt'),
+      writeMessage: (path, text) => writeFileSync(path, text),
+    });
+    if (!commit.ok && commit.refusedCommit && attempt === 0) {
+      run.ctx.logger.warn('the commit was refused; back to the developer once');
+      refusal = commit.reason;
+      continue;
+    }
+    return JSON.stringify({
+      ...developer,
+      commitSha: commit.ok ? commit.sha : null,
+      // An unchanged later round has no files of its own: the developer's list stays.
+      ...(commit.ok && commit.files.length > 0 ? { filesChanged: commit.files } : {}),
+      ...(commit.ok ? {} : { notes: [commit.reason, developer.notes].filter(Boolean).join('\n') }),
+    });
+  }
 }
 
 /** Ask Claude Code and return its final text. The session id is kept for a correction. */
@@ -583,8 +603,14 @@ export async function runCodexTask(options: CodexDriverOptions): Promise<Instruc
     rmSync(ctx.statePath, { force: true });
     rmSync(ctx.filesDir, { recursive: true, force: true });
   }
+  const abort = async (reason: string): Promise<StopInstruction> => {
+    const state = readState(ctx.statePath)!;
+    await rollbackStatus(ctx, state);
+    return failRun(ctx, state, 'aborted', reason);
+  };
+  const cap = options.maxInstructions ?? MAX_INSTRUCTIONS;
   let result: string | undefined;
-  for (let n = 0; n < MAX_INSTRUCTIONS; n++) {
+  for (let n = 0; n < cap; n++) {
     const { instruction } = await workflowNextStep(
       ctx,
       { task, cli: 'codex', codexDriver: true, ...(result !== undefined ? { result } : {}) },
@@ -594,11 +620,8 @@ export async function runCodexTask(options: CodexDriverOptions): Promise<Instruc
     try {
       result = await perform(run, instruction);
     } catch (err) {
-      const state = readState(ctx.statePath)!;
-      const reason = err instanceof Error ? err.message : String(err);
-      await rollbackStatus(ctx, state);
-      return failRun(ctx, state, 'aborted', reason);
+      return abort(err instanceof Error ? err.message : String(err));
     }
   }
-  return deny(`the run did not end after ${MAX_INSTRUCTIONS} instructions`);
+  return abort(`the run did not end after ${cap} instructions`);
 }

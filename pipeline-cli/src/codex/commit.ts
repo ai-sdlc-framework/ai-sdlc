@@ -46,7 +46,9 @@ export interface CommitInput {
 }
 
 export type CommitResult =
-  { ok: true; sha: string; files: string[] } | { ok: false; reason: string };
+  | { ok: true; sha: string; files: string[] }
+  /** `refusedCommit`: `git commit` itself failed, most likely a hook; the developer can fix that. */
+  | { ok: false; reason: string; refusedCommit?: boolean };
 
 /** The `.git` pointer file of a linked worktree; empty when unreadable. */
 export function readGitPointer(worktreePath: string): string {
@@ -194,8 +196,8 @@ export async function commitDeveloperWork(input: CommitInput): Promise<CommitRes
   );
   const commit = await git(['commit', '-F', input.messageFile], wt, 15 * 60_000);
   if (commit.code !== 0) {
-    const tail = `${commit.stdout}\n${commit.stderr}`.trim().split('\n').slice(-20).join('\n');
-    return refuse(`git commit failed:\n${tail}`);
+    const tail = `${commit.stdout}\n${commit.stderr}`.trim().split('\n').slice(-40).join('\n');
+    return { ok: false, refusedCommit: true, reason: `commit: git commit failed:\n${tail}` };
   }
   const head = await git(['rev-parse', 'HEAD']);
   if (head.code !== 0) return refuse('the commit id cannot be read');
