@@ -504,9 +504,10 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
               // A directory that is not watched reports no change: nothing is kept then.
               const watched =
                 target.watcher?.watching('board') && target.watcher.watching('decisions');
-              // A limit also changes with no file change (load, quota), so it is never kept.
+              // A limit also changes with no file change (load, quota), and the run record and
+              // transcripts are outside the watched folders, so none of these is ever kept.
               result =
-                watched && call !== 'resources.limits'
+                watched && call !== 'resources.limits' && !call.startsWith('runs.')
                   ? target.cache.read(call, parsed.data, load)
                   : load();
             }

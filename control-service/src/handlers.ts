@@ -56,6 +56,7 @@ import {
   worktreeFileDiff,
 } from '@ai-sdlc/pipeline-cli/worktrees';
 import { listRfcs, rfcDetail, showRfc } from '@ai-sdlc/pipeline-cli/rfcs';
+import { readRunDetail, readRunList, readRunTranscript } from '@ai-sdlc/pipeline-cli/runs';
 import { readConfigFiles } from './config-files.js';
 import { listMemory, showMemory } from '@ai-sdlc/pipeline-cli/memory';
 
@@ -168,6 +169,10 @@ const readHandlers: Handlers = {
 
   'rfcs.detail': (p, ctx) => rfcDetail(ctx.projectRoot, p.id),
 
+  'runs.list': (p, ctx) => readRunList(runsTarget(ctx), p),
+  'runs.show': (p, ctx) => readRunDetail(runsTarget(ctx), p),
+  'runs.transcript': (p, ctx) => readRunTranscript(runsTarget(ctx), p),
+
   'memory.list': (p, ctx) => listMemory(ctx.projectRoot, p, { home: ctx.home }),
   'memory.show': (p, ctx) => {
     const { file, ...range } = p;
@@ -177,6 +182,10 @@ const readHandlers: Handlers = {
 
 function target(ctx: HandlerContext): ReadTarget {
   return { projectRoot: ctx.projectRoot };
+}
+
+function runsTarget(ctx: HandlerContext): { projectRoot: string; home?: string } {
+  return { projectRoot: ctx.projectRoot, home: ctx.home };
 }
 
 /** Every call of one project: the reads, then the closed set of writes. */
