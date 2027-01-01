@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0802",
+  "draftSha256": "5fbb5e409ef2e0bd3a812340f921c234a1cd8cac8527ed7f0ee056a595ff2974",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2027-01-01T02:07:00Z",
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "PR #4590 (\"fix: run the service archive macOS jobs only on release PRs and releases (AISDLC-1961)\") is not merged: it is an open draft, created on 2027-01-01 01:28:54 UTC.",
+      "source": {
+        "command": "gh pr view 4590 --json number,title,state,isDraft,createdAt,closedAt,mergedAt",
+        "output": "{\"closedAt\":null,\"createdAt\":\"2027-01-01T01:28:54Z\",\"isDraft\":true,\"mergedAt\":null,\"number\":4590,\"state\":\"OPEN\",\"title\":\"fix: run the service archive macOS jobs only on release PRs and releases (AISDLC-1961)\"}",
+        "ranAt": "2027-01-01T02:05:29.420Z"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "PR #4594 (\"chore(docs): update backlog task AISDLC-1961 (AISDLC-1961)\") merged on 2027-01-01 01:38:13 UTC.",
+      "source": {
+        "command": "gh pr view 4594 --json number,title,state,isDraft,createdAt,closedAt,mergedAt",
+        "output": "{\"closedAt\":\"2027-01-01T01:38:13Z\",\"createdAt\":\"2027-01-01T01:36:36Z\",\"isDraft\":false,\"mergedAt\":\"2027-01-01T01:38:13Z\",\"number\":4594,\"state\":\"MERGED\",\"title\":\"chore(docs): update backlog task AISDLC-1961 (AISDLC-1961)\"}",
+        "ranAt": "2027-01-01T02:05:29.976Z"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1961 (\"fix(ci): the service archive runs its macOS jobs only on the release PR and for a release\") has status To Do and sits in backlog/tasks.",
+      "source": {
+        "command": "cat 'backlog/tasks/AISDLC-1961 - service archive macos jobs on release pr only.md'",
+        "output": "{\"title\":\"fix(ci): the service archive runs its macOS jobs only on the release PR and for a release\",\"status\":\"To Do\",\"folder\":\"backlog/tasks\"}",
+        "ranAt": "2027-01-01T02:05:29.980Z"
+      }
+    },
+    {
+      "id": "g4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0655 (\"Run the macOS pipeline canary only on the release PR, not after every push to main\") is answered: option release-pr-only was chosen by operator on 2026-12-25 05:42:47 UTC. Its options are release-pr-only, keep-on-push.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0655",
+        "output": "{\"summary\":\"Run the macOS pipeline canary only on the release PR, not after every push to main\",\"lifecycle\":\"answered\",\"options\":[\"release-pr-only\",\"keep-on-push\"],\"answeredOptionId\":\"release-pr-only\",\"answeredBy\":\"operator\",\"answeredAt\":\"2026-12-25T05:42:47.647Z\"}",
+        "ranAt": "2027-01-01T02:05:30.028Z"
+      }
+    },
+    {
+      "id": "g5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0802 (\"AISDLC-1961 needs a gate-job:service-archive entry in .ai-sdlc/gates.yaml, which the task does not name\") is open and has no answer. Its options are amend-task, change-design.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0802",
+        "output": "{\"summary\":\"AISDLC-1961 needs a gate-job:service-archive entry in .ai-sdlc/gates.yaml, which the task does not name\",\"lifecycle\":\"open\",\"options\":[\"amend-task\",\"change-design\"]}",
+        "ranAt": "2027-01-01T02:05:30.064Z"
+      }
+    },
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The gate registry header says every gate the repository enforces appears in it (wider than pull request checks; the test derives the set from listed repository sources)",
+      "source": {
+        "file": ".ai-sdlc/gates.yaml",
+        "line": 3,
+        "quote": "# Every gate the repository enforces appears here: workflows that fire on pull request"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The registry test reports 'unregistered gate <id>' for a derived gate missing from the registry",
+      "source": {
+        "file": "scripts/check-gate-registry.test.mjs",
+        "line": 92,
+        "quote": "for (const id of live) if (!seen.has(id)) problems.push(`unregistered gate ${id}`);"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The written rule: edit .ai-sdlc/** only when the task names the file and the change",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/prompt-rules.js",
+        "line": 71,
+        "quote": "edit `.ai-sdlc/**` only when the task names the file and the change"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "For internal sessions no hook enforces that rule (no hardcoded .ai-sdlc/** floor; untrusted runs are blocked)",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/enforce-blocked-actions.js",
+        "line": 756,
+        "quote": "// AISDLC-720: no hardcoded `.ai-sdlc/**` floor for internal sessions; untrusted"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "PR #4590 adds the job service-archive to ai-sdlc-gate.yml, adds it to the pr-ready needs and allowed-skips, and runs it only on the same-repo release-please PR; gates.yaml is not in the pushed diff",
+      "source": {
+        "command": "gh pr diff 4590; gh pr view 4590 --json files,headRefOid",
+        "output": "+  service-archive: ... head.ref == 'release-please--branches--main' ... +        service-archive, ; headRefOid 6801eed95; files: two workflow tests, ai-sdlc-gate.yml, service-archive.yml, two docs/operations files",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The first filed version of the task (before PR #4594) did not mention gates.yaml",
+      "source": {
+        "command": "git show '25dc9351f^':'backlog/tasks/AISDLC-1961 - service archive macos jobs on release pr only.md' | grep -c gates.yaml",
+        "output": "0",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The executor stopped its fix round because it could not change the registry file",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0802",
+        "output": "The developer fix round was not run because it cannot change this file.",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The task on main names .ai-sdlc/gates.yaml and authorizes one new entry and no other change under .ai-sdlc/",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1961 - service archive macos jobs on release pr only.md",
+        "line": 30,
+        "quote": "This task authorizes one new entry in that file and no other change under `.ai-sdlc/`: id `gate-job:service-archive`"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The registry holds gate-job:pipeline-cli-macos, a macOS job that runs only on the release-please PR",
+      "source": {
+        "file": ".ai-sdlc/gates.yaml",
+        "line": 44,
+        "quote": "- id: gate-job:pipeline-cli-macos"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Acceptance criterion 2 asks for a workflow test that the release PR runs all four platforms and pr-ready needs the result",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1961 - service archive macos jobs on release pr only.md",
+        "line": 36,
+        "quote": "#2 A workflow test shows that the release PR runs all four platforms and that `ai-sdlc/pr-ready` needs the result."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0655 is worded about the macOS pipeline canary; the operator sentence quoted in it is general to mac os runs on release PRs",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0655",
+        "output": "Where should the macOS pipeline canary run ... Operator, 2026-12-25: \"We should only need to run the mac os run on release prs\".",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0802 recommends amend-task and lists change-design as 'Change the task so the release PR macOS check needs no new pr-ready job (revises acceptance criterion 2)'",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0802",
+        "output": "recommended: amend-task; change-design: Change the task so the release PR macOS check needs no new pr-ready job (revises acceptance criterion 2)",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "In the AISDLC-1961 worktree, local commit f3ca3169f (not on the remote PR head) adds the one registry entry and the registry test passes 10 of 10",
+      "source": {
+        "command": "cd .worktrees/aisdlc-1961 && node --test scripts/check-gate-registry.test.mjs; git branch -a --contains f3ca3169f",
+        "output": "# pass 10 # fail 0 ; only local branch ai-sdlc/aisdlc-1961-fix-ci-the-service-archive-runs-its-macos-jobs-onl contains f3ca3169f",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The required status checks on main are Backlog Drift and ai-sdlc/pr-ready",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/branches/main/protection/required_status_checks",
+        "output": "\"contexts\":[\"Backlog Drift\",\"ai-sdlc/pr-ready\"]",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "CODEOWNERS has one catch-all owner and no separate rule for the registry",
+      "source": {
+        "command": "grep -n 'ai-sdlc\\|^\\*' .github/CODEOWNERS",
+        "output": "11:*       @deefactorial",
+        "ranAt": "2027-01-01T02:07:00Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "CLAUDE.md: tightening a control is class (a)",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "tightening is class (a)"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The gate registry file exists",
+      "what": "the file amend-task edits",
+      "exists": {
+        "path": ".ai-sdlc/gates.yaml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The registry test exists",
+      "what": "the check that requires the entry",
+      "exists": {
+        "path": "scripts/check-gate-registry.test.mjs"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The workflow ai-sdlc-gate.yml exists",
+      "what": "holds the pr-ready rollup",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The task file exists in backlog/tasks",
+      "what": "names the authorized entry",
+      "exists": {
+        "path": "backlog/tasks/AISDLC-1961 - service archive macos jobs on release pr only.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "One registry entry is enough, because the task adds one job to the rollup",
+      "restsOn": ["f5", "f13", "f2"],
+      "falsifiedBy": "The registry test still names an unregistered gate after the entry is added"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "No new ruling is needed: the new check tightens a control and DEC-0655 covers where macOS jobs run",
+      "restsOn": ["f11", "f16", "g4"],
+      "falsifiedBy": "A ruling that DEC-0655 covers only the canary, or that adding this check loosens a control"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "No separate authority owns this area",
+      "restsOn": ["f15"],
+      "falsifiedBy": "A record or CODEOWNERS rule naming another owner for the gate registry"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Without the rollup job a broken macOS archive does not block the release PR",
+      "restsOn": ["f5", "f14"],
+      "falsifiedBy": "Another required check on the release PR that builds the macOS service archives"
+    }
+  ],
+  "draft": "May AISDLC-1961 add one new entry to the gate registry, `.ai-sdlc/gates.yaml`?\n\n1. Requirement. The gate registry lists every check that can block a pull request, and the test `scripts/check-gate-registry.test.mjs` fails with \"unregistered gate\" when a check is missing from it. Agents may edit files under `.ai-sdlc/` only when the task names the file and the change. Both rules still hold: together they keep a new merge check visible and deliberate.\n\n2. Problem. AISDLC-1961 makes the service archive run its macOS jobs only on the release PR and for a release. To block a release on a broken macOS archive it adds a job named `service-archive` that the rollup `ai-sdlc/pr-ready` needs. That job needs a registry entry, and the task as first written did not name the registry file, so the executor stopped. The trade-off is one more registered check against a macOS archive that could break without blocking the release PR.\n\n3. Evidence.\n- PR #4594 (\"chore(docs): update backlog task AISDLC-1961 (AISDLC-1961)\") merged on 2027-01-01 01:38:13 UTC.\n- DEC-0655 (\"Run the macOS pipeline canary only on the release PR, not after every push to main\") is answered: option release-pr-only was chosen by operator on 2026-12-25 05:42:47 UTC. Its options are release-pr-only, keep-on-push.\n- The task on main now names `.ai-sdlc/gates.yaml` and authorizes one new entry in that file and no other change under `.ai-sdlc/`.\n- The registry already holds an entry for a macOS job of the same kind, `gate-job:pipeline-cli-macos`.\n\n4. Options.\n- amend-task: the task names the file and the exact entry, and the work finishes on PR #4590. It builds one registry entry. To undo it, remove the entry and the job in one pull request.\n- change-design: the release PR check for macOS gets no job of its own in the rollup, and acceptance criterion 2 is rewritten. It builds a different workflow layout. To undo it, restore the criterion and add the job later.\n- Deleting the requirement is not offered: without a registry entry the registry test fails, and without the job a broken macOS archive does not block the release PR.\n- What would make us reject both: a ruling that macOS archives need no proof before a release.\n\n5. Recommendation: amend-task. DEC-0655 already decides where macOS jobs run, and a new check tightens a control, so no new ruling is needed. The strongest case against this is that the registry grows by one entry for every such job, and a check that is skipped on almost every pull request is easy to forget. It survives because the release PR is exactly where the check matters, and the same pattern is already in use for `gate-job:pipeline-cli-macos`. Trace: the registry file, the registry test and the workflow `.github/workflows/ai-sdlc-gate.yml` all exist. Silent failure: the job could be skipped on the release PR too; acceptance criterion 2 asks for a workflow test that shows all four platforms run there.\n\n6. Domain review. No separate authority owns this area.\n\nAssumption: one entry is enough, because the task adds one job to the rollup. It is falsified if the registry test still names an unregistered gate after the entry is added.\n",
+  "structure": {
+    "situation": "A task adds a new job that can block the release pull request, but the list of blocking checks lives in a protected folder and the task did not name that file, so the agent doing the work cannot register the job.",
+    "links": [
+      {
+        "to": "DEC-0655",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "DEC-0655 already decides where macOS jobs run"
+      }
+    ],
+    "options": [
+      {
+        "id": "amend-task",
+        "builds": {
+          "text": "One gate registry entry, finished on PR #4590.",
+          "quote": "It builds one registry entry."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the entry and the job in one pull request.",
+          "quote": "To undo it, remove the entry and the job in one pull request."
+        },
+        "effects": []
+      },
+      {
+        "id": "change-design",
+        "builds": {
+          "text": "A workflow layout with no separate rollup job for the macOS check.",
+          "quote": "It builds a different workflow layout."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Restore the criterion and add the job later.",
+          "quote": "To undo it, restore the criterion and add the job later."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
