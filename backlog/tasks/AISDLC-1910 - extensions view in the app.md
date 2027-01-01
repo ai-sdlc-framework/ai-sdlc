@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1910
 title: 'feat(desktop-app): an Extensions screen lists and shows what sessions load'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
