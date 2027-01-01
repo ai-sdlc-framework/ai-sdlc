@@ -55,6 +55,7 @@ This is the same pattern shipped in production by **aiohttp**, **attrs**, **cond
 | `Build & Test (Node 22)` (build, `pnpm test:coverage` once with per-package floors, root gate checks (the plugin pin check runs as `--pr` manifest self-consistency only; the workspace comparison runs in `main-health-monitor.yml`, AISDLC-1068), schema validation, then the 90% patch gate; AISDLC-844 folded the former `Coverage` job into it) | — | yes |
 | `pipeline-cli tests (macOS)` (AISDLC-1021: `pnpm build` then the pipeline-cli suite on `macos-latest`, the executors' filesystem semantics; gates the release PR only (same-repo `release-please--branches--main`, no path filter) and is skipped on every other PR, a skip being allowed in the rollup; a macOS runner shortage on a release PR is handled by re-running the job, DEC-0472; `timeout-minutes: 30`) | — | yes (via `ai-sdlc/pr-ready`) |
 | `Pipeline Canary (macOS)` (AISDLC-1747, DEC-0655: `scripts/pipeline-canary.mjs` on `macos-latest`, only on the same-repo release-please PR; see [`main-health-monitor.md`](main-health-monitor.md)) | — | release PR only |
+| `Control service archives` (AISDLC-1961, DEC-0655: `service-archive.yml` builds and verifies all four platforms, only on the same-repo release-please PR; skipped elsewhere, a skip being allowed in the rollup) | — | release PR only |
 | `Integration Tests` (`pnpm --filter @ai-sdlc/reference test`) | — | yes |
 | `DoR readiness (task-file PRs)` (see below) | — | only when the PR changes `backlog/tasks/*.md` |
 | `ai-sdlc/pr-ready` (the aggregator itself) | yes | yes |

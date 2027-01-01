@@ -582,6 +582,26 @@ jobs:
       - name: Test the Rust core
         run: cargo test --manifest-path desktop-app/src-tauri/Cargo.toml
 
+  # ── Control service archives (AISDLC-1961) ──────────────────────────────
+  # Builds and verifies all four platforms. DEC-0655: only on the same-repo release-please PR (every
+  # release PR, no path filter), as pipeline-cli-macos does, so a broken macOS archive blocks the
+  # release and no other PR waits for a macOS runner. A task branch push gets Linux and Windows from
+  # service-archive.yml itself.
+  service-archive:
+    name: Control service archives
+    needs: detect
+    if: >-
+      needs.detect.outputs.draft != 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.ref == 'release-please--branches--main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    uses: ./.github/workflows/service-archive.yml
+    with:
+      ref: ${{ github.sha }}
+      version: 0.0.0-release-pr.${{ github.event.pull_request.number }}
+
   integration:
     name: Integration Tests
     needs: detect
@@ -1692,6 +1712,7 @@ jobs:
         pipeline-cli-macos,
         pipeline-canary,
         desktop-app,
+        service-archive,
         integration,
         backlog-drift,
         first-run-smoke,
@@ -1736,8 +1757,8 @@ jobs:
           # archetype-conditional jobs that legitimately skip must be listed
           # in allowed-skips so that the aggregator doesn't fail on their skip:
           #   - lint / build-test / integration: skip on docs-only PRs
-          #   - pipeline-cli-macos / pipeline-canary / desktop-app: run only on the
-          #     same-repo release-please PR
+          #   - pipeline-cli-macos / pipeline-canary / desktop-app / service-archive: run only
+          #     on the same-repo release-please PR
           #   - verdict-check: skips on docs-only, records-only and dependabot PRs
           #   - dependency-review-gate: skips on non-dep PRs (deps==false)
           #   - dor-readiness-gate: skips on PRs that touch no backlog/tasks/*.md
@@ -1756,6 +1777,7 @@ jobs:
             pipeline-cli-macos,
             pipeline-canary,
             desktop-app,
+            service-archive,
             integration,
             first-run-smoke,
             plugin-validate,

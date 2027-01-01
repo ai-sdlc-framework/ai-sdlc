@@ -172,7 +172,6 @@ describe('control service archives (AISDLC-1848)', () => {
     assert.deepEqual(service.permissions, { contents: 'read' });
     assert.doesNotMatch(JSON.stringify(service), /secrets\.|GH_TOKEN|gh release/);
     for (const job of [service.jobs.build, service.jobs.verify]) {
-      assert.deepEqual(job.strategy.matrix.include.map((m) => m.platform).sort(), platforms);
       for (const step of job.steps) {
         if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
       }
@@ -185,6 +184,68 @@ describe('control service archives (AISDLC-1848)', () => {
     const on = service.on ?? service[true];
     assert.equal(on.pull_request, undefined);
     assert.deepEqual(on.push['branches-ignore'], ['main']);
+  });
+});
+
+describe('service archive macOS jobs (AISDLC-1961)', () => {
+  const service = load(read('.github/workflows/service-archive.yml'));
+  const gate = load(read('.github/workflows/ai-sdlc-gate.yml'));
+  const all = ['linux-x64', 'macos-arm64', 'macos-x64', 'windows-x64'];
+
+  /** The matrix rows of `job` when `inputs.ref` is `ref` (empty for a branch push). */
+  function rows(job, ref) {
+    const expr = service.jobs[job].strategy.matrix.include;
+    const m = /^\$\{\{ fromJSON\(inputs\.ref != ''\s+&& '([^']+)'\s+\|\| '([^']+)'\) \}\}$/.exec(
+      expr,
+    );
+    assert.ok(m, `unexpected matrix expression: ${expr}`);
+    return JSON.parse(ref ? m[1] : m[2]);
+  }
+  const platformsOf = (job, ref) =>
+    rows(job, ref)
+      .map((r) => r.platform)
+      .sort();
+
+  it('a task branch push selects no macOS runner in build or verify', () => {
+    for (const job of ['build', 'verify']) {
+      assert.equal(service.jobs[job]['runs-on'], '${{ matrix.os }}');
+      assert.deepEqual(platformsOf(job, ''), ['linux-x64', 'windows-x64']);
+      for (const row of rows(job, '')) assert.doesNotMatch(row.os, /macos/);
+    }
+    assert.doesNotMatch(service.jobs['windows-tests']['runs-on'], /macos/);
+  });
+
+  it('the release PR runs all four platforms and pr-ready needs the result', () => {
+    const job = gate.jobs['service-archive'];
+    assert.equal(job.uses, './.github/workflows/service-archive.yml');
+    assert.equal(
+      job.if,
+      "needs.detect.outputs.draft != 'true' && github.event_name == 'pull_request' && " +
+        "github.event.pull_request.head.ref == 'release-please--branches--main' && " +
+        'github.event.pull_request.head.repo.full_name == github.repository',
+    );
+    assert.equal(job.with.ref, '${{ github.sha }}');
+    assert.match(job.with.version, /^0\.0\.0-release-pr\./);
+    for (const name of ['build', 'verify']) {
+      assert.deepEqual(platformsOf(name, job.with.ref), all);
+    }
+    assert.ok(gate.jobs['pr-ready'].needs.includes('service-archive'));
+    const skips = String(gate.jobs['pr-ready'].steps[0].with['allowed-skips']).split(/[,\s]+/);
+    assert.ok(skips.includes('service-archive'));
+  });
+
+  it('the call from release.yml still builds and verifies all four platforms', () => {
+    const job = workflow.jobs['service-archive'];
+    assert.equal(job.uses, './.github/workflows/service-archive.yml');
+    assert.equal(job.with.ref, 'refs/tags/${{ needs.desktop-release.outputs.tag }}');
+    for (const name of ['build', 'verify']) {
+      assert.deepEqual(platformsOf(name, job.with.ref), all);
+      for (const row of rows(name, job.with.ref)) {
+        const os = { 'macos-arm64': 'macos-latest', 'macos-x64': 'macos-15-intel' }[row.platform];
+        if (os) assert.equal(row.os, os);
+      }
+    }
+    assert.equal(service.jobs.verify.needs, 'build');
   });
 });
 
