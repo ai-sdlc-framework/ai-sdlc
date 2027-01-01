@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1988
 title: 'fix(ci): the sandbox self-test runs on the PR that adds a test it cannot pass'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-31'
 labels:
