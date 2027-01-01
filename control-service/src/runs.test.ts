@@ -110,7 +110,10 @@ describe('the run calls return what the commands print (AC1, AC2)', () => {
     expect(res.run).toEqual(cli('cli-runs', 'show', RUN_ID));
     const records = cli('cli-logs', '--trace', RUN_ID)['records'] as Array<{ msg: string }>;
     expect(records.map((r) => r.msg.split(' ')[0])).toEqual(['first', 'second', 'third']);
-    expect(res.logs).toEqual({ items: records, cursor: null, total: 3 });
+    const printed = cli('cli-logs', '--trace', RUN_ID);
+    expect(res.logs).toMatchObject({ items: records, cursor: null, total: 3 });
+    expect(res.logs.noProject).toBe(printed['noProject']);
+    expect(res.logs.skipped).toMatchObject({ malformed: 0, partial: 0 });
 
     const first = await client.call('runs.show', { runId: RUN_ID, logLimit: 2 });
     if (!first.ok) throw new Error(first.reason);
@@ -218,7 +221,7 @@ describe('redaction (AC6)', () => {
 describe('a client of the previous minor version (AC7)', () => {
   it('connects and reads: the major is the same and only calls were added', async () => {
     const meta = await client.call('meta', {});
-    expect(meta.contractVersion).toBe('1.22.0');
+    expect(meta.contractVersion).toBe('1.23.0');
     expect(majorOf('1.21.0')).toBe(CONTRACT_MAJOR);
     expect(majorOf(meta.contractVersion)).toBe(majorOf('1.21.0'));
     await expect(client.connect()).resolves.toBeDefined();

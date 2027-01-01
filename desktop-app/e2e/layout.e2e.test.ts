@@ -80,6 +80,29 @@ const DETAILS: Record<string, Stop[]> = {
       },
     },
   ],
+  Runs: [
+    {
+      name: 'conversation',
+      open: async (p) => {
+        await click(p, 'AISDLC-3, attempt 2');
+        await p.getByText('Read dispatch/board.ts').waitFor();
+      },
+    },
+    {
+      name: 'call',
+      open: async (p) => {
+        await click(p, /^More of the/);
+        await p.getByRole('region', { name: 'Output' }).waitFor();
+      },
+    },
+    {
+      name: 'logs',
+      open: async (p) => {
+        await click(p, 'Logs');
+        await p.getByRole('list', { name: 'Log records' }).waitFor();
+      },
+    },
+  ],
   Worktrees: [
     { name: 'changes', open: (p) => click(p, /worktrees\/aisdlc-1$/) },
     { name: 'diff', open: (p) => click(p, /^unbroken.*\.txt$/) },

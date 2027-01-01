@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1695.1
 title: 'feat(desktop-app): a Runs view shows the history, conversation and logs of each task run'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-23'
 labels:

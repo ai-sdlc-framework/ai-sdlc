@@ -179,9 +179,16 @@ function logPage(
     // Nothing carries the run's id before its claim; this keeps older day files closed.
     sinceMs: Date.parse(run.openedAt!) - DAY_MS,
   });
-  const { records } = selectTimeline(sources, selector, { projectId: ctx.project });
+  const { records, skipped, noProject } = selectTimeline(sources, selector, {
+    projectId: ctx.project,
+  });
   const page = pageOf<TimelineRecord>(records, cursor, limit ?? MAX_RUN_PAGE);
-  return { ...page, items: page.items.map((r) => ({ ...r, msg: cut(r.msg, MAX_LOG_MSG_CHARS) })) };
+  return {
+    ...page,
+    items: page.items.map((r) => ({ ...r, msg: cut(r.msg, MAX_LOG_MSG_CHARS) })),
+    noProject,
+    skipped,
+  };
 }
 
 export function readRunDetail(

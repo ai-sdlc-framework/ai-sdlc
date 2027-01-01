@@ -8,6 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROJECT } from '../../scripts/typing-sandbox.mjs';
+import { repoIdFor } from '../../../reference/dist/log/index.js';
 
 export const EMPTY_PROJECT = 'empty-project';
 
@@ -90,6 +91,7 @@ async function board(root: string): Promise<void> {
       worktree: `.worktrees/aisdlc-${n}`,
       baseSha: 'a'.repeat(40),
       workerKind: 'claude-p-shell',
+      traceId: String(n).repeat(32),
       dispatchedAt: new Date().toISOString(),
       dispatchedBy: 'layout-check',
       workerId: `ai-sdlc-executor-${UNBROKEN.slice(0, 60)}`,
@@ -113,6 +115,81 @@ async function board(root: string): Promise<void> {
   await file(join(dir, 'inflight', 'AISDLC-3.dispatch.json'), manifest(3));
   await file(join(dir, 'failed', 'AISDLC-4.verdict.json'), verdict(4, 'failed'));
   await file(join(dir, 'done', 'AISDLC-5.verdict.json'), verdict(5, 'success'));
+}
+
+/**
+ * Two attempts at one task: a finished one and the one in flight, with a session transcript, one
+ * subagent and log records.
+ */
+async function runs(root: string, dir: string): Promise<void> {
+  // The sandbox's service reads the record and the transcripts under its own home.
+  delete process.env.CLAUDE_CONFIG_DIR;
+  delete process.env.AI_SDLC_RUNS_DIR;
+  const home = join(dir, 'home');
+  const project = repoIdFor(root);
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const taskId = 'AISDLC-3';
+  const events: object[] = [];
+  const transcripts = join(home, '.claude', 'projects', 'layout');
+  const line = (minutes: number, type: string, content: unknown) =>
+    JSON.stringify({ type, timestamp: ago(minutes), message: { content } });
+  for (const [runId, from, to] of [
+    ['f'.repeat(32), 300, 228],
+    ['3'.repeat(32), 60, 0],
+  ] as const) {
+    const sessionId = `session-${runId.slice(0, 8)}`;
+    const transcript = join(transcripts, `${sessionId}.jsonl`);
+    events.push(
+      { ts: ago(from), event: 'opened', runId, taskId, project },
+      {
+        ts: ago(from - 1),
+        event: 'session',
+        runId,
+        sessionId,
+        harness: 'claude-code',
+        transcript,
+        reason: 'claim',
+      },
+      {
+        ts: ago(from - 2),
+        event: 'agent',
+        runId,
+        sessionId,
+        agentId: 'dev1',
+        agentType: 'ai-sdlc:developer',
+      },
+    );
+    if (to > 0) events.push({ ts: ago(to), event: 'closed', runId, outcome: 'success' });
+    await file(
+      transcript,
+      `${[
+        line(from - 2, 'user', `Run the task. ${PARAGRAPH}\n${UNBROKEN}`),
+        line(from - 3, 'assistant', [
+          { type: 'tool_use', id: 'tool1', name: 'Bash', input: { command: UNBROKEN.repeat(3) } },
+        ]),
+        line(from - 4, 'user', [
+          { type: 'tool_result', tool_use_id: 'tool1', content: `${PARAGRAPH}\n${UNBROKEN}` },
+        ]),
+      ].join('\n')}\n`,
+    );
+    await file(
+      join(transcripts, sessionId, 'subagents', 'agent-dev1.jsonl'),
+      `${line(from - 5, 'assistant', [{ type: 'text', text: 'Read dispatch/board.ts' }])}\n`,
+    );
+  }
+  await file(
+    join(home, '.ai-sdlc', 'runs', `runs-${ago(0).slice(0, 7)}.jsonl`),
+    events.map((e) => JSON.stringify({ v: 1, ...e })).join('\n') + '\n',
+  );
+  const record = JSON.stringify({
+    ts: ago(59),
+    level: 'info',
+    component: 'pipeline-cli',
+    msg: `claimed ${taskId} ${UNBROKEN}`,
+    traceId: '3'.repeat(32),
+    project,
+  });
+  await file(join(dir, 'logs', `pipeline-cli-${ago(59).slice(0, 10)}.jsonl`), `${record}\n`);
 }
 
 async function decisions(root: string): Promise<void> {
@@ -206,6 +283,7 @@ export async function seed(sandbox: { dir: string; config: string }): Promise<vo
   await repository(root);
   await plansAndTasks(root);
   await board(root);
+  await runs(root, sandbox.dir);
   await decisions(root);
   await knowledge(root);
   await memories(root);
