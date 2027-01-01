@@ -166,7 +166,7 @@ describe('projects rail', () => {
 });
 
 describe('menu names', () => {
-  it('reads in order and keys 1-9 and 0 open them in that order', async () => {
+  it('reads in order and keys 1-9 and 0 open the first ten in that order', async () => {
     expect(MENU_ENTRIES).toEqual([
       'Decisions',
       'Plans',
@@ -183,9 +183,10 @@ describe('menu names', () => {
     const el = await mount([project('alpha')]);
     const menu = el.querySelector('[aria-label="Menu of alpha"]')!;
     expect([...menu.querySelectorAll('button')].map((b) => b.textContent)).toEqual(
-      MENU_ENTRIES.map((e, i) => `${e}${(i + 1) % 10}`),
+      // The eleventh entry, Resources, has no number key and shows none.
+      MENU_ENTRIES.map((e, i) => (i < 10 ? `${e}${(i + 1) % 10}` : e)),
     );
-    for (const [i, entry] of MENU_ENTRIES.entries()) {
+    for (const [i, entry] of MENU_ENTRIES.slice(0, 10).entries()) {
       await press(String((i + 1) % 10), {});
       expect(where(el)).toBe(`${entry}:`);
     }

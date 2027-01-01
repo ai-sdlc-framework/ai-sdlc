@@ -228,8 +228,10 @@ describe('keyboard model', () => {
     const entries = [...el.querySelectorAll('nav li button')];
     expect(entries).toHaveLength(MENU_ENTRIES.length);
     entries.forEach((b, i) => {
-      expect(b.textContent).toBe(`${MENU_ENTRIES[i]}${keyLabel(viewBinding(i)!)}`);
-      expect(b.getAttribute('aria-keyshortcuts')).toBe(ariaKeys(viewBinding(i)!));
+      // Only the first ten entries have a number key; the eleventh shows and names none.
+      const key = viewBinding(i);
+      expect(b.textContent).toBe(`${MENU_ENTRIES[i]}${key ? keyLabel(key) : ''}`);
+      expect(b.getAttribute('aria-keyshortcuts')).toBe(key ? ariaKeys(key) : null);
     });
     await expandRail(el);
     const projectButton = el.querySelector('[aria-label="Projects"] li:nth-child(2) > button')!;
