@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 import { fail, ok } from '../__test-helpers/fake-runner.js';
+import { isRunning } from '../__test-helpers/is-running.js';
 import { codexProofDirs, type CodexReviewTrial } from '../attestation/codex-review-proof.js';
 import {
   makeHarness,
@@ -1042,14 +1043,6 @@ describe('the end of a run', () => {
 });
 
 describe('the time limit of a child', () => {
-  const alive = (pid: number): boolean => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  };
   /** A child that starts a grandchild on its stdout, prints its pid and exits. */
   const parentOf = (detached: boolean): string[] => [
     '-e',
@@ -1074,7 +1067,7 @@ describe('the time limit of a child', () => {
     expect(out.code).toBeNull();
     expect(out.stderr).toContain('killed after the time limit');
     expect(ms).toBeLessThan(1500 + 3000);
-    await expect.poll(() => alive(pid)).toBe(false);
+    await expect.poll(() => isRunning(pid)).toBe(false);
   });
 
   it('drops the pipes of a grandchild that left the process group', async () => {
