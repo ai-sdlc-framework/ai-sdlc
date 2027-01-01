@@ -89,6 +89,8 @@ export interface RiskMapInput {
   hunks: readonly RiskHunk[];
   criteria: readonly RiskCriterion[];
   changedSourceFiles: readonly RiskSourceFile[];
+  /** Changed files the diff deletes: they are not in the head commit. */
+  deletedFiles?: readonly string[];
   changedTestFiles: readonly string[];
   /** Every changed file path, used for the out-of-scope search probe. */
   changedFiles: readonly string[];

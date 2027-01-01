@@ -9972,6 +9972,12 @@ export const reviewRiskMapV1Schema = {
       maxItems: 10000,
       items: { type: 'string', minLength: 1, maxLength: 1024 },
     },
+    deletedFiles: {
+      type: 'array',
+      maxItems: 10000,
+      items: { type: 'string', minLength: 1, maxLength: 1024 },
+      description: 'Changed files the diff deletes.',
+    },
     changedSourceFiles: {
       type: 'array',
       maxItems: 10000,

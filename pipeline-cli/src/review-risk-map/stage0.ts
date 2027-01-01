@@ -83,6 +83,8 @@ export interface Stage0Facts {
   hunks: Stage0Hunk[];
   changedFiles: string[];
   changedTestFiles: string[];
+  /** Changed files the diff deletes: they are not in the head commit. */
+  deletedFiles: string[];
 }
 
 export function runStage0(diff: string): Stage0Facts {
@@ -129,6 +131,9 @@ export function runStage0(diff: string): Stage0Facts {
   }
 
   const classes = new Set(classOf.values());
+  // A path that a second entry adds again (a file that became a symlink) is not deleted.
+  const kept = new Set(parsed.filter((f) => !f.deleted).map((f) => f.path));
+  const deletedFiles = changedFiles.filter((p) => p !== UNPARSEABLE_PATH && !kept.has(p));
   return {
     stats: {
       filesChanged: parsed.length,
@@ -146,5 +151,6 @@ export function runStage0(diff: string): Stage0Facts {
     hunks,
     changedFiles,
     changedTestFiles,
+    deletedFiles,
   };
 }

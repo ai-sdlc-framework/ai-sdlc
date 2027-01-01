@@ -208,6 +208,9 @@ export async function buildRiskMap(
     ...(opts.verifications ? { verifications: opts.verifications } : {}),
     changedFiles: s0.changedFiles.map((p) => safeText(p, 1024)),
     changedTestFiles: s0.changedTestFiles.map((p) => safeText(p, 1024)),
+    ...(s0.deletedFiles.length > 0
+      ? { deletedFiles: s0.deletedFiles.map((p) => safeText(p, 1024)) }
+      : {}),
     changedSourceFiles,
     hunks,
     criteria,
