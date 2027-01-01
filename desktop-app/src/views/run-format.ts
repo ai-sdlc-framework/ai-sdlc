@@ -34,6 +34,24 @@ export function lastedOf(run: RunRow): string {
   return `${Math.floor(s / 3600)} h ${two(Math.floor(s / 60) % 60)}`;
 }
 
+/** "40 s", "12 min", "1 h 12" from `iso` to `now`. */
+export function ageOf(iso: string, now: Date): string {
+  return lastedOf({ start: iso, end: now.toISOString() } as RunRow);
+}
+
+type Waiting = NonNullable<
+  Extract<CallResponse<'runs.show'>, { ok: true }>['run']['live']
+>['waiting'][number];
+
+export function waitingText({ reason, since, detail }: Waiting, now: Date): string {
+  const age = since ? ` for ${ageOf(since, now)}` : '';
+  if (reason === 'test-slot') return `Waiting for a test slot${age}.`;
+  if (reason === 'decision') return `Waiting for decision ${detail ?? ''}${age}.`;
+  if (reason === 'permission-prompt')
+    return `Permission prompt at ${detail ?? 'its executor'}${age}.`;
+  return `No activity${age}.`;
+}
+
 /** "ai-sdlc:correctness-reviewer" as "Correctness reviewer"; the main session is the executor. */
 export function agentName(agentType: string): string {
   if (agentType === 'main') return 'Executor';

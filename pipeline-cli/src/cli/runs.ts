@@ -16,6 +16,7 @@ import { isTraceId, repoIdFor } from '@ai-sdlc/reference/log';
 import { now as clockNow } from '../clock.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import { checkRuns, type RunCheck } from '../runs/check.js';
+import type { RunLive } from '../runs/live.js';
 import { describeRun, selectRuns } from '../runs/read.js';
 import { resolveRunsDir } from '../runs/record.js';
 import {
@@ -109,6 +110,21 @@ function formatRow(r: RunRow): string {
   ].join('  ');
 }
 
+function formatLive(live: RunLive): string[] {
+  const last = live.last;
+  return [
+    ...(last
+      ? [
+          `# ${REDACTION_NOTE}`,
+          `last  ${last.time}  ${last.speaker}  ${last.agent}  ${last.text.replace(/\n/g, '\n    ')}`,
+        ]
+      : []),
+    ...live.waiting.map((w) =>
+      ['waiting', w.reason, w.detail, w.since && `since ${w.since}`].filter(Boolean).join('  '),
+    ),
+  ];
+}
+
 function formatPage(page: TranscriptPage, runId: string, agent?: string): string[] {
   // The cursor holds offsets for the filtered files only, so the filter has to go with it.
   const filter = agent ? ` --agent ${agent}` : '';
@@ -196,10 +212,14 @@ export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
   }
 
   if (args.command === 'show') {
-    const detail = describeRun(run, runs, inflightRunIds(boardDir), reader);
+    const detail = describeRun(run, runs, inflightRunIds(boardDir), reader, {
+      root: projectRoot,
+      boardDir,
+    });
     print(detail, () => [
       formatRow(detail),
       ...detail.agentList.map((a) => `  ${a.agentType}  ${a.agentId}`),
+      ...(detail.live ? formatLive(detail.live) : []),
     ]);
     return 0;
   }

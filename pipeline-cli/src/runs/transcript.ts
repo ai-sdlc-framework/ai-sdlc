@@ -10,7 +10,7 @@
  * @module runs/transcript
  */
 
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -300,6 +300,66 @@ export function readTranscriptPage(run: Run, opts: PageOptions): TranscriptPage 
 
   const next = cursors.map((c) => `${c.source.key}:${c.buffer[0]?.start ?? c.scan}`).join(',');
   return { state, entries, ...(more ? { next } : {}), notices };
+}
+
+/** Most bytes read from the end of a transcript for its last entry. */
+export const TAIL_BYTES = 256 * 1024;
+
+/** The complete lines within `maxBytes` of the end of a file; the rest is never read. */
+function tailLines(file: string, maxBytes: number): string[] {
+  const fd = openSync(file, 'r');
+  try {
+    const size = fstatSync(fd).size;
+    const start = Math.max(0, size - maxBytes);
+    const buffer = Buffer.alloc(size - start);
+    const read = readSync(fd, buffer, 0, buffer.length, start);
+    const lines = buffer.subarray(0, read).toString('utf8').split('\n');
+    // A read that starts inside a line drops it, so no half of a secret is redacted.
+    return start === 0 ? lines : lines.slice(1);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export interface LastActivity {
+  /** When a transcript of the run was last written. */
+  writtenMs?: number;
+  /** The last entry of the transcript written last, redacted. */
+  entry?: TranscriptEntry;
+}
+
+/**
+ * The end of the newest transcript of a run, among its sessions and subagents. When its tail holds
+ * no entry (a long tool output), the next newest gives the entry.
+ */
+export function readLastActivity(
+  run: Run,
+  opts: ReaderEnv & { window: RunWindow; tailBytes?: number },
+): LastActivity {
+  const files: Array<{ source: Source; writtenMs: number }> = [];
+  for (const source of resolveSources(run, opts).sources) {
+    try {
+      files.push({ source, writtenMs: statSync(source.file).mtimeMs });
+    } catch {
+      // deleted since it was resolved
+    }
+  }
+  files.sort((a, b) => b.writtenMs - a.writtenMs);
+  for (const { source } of files) {
+    let lines: string[];
+    try {
+      lines = tailLines(source.file, opts.tailBytes ?? TAIL_BYTES);
+    } catch {
+      continue;
+    }
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const parsed = parse(lines[i]!);
+      if (!parsed || parsed.ms < opts.window.fromMs || parsed.ms > opts.window.toMs) continue;
+      const entry = entriesOf(parsed.entry, parsed.ms, source).at(-1);
+      if (entry) return { writtenMs: files[0]!.writtenMs, entry };
+    }
+  }
+  return files[0] ? { writtenMs: files[0].writtenMs } : {};
 }
 
 export interface ToolCall {

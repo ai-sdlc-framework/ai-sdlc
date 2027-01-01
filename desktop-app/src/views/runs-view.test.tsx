@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
 import { agentName, entryAgentName, lastedOf, outcomeOf, timeOf } from './run-format.js';
-import { RunsView } from './RunsView.js';
+import { LIVE_POLL_MS, RunsView } from './RunsView.js';
 import { COALESCE_MS } from './use-view.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -342,5 +342,79 @@ describe('how values are written', () => {
     expect(agentName('main')).toBe('Executor');
     expect(entryAgentName('main')).toBe('executor');
     expect(entryAgentName('ai-sdlc:correctness-reviewer:abc')).toBe('correctness reviewer');
+  });
+});
+
+describe('the live state of a running attempt', () => {
+  const live = {
+    last: {
+      time: '2026-12-30T09:02:00.000Z',
+      speaker: 'tool' as const,
+      agent: 'ai-sdlc:developer:dev1',
+      text: 'Bash pnpm test',
+    },
+    waiting: [
+      { reason: 'test-slot' as const, since: '2026-12-30T09:00:00.000Z' },
+      { reason: 'decision' as const, detail: 'DEC-7' },
+      { reason: 'permission-prompt' as const, detail: 'executor-2' },
+      { reason: 'idle' as const, since: '2026-12-30T09:00:00.000Z' },
+    ],
+  };
+  const withLive = () => {
+    const s = service();
+    const state = { outcome: 'running', asked: 0 };
+    const call = s.api.call.bind(s.api);
+    s.api.call = (async (name: never, params: { logLimit?: number }, project: never) => {
+      const r = (await call(name, params as never, project)) as { run?: object };
+      if (name !== ('runs.show' as never)) return r;
+      if (params.logLimit === 1) state.asked += 1;
+      return { ...r, run: { ...r.run, outcome: state.outcome, live } };
+    }) as typeof s.api.call;
+    return { s, state };
+  };
+  const shown = (el: HTMLElement) => el.querySelector('[aria-label="Live state"]')?.textContent;
+  const wait = (rounds = 1) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_POLL_MS * rounds);
+    });
+
+  it('is shown, asked for again, and no longer once the run is finished (AC4)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { s, state } = withLive();
+      const el = await mount(s);
+      await openRun(el);
+      expect(shown(el)).toContain('developer: Bash pnpm test');
+      expect(shown(el)).toContain('Waiting for a test slot for ');
+      expect(shown(el)).toContain('Waiting for decision DEC-7.');
+      expect(shown(el)).toContain('Permission prompt at executor-2.');
+      expect(shown(el)).toContain('No activity for ');
+      await wait();
+      await wait();
+      expect(state.asked).toBe(2);
+      state.outcome = 'success';
+      await wait();
+      expect(shown(el)).toBeUndefined();
+      await wait(3);
+      expect(state.asked).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is not asked for once the attempt is left, nor for a finished one', async () => {
+    vi.useFakeTimers();
+    try {
+      const { s, state } = withLive();
+      const el = await mount(s);
+      await openRun(el);
+      await wait();
+      await click(button(el, 'AISDLC-7, attempt 1'));
+      expect(shown(el)).toBeUndefined();
+      await wait(3);
+      expect(state.asked).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

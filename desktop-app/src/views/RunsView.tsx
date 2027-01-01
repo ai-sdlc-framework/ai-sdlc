@@ -3,7 +3,7 @@
  * one run its conversation and its logs. Transcript and log text is untrusted; it is only ever a
  * React text node, never markup, Markdown or a link.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import {
   Button,
@@ -20,11 +20,13 @@ import {
 import { now as clock } from '../clock.js';
 import { HeaderActions } from '../nav.js';
 import {
+  ageOf,
   agentName,
   entryAgentName,
   lastedOf,
   outcomeOf,
   timeOf,
+  waitingText,
   type RunRow,
 } from './run-format.js';
 import styles from './RunsView.module.css';
@@ -49,6 +51,8 @@ const ALL = 'all';
 /** The list is oldest first and shown newest first, so all of it is read. */
 const LIST_PAGE = 200;
 const MAX_LIST_PAGES = 50;
+/** How often an open running attempt is asked for its live state. */
+export const LIVE_POLL_MS = 10_000;
 
 type Transcript = Extract<CallResponse<'runs.transcript'>, { state: string }>;
 type Entry = Transcript['entries'][number];
@@ -245,6 +249,9 @@ function RunDetail(props: ViewProps & { run: RunRow; version: number }) {
     [api, project, run.runId],
     props.version,
   );
+  const polled = useLivePoll(api, project, run);
+  const latest = polled ?? detail?.run;
+  const live = run.outcome === 'running' && latest?.outcome === 'running' ? latest.live : undefined;
   const agents = detail?.run.agentList ?? [];
   const path = [
     { id: 'main', name: agentName('main') },
@@ -267,6 +274,7 @@ function RunDetail(props: ViewProps & { run: RunRow; version: number }) {
           ))}
         </ButtonGroup>
       </div>
+      {live && <LiveState live={live} />}
       {tab === 'conversation' ? (
         <>
           <div role="group" aria-label="Agents" className={styles.agents}>
@@ -313,6 +321,57 @@ function RunDetail(props: ViewProps & { run: RunRow; version: number }) {
         <Notice>{countsText(detail.logs.noProject ?? 0, detail.logs.skipped)}</Notice>
       )}
     </section>
+  );
+}
+
+/** Asks for a running attempt again until it ends or is left; undefined before the first answer. */
+function useLivePoll(api: ViewProps['api'], project: string, run: RunRow) {
+  const [polled, setPolled] = useState<Detail['run'] | undefined>(undefined);
+  const running = run.outcome === 'running';
+  useEffect(() => {
+    if (!running) return;
+    let left = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async () => {
+      try {
+        const r = await api.call('runs.show', { runId: run.runId, logLimit: 1 }, project);
+        if (left) return;
+        if (r.ok) {
+          setPolled(r.run);
+          if (r.run.outcome !== 'running') return;
+        }
+      } catch {
+        // the next round asks again
+      }
+      if (!left) timer = setTimeout(() => void ask(), LIVE_POLL_MS);
+    };
+    timer = setTimeout(() => void ask(), LIVE_POLL_MS);
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, [api, project, run.runId, running]);
+  return polled;
+}
+
+function LiveState({ live }: { live: NonNullable<Detail['run']['live']> }) {
+  const nowMs = clock();
+  const { last, waiting } = live;
+  return (
+    <div role="status" aria-label="Live state">
+      {waiting.map((w) => (
+        <Notice key={w.reason}>{waitingText(w, nowMs)}</Notice>
+      ))}
+      {last ? (
+        <RowMeta>
+          Last activity {ageOf(last.time, nowMs)} ago,{' '}
+          {last.speaker === 'person' ? 'person' : entryAgentName(last.agent)}:{' '}
+          <span className={styles.text}>{last.text}</span>
+        </RowMeta>
+      ) : (
+        <RowMeta>No activity is recorded yet.</RowMeta>
+      )}
+    </div>
   );
 }
 

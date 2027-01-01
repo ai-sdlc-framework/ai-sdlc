@@ -35,6 +35,20 @@ transcripts. It reads files, changes none and calls no model. Everything stays o
 For what the code logged during the same run, use `cli-logs --trace <run id>`
 ([why a run failed](why-a-run-failed.md)).
 
+## A running attempt
+
+`show <run id>` and the Runs view add a live state while the run is `running`: the last entry of the
+transcript written last (redacted, with its time) and each waiting reason that a fact supports. The
+view asks again every 10 seconds while the attempt is open. Only the last 256 KB of a transcript are
+read.
+
+| Waiting line        | Fact                                                                |
+| ------------------- | ------------------------------------------------------------------- |
+| `test-slot`         | a live ticket of the task in the test slot queue                    |
+| `decision`          | an open decision escalated for the task, or that blocks its claim   |
+| `permission-prompt` | `permission-blocked.json` names its executor (written by `status`)  |
+| `idle`              | no transcript of the run was written for 5 minutes                  |
+
 ## Commands
 
 | Command                            | Options                                         |

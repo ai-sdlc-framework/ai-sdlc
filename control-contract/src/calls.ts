@@ -435,6 +435,27 @@ const runLogRecord = z.object({
   project: z.string().optional(),
 });
 
+/** What a running run did last and what it waits for (1.24.0). */
+const runLive = z.object({
+  last: z
+    .object({
+      time: z.string(),
+      speaker: z.enum(['person', 'agent', 'tool']),
+      agent: z.string(),
+      text: z.string(),
+    })
+    .optional(),
+  /** Known facts only; empty when none supports a reason. */
+  waiting: z.array(
+    z.object({
+      reason: z.enum(['test-slot', 'decision', 'permission-prompt', 'idle']),
+      since: z.string().optional(),
+      /** The decision's id, or the executor that shows the prompt. */
+      detail: z.string().optional(),
+    }),
+  ),
+});
+
 /** A run of another project is answered as one that is not in the record. */
 const runRefusal = z.object({
   ok: z.literal(false),
@@ -651,6 +672,7 @@ export const calls = {
         ok: z.literal(true),
         run: runRow.extend({
           agentList: z.array(z.object({ agentId: z.string(), agentType: z.string() })),
+          live: runLive.optional(),
         }),
         /** With what `cli-logs` counts beside the records (1.23.0). */
         logs: cursorPage(runLogRecord).extend({
