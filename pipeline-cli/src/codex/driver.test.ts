@@ -11,6 +11,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -644,6 +645,22 @@ describe('the commit step (AC-4)', () => {
       ok: false,
       reason: expect.stringContaining('lint broke'),
     });
+  });
+
+  itStub('commits a deletion and a rename after a hook refused them once', async () => {
+    writeFileSync(join(worktree, 'gone.txt'), 'gone\n');
+    writeFileSync(join(worktree, 'old.txt'), 'renamed\n');
+    git(['add', 'gone.txt', 'old.txt'], worktree);
+    git(['commit', '-m', 'files'], worktree);
+    rmSync(join(worktree, 'gone.txt'));
+    renameSync(join(worktree, 'old.txt'), join(worktree, 'new.txt'));
+    const hook = join(h.root, 'hooks', 'pre-commit');
+    executable(hook, '#!/bin/sh\nexit 1\n');
+    expect(await commit()).toMatchObject({ ok: false, refusedCommit: true });
+    executable(hook, '#!/bin/sh\n');
+    expect(await commit()).toMatchObject({ ok: true });
+    const names = git(['show', '--name-status', '--no-renames', '--format=', 'HEAD'], worktree);
+    expect(names.split('\n').sort()).toEqual(['A\tnew.txt', 'D\tgone.txt', 'D\told.txt']);
   });
 
   it('refuses an empty change, the task file alone included', async () => {

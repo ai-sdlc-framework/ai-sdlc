@@ -196,6 +196,8 @@ export async function commitDeveloperWork(input: CommitInput): Promise<CommitRes
   );
   const commit = await git(['commit', '-F', input.messageFile], wt, 15 * 60_000);
   if (commit.code !== 0) {
+    // Unstage, or the next round cannot add a removed path or the source of a rename again.
+    await git(['--literal-pathspecs', 'reset', '-q', '--', ...files]);
     const tail = `${commit.stdout}\n${commit.stderr}`.trim().split('\n').slice(-40).join('\n');
     return { ok: false, refusedCommit: true, reason: `commit: git commit failed:\n${tail}` };
   }
