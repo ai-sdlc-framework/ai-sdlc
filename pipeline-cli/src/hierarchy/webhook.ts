@@ -866,6 +866,14 @@ export function webhookUp(
   return before;
 }
 
+/** Stop a running receiver, keeping its feed, and start it from `deps.binPath` (AISDLC-1995). */
+export function webhookRestart(deps: HierarchyDeps): WebhookStatus {
+  const recorded = readState(deps.boardDir)?.feed;
+  const feed = recorded ? carriedFeed(recorded) : undefined;
+  if (webhookStatus(deps, recorded?.kind).state === 'up') stopWebhook(deps);
+  return webhookUp(deps, undefined, undefined, feed);
+}
+
 /** Rewrite the recorded feed of a running receiver. */
 export function recordFeed(boardDir: string, feed: WebhookFeed): void {
   const s = readState(boardDir);

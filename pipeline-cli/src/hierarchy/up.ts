@@ -23,7 +23,8 @@ import {
 } from './reconcile-scheduler.js';
 import { registerWithService } from './control-service-job.js';
 import { installWatchdogJob } from './watchdog-job.js';
-import { logNoFeed, webhookUp } from './webhook.js';
+import { logNoFeed, webhookRestart, webhookUp } from './webhook.js';
+import { updatePluginBeforeUp } from './plugin-update.js';
 import { resolveWebhookSecret } from './webhook-secret.js';
 import { attachEntry } from './attach.js';
 import { loadoutArgs, loadoutDeps, resolveLoadout, type ResolvedLoadout } from './loadout.js';
@@ -514,7 +515,7 @@ export function atRepositoryRoot(deps: HierarchyDeps, verb: string): HierarchyDe
  *   resource gate refuses; after a partial start when a window cannot be created.
  */
 export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): Promise<UpResult> {
-  const deps = atRepositoryRoot(launchDeps, 'up');
+  let deps = atRepositoryRoot(launchDeps, 'up');
   const root = deps.cwd;
   const policy = (deps.loadPolicy ?? ((r: string) => loadOperationalPolicy(r, r)))(root);
   deps.log(
@@ -636,6 +637,10 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
 
   const plannerToStart = toStart.find((s) => s.role === 'planner');
   if (plannerToStart) assertPermissionMode(plannerToStart.permissionMode);
+
+  // AISDLC-1995: before the first session, job or receiver, and before the loadout reads the install.
+  const updated = updatePluginBeforeUp(deps);
+  if (updated.binPath) deps = { ...deps, binPath: updated.binPath };
 
   // AISDLC-1740: a bad loadout of any role stops `up` before the first session.
   for (const role of new Set(toStart.map((s) => s.role))) resolveLoadout(loadoutDeps(deps), role);
@@ -785,7 +790,9 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
 
   if (webhookSecret.secret || webhookSecret.refusal) {
     try {
-      webhookUp(deps);
+      // A receiver still running the previous version's code starts again from the new one.
+      if (updated.binPath) webhookRestart(deps);
+      else webhookUp(deps);
       logNoFeed(deps);
     } catch (err) {
       deps.log(`warning: webhook receiver not started: ${(err as Error).message}`);
