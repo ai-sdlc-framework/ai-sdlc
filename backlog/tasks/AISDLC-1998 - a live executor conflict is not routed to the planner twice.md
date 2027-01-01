@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1998
 title: 'fix(pipeline-cli): a rebase conflict at the ship step starts its conflict round without the planner'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2027-01-01'
 labels:
