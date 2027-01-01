@@ -86,6 +86,10 @@ describe('every view uses the design system (no browser-default look)', () => {
       await vi.waitFor(() => expect(el.querySelector('[data-testid="diff"]')).not.toBeNull());
       expect(el.querySelectorAll('[data-kind="add"]').length).toBeGreaterThan(0);
     },
+    Extensions: async (el) => {
+      await click(buttonNamed(el, 'developer'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Loaded by'));
+    },
     Settings: async () => undefined,
     Resources: async (el) => {
       await click(el.querySelector('tbody [aria-expanded="false"]'));
@@ -100,6 +104,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     Memories: 'Pattern C routing races',
     Sessions: 'ai-sdlc-executor-1',
     Worktrees: 'aisdlc-1600',
+    Extensions: 'PreToolUse[Bash]',
     Settings: 'allowMerge',
     Resources: 'executor cap',
   };

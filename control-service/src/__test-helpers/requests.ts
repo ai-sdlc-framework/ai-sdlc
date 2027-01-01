@@ -41,6 +41,8 @@ export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> 
     'worktrees.diffSummary': { worktree: fx.worktree },
     'worktrees.fileDiff': { worktree: fx.worktree, file: 'changed.txt' },
     'config.files': {},
+    'extensions.list': {},
+    'extensions.show': { kind: 'rule', id: '0000000000000000' },
     'rfcs.list': {},
     'rfcs.show': { id: 'RFC-0001' },
     'rfcs.detail': { id: 'RFC-0001' },

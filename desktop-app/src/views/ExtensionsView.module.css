@@ -1,0 +1,100 @@
+.split {
+  display: grid;
+  /* --split-list is set only once the operator has moved the splitter. */
+  grid-template-columns:
+    clamp(
+      var(--size-sidebar),
+      var(--split-list, calc(var(--size-sidebar) * 1.5)),
+      calc(100% - var(--size-pane-min) - var(--space-2))
+    )
+    auto
+    minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* The panes take what the view heading leaves, so the window itself has nothing to scroll. */
+:global(#content):has(> .split) {
+  display: flex;
+  flex-direction: column;
+}
+
+.left,
+.right {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.left {
+  padding-inline-end: var(--space-3);
+}
+
+.right {
+  padding: var(--space-2) var(--space-5);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.kinds {
+  flex-wrap: wrap;
+  margin-block-end: var(--space-2);
+}
+
+/* A mark is told apart by its word; the border style helps the eye, and no color is used. */
+.mark {
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.mark[data-mark='replaced'],
+.mark[data-mark='switched off'] {
+  border-style: dashed;
+}
+
+.mark[data-mark='not known'] {
+  border-style: dotted;
+}
+
+.title {
+  margin-block: 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.path {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  overflow-wrap: anywhere;
+}

@@ -68,6 +68,8 @@ export interface ExtensionItem {
   route: ExtensionRoute;
   /** Why the item is read-only. */
   reason?: string;
+  /** Set for a project file that git ignores, so a screen need not match the reason's words. */
+  ignored?: true;
   /** The plugin the item comes from. */
   plugin?: string;
   /** Which copy of the name a session uses, by the tested rules of `extension-rules.ts`. */
@@ -788,7 +790,7 @@ function scanAll(deps: ExtensionDeps): { scan: Scan; root: string; claudeDir: st
   return { scan, root, claudeDir };
 }
 
-type Route = Pick<ExtensionItem, 'route' | 'reason'>;
+type Route = Pick<ExtensionItem, 'route' | 'reason' | 'ignored'>;
 
 const readOnly = (reason: string): Route => ({ route: 'read-only', reason });
 
@@ -817,7 +819,10 @@ function gitRoutes(deps: ExtensionDeps, root: string, files: string[]): Map<stri
       else if (!answered) {
         out.set(file, readOnly('git could not say whether it is tracked or ignored'));
       } else if (ignored.has(file)) {
-        out.set(file, readOnly('git ignores this file, so no pull request can carry a change'));
+        out.set(file, {
+          ...readOnly('git ignores this file, so no pull request can carry a change'),
+          ignored: true,
+        });
       } else out.set(file, readOnly('git does not track this file'));
     }
   }

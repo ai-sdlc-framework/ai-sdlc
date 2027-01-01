@@ -97,7 +97,7 @@ describe('App', () => {
       (b) => b.firstElementChild?.textContent,
     );
     expect(entries).toEqual([...MENU_ENTRIES]);
-    expect(entries).toHaveLength(9);
+    expect(entries).toHaveLength(10);
     await act(async () => {
       (el.querySelectorAll('nav li button')[5] as HTMLButtonElement).click();
     });

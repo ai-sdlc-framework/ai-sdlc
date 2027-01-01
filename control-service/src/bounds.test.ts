@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -86,6 +87,11 @@ beforeAll(async () => {
       ),
     }),
   );
+  // More rules than one page of extensions, and one larger than a show returns.
+  const rules = path.join(fx.root, '.claude', 'rules');
+  mkdirSync(rules, { recursive: true });
+  for (let i = 0; i < 250; i++) writeFileSync(path.join(rules, `r${i}.md`), `# ${i}\n`);
+  writeFileSync(path.join(rules, 'big.md'), 'word '.repeat(40_000));
   writeRoster(board, 250);
   writeLandingRecords(board, 250);
   writeFileSync(
@@ -452,6 +458,22 @@ const cases: { [N in ReadCallName]: Case<N> } = {
       expect(r.files.every((f) => f.bytes <= 64 * 1024)).toBe(true);
     },
   },
+  'extensions.list': {
+    request: { limit: HUGE },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.total).toBeGreaterThan(250);
+      expect(r.items).toHaveLength(200);
+    },
+  },
+  'extensions.show': {
+    request: { kind: 'rule', id: '' },
+    within: (r) => {
+      if (!r.ok) throw new Error(r.reason);
+      expect(r.text).toHaveLength(64 * 1024);
+      expect(r.truncated).toBe(true);
+    },
+  },
   'rfcs.list': {
     request: { limit: HUGE },
     within: (r) => {
@@ -549,6 +571,14 @@ describe('response size bounds, per call (AC3)', () => {
       const c = cases[name] as Case<CallName>;
       const req = { ...c.request } as Record<string, unknown>;
       if ('worktree' in req) req.worktree = fx.worktree;
+      // The id of the large rule, as the list would give it.
+      if (name === 'extensions.show') {
+        const file = path.join(fx.root, '.claude', 'rules', 'big.md');
+        req.id = createHash('sha256')
+          .update(JSON.stringify(['rule', file, '']))
+          .digest('hex')
+          .slice(0, 16);
+      }
       rawFrameBytes = 0;
       const res = await client.call(name, req as never);
       c.within(res as never);

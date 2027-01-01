@@ -77,6 +77,8 @@ describe('the contract', () => {
         'decisions.discardProposal',
         'decisions.list',
         'decisions.show',
+        'extensions.list',
+        'extensions.show',
         'hierarchy.boardCounts',
         'hierarchy.boardItems',
         'hierarchy.down',
@@ -172,6 +174,13 @@ describe('the contract', () => {
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
     expect(CONTRACT_VERSION).toBe('1.22.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
+  });
+
+  it('only adds calls in 1.22.0, so a client of an earlier minor still works (AISDLC-1910)', async () => {
+    expect(callNames).toEqual(expect.arrayContaining(['extensions.list', 'extensions.show']));
+    expect(readCallNames).toEqual(expect.arrayContaining(['extensions.list', 'extensions.show']));
+    const svc = fakeService((r) => ok(r.id, meta('1.22.0')));
+    await expect(createControlClient(svc.transport).connect()).resolves.toBeDefined();
   });
 
   it('carries a major version and reads it from a version string', () => {

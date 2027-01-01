@@ -1,5 +1,6 @@
 import type { MenuEntry } from '../menu.js';
 import { DecisionsView } from './DecisionsView.js';
+import { ExtensionsView } from './ExtensionsView.js';
 import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
 import { IssuesView } from './IssuesView.js';
 import { KnowledgeView } from './KnowledgeView.js';
@@ -25,6 +26,8 @@ export function ProjectView({ entry, ...props }: ViewProps & { entry: MenuEntry 
       return <SessionsView {...props} />;
     case 'Worktrees':
       return <WorktreesView {...props} />;
+    case 'Extensions':
+      return <ExtensionsView {...props} />;
     case 'Settings':
       return <SettingsView {...props} />;
     case 'Resources':
