@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1963
 title: 'fix(ci): the release PR is refreshed when its files miss a merged change'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
