@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1906
 title: 'feat(desktop-app): a running attempt shows its last activity and what it waits for'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
