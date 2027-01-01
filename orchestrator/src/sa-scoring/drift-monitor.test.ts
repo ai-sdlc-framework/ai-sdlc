@@ -248,6 +248,19 @@ describe('computeWindowStats', () => {
     expect(stats.deterministicFlags).toBe(0);
   });
 
+  it('takes the structural mean of SA-2 rows from their coverage', () => {
+    const row = (overallCoverage: number) => ({
+      didName: 'd',
+      issueNumber: 1,
+      saDimension: 'SA-2' as const,
+      phase: '2b' as const,
+      compositeScore: 0.5,
+      layer2ResultJson: JSON.stringify({ principles: [], overallCoverage }),
+    });
+    const stats = computeWindowStats([row(0.6), row(0.8)], 0, NOW_MS, 0.4, 0.15);
+    expect(stats.structuralMean).toBeCloseTo(0.7, 6);
+  });
+
   it('falls back to principleAlignment when domainIntent is absent in layer3 JSON', () => {
     const stats = computeWindowStats(
       [
@@ -287,9 +300,11 @@ describe('detectSoulDrift (AC #1, #2, #4)', () => {
     daysAgo: number;
     compositeScore: number;
     structural?: number;
-    llm?: number;
+    /** `null` stores a row without a Layer 3 result. */
+    llm?: number | null;
     hardGated?: boolean;
   }): void {
+    const llm = opts.llm === undefined ? opts.compositeScore : opts.llm;
     db.prepare(
       `INSERT INTO did_scoring_events (did_name, issue_number, sa_dimension, phase, layer1_result_json, layer2_result_json, layer3_result_json, composite_score, phase_weights_json, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -300,7 +315,7 @@ describe('detectSoulDrift (AC #1, #2, #4)', () => {
       '2b',
       JSON.stringify({ hardGated: opts.hardGated ?? false }),
       opts.structural !== undefined ? JSON.stringify({ score: opts.structural }) : null,
-      opts.llm !== undefined ? JSON.stringify({ domainIntent: opts.llm }) : null,
+      llm !== null ? JSON.stringify({ domainIntent: llm }) : null,
       opts.compositeScore,
       JSON.stringify({ wStructural: 0.35, wLlm: 0.65 }),
       new Date(NOW_MS - opts.daysAgo * ONE_DAY).toISOString(),
@@ -454,6 +469,19 @@ describe('detectSoulDrift (AC #1, #2, #4)', () => {
       getBinding: () => makeDsb(),
     });
     expect(event!.notifiedPrincipals.sort()).toEqual(['design-lead', 'eng-lead']);
+  });
+
+  it('reads a SQLite stamp early on the first day of the oldest window', () => {
+    for (const daysAgo of [5, 45]) {
+      seedScoringEvents({ dimension: 'SA-1', daysAgo, compositeScore: 0.3 });
+    }
+    // The oldest window starts 2026-01-24 00:00; this is its only row.
+    db.prepare(
+      `INSERT INTO did_scoring_events (did_name, issue_number, sa_dimension, phase, layer3_result_json, composite_score, created_at)
+       VALUES ('acme', 2, 'SA-1', '2b', '{"domainIntent":0.3}', 0.3, '2026-01-24 08:00:00')`,
+    ).run();
+
+    expect(detectSoulDrift('SA-1', { stateStore: store, now: () => NOW_MS })).toBeDefined();
   });
 
   it('does NOT fire when no events exist', () => {

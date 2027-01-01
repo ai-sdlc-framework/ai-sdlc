@@ -207,7 +207,8 @@ The issue admission CLI (`dogfood/src/cli-admit.ts`) evaluates drift after a sin
 
 - A soul is one DID name. A sustained sprint is one of three consecutive 30-day windows.
 - Phase `2a` shadow rows are not read: their composite is fixed by the zero weights, not measured. A soul with only shadow rows reports `calibrating`.
-- A soul gets at most one open decision, and none within 7 days of the last one. It is filed with `defer` as the recommended option.
+- Rows without a Layer 3 (LLM) result are not read: their composite lacks the LLM share of the score. A hard-gated SA-1 row (a real 0) is read only when its 30-day window also holds a row with a Layer 3 result. Without an LLM client every soul reports `calibrating`.
+- A soul gets at most one open decision, and none within 7 days of the last one being answered or closed. It is filed with `defer` as the recommended option.
 - The step is advisory. A failure prints a warning and changes neither the verdict nor the exit code.
 
 ### The three reconciliation paths

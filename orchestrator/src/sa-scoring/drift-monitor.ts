@@ -11,6 +11,8 @@
  * Trigger (per dimension):
  *   mean < 0.4  OR  stddev > 0.15   — for 3 consecutive windows
  *
+ * Only rows whose score was measured are read (`selectDriftSamples`).
+ *
  * Hysteresis: caller supplies `lastTriggerAt`; the monitor won't fire
  * again within `recoveryMs` (default 7d) of the previous emission.
  */
@@ -77,6 +79,15 @@ export function stddev(values: readonly number[]): number {
   return Math.sqrt(variance);
 }
 
+function isHardGated(event: DidScoringEventRecord): boolean {
+  if (!event.layer1ResultJson) return false;
+  try {
+    return Boolean((JSON.parse(event.layer1ResultJson) as { hardGated?: boolean }).hardGated);
+  } catch {
+    return false;
+  }
+}
+
 export function computeWindowStats(
   events: readonly DidScoringEventRecord[],
   windowStartMs: number,
@@ -92,8 +103,13 @@ export function computeWindowStats(
     if (typeof e.compositeScore === 'number') composites.push(e.compositeScore);
     if (e.layer2ResultJson) {
       try {
-        const parsed = JSON.parse(e.layer2ResultJson) as { score?: number };
-        if (typeof parsed.score === 'number') structural.push(parsed.score);
+        // SA-1 rows store `score`; SA-2 rows store `overallCoverage`.
+        const parsed = JSON.parse(e.layer2ResultJson) as {
+          score?: number;
+          overallCoverage?: number;
+        };
+        const candidate = parsed.score ?? parsed.overallCoverage;
+        if (typeof candidate === 'number') structural.push(candidate);
       } catch {
         // ignore malformed entry
       }
@@ -110,14 +126,7 @@ export function computeWindowStats(
         // ignore malformed entry
       }
     }
-    if (e.layer1ResultJson) {
-      try {
-        const parsed = JSON.parse(e.layer1ResultJson) as { hardGated?: boolean };
-        if (parsed.hardGated) deterministicFlags++;
-      } catch {
-        // ignore malformed entry
-      }
-    }
+    if (isHardGated(e)) deterministicFlags++;
   }
   const m = mean(composites);
   const s = stddev(composites);
@@ -167,19 +176,39 @@ export function describeDriftSource(windows: readonly WindowStats[]): {
   };
 }
 
-/**
- * A phase 2a (shadow) row has weights (0, 0), so its composite is zero by
- * construction (SA-1) or capped at the computable half (SA-2). Reading it as
- * coherence would report drift that did not happen.
- */
-export function isDriftSample(event: DidScoringEventRecord): boolean {
-  return event.phase !== '2a';
-}
-
 /** SQLite `datetime('now')` stamps are UTC but carry no zone marker. */
 export function parseScoringTimestamp(value: string): number {
   return Date.parse(
     /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value) ? `${value.replace(' ', 'T')}Z` : value,
+  );
+}
+
+/**
+ * The rows that measure coherence, judged per window of `windowMs` back from
+ * `nowMs`.
+ *
+ * A phase 2a (shadow) row has weights (0, 0), so its composite is fixed by
+ * construction. A row without a Layer 3 (LLM) result lacks the LLM share of the
+ * score. Neither is a sample. The exception is a hard-gated SA-1 row, whose 0
+ * is final without Layer 3; it counts only in a window that also holds a row
+ * with a Layer 3 result, so that hard gates are never the only samples.
+ */
+export function selectDriftSamples(
+  events: readonly DidScoringEventRecord[],
+  nowMs: number,
+  windowMs: number,
+): DidScoringEventRecord[] {
+  const windowOf = (e: DidScoringEventRecord): number => {
+    const t = e.createdAt ? parseScoringTimestamp(e.createdAt) : NaN;
+    // Window i is [now - (i+1)w, now - iw).
+    return Math.max(0, Math.ceil((nowMs - t) / windowMs) - 1);
+  };
+  const scored = events.filter((e) => e.phase !== '2a');
+  const llmWindows = new Set(scored.filter((e) => e.layer3ResultJson).map(windowOf));
+  return scored.filter(
+    (e) =>
+      llmWindows.has(windowOf(e)) &&
+      (Boolean(e.layer3ResultJson) || (e.saDimension === 'SA-1' && isHardGated(e))),
   );
 }
 
@@ -227,16 +256,19 @@ export function detectSoulDrift(
   const windowMs = windowDays * 24 * 60 * 60 * 1000;
   const earliestMs = nowMs - consecutive * windowMs;
 
-  // Fetch events for the combined range.
-  const since = new Date(earliestMs).toISOString();
-  const events = deps.stateStore
-    .getDidScoringEvents({
+  // Fetch events for the combined range. The store compares `since` as text,
+  // so it takes the form of SQLite `datetime('now')`: a space sorts before `T`.
+  const since = new Date(earliestMs).toISOString().slice(0, 19).replace('T', ' ');
+  const events = selectDriftSamples(
+    deps.stateStore.getDidScoringEvents({
       didName: deps.didName,
       saDimension: dimension,
       since,
       limit: 10_000,
-    })
-    .filter(isDriftSample);
+    }),
+    nowMs,
+    windowMs,
+  );
 
   // Partition into consecutive windows (newest → oldest).
   const windows: WindowStats[] = [];

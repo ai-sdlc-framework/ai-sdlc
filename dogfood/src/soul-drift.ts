@@ -46,13 +46,15 @@ export function fileSoulDrift(opts: FileSoulDriftOptions): string[] {
       // The text before the reason names the drift class and the soul.
       const key = `${request.summary.split(' — ')[0]} — `;
       withEventLogLock({ workDir }, () => {
-        const recovering = (created: string): boolean =>
-          at.getTime() - Date.parse(created) < DEFAULT_RECOVERY_MS;
+        // The pause runs from the answer, or from the other event that closed it.
+        const recovering = (closed: string): boolean =>
+          at.getTime() - Date.parse(closed) < DEFAULT_RECOVERY_MS;
         const covered = listDecisions({ workDir }).decisions.some(
           (d) =>
             d.metadata.scope === request.scope &&
             d.spec.summary.startsWith(key) &&
-            (!isClosedLifecycle(d.status.lifecycle) || recovering(d.metadata.created)),
+            (!isClosedLifecycle(d.status.lifecycle) ||
+              recovering(d.status.answeredAt ?? d.metadata.updated)),
         );
         if (covered) return;
         const decisionId = nextDecisionIdDurable({ workDir });

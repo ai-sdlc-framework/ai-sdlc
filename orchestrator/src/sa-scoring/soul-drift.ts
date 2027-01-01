@@ -17,10 +17,16 @@ import {
   type DriftDecisionRequest,
   type StatisticalDriftResult,
 } from '../substrate/drift-composition.js';
-import { detectSoulDrift, isDriftSample, parseScoringTimestamp } from './drift-monitor.js';
+import {
+  DEFAULT_WINDOW_DAYS,
+  detectSoulDrift,
+  parseScoringTimestamp,
+  selectDriftSamples,
+} from './drift-monitor.js';
 
 const DIMENSIONS: readonly SaDimension[] = ['SA-1', 'SA-2'];
 const SAMPLE_LIMIT = 100_000;
+const WINDOW_MS = DEFAULT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 export interface SoulDriftStatus {
   soulId: string;
@@ -48,15 +54,17 @@ export function evaluateSoulDrift(
   const evaluation: SoulDriftEvaluation = { statuses: [], requests: [] };
   for (const soulId of [...soulIds].sort()) {
     const results = DIMENSIONS.map((dimension) => {
-      const samples = stateStore
-        .getDidScoringEvents({ didName: soulId, saDimension: dimension, limit: SAMPLE_LIMIT })
-        .filter(isDriftSample)
-        .flatMap((e) => {
-          const time = e.createdAt ? parseScoringTimestamp(e.createdAt) : NaN;
-          return typeof e.compositeScore === 'number' && !Number.isNaN(time)
-            ? [{ at: new Date(time).toISOString(), value: e.compositeScore }]
-            : [];
-        });
+      const rows = stateStore.getDidScoringEvents({
+        didName: soulId,
+        saDimension: dimension,
+        limit: SAMPLE_LIMIT,
+      });
+      const samples = selectDriftSamples(rows, at.getTime(), WINDOW_MS).flatMap((e) => {
+        const time = e.createdAt ? parseScoringTimestamp(e.createdAt) : NaN;
+        return typeof e.compositeScore === 'number' && !Number.isNaN(time)
+          ? [{ at: new Date(time).toISOString(), value: e.compositeScore }]
+          : [];
+      });
       const sustained = detectSoulDrift(dimension, {
         stateStore,
         didName: soulId,

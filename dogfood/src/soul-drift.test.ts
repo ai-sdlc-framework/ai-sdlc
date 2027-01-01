@@ -3,7 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { StateStore } from '@ai-sdlc/orchestrator';
-import { listDecisions } from '@ai-sdlc/pipeline-cli/decisions';
+import {
+  appendDecisionEvent,
+  listDecisions,
+  makeOperatorAnsweredEvent,
+} from '@ai-sdlc/pipeline-cli/decisions';
 import { fileSoulDrift } from './soul-drift.js';
 
 const NOW = new Date('2026-06-01T12:00:00Z');
@@ -23,6 +27,7 @@ function store(rows: Row[]): StateStore {
     saDimension: r.dimension ?? 'SA-1',
     phase: r.phase ?? '2b',
     compositeScore: r.score,
+    layer3ResultJson: JSON.stringify({ domainIntent: r.score }),
     // The stored form of SQLite datetime('now').
     createdAt: new Date(NOW.getTime() - r.daysAgo * DAY)
       .toISOString()
@@ -87,6 +92,24 @@ describe('fileSoulDrift', () => {
     expect(only.spec.summary).toContain('SA-1:');
     expect(only.spec.summary).toContain('SA-2:');
     expect(only.metadata.scope).toBe('substrate-drift');
+  });
+
+  it('pauses for 7 days from the answer, not from the creation', () => {
+    const [decisionId] = run(BREACHING);
+    appendDecisionEvent(
+      makeOperatorAnsweredEvent({
+        decisionId,
+        chosenOptionId: 'defer',
+        by: 'planner',
+        now: new Date(NOW.getTime() + 9 * DAY),
+      }),
+      { workDir: root },
+    );
+    // The same rows seen from later, with the windows still breaching.
+    const later = (days: number): string[] => run(BREACHING, new Date(NOW.getTime() + days * DAY));
+
+    expect(later(10)).toEqual([]);
+    expect(later(17)).toHaveLength(1);
   });
 
   it('files nothing when only two windows breach', () => {
