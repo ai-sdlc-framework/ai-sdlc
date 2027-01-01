@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1891
 title: 'fix(hierarchy): a watchdog report on an old plugin process names its project and wakes no idle planner'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -38,19 +38,47 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A process started 30 seconds ago on an older version gives no item (test).
-- [ ] #2 A process that has run for a day on an older version gives an item (test).
-- [ ] #3 Three old processes of one project give one item, and the project folder is in the first 80 characters (test).
-- [ ] #4 A process of another project does not appear as an item of this board without the words that say so (test).
-- [ ] #5 A process on 0.57.0 whose project uses the 0.57.0 user install gives no item, while another project has 0.58.0 (test).
-- [ ] #6 A process on 0.57.0 whose project has 0.58.0 installed gives an item that names 0.58.0 (test).
-- [ ] #7 The plugin cache item marks an installed, an in-use and a removable version (test).
-- [ ] #8 A report whose only new items are old processes or plugin cache versions sends the planner no message, and the items are kept on the board (test).
-- [ ] #9 A report with such an item and a crossed disk size, or a gap of another row, still sends one message (test).
-- [ ] #10 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A process started 30 seconds ago on an older version gives no item (test).
+- [x] #2 A process that has run for a day on an older version gives an item (test).
+- [x] #3 Three old processes of one project give one item, and the project folder is in the first 80 characters (test).
+- [x] #4 A process of another project does not appear as an item of this board without the words that say so (test).
+- [x] #5 A process on 0.57.0 whose project uses the 0.57.0 user install gives no item, while another project has 0.58.0 (test).
+- [x] #6 A process on 0.57.0 whose project has 0.58.0 installed gives an item that names 0.58.0 (test).
+- [x] #7 The plugin cache item marks an installed, an in-use and a removable version (test).
+- [x] #8 A report whose only new items are old processes or plugin cache versions sends the planner no message, and the items are kept on the board (test).
+- [x] #9 A report with such an item and a crossed disk size, or a gap of another row, still sends one message (test).
+- [x] #10 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - Found by the planner while acting on watchdog report 1798525027256-rnu6q9.
 - Related: AISDLC-1646 added the disk growth report. AISDLC-1969 added the information class.
 - Knowledge store: no entry found for this subject.
+
+## Final Summary
+
+## Summary
+
+Fixed the round 1 finding: a project or local plugin install now applies only to a board of exactly that project folder, otherwise the user install is used. This stops a stale parent-folder install from hiding old processes in child repositories. A regression test covers it.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/disk-report.ts
+- pipeline-cli/src/hierarchy/disk-report.test.ts
+
+## Design decisions
+
+Commit 619d7aadd is local only; this was treated as a resumed round, so the orchestrator pushes it (no rebase or push done). cli-verify passed the build and the affected orchestrator and pipeline-cli tests. In the gate chain one test failed: 'vitest worker dies with its parent (SIGKILL)' in scripts/vitest-parent-death.test.mjs, which this change does not touch; it passed 5/5 when run alone. The gates that the failure skipped (rfc, dark-code, parity, git-env-hygiene, publishable, knowledge, runtime-deps) were then run one by one and passed, as did lint and format:check. Left uncommitted in the worktree, as neither is part of this fix: the status change to In Progress in the AISDLC-1891 task file, and the untracked .ai-sdlc/reviews/aisdlc-1891.jsonl.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (25840 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
