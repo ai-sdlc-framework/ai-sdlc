@@ -585,6 +585,36 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
     assert.doesNotMatch(selfTest.if, /matrix\./);
   });
 
+  it('AISDLC-1988: the detect step starts the self-test per package through the script', () => {
+    const step = workflow.jobs.integration.steps.find((x) => x.id === 'sandbox_changes');
+    assert.equal(step.env.PACKAGE, '${{ matrix.package }}');
+    const dir = mkdtempSync(join(tmpdir(), 'sandbox-trigger-'));
+    const detect = (changed, pkg) => {
+      const output = join(dir, 'output');
+      writeFileSync(output, '');
+      // `gh` is a shell function, so nothing in the temp directory is executed.
+      execFileSync('bash', ['-e', '-c', `gh() { printf '%s\\n' "$CHANGED"; }\n${step.run}`], {
+        cwd: REPO_ROOT,
+        env: { PATH: process.env.PATH, CHANGED: changed, PACKAGE: pkg, GITHUB_OUTPUT: output },
+      });
+      return readFileSync(output, 'utf-8').trim();
+    };
+    try {
+      // This file starts processes but is outside both packages.
+      assert.equal(
+        detect('.github/workflows/__tests__/ai-sdlc-gate.test.mjs', 'pipeline-cli'),
+        'run=false',
+      );
+      const spawning = 'pipeline-cli/src/pipeline/sandbox-self-integration.test.ts';
+      assert.equal(detect(spawning, 'orchestrator'), 'run=true');
+      assert.equal(detect('package.json', 'orchestrator'), 'run=true');
+      assert.equal(detect('package.json', 'pipeline-cli'), 'run=true');
+      assert.equal(detect('README.md', 'pipeline-cli'), 'run=false');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('AC #3 (code/mixed): build-test runs on Node 22 (Node 20 dropped — EOL + deps require >=22.12)', () => {
     const bt = workflow.jobs['build-test'];
     assert.deepEqual(

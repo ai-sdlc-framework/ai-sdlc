@@ -74,6 +74,8 @@ describe.skipIf(!ENABLED)('sandbox on this repository (AISDLC-1296 AC-6)', () =>
             process.stderr.write(
               [
                 `[${pkg}] sandbox outcome: ${result.outcome}`,
+                'The sandbox mounts its writable paths noexec: a test that runs a script it wrote ' +
+                  'must skip there, see pipeline-cli/src/__test-helpers/can-exec-tmp.ts.',
                 `--- fetch phase (last 200 lines) ---\n${tailLines(fetchOutputs.join('\n'), 200)}`,
                 `--- base suite (last 200 lines) ---\n${tailLines(dt?.upstreamSuiteOutput ?? JSON.stringify(result), 200)}`,
                 `--- head suite (last 200 lines) ---\n${tailLines(dt?.newTestsOutput ?? '', 200)}`,
