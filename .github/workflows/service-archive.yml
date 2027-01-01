@@ -1,8 +1,10 @@
 name: Service archive
 
 # AISDLC-1848: the prebuilt control service, one archive per platform, each built and checked on its
-# own platform. release.yml calls this for a desktop app release and attaches the archives. A push of
-# a branch that changes the packaging runs the same jobs; nothing here publishes anything.
+# own platform. release.yml calls this for a desktop app release and attaches the archives;
+# ai-sdlc-gate.yml calls it on the release PR. Both call with a ref and get all four platforms. A
+# push of a branch that changes the packaging builds linux-x64 and windows-x64 only, because macOS
+# jobs run on release PRs and releases only (DEC-0655, AISDLC-1961). Nothing here publishes anything.
 on:
   workflow_call:
     inputs:
@@ -41,14 +43,14 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
+      # ubuntu-22.04 has the oldest glibc a runner offers, so the native modules load on more
+      # machines. windows-latest has a Visual Studio that node-gyp does not know yet.
       matrix:
-        include:
-          - { platform: macos-arm64, os: macos-latest }
-          - { platform: macos-x64, os: macos-15-intel }
-          # The oldest glibc a runner offers, so the native modules load on more machines.
-          - { platform: linux-x64, os: ubuntu-22.04 }
-          # windows-latest has a Visual Studio that node-gyp does not know yet.
-          - { platform: windows-x64, os: windows-2022 }
+        # inputs.ref is set only by a caller (release PR, release); a branch push has none.
+        include: >-
+          ${{ fromJSON(inputs.ref != ''
+          && '[{"platform":"macos-arm64","os":"macos-latest"},{"platform":"macos-x64","os":"macos-15-intel"},{"platform":"linux-x64","os":"ubuntu-22.04"},{"platform":"windows-x64","os":"windows-2022"}]'
+          || '[{"platform":"linux-x64","os":"ubuntu-22.04"},{"platform":"windows-x64","os":"windows-2022"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,11 +91,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { platform: macos-arm64, os: macos-latest }
-          - { platform: macos-x64, os: macos-15-intel }
-          - { platform: linux-x64, os: ubuntu-22.04 }
-          - { platform: windows-x64, os: windows-2022 }
+        # inputs.ref is set only by a caller (release PR, release); a branch push has none.
+        include: >-
+          ${{ fromJSON(inputs.ref != ''
+          && '[{"platform":"macos-arm64","os":"macos-latest"},{"platform":"macos-x64","os":"macos-15-intel"},{"platform":"linux-x64","os":"ubuntu-22.04"},{"platform":"windows-x64","os":"windows-2022"}]'
+          || '[{"platform":"linux-x64","os":"ubuntu-22.04"},{"platform":"windows-x64","os":"windows-2022"}]') }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -135,7 +137,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # AISDLC-1849: what only Windows can show (the token file's access list, the process listing) and
-  # the desktop app's token path rule. Runs for a branch push only, not for a release.
+  # the desktop app's token path rule. Runs for a branch push only, not for a caller.
   windows-tests:
     name: Windows tests
     if: github.workflow == 'Service archive'

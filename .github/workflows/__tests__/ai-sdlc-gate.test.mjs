@@ -100,6 +100,7 @@ const ALLOWED_SKIPS = new Set([
   'pipeline-cli-macos',
   'pipeline-canary',
   'desktop-app',
+  'service-archive',
   'integration',
   'verdict-check',
   'dependency-review-gate',
@@ -181,6 +182,8 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
       'pipeline-canary',
       // AISDLC-1562: unsigned Tauri build, release PR only (DEC-0518).
       'desktop-app',
+      // AISDLC-1961: the four service archives, release PR only (DEC-0655).
+      'service-archive',
       'integration',
       // AISDLC-727: jobs moved from ci.yml so the gate is the only PR workflow.
       'backlog-drift',
