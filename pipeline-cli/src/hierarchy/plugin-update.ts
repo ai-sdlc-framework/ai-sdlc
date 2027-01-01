@@ -180,7 +180,7 @@ export function proveInstall(deps: HierarchyDeps, installPath: string): string |
 }
 
 /** Put the record of `previous` back where the update replaced it. */
-function restoreRecord(deps: HierarchyDeps, previous: PluginInstall): void {
+export function restoreRecord(deps: HierarchyDeps, previous: PluginInstall): void {
   const file = registryFile(deps);
   const doc = readJson(file);
   const plugins = doc?.plugins;
@@ -197,6 +197,63 @@ function restoreRecord(deps: HierarchyDeps, previous: PluginInstall): void {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`);
   renameSync(tmp, file);
+}
+
+/** A repository that builds its own pipeline-cli never runs the plugin's copy (AISDLC-1001). */
+export const builtInRepo = (deps: HierarchyDeps): boolean =>
+  existsSync(path.join(deps.cwd, 'pipeline-cli', 'src'));
+
+/** The version the marketplace offers after its refresh, and why the check is incomplete. */
+export function checkMarketplace(
+  deps: HierarchyDeps,
+  marketplace: string,
+): { latest?: string; refreshProblem?: string } {
+  const refreshProblem = refreshMarketplace(deps, marketplace);
+  const latest = marketplaceVersion(deps, marketplace);
+  return {
+    ...(latest === undefined ? {} : { latest }),
+    ...(refreshProblem ? { refreshProblem } : {}),
+  };
+}
+
+/**
+ * Update `install` and prove the new version. A version that fails is taken back and its reason
+ * returned.
+ * @throws when a step failed and no version passes the proof.
+ */
+export function applyPluginUpdate(
+  deps: HierarchyDeps,
+  install: PluginInstall,
+): { after: PluginInstall } | { failure: string } {
+  const command = ['plugin', 'update', install.id, '--scope', install.scope];
+  const r = deps.run(deps.claudeBin, command, { cwd: deps.cwd, timeoutMs: UPDATE_TIMEOUT_MS });
+  const after = findPluginInstall(deps);
+  let failure: string;
+  if (r.status !== 0) failure = `claude plugin update failed: ${firstLine(r)}`;
+  else if (!after || !isNewerVersion(after.version, install.version)) {
+    failure = `claude plugin update left the install at ${after?.version ?? 'nothing'}`;
+  } else {
+    const unproven = proveInstall(deps, after.installPath);
+    if (!unproven) return { after };
+    failure = `${after.version} failed its check: ${unproven}`;
+  }
+
+  const manual = `claude ${command.join(' ')}`;
+  let unusable: string | undefined;
+  try {
+    if (JSON.stringify(after?.record) !== JSON.stringify(install.record)) {
+      restoreRecord(deps, install);
+    }
+    unusable = proveInstall(deps, install.installPath);
+  } catch (err) {
+    unusable = `it could not be restored: ${(err as Error).message}`;
+  }
+  if (unusable) {
+    throw new Error(
+      `no version of the plugin passed its check. ${failure}. ${install.version}: ${unusable}. Run in ${deps.cwd}: ${manual}`,
+    );
+  }
+  return { failure };
 }
 
 export interface PluginUpdateResult {
@@ -217,8 +274,7 @@ export function updatePluginBeforeUp(deps: HierarchyDeps): PluginUpdateResult {
     deps.log(`warning: plugin not updated: ${setting.problem}`);
     return {};
   }
-  const refreshProblem = refreshMarketplace(deps, install.marketplace);
-  const latest = marketplaceVersion(deps, install.marketplace);
+  const { latest, refreshProblem } = checkMarketplace(deps, install.marketplace);
   const problems = refreshProblem ? [refreshProblem] : [];
   if (latest === undefined) problems.push(`marketplace '${install.marketplace}' cannot be read`);
   if (latest === undefined || !isNewerVersion(latest, install.version)) {
@@ -235,45 +291,15 @@ export function updatePluginBeforeUp(deps: HierarchyDeps): PluginUpdateResult {
     return {};
   }
 
-  const command = ['plugin', 'update', install.id, '--scope', install.scope];
-  const r = deps.run(deps.claudeBin, command, { cwd: deps.cwd, timeoutMs: UPDATE_TIMEOUT_MS });
-  const after = findPluginInstall(deps);
-  let failure: string | undefined;
-  if (r.status !== 0) failure = `claude plugin update failed: ${firstLine(r)}`;
-  else if (!after || !isNewerVersion(after.version, install.version)) {
-    failure = `claude plugin update left the install at ${after?.version ?? 'nothing'}`;
-  } else {
-    const unproven = proveInstall(deps, after.installPath);
-    if (unproven) failure = `${after.version} failed its check: ${unproven}`;
-  }
-
-  if (failure === undefined) {
+  const result = applyPluginUpdate(deps, install);
+  if ('failure' in result) {
     deps.log(
-      `plugin updated ${install.version} -> ${after!.version} (turn updates off with hierarchy.autoUpdate: false in .ai-sdlc/pr-lifecycle.yaml)`,
+      `warning: plugin not updated to ${latest}, starting with ${install.version}: ${[...problems, result.failure].join('; ')}`,
     );
-    // A repository that builds its own pipeline-cli never runs the plugin's copy (AISDLC-1001).
-    return existsSync(path.join(deps.cwd, 'pipeline-cli', 'src'))
-      ? {}
-      : { binPath: installedCli(after!.installPath) };
-  }
-
-  const manual = `claude ${command.join(' ')}`;
-  let unusable: string | undefined;
-  try {
-    if (JSON.stringify(after?.record) !== JSON.stringify(install.record)) {
-      restoreRecord(deps, install);
-    }
-    unusable = proveInstall(deps, install.installPath);
-  } catch (err) {
-    unusable = `it could not be restored: ${(err as Error).message}`;
-  }
-  if (unusable) {
-    throw new Error(
-      `no version of the plugin passed its check. ${failure}. ${install.version}: ${unusable}. Run in ${deps.cwd}: ${manual}`,
-    );
+    return {};
   }
   deps.log(
-    `warning: plugin not updated to ${latest}, starting with ${install.version}: ${[...problems, failure].join('; ')}`,
+    `plugin updated ${install.version} -> ${result.after.version} (turn updates off with hierarchy.autoUpdate: false in .ai-sdlc/pr-lifecycle.yaml)`,
   );
-  return {};
+  return builtInRepo(deps) ? {} : { binPath: installedCli(result.after.installPath) };
 }

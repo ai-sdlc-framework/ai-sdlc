@@ -2352,6 +2352,16 @@ failed preflight, a failed command, a run that times out (the cast is kept for i
 nothing is rendered), a beat missing from the beats file, a cut outside 30 to 60 seconds, a failed
 render step, or a video over 4 MB.
 
+### `auto-update`
+
+The watchdog job starts this; it is not for hand use. It updates the plugin and restarts the
+sessions between tasks, as described under
+[Restarting after a plugin upgrade](#restarting-after-a-plugin-upgrade).
+
+```bash
+cli-hierarchy auto-update run --board-dir /absolute/path/to/.ai-sdlc/dispatch
+```
+
 ### `watchdog`
 
 The gap watchdog (RFC-0064, AISDLC-1523; operator runbook: [`gap-watchdog-runbook.md`](gap-watchdog-runbook.md)). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It makes only the repairs of the closed catalogue under 'The repair catalogue' below and restarts nothing; its one message is the planner report described under 'The planner report' below. The operating-system job that runs it is described under 'The watchdog job' below.
@@ -2931,6 +2941,39 @@ for any session, `cli-hierarchy restart <name>` (or `restart --all`) from the di
 planner session, which keeps inflight manifests on the board;
 `clear` does not reload the plugin. `down` returns inflight manifests to `queue/`, so the
 restart loses no queued work, but finish or accept the loss of any task in flight first.
+
+### A running hierarchy updates itself (AISDLC-1996)
+
+The watchdog job checks every 5 minutes and starts `cli-hierarchy auto-update run` as a separate
+process. No model takes part. An update is due when the marketplace offers a newer version than the
+project's install, or when a running session started before that install was last written (another
+project may have updated a shared user install). The steps are:
+
+1. Install the new version and prove it while the old sessions still run. A version that fails stops
+   here: no session is stopped and no hold is set.
+2. Set a hold `by: auto-update` that names both versions.
+3. Wait until no task is in flight. No executor is stopped while it holds a task.
+4. Restart dispatch, the executors, the reconcile scheduler and the webhook receiver, reload the
+   watchdog job, and restart the planner last.
+5. Check that the dispatch module reported loaded after the restart.
+6. Release the hold.
+
+- **Holds.** A hold of the operator, the planner or a canary stays as it is; the update runs under
+  it. A budget hold is replaced, because the pacer sets it again. Only a hold `by: auto-update` is
+  released. Running `cli-hierarchy resume` on that hold stops the update.
+- **Long tasks.** After 3 hours with a task in flight the hold is released. The update then runs when
+  nothing is in flight, and no new hold is set for 24 hours.
+- **Planner.** The restart rules of `restart <planner>` apply (busy, an open operator question, no
+  proven handoff). A refused planner keeps running and is tried again at each check; the hold does
+  not wait for it. A planner with no rotation request counts as unproven.
+- **Failures.** The hold is released, the planner gets one notice, and that version is not tried
+  again for 24 hours. A success is one line of information. `status` shows the step or the last
+  result, `<board>/auto-update.json` holds the state and `<board>/auto-update.log` the log. A run
+  that was cut off is finished or ended by a later run.
+- **Turn it off** with `hierarchy.autoUpdate: false` in `.ai-sdlc/pr-lifecycle.yaml`, committed on
+  `origin/main` (the setting is on when absent, and an invalid file or value updates nothing). The
+  watchdog job must be installed: without launchd nothing starts the check unless you schedule the
+  watchdog yourself.
 
 ## Troubleshooting
 

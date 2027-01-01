@@ -234,6 +234,7 @@ Commands:
   check-repo      Exit 0 only when the working directory is this roster's repository
   service         The local control service as an operating-system job (service install|remove|status)
   watchdog        Evaluate the hand-off table, write the gap report and make the repairs of the closed catalogue (watchdog run --board-dir <absolute path>)
+  auto-update     The plugin update the watchdog job starts between tasks (auto-update run --board-dir <path>); off with hierarchy.autoUpdate: false
 
 Options for up:
   --executors <n>          Deprecated: standing executors, 0 to 5 (default 0); dispatch spawns one per task
@@ -978,6 +979,8 @@ export async function runHierarchyCli(
         const { watchdogJobInstalled, watchdogStaleLine } =
           await import('../hierarchy/watchdog-job.js');
         const { formatChannelStatus } = await import('../hierarchy/watchdog-channel.js');
+        const { formatAutoUpdateStatus, readAutoUpdateState } =
+          await import('../hierarchy/auto-update.js');
         const { formatStatus, hasStuckViolation, hierarchyStatus, recentGhCalls } =
           await import('../hierarchy/status.js');
         const { prefetchStatusReads } = await import('../hierarchy/status-prefetch.js');
@@ -1030,6 +1033,9 @@ export async function runHierarchyCli(
               ...(slowWatchdog ? { watchdogSlowRuns: slowWatchdog } : {}),
               ...(slots.length > 0 ? { verifySlots: slots } : {}),
               ...(slow.length > 0 ? { slowSpans: slow } : {}),
+              ...(formatAutoUpdateStatus(deps.boardDir)
+                ? { autoUpdate: readAutoUpdateState(deps.boardDir) }
+                : {}),
             }),
           );
         } else {
@@ -1038,6 +1044,8 @@ export async function runHierarchyCli(
           for (const line of formatHeldPrs(heldPrs, deps.now().getTime())) deps.log(line);
           for (const line of formatWatchdogStatus(deps.boardDir, deps.now())) deps.log(line);
           for (const line of formatChannelStatus(deps.boardDir)) deps.log(line);
+          const updating = formatAutoUpdateStatus(deps.boardDir);
+          if (updating) deps.log(updating);
           for (const line of formatBoardBackupStatus(backupDirFor(deps.cwd), deps.now()))
             deps.log(line);
           for (const line of formatScheduledRestartStatus(
@@ -1298,6 +1306,21 @@ export async function runHierarchyCli(
         process.stderr.write('cli-hierarchy service: usage: service install|remove|status\n');
         return 2;
       }
+      // AISDLC-1996: started by the watchdog job. Not for hand use.
+      case 'auto-update': {
+        const { boardDirProblem } = await import('../hierarchy/watchdog.js');
+        const { runAutoUpdate } = await import('../hierarchy/auto-update.js');
+        const { atRepositoryRoot } = await import('../hierarchy/up.js');
+        const problem = boardDirProblem(flags['board-dir']);
+        if (argv[1] !== 'run' || problem) {
+          process.stderr.write(
+            `cli-hierarchy auto-update: ${problem ?? 'usage: auto-update run --board-dir <absolute path>'}\n`,
+          );
+          return 2;
+        }
+        await runAutoUpdate(atRepositoryRoot(deps, 'auto-update'));
+        return 0;
+      }
       case 'watchdog': {
         const { boardDirProblem, runWatchdogLocked } = await import('../hierarchy/watchdog.js');
         const { createRepairActuators } = await import('../hierarchy/watchdog-actuators.js');
@@ -1343,6 +1366,15 @@ export async function runHierarchyCli(
           now: deps.now(),
           env: deps.env,
         });
+        // AISDLC-1996: the plugin update runs detached, so this run stays short.
+        if (extras.detachTickJobs) {
+          const { startAutoUpdate } = await import('../hierarchy/auto-update.js');
+          const { spawnTickJob } = await import('../hierarchy/tick-jobs.js');
+          startAutoUpdate(
+            { ...deps, boardDir: flags['board-dir'] as string },
+            typeof extras.detachTickJobs === 'function' ? extras.detachTickJobs : spawnTickJob,
+          );
+        }
         deps.log(
           `watchdog: ${report.rows.length} row(s) evaluated in ${report.durationMs}ms, ${report.openGaps} open gap(s)`,
         );
