@@ -85,7 +85,11 @@ const DETAILS: Record<string, Stop[]> = {
       name: 'conversation',
       open: async (p) => {
         await click(p, 'AISDLC-3, attempt 2');
-        await p.getByText('Read dispatch/board.ts').waitFor();
+        // The live state of the running attempt repeats the last entry, so name the list.
+        await p
+          .getByRole('list', { name: 'Conversation' })
+          .getByText('Read dispatch/board.ts')
+          .waitFor();
       },
     },
     {
