@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1990
 title: 'chore(review): pause the staged shadow review until it can cover large changes and deleted files'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-31'
 labels:
@@ -33,11 +33,39 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 `.ai-sdlc/review-config.yaml` has no `reviewerSet` key, and the comment names AISDLC-1991.
-- [ ] #2 The PR body shows the output of the reviewer-set classifier for a backlog task with the new file content: the same gating reviewers as before and no staged run.
-- [ ] #3 The diff touches only that file and this task file.
+- [x] #1 `.ai-sdlc/review-config.yaml` has no `reviewerSet` key, and the comment names AISDLC-1991.
+- [x] #2 The PR body shows the output of the reviewer-set classifier for a backlog task with the new file content: the same gating reviewers as before and no staged run.
+- [x] #3 The diff touches only that file and this task file.
 
 ## Context
 
 - DEC-0149 (staged leaves never gate). AISDLC-679 owns the comparison and the switch decision and stays open.
 - **Known effect, seen in AISDLC-1971.** Callers with no source kind, or one that is not backlog, get the set derived from the diff instead of always three reviewers. Changes to the trust chain still get three.
+
+## Final Summary
+
+## Summary
+
+Removed `reviewerSet: staged` from `.ai-sdlc/review-config.yaml`, which pauses the staged shadow review; the new comment names AISDLC-1991 as the task that turns it on again. Draft PR #4595 is open, with before and after reviewer-set classifier output in the body.
+
+## Changes
+
+- .ai-sdlc/review-config.yaml
+- backlog/tasks/AISDLC-1990 - pause the staged shadow review again.md
+
+## Design decisions
+
+The gating reviewers for backlog tasks are unchanged. For source kinds other than backlog, an ordinary diff now gets two reviewers (correctness and security) instead of three, because the configured `staged` used to fall back to `three`, which forced the three-reviewer set. AISDLC-1971 had the same effect, the task context acknowledges it, and the PR body states it. Trust-chain diffs still get three. The commit and PR use the scope `pipeline-cli` because commitlint rejects `review`. The task file change is status only (In Progress); it was not moved to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (4417 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
