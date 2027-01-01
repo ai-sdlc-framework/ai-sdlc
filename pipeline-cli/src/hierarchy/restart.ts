@@ -517,16 +517,21 @@ export function restartWebhookReceiver(deps: HierarchyDeps): boolean {
  * `restart --all`: stop and start the reconcile scheduler and, when a secret is set, the webhook
  * receiver, so both run the installed code. A failure is a warning naming the process (AISDLC-1272).
  */
-function restartDispatchServices(deps: HierarchyDeps): void {
+function restartDispatchServices(
+  deps: HierarchyDeps,
+  onError: (name: string, error: string) => void = () => {},
+): void {
   try {
     restartScheduler(deps);
   } catch (err) {
     deps.log(`warning: reconcile scheduler not restarted: ${(err as Error).message}`);
+    onError('reconcile scheduler', (err as Error).message);
   }
   try {
     restartWebhookReceiver(deps);
   } catch (err) {
     deps.log(`warning: webhook receiver not restarted: ${(err as Error).message}`);
+    onError('webhook receiver', (err as Error).message);
   }
 }
 
@@ -552,12 +557,18 @@ export interface RestartAllResult {
  * One failure does not stop the rest.
  */
 export async function hierarchyRestartAll(
-  opts: { waitSec?: number; callerName?: string; includePlanner?: boolean },
+  opts: {
+    waitSec?: number;
+    callerName?: string;
+    includePlanner?: boolean;
+    /** Told when the scheduler or the receiver could not be restarted (AISDLC-1996). */
+    onServiceError?: (name: string, error: string) => void;
+  },
   deps: HierarchyDeps,
 ): Promise<RestartAllResult> {
   const { roster } = readRosterChecked(deps.boardDir);
   const out: RestartAllResult = { restarted: [], deferred: [], failed: [], skipped: [] };
-  restartDispatchServices(deps);
+  restartDispatchServices(deps, opts.onServiceError);
   // The calling session cannot restart itself without killing this command; leave it for another session.
   const dispatch = roster.sessions.filter((e) => {
     if (e.role !== 'operator-dispatch') return false;
