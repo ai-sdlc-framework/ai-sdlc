@@ -91,6 +91,14 @@ describe('every view uses the design system (no browser-default look)', () => {
       await vi.waitFor(() => expect(el.textContent).toContain('Loaded by'));
     },
     Settings: async () => undefined,
+    Runs: async (el) => {
+      await click(buttonNamed(el, 'AISDLC-1830'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Bash pnpm test'));
+      await click(buttonNamed(el, 'More'));
+      await vi.waitFor(() => expect(el.textContent).toContain('2 tests failed'));
+      await click(buttonNamed(el, 'Logs'));
+      expect(el.textContent).toContain('claimed AISDLC-1830');
+    },
     Resources: async (el) => {
       await click(el.querySelector('tbody [aria-expanded="false"]'));
       expect(el.textContent).toContain('Task AISDLC-1737');
@@ -106,6 +114,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     Worktrees: 'aisdlc-1600',
     Extensions: 'PreToolUse[Bash]',
     Settings: 'allowMerge',
+    Runs: 'AISDLC-1830',
     Resources: 'executor cap',
   };
 

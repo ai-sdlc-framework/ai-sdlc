@@ -174,6 +174,7 @@ describe('menu names', () => {
       'Knowledge',
       'Memories',
       'Sessions',
+      'Runs',
       'Worktrees',
       'Extensions',
       'Settings',

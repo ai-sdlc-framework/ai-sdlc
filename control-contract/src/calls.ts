@@ -652,7 +652,14 @@ export const calls = {
         run: runRow.extend({
           agentList: z.array(z.object({ agentId: z.string(), agentType: z.string() })),
         }),
-        logs: cursorPage(runLogRecord),
+        /** With what `cli-logs` counts beside the records (1.23.0). */
+        logs: cursorPage(runLogRecord).extend({
+          /** Matching records left out because they name no project. */
+          noProject: count.optional(),
+          skipped: z
+            .object({ missing: z.array(z.string()), malformed: count, partial: count })
+            .optional(),
+        }),
       }),
       runRefusal,
     ]),

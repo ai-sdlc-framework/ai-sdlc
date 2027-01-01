@@ -7,6 +7,7 @@ import { KnowledgeView } from './KnowledgeView.js';
 import { MemoriesView } from './MemoriesView.js';
 import { ResourcesView } from './resources/ResourcesView.js';
 import { RfcsView } from './RfcsView.js';
+import { RunsView } from './RunsView.js';
 import type { ViewProps } from './use-view.js';
 
 /** The view of a menu entry. */
@@ -24,6 +25,8 @@ export function ProjectView({ entry, ...props }: ViewProps & { entry: MenuEntry 
       return <MemoriesView {...props} />;
     case 'Sessions':
       return <SessionsView {...props} />;
+    case 'Runs':
+      return <RunsView {...props} />;
     case 'Worktrees':
       return <WorktreesView {...props} />;
     case 'Extensions':

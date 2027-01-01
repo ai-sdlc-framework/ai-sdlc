@@ -1,0 +1,91 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.runs td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.runs td:nth-child(5) {
+  white-space: normal;
+}
+
+.selected {
+  background: var(--color-surface-selected);
+}
+
+.open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.detail {
+  margin-block-start: var(--space-3);
+  min-width: 0;
+}
+
+.detailHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.log {
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log li,
+.entry {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--space-2);
+  min-width: 0;
+  align-items: baseline;
+}
+
+.time {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.who {
+  flex: 0 0 calc(var(--size-column) * 0.6);
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Transcript and log text keeps its lines and breaks a word that has no place to break. */
+.text {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

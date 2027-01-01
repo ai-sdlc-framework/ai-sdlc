@@ -232,6 +232,28 @@ const SAMPLE_EXTENSIONS: {
   }),
 ];
 
+const SAMPLE_NOTE = 'Secret redaction is best effort: it hides known shapes, not every secret.';
+
+const sampleRun = (runId: string, attempt: number, minutesAgo: number, more: object) => ({
+  runId,
+  taskId: 'AISDLC-1830',
+  attempt,
+  start: new Date(now().getTime() - minutesAgo * 60_000).toISOString(),
+  sessions: ['session-1'],
+  agents: 3,
+  transcript: 'transcript on disk',
+  outcome: 'running',
+  ...more,
+});
+const sampleRuns = [
+  sampleRun('a'.repeat(32), 1, 214, {
+    outcome: 'success',
+    end: new Date(now().getTime() - 142 * 60_000).toISOString(),
+    agents: 5,
+  }),
+  sampleRun('b'.repeat(32), 2, 72, {}),
+];
+
 const handlers: Record<string, (params: Record<string, unknown>, project: string) => unknown> = {
   'projects.list': () => ({
     projects: [{ id: 'ai-sdlc', root: '/work/ai-sdlc', available: true }],
@@ -560,6 +582,65 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     return page(board[p.state as string] ?? []);
   },
   'resources.warnings': () => ({ warnings: [] }),
+  'runs.list': () => ({
+    ok: true,
+    recordedSince: sampleRuns[0]!.start,
+    ...page(sampleRuns),
+  }),
+  'runs.show': (params) => ({
+    ok: true,
+    run: {
+      ...sampleRuns.find((r) => r.runId === params.runId)!,
+      agentList: [
+        { agentId: 'dev1', agentType: 'ai-sdlc:developer' },
+        { agentId: 'rev1', agentType: 'ai-sdlc:correctness-reviewer' },
+      ],
+    },
+    logs: {
+      ...page([
+        {
+          ts: sampleRuns[0]!.start,
+          level: 'info',
+          source: 'log/pipeline-cli',
+          component: 'pipeline-cli',
+          msg: 'claimed AISDLC-1830',
+        },
+      ]),
+      noProject: 0,
+      skipped: { missing: [], malformed: 0, partial: 0 },
+    },
+  }),
+  'runs.transcript': (params) =>
+    params.entry
+      ? {
+          ok: true,
+          note: SAMPLE_NOTE,
+          call: {
+            id: String(params.entry),
+            time: sampleRuns[1]!.start,
+            agent: 'ai-sdlc:developer:dev1',
+            tool: 'Bash',
+            input: { command: 'pnpm test' },
+            output: '2 tests failed',
+            notices: [],
+          },
+        }
+      : {
+          ok: true,
+          note: SAMPLE_NOTE,
+          state: 'ok',
+          notices: [],
+          entries: [
+            { time: sampleRuns[1]!.start, speaker: 'person', agent: 'main', text: 'Run the task' },
+            {
+              time: sampleRuns[1]!.start,
+              speaker: 'tool',
+              agent: 'ai-sdlc:developer:dev1',
+              text: 'Bash pnpm test',
+              id: 'tool1',
+            },
+          ],
+        },
   'hierarchy.heldPrs': () =>
     page([
       {
