@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1987
 title: 'fix(pipeline-cli): the staged review can cover the hunks of a deleted file'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-31'
 labels:
