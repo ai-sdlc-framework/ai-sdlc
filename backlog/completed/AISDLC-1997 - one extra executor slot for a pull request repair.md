@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1997
 title: 'feat(hierarchy): one extra executor slot for a pull request repair near the budget line'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31'
 labels:
@@ -36,17 +36,17 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 Inside the band, with one executor on new work and an open-PR repair queued, the repair starts at the next tick (test).
-- [ ] #2 Inside the band, with one executor running, queued new work does not start, whether the running one is new work or a repair (test).
-- [ ] #3 With a repair running, a second repair does not take the extra slot (test).
-- [ ] #4 With an allowance of 0, no repair starts (test).
-- [ ] #5 `executors.max` of 1, a board ceiling of 1, or no load headroom each still prevent the second executor (test per limit).
-- [ ] #6 An entry whose pull request is merged, closed or of unknown state, and an entry with only `fixesPr`, do not get the slot (test).
-- [ ] #7 The surplus step does not stop the executor in the extra slot, also before it has claimed its task (test).
-- [ ] #8 The loop canary does not start in the extra slot (test).
-- [ ] #9 `status` names the task in the extra slot, and the handoff report and `limits` show the same cap (test).
-- [ ] #10 `docs/operations/cli-hierarchy.md` describes the slot in the executor cap and cap formula sections.
-- [ ] #11 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 Inside the band, with one executor on new work and an open-PR repair queued, the repair starts at the next tick (test).
+- [x] #2 Inside the band, with one executor running, queued new work does not start, whether the running one is new work or a repair (test).
+- [x] #3 With a repair running, a second repair does not take the extra slot (test).
+- [x] #4 With an allowance of 0, no repair starts (test).
+- [x] #5 `executors.max` of 1, a board ceiling of 1, or no load headroom each still prevent the second executor (test per limit).
+- [x] #6 An entry whose pull request is merged, closed or of unknown state, and an entry with only `fixesPr`, do not get the slot (test).
+- [x] #7 The surplus step does not stop the executor in the extra slot, also before it has claimed its task (test).
+- [x] #8 The loop canary does not start in the extra slot (test).
+- [x] #9 `status` names the task in the extra slot, and the handoff report and `limits` show the same cap (test).
+- [x] #10 `docs/operations/cli-hierarchy.md` describes the slot in the executor cap and cap formula sections.
+- [x] #11 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 

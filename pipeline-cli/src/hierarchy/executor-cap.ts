@@ -7,6 +7,10 @@
  * `{ "executors": { "max": N } }`, else {@link DEFAULT_EXECUTORS_MAX}. The pacer allowance reads the
  * weekly pace of AISDLC-1072: over the line means 0, inside the hysteresis band (neither clearly
  * ahead nor clearly behind) means 1, clearly behind the line means no limit.
+ *
+ * Inside the band one extra slot exists for a repair of an open pull request (AISDLC-1997,
+ * DEC-0801). `cap` counts it only while it is in use, so every reader of `cap` stays correct
+ * for new work.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -16,6 +20,7 @@ import { budgetStatus, type BudgetStatus } from './budget.js';
 import { describeIdleCpu, MIN_IDLE_PERCENT, readIdleCpu, type IdleCpu } from './cpu-idle.js';
 import { noteInterval } from './interval-log.js';
 import { MIN_AVAILABLE_BYTES } from './preflight.js';
+import { repairSlotOf, type RepairSlot } from './repair-slot.js';
 import { readScaleCeiling } from './scale.js';
 import { configPath } from './thresholds.js';
 import type { ResourceSnapshot } from './types.js';
@@ -70,6 +75,8 @@ export interface ExecutorCap {
   /** The idle CPU the headroom used; absent when the machine was not measured. */
   idle?: IdleCpu;
   cap: number;
+  /** The extra repair slot; absent unless the pacer allows one and the machine has room for two. */
+  repairSlot?: RepairSlot;
   /** The input that set the cap (the first of the four holding the minimum). */
   winner: 'executors.max' | 'board ceiling' | 'pacer allowance' | 'load headroom';
 }
@@ -130,14 +137,17 @@ export function executorCap(
   const allowance = pacerAllowance(b);
   const idle = inputs.resources ? readIdleCpu(boardDir, nowMs) : undefined;
   const headroom = loadHeadroom(inputs.resources, inputs.live ?? 0, idle);
-  const cap = computeCap(max, allowance, ceiling, headroom);
+  const base = computeCap(max, allowance, ceiling, headroom);
+  const room = Math.min(max, ceiling ?? Number.POSITIVE_INFINITY, headroom);
+  const repairSlot = repairSlotOf(boardDir, allowance, room);
+  const cap = repairSlot?.taskId === undefined ? base : base + 1;
   const named: [ExecutorCap['winner'], number][] = [
     ['executors.max', max],
     ['board ceiling', ceiling ?? Number.POSITIVE_INFINITY],
     ['pacer allowance', allowance],
     ['load headroom', headroom],
   ];
-  const winner = (named.find(([, v]) => v <= 0) ?? named.find(([, v]) => v <= cap) ?? named[0])[0];
+  const winner = (named.find(([, v]) => v <= 0) ?? named.find(([, v]) => v <= base) ?? named[0])[0];
   return {
     max,
     ...(ceiling === undefined ? {} : { ceiling }),
@@ -146,6 +156,7 @@ export function executorCap(
     ...(idle ? { idle } : {}),
     cap,
     winner,
+    ...(repairSlot ? { repairSlot } : {}),
   };
 }
 
@@ -161,5 +172,5 @@ export function noteExecutorLimit(boardDir: string, c: ExecutorCap, at: Date): v
 /** The `EXECUTOR CAP` line of `status`: the cap, all four inputs and the winner. */
 export function formatExecutorCap(c: ExecutorCap): string {
   const show = (n: number): string => (Number.isFinite(n) ? String(n) : 'unlimited');
-  return `EXECUTOR CAP ${c.cap} (executors.max ${c.max}, board ceiling ${c.ceiling ?? 'none'}, pacer allowance ${show(c.allowance)}, load headroom ${show(c.headroom)}${c.idle ? `, ${describeIdleCpu(c.idle)}` : ''}; limited by ${c.winner})`;
+  return `EXECUTOR CAP ${c.cap} (executors.max ${c.max}, board ceiling ${c.ceiling ?? 'none'}, pacer allowance ${show(c.allowance)}, load headroom ${show(c.headroom)}${c.idle ? `, ${describeIdleCpu(c.idle)}` : ''}; limited by ${c.winner}${c.repairSlot?.taskId ? `; extra repair slot: ${c.repairSlot.taskId}` : ''})`;
 }
