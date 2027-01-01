@@ -73,6 +73,7 @@ describe('pacer allowance and cap', () => {
       headroom: Infinity,
       cap: 1,
       winner: 'pacer allowance',
+      repairSlot: { open: true },
     });
     expect(executorCap(dir, 0, {}).cap).toBe(3);
   });

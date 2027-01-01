@@ -15,6 +15,7 @@ import { collectVerdicts, peekQueueOrder, readQueuedManifest } from '../dispatch
 import type { DispatchVerdict } from '../dispatch/types.js';
 import { clearDownFailure, DOWN_FAILURE_NOTICE_AT, recordDownFailure } from './down-failures.js';
 import { listInflight } from './inflight.js';
+import { isOpenPrRepair, type RepairSlot } from './repair-slot.js';
 import { readRosterChecked } from './roster.js';
 import { readStartRecord } from './start-record.js';
 import type { RosterEntry } from './types.js';
@@ -32,6 +33,8 @@ export interface EphemeralDeps {
   sessionGone?: (entry: RosterEntry) => boolean;
   /** Maximum number of live dynamic executors, given how many are live now (the load headroom counts them). */
   cap: (live?: number) => number;
+  /** The extra repair slot beside {@link cap} (AISDLC-1997); absent when there is none. */
+  repairSlot?: (live?: number) => RepairSlot | undefined;
 }
 
 /** Why the tick downed an executor: its verdict, surplus above the cap, or its session is gone. */
@@ -217,8 +220,12 @@ export async function spawnForEligibleClaims(
   out: EphemeralReport,
 ): Promise<void> {
   const live = dynamicExecutors(boardDir);
-  let slots = deps.cap(live.length) - live.length;
-  if (slots <= 0) return;
+  const cap = deps.cap(live.length);
+  // AISDLC-1997: at cap one, a second executor may start, for an open-PR repair only.
+  let repairMayStart = deps.repairSlot?.(live.length)?.open === true;
+  const limit = repairMayStart ? Math.max(cap, 2) : cap;
+  let running = live.length;
+  if (running >= limit) return;
   const liveTasks = new Set(live.map((e) => e.taskId));
   // AISDLC-1121: a spawned executor claims as an in-session agent; a task it cannot claim would
   // cost a session start for a refused claim, so it is skipped here and reported once.
@@ -241,15 +248,19 @@ export async function spawnForEligibleClaims(
     if (sequenceGroup && liveTasks.has(taskId.toUpperCase())) startedGroups.add(sequenceGroup);
   }
   for (const { taskId, sequenceGroup } of claimable) {
-    if (slots <= 0) break;
+    if (running >= limit) break;
     if (sequenceGroup && !liveTasks.has(taskId.toUpperCase()) && startedGroups.has(sequenceGroup)) {
       continue;
     }
     if (liveTasks.has(taskId.toUpperCase())) continue;
+    const repair = repairMayStart && isOpenPrRepair(boardDir, taskId);
+    if (running >= cap && !repair) continue;
     try {
       await deps.spawn(taskId);
       out.spawned.push(taskId);
-      slots -= 1;
+      running += 1;
+      // One repair at a time: once one runs, the extra slot is shut.
+      if (repair) repairMayStart = false;
       if (sequenceGroup) startedGroups.add(sequenceGroup);
     } catch (err) {
       out.spawnErrors.push({ taskId, error: err instanceof Error ? err.message : String(err) });
@@ -259,7 +270,7 @@ export async function spawnForEligibleClaims(
 
 /**
  * AISDLC-1083: down the surplus above the cap, only executors named in `idle` (no inflight
- * task). Returns how many were downed.
+ * task), never the one in the extra repair slot (AISDLC-1997). Returns how many were downed.
  */
 export async function downIdleSurplus(
   boardDir: string,
@@ -271,10 +282,11 @@ export async function downIdleSurplus(
     (e) => !out.downed.some((d) => d.name === e.name && d.ok),
   );
   let surplus = live.length - deps.cap(live.length);
+  const repairing = deps.repairSlot?.(live.length)?.taskId;
   let n = 0;
   for (const entry of live) {
     if (surplus <= 0) break;
-    if (!idle.has(entry.name)) continue;
+    if (!idle.has(entry.name) || entry.taskId === repairing) continue;
     await downOne(boardDir, deps, entry, 'surplus', out);
     surplus -= 1;
     n += 1;

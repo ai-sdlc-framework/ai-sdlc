@@ -31,6 +31,7 @@ import { VERSION_BEHIND_MS, readUpdateState, versionGap } from './self-update-st
 import { HOST_WARNINGS_FILE, hostWarningDetail, readOpenHostWarnings } from './host-warnings.js';
 import { readPermissionBlocked } from './permission-blocked.js';
 import { describeIdleCpu } from './cpu-idle.js';
+import { dynamicExecutors } from './ephemeral-tick.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
 import { hostTickStale } from './host-liveness.js';
 import { judgmentLiveness } from './judgment-liveness.js';
@@ -106,7 +107,8 @@ export function capAndUsage(ctx: WatchdogContext): {
   }
   const cap = executorCap(ctx.boardDir, ctx.now.getTime(), ctx.env, budget, {
     resources: load,
-    live: inflight,
+    // A started executor counts before it claims, as `status` and `limits` count it.
+    live: Math.max(inflight, dynamicExecutors(ctx.boardDir).length),
   });
   const allowance = pacerAllowance(budget);
   const usage = !budget

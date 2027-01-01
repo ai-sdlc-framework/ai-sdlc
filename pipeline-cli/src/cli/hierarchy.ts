@@ -2242,6 +2242,8 @@ export async function runHierarchyCli(
                       timer.cap(c);
                       return c.cap;
                     },
+                    // AISDLC-1997: the extra slot for an open-PR repair.
+                    repairSlot: (live) => spawnCap(deps)(live ?? 0).repairSlot,
                   },
                 }),
             // AISDLC-1243: a failed verdict whose task landed anyway is retired.
