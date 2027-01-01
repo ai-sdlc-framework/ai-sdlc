@@ -110,8 +110,9 @@ const entry = (role: RosterEntry['role'], startedAt: number = START - HOUR): Ros
   status: 'running',
 });
 
-const roster = (...sessions: RosterEntry[]): void =>
+const roster = (...sessions: RosterEntry[]): void => {
   writeRoster(board, { schemaVersion: 'v1', sessions });
+};
 
 const inflight = path.join('inflight', 'AISDLC-1.dispatch.json');
 const claim = (): void => json(path.join(board, inflight), {});
@@ -146,7 +147,7 @@ beforeEach(() => {
   offer('0.60.0');
   setInstall('0.58.0', START - 2 * HOUR);
   roster(entry('planner'), entry('operator-dispatch'));
-  deps = {
+  const fake: Partial<HierarchyDeps> = {
     cwd: root,
     boardDir: board,
     userSettingsFile: path.join(claude, 'settings.json'),
@@ -178,8 +179,8 @@ beforeEach(() => {
       if (file === 'tmux' && args[0] === 'list-windows') return ok();
       return ok();
     },
-  } as unknown as HierarchyDeps;
-  deps.run = withWindows(deps.run);
+  };
+  deps = { ...(fake as HierarchyDeps), run: withWindows(fake.run!) };
   ops = {
     restartSessions: async (d) => {
       events.push(`sessions ${path.basename(path.resolve(d.binPath!, '../../../../..'))}`);
