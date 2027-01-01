@@ -17,7 +17,9 @@
  * Slots are given in arrival order (AISDLC-1894): a shared acquirer leaves a ticket in
  * `verify-slots/queue/` and takes a slot only when no live ticket is older than its own. The
  * ticket is removed once the slot is taken or the wait is refused; a ticket whose process has
- * ended is removed by the callers behind it. The exclusive marker does not queue.
+ * ended is removed by the callers behind it. The exclusive marker does not queue. The task a
+ * ticket waits for is kept beside the queue, in `verify-slots/queue-tasks/<ticket>`: the ticket's
+ * own content is compared as a start time by every build on the host, so it cannot carry more.
  *
  * No caller waits forever (AISDLC-1413): the wait is bounded by `maxWaitMs`, the holder is
  * logged when the wait starts and every `WAIT_LOG_INTERVAL_MS`, and a refusal names the holder.
@@ -173,6 +175,10 @@ function exclusiveDir(root: string): string {
 
 function queueDir(root: string): string {
   return join(slotsDir(root), 'queue');
+}
+
+function queueTaskDir(root: string): string {
+  return join(slotsDir(root), 'queue-tasks');
 }
 
 function defaultAlive(pid: number): boolean {
@@ -373,8 +379,55 @@ function enqueue(root: string, me: Me, ctx: Ctx): string {
   const arrived = String(ctx.now()).padStart(15, '0');
   const seq = String(ticketSeq++).padStart(9, '0');
   const name = `${arrived}-${seq}-${me.pid}`;
+  if (me.taskId) {
+    try {
+      mkdirSync(queueTaskDir(root), { recursive: true });
+      writeFileSync(join(queueTaskDir(root), name), me.taskId);
+    } catch {
+      // only the live view reads it
+    }
+  }
   writeFileSync(join(queueDir(root), name), me.startTime ?? '');
   return name;
+}
+
+function dequeue(root: string, ticket: string): void {
+  rmSync(join(queueDir(root), ticket), { force: true });
+  rmSync(join(queueTaskDir(root), ticket), { force: true });
+}
+
+/** True when the process that left a ticket still runs. */
+function ticketLive(name: string, startTime: string, ctx: Ctx): boolean {
+  const pid = Number(name.slice(name.lastIndexOf('-') + 1));
+  if (!ctx.alive(pid)) return false;
+  const current = startTime ? ctx.startTimeOf(pid) : null;
+  return current === null || current === startTime;
+}
+
+/** When the oldest live ticket of a task joined the queue, or undefined. Read only. */
+export function queuedSince(
+  root: string,
+  taskId: string,
+  deps: Pick<VerifySlotDeps, 'isAlive' | 'startTimeOf'> = {},
+): number | undefined {
+  const ctx = context(deps);
+  let names: string[];
+  try {
+    names = readdirSync(queueDir(root)).sort();
+  } catch {
+    return undefined;
+  }
+  for (const name of names) {
+    try {
+      const task = readFileSync(join(queueTaskDir(root), name), 'utf8');
+      if (task.toUpperCase() !== taskId.toUpperCase()) continue;
+      const startTime = readFileSync(join(queueDir(root), name), 'utf8');
+      if (ticketLive(name, startTime, ctx)) return Number(name.slice(0, name.indexOf('-')));
+    } catch {
+      // no task recorded, or it left the queue
+    }
+  }
+  return undefined;
 }
 
 /** Live tickets older than `ticket`; a ticket whose process has ended is removed. */
@@ -382,20 +435,14 @@ function waitersAhead(root: string, ticket: string, ctx: Ctx): number {
   let ahead = 0;
   for (const name of readdirSync(queueDir(root))) {
     if (name >= ticket) continue;
-    const file = join(queueDir(root), name);
-    const pid = Number(name.slice(name.lastIndexOf('-') + 1));
     let startTime: string;
     try {
-      startTime = readFileSync(file, 'utf8');
+      startTime = readFileSync(join(queueDir(root), name), 'utf8');
     } catch {
       continue; // left the queue between readdir and read
     }
-    const current = startTime && ctx.alive(pid) ? ctx.startTimeOf(pid) : null;
-    if (!ctx.alive(pid) || (current !== null && current !== startTime)) {
-      rmSync(file, { force: true });
-    } else {
-      ahead++;
-    }
+    if (ticketLive(name, startTime, ctx)) ahead++;
+    else dequeue(root, name);
   }
   return ahead;
 }
@@ -557,7 +604,7 @@ async function acquireShared(
       );
     }
   } finally {
-    rmSync(join(queueDir(root), ticket), { force: true });
+    dequeue(root, ticket);
   }
 }
 

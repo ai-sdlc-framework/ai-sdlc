@@ -14,6 +14,7 @@ import { mainCheckout, parseSince } from '../cli/logs.js';
 import { now as clockNow } from '../clock.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import { loadSources, selectTimeline, type TimelineRecord } from '../telemetry/timeline.js';
+import { readRunLive, type LiveSources, type RunLive } from './live.js';
 import { resolveRunsDir, type Run } from './record.js';
 import {
   clean,
@@ -65,6 +66,8 @@ export function selectRuns(
 
 export interface RunDetail extends RunRow {
   agentList: Array<{ agentId: string; agentType: string }>;
+  /** Only while the run is running. */
+  live?: RunLive;
 }
 
 /** What `cli-runs show` prints for one run. */
@@ -73,6 +76,7 @@ export function describeRun(
   runs: readonly Run[],
   inflight: ReadonlySet<string>,
   reader: ReaderEnv,
+  sources: LiveSources,
 ): RunDetail {
   const found = numberedRuns(runs, run.project).find((n) => n.run.runId === run.runId);
   const row = toRow(run, found?.attempt ?? 1, inflight, reader);
@@ -80,7 +84,11 @@ export function describeRun(
     agentId: a.agentId,
     agentType: a.agentType ?? 'agent',
   }));
-  return { ...row, agentList: agents };
+  const live =
+    row.outcome === 'running'
+      ? readRunLive(run, { ...reader, ...sources, window: runWindow(run, runs) })
+      : undefined;
+  return { ...row, agentList: agents, ...(live ? { live } : {}) };
 }
 
 export interface RunsTarget extends ReaderEnv {
@@ -198,7 +206,10 @@ export function readRunDetail(
   const ctx = context(target);
   const run = findRun(ctx, query.runId);
   if ('ok' in run) return run;
-  const detail = describeRun(run, ctx.runs, inflightRunIds(ctx.boardDir), ctx.reader);
+  const detail = describeRun(run, ctx.runs, inflightRunIds(ctx.boardDir), ctx.reader, {
+    root: ctx.root,
+    boardDir: ctx.boardDir,
+  });
   const logs = logPage(ctx, run, query.logCursor, query.logLimit);
   return {
     ok: true as const,

@@ -221,7 +221,7 @@ describe('redaction (AC6)', () => {
 describe('a client of the previous minor version (AC7)', () => {
   it('connects and reads: the major is the same and only calls were added', async () => {
     const meta = await client.call('meta', {});
-    expect(meta.contractVersion).toBe('1.23.0');
+    expect(meta.contractVersion).toBe('1.24.0');
     expect(majorOf('1.21.0')).toBe(CONTRACT_MAJOR);
     expect(majorOf(meta.contractVersion)).toBe(majorOf('1.21.0'));
     await expect(client.connect()).resolves.toBeDefined();
