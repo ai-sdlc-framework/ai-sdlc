@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1981
 title: 'fix(pipeline-cli): the Codex developer has no MCP server, and the driver ends cleanly on timeout and hook failure'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-31'
 labels:
