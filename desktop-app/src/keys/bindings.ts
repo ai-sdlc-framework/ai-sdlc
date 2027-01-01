@@ -40,6 +40,9 @@ export interface Binding {
   action: Action;
 }
 
+/** The most menu entries a bare digit opens. */
+export const MAX_VIEW_KEYS = 10;
+
 /** The most projects reachable by Cmd+digit. */
 export const MAX_PROJECT_KEYS = 9;
 
@@ -93,9 +96,10 @@ export const BINDINGS: readonly Binding[] = [
     label: 'Back to the previous view',
     action: { kind: 'back' },
   },
-  ...MENU_ENTRIES.map((entry, index): Binding => ({
+  // Keys 1 to 9, then 0 for the tenth entry (DEC-0788); a later entry has none.
+  ...MENU_ENTRIES.slice(0, MAX_VIEW_KEYS).map((entry, index): Binding => ({
     id: `view-${index + 1}`,
-    key: String(index + 1),
+    key: String((index + 1) % 10),
     scope: 'single',
     group: 'Views',
     label: `Open ${entry}`,
@@ -170,8 +174,9 @@ export const bindingById = (id: string): Binding => {
   return b;
 };
 
-/** The binding of the view with this index, for the hint on its menu entry. */
-export const viewBinding = (index: number): Binding => bindingById(`view-${index + 1}`);
+/** The binding of the view with this index, for the hint on its menu entry; none past the tenth. */
+export const viewBinding = (index: number): Binding | undefined =>
+  BINDINGS.find((b) => b.action.kind === 'view' && b.action.index === index);
 /** The binding of the project at this position, or undefined past the ninth. */
 export const projectBinding = (index: number): Binding | undefined =>
   BINDINGS.find((b) => b.action.kind === 'project' && b.action.index === index);

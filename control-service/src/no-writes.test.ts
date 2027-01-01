@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,6 +15,8 @@ const MAIN = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 let fx: Fixture;
 beforeAll(() => {
   fx = createFixture();
+  // Something for the extension calls to list, there before the first snapshot.
+  writeFileSync(path.join(fx.root, 'CLAUDE.md'), 'rules\n');
 });
 afterAll(() => removeTmpDirs());
 
@@ -79,6 +81,14 @@ describe('the service process changes no file under the project (AC8)', () => {
     for (const name of readCallNames) {
       const answer = await client.call(name, requests[name] as never);
       if (name.startsWith('runs.')) expect(answer, name).toMatchObject({ ok: true });
+    }
+    // A show of a real item of each listed kind, not only of the unknown id above (AISDLC-1910).
+    const listed = await client.call('extensions.list', {});
+    if (!listed.ok) throw new Error(listed.reason);
+    expect(listed.items.length).toBeGreaterThan(0);
+    for (const item of listed.items) {
+      const shown = await client.call('extensions.show', { kind: item.kind, id: item.id });
+      expect(shown.ok).toBe(true);
     }
     // The one write the service makes on its own account: the registry, under its config dir.
     const addResult = await client.call('projects.add', { root: added.root });

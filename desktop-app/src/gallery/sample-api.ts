@@ -186,6 +186,52 @@ const sampleStructure = {
   ],
 };
 
+const extension = (
+  kind: string,
+  name: string,
+  source: 'project' | 'user' | 'plugin',
+  mark: string,
+  more: Record<string, unknown> = {},
+) => ({
+  id: `${kind}-${name}-${source}`.replace(/[^a-z0-9]+/gi, '-'),
+  kind,
+  name,
+  source,
+  file:
+    source === 'user' ? `/home/sample/.claude/${kind}s/${name}` : `/work/ai-sdlc/.claude/${name}`,
+  route: source === 'user' ? 'user-file' : source === 'plugin' ? 'read-only' : 'pull-request',
+  ...(source === 'plugin'
+    ? {
+        reason: 'plugin files are read-only: an update would discard an edit',
+        plugin: 'ai-sdlc@local',
+      }
+    : {}),
+  mark,
+  ...more,
+});
+
+/** One item of each of the seven kinds, with all four marks and one ignored project file. */
+const SAMPLE_EXTENSIONS: {
+  id: string;
+  kind: string;
+  name: string;
+  source: string;
+  plugin?: string;
+}[] = [
+  extension('plugin', 'ai-sdlc@local', 'user', 'in use'),
+  extension('agent', 'developer', 'project', 'in use'),
+  extension('skill', 'audit', 'user', 'replaced'),
+  extension('command', 'ai-sdlc:execute', 'plugin', 'in use'),
+  extension('hook', 'PreToolUse[Bash]', 'project', 'switched off'),
+  extension('rule', 'CLAUDE.md', 'project', 'in use'),
+  extension('mcp', 'backlog', 'project', 'not known', {
+    file: '/work/ai-sdlc/.mcp.json',
+    route: 'read-only',
+    reason: 'git ignores this file, so no pull request can carry a change',
+    ignored: true,
+  }),
+];
+
 const handlers: Record<string, (params: Record<string, unknown>, project: string) => unknown> = {
   'projects.list': () => ({
     projects: [{ id: 'ai-sdlc', root: '/work/ai-sdlc', available: true }],
@@ -645,6 +691,27 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
       ],
       problems: [],
     };
+  },
+  'extensions.list': (p) => {
+    const query = String(p.query ?? '').toLowerCase();
+    const items = SAMPLE_EXTENSIONS.filter(
+      (e) =>
+        (!p.kind || e.kind === p.kind) &&
+        [e.name, e.source, e.plugin ?? ''].some((v) => v.toLowerCase().includes(query)),
+    );
+    return { ok: true, ...offsetPage(items), problems: [] };
+  },
+  'extensions.show': (p) => {
+    const item = SAMPLE_EXTENSIONS.find((e) => e.id === p.id);
+    return item
+      ? {
+          ok: true,
+          item,
+          text: `---\nname: ${item.name}\n---\n\n# ${item.name}\n\nSample text. <script>alert(1)</script> [a link](https://example.com)`,
+          truncated: false,
+          problems: [],
+        }
+      : { ok: false, reason: `no ${String(p.kind)} has this id` };
   },
   'config.files': () => ({
     ok: true,

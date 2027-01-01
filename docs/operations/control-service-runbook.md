@@ -155,6 +155,20 @@ Environment values are those of the service process. A session started with anot
 
 Disk use is what the last disk report measured (`disk-report.json` on the board, refreshed by the dispatch tick).
 
+## Extensions (contract 1.22.0)
+
+The Extensions entry of the desktop app, between Worktrees and Settings, lists what a session of the selected project loads: plugins, agents, skills, commands, hooks, rules and MCP servers ([RFC-0073](../../spec/rfcs/RFC-0073-extensions-manager.md), phase 1). It only reads.
+
+- **List.** One row per item with its name, kind, source (`project`, `user` or `plugin`) and mark. Filters: one button per kind, and a text field that matches the name, the source or the plugin.
+- **Marks.** `in use`, `replaced`, `switched off` or `not known`: which copy of a name a session uses, by the rules tested with a real `claude` command. `not known` is a case without a test result.
+- **Detail.** The text, the kind, mark, source, file, route and `Loaded by`. The text is shown as text only. For plugins, servers and what a plugin brings, `Loaded by` names the roles of the loadout, and a button opens the loadout in Settings.
+- **Ignored files.** A project file that git ignores (for example `.mcp.json` here) shows its path and the reason, and `Open project in editor` opens the project. The app cannot change it (DEC-0744).
+- **Calls.** `extensions.list` (paged, at most 200 items a page, filters applied to the whole list) and `extensions.show` (one item by the id of the list, never a path, at most 65536 characters). Neither changes a file. Credentials are removed; an MCP server shows its name, transport, program and the names of its settings, never a value.
+- **Older service.** The screen says that the service cannot list extensions. Install the service of the newer release again (section 2).
+- **Keys.** Extensions is the eighth entry (key `8`), Settings is key `9` and Resources key `0`. `j` and `k` move through the rows and `Enter` opens one.
+
+The list is read when the screen opens and when a filter changes. Open the screen again after a file change.
+
 ## 14. How a running service and app follow main
 
 This applies to a checkout of this repository only (never to a service installed from a release archive), where the control service was built at least once (`control-service/dist` exists). Any other project never builds. Updates of released, installed apps are not covered: they need a signed update feed.

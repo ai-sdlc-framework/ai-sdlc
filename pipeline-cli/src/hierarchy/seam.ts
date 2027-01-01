@@ -5,6 +5,7 @@
 export * from './read.js';
 export * from './write.js';
 export * from './loadout-view.js';
+export * from './extensions-view.js';
 export {
   readTranscriptStatus,
   refreshTranscriptSize,

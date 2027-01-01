@@ -523,6 +523,38 @@ const graphLink = z.object({
   basis,
 });
 
+/** The kinds of extension a session can load (contract 1.22.0, RFC-0073). */
+export const EXTENSION_KINDS = [
+  'plugin',
+  'agent',
+  'skill',
+  'command',
+  'hook',
+  'rule',
+  'mcp',
+] as const;
+/** Which copy of a name a session uses (DEC-0747). */
+export const EXTENSION_MARKS = ['in use', 'replaced', 'switched off', 'not known'] as const;
+/** The most items one page of `extensions.list` holds. */
+export const MAX_EXTENSION_PAGE = 200;
+/** The most characters of one item `extensions.show` returns. */
+export const MAX_EXTENSION_TEXT = 64 * 1024;
+const extensionItem = z.object({
+  id: z.string(),
+  kind: z.enum(EXTENSION_KINDS),
+  name: z.string(),
+  source: z.enum(['project', 'user', 'plugin']),
+  file: z.string(),
+  route: z.enum(['pull-request', 'user-file', 'read-only']),
+  /** Why the item is read-only. */
+  reason: z.string().optional(),
+  /** A project file that git ignores. */
+  ignored: z.boolean().optional(),
+  plugin: z.string().optional(),
+  mark: z.enum(EXTENSION_MARKS),
+});
+const extensionProblems = z.array(z.string()).max(51);
+
 export const calls = {
   meta: {
     request: z.object({}),
@@ -798,6 +830,40 @@ export const calls = {
           }),
         ),
         problems: z.array(z.string()),
+      }),
+      refusal,
+    ]),
+  },
+
+  /**
+   * Everything a session of the project can load (contract 1.22.0, AISDLC-1910): names, files and
+   * marks, no text. The filters work on the whole list, not on one page.
+   */
+  'extensions.list': {
+    request: z.object({
+      ...offsetRequest,
+      kind: z.enum(EXTENSION_KINDS).optional(),
+      query: z.string().max(200).optional(),
+    }),
+    response: z.union([
+      offsetPage(extensionItem).extend({
+        ok: z.literal(true),
+        items: z.array(extensionItem).max(MAX_EXTENSION_PAGE),
+        problems: extensionProblems,
+      }),
+      refusal,
+    ]),
+  },
+  /** One item with its text, credentials removed. Takes an id of the list, never a path. */
+  'extensions.show': {
+    request: z.object({ kind: z.enum(EXTENSION_KINDS), id: z.string().max(64) }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        item: extensionItem,
+        text: z.string().max(MAX_EXTENSION_TEXT),
+        truncated: z.boolean(),
+        problems: extensionProblems,
       }),
       refusal,
     ]),

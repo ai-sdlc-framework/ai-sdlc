@@ -166,7 +166,7 @@ describe('projects rail', () => {
 });
 
 describe('menu names', () => {
-  it('reads in order and keys 1-9 open them in that order', async () => {
+  it('reads in order and keys 1-9 and 0 open them in that order', async () => {
     expect(MENU_ENTRIES).toEqual([
       'Decisions',
       'Plans',
@@ -175,16 +175,17 @@ describe('menu names', () => {
       'Memories',
       'Sessions',
       'Worktrees',
+      'Extensions',
       'Settings',
       'Resources',
     ]);
     const el = await mount([project('alpha')]);
     const menu = el.querySelector('[aria-label="Menu of alpha"]')!;
     expect([...menu.querySelectorAll('button')].map((b) => b.textContent)).toEqual(
-      MENU_ENTRIES.map((e, i) => `${e}${i + 1}`),
+      MENU_ENTRIES.map((e, i) => `${e}${(i + 1) % 10}`),
     );
     for (const [i, entry] of MENU_ENTRIES.entries()) {
-      await press(String(i + 1), {});
+      await press(String((i + 1) % 10), {});
       expect(where(el)).toBe(`${entry}:`);
     }
   });

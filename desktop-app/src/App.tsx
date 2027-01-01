@@ -212,8 +212,8 @@ function Frame(props: {
                     <MenuItem
                       data-nav
                       selected={e === entry}
-                      hint={keyLabel(key)}
-                      aria-keyshortcuts={ariaKeys(key)}
+                      hint={key && keyLabel(key)}
+                      aria-keyshortcuts={key && ariaKeys(key)}
                       tooltip={e}
                       onClick={() => props.onEntry(e)}
                     >
