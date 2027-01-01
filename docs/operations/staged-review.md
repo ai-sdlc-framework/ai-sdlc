@@ -41,7 +41,8 @@ A plan whose coverage leaves a high-risk hunk unprobed is rejected and re-reques
 Built by code from the risk map and versioned (`BASELINE_CHECKLIST_VERSION`). A plan built against another version is rejected. The planner cannot remove or alter these probes:
 
 - Every changed source file: read the hunks in context and the file's changed tests, or record that no test changed.
-- Every hunk at or above `staged.riskThreshold`: a `read` probe on the hunk and, when the parser has a grammar for the file (TypeScript, JavaScript, Python, Go), a `trace` probe on its callers. Documents, configuration and images get no `trace` probe, from this rule or from the security set.
+- Every hunk at or above `staged.riskThreshold`: a `read` probe that covers it and, when the parser has a grammar for the file (TypeScript, JavaScript, Python, Go), a `trace` probe on its callers. Documents, configuration and images get no `trace` probe, from this rule or from the security set.
+- Grouping: the `read`, `trace` and security probes are one per file (and, for security, per check), naming the line ranges of several hunks. A group is split at 10 hunks, 600 lines or 100 symbols; a single larger hunk gets a probe of its own.
 - Security, regardless of ranking: any hunk marked for authentication, authorization, input handling, secrets, shell or path handling, dependency manifests or workflows gets the security probe set (injection, authentication and authorization, secrets, path traversal, server-side request forgery, unsafe deserialization).
 - Tests: a `run` probe for the test runner over the changed test files, and a `compare` probe between the acceptance criteria and the test names and assertions.
 - Acceptance criteria: one `compare` probe per criterion the coverage judgment marked likely uncovered.
@@ -93,6 +94,8 @@ A `search` probe that names no files may read every file at the pinned head, up 
 ### One evidence budget
 
 `staged.evidenceBudgetBytes` bounds both stages. The synthesizer is charged for evidence text the way the executor counts it (bytes, four to a token; headers and code fences are not charged), so evidence the executors returned is not cut again. If it ever is, the budget covers hunks first: each hunk, highest risk first, keeps one probe before any hunk gets a second one, and an item too large to fit is left out without dropping the items after it. The prompt and the coverage gate use that same selection, so they name the same uncovered hunks.
+
+The total is not handed out in plan order: entries smaller than an equal share are kept whole and the larger ones share what is left equally. A truncated entry counts as coverage only when it kept at least 150 bytes of evidence for each hunk its probe covers.
 
 ### Two kinds of block
 

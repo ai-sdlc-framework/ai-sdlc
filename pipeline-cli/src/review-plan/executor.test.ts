@@ -1218,7 +1218,7 @@ describe('executePlan: evidence budgets', () => {
     expect(measureEvidence(e)).toBe(e.evidenceBytes);
   });
 
-  it('keeps the bundle total within the total budget, truncating later probes, never silently', async () => {
+  it('keeps the bundle total within the total budget, never silently', async () => {
     const bundle = await withObservations([filler(400), filler(400), filler(400), filler(400)], {
       perProbeBytes: 1000,
       totalBytes: 1000,
@@ -1228,13 +1228,63 @@ describe('executePlan: evidence budgets', () => {
     expect(bundle.entries.map((e) => e.evidenceBytes).reduce((a, b) => a + b, 0)).toBe(
       bundle.totalBytes,
     );
-    expect(entryFor(bundle, 'p1').truncated).toBeUndefined();
-    expect(entryFor(bundle, 'p3').truncated).toBe(true);
-    // Budget exhausted: the last probe has no room even for the marker, and says so.
+    // The last probe keeps a share, and says it was cut.
     const last = entryFor(bundle, 'p4');
     expect(last.truncated).toBe(true);
-    expect(last.evidenceBytes).toBe(0);
+    expect(last.evidenceBytes).toBeGreaterThan(200);
     expect(last.truncation?.marker).toBe(EVIDENCE_TRUNCATION_MARKER);
+  });
+
+  it('gives each probe the same share whatever its place in the plan, small ones kept whole', async () => {
+    const { dir } = makeRepo();
+    const size: Record<string, number> = { a: 3000, b: 100, c: 3000, d: 3000 };
+    const { spawner } = mockSpawner((o) =>
+      okResult({ observations: [filler(size[o.probeId]!)], answer: undefined }),
+    );
+    const shares = async (ids: string[]) => {
+      const bundle = await executePlan(
+        plan(ids.map((id) => read(id))),
+        spawner,
+        limits(dir, { totalBytes: 1000 }),
+        noAdded,
+      );
+      return Object.fromEntries(bundle.entries.map((e) => [e.probeId, e.evidenceBytes]));
+    };
+    const forward = await shares(['a', 'b', 'c', 'd']);
+    expect(await shares(['d', 'c', 'b', 'a'])).toEqual(forward);
+    expect(forward.b).toBe(100);
+    for (const id of ['a', 'c', 'd']) {
+      expect(forward[id]).toBeGreaterThan(200);
+      expect(forward[id]).toBeLessThanOrEqual(300);
+    }
+  });
+
+  it('reads and charges a file once when a probe names several ranges of it', async () => {
+    const { dir } = makeRepo();
+    const big = Array.from({ length: 2000 }, (_, i) => `const v${i} = ${i};`).join('\n');
+    writeFileSync(join(dir, 'src', 'big.ts'), big);
+    commitAll(dir);
+    const { spawner, calls } = mockSpawner();
+    const files = Array.from({ length: 10 }, (_, i) => ({
+      path: 'src/big.ts',
+      startLine: i * 100 + 1,
+      endLine: i * 100 + 5,
+    }));
+    await executePlan(plan([read('g', 'src/big.ts', { target: { files } })]), spawner, limits(dir));
+    const prompt = callFor(calls, 'g').prompt;
+    expect(prompt).not.toContain('read budget exhausted');
+    for (const f of files) expect(prompt).toContain(`const v${f.startLine - 1} =`);
+  });
+
+  it('sends a redaction-widened file once, not once for each range', async () => {
+    const { dir } = makeRepo();
+    const key = ['-----BEGIN RSA PRIVATE KEY-----', 'MIIEow', '-----END RSA PRIVATE KEY-----'];
+    writeFileSync(join(dir, 'src', 'key.ts'), [...key, 'export const z = 1;'].join('\n'));
+    commitAll(dir);
+    const { spawner, calls } = mockSpawner();
+    const files = [1, 4].map((n) => ({ path: 'src/key.ts', startLine: n, endLine: n }));
+    await executePlan(plan([read('k', 'src/key.ts', { target: { files } })]), spawner, limits(dir));
+    expect(callFor(calls, 'k').prompt.split('--- file: src/key.ts').length).toBe(2);
   });
 
   it('never splits a multi-byte character when it cuts', async () => {

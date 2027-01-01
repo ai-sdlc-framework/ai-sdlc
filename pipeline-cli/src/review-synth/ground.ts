@@ -8,7 +8,8 @@
  * same input, same output.
  *
  * Coverage follows the same rule: a refused, failed or skipped probe, or an `ok` probe
- * with no evidence, is an uncovered hunk, never coverage.
+ * with no evidence, is an uncovered hunk, never coverage. A truncated entry that kept
+ * fewer than `MIN_CUT_BYTES_PER_HUNK` bytes for each hunk it covers is not coverage either.
  *
  * @module review-synth/ground
  */
@@ -57,6 +58,26 @@ export function entryHasEvidence(entry: EvidenceEntry): boolean {
     (entry.commands ?? []).some((c) => isSubstantive(c?.output)) ||
     isSubstantive(entry.answer?.text)
   );
+}
+
+/** What a cut entry must still hold, for each hunk it covers, to count as evidence for it. */
+export const MIN_CUT_BYTES_PER_HUNK = 150;
+
+/**
+ * True when the entry is evidence for a probe covering `hunkCount` hunks. A whole entry
+ * needs only {@link entryHasEvidence}. A truncated one must also keep enough text for every
+ * hunk: a small remainder never turns an uncovered hunk into a covered one.
+ */
+function coversHunks(entry: EvidenceEntry, hunkCount: number): boolean {
+  if (!entryHasEvidence(entry)) return false;
+  if (!entry.truncated && !entry.truncation) return true;
+  const kept = [
+    ...(entry.observations ?? []),
+    ...(entry.excerpts ?? []).map((e) => e?.text),
+    ...(entry.commands ?? []).map((c) => c?.output),
+    entry.answer?.text,
+  ].reduce((n, t) => n + Buffer.byteLength(withoutMarkers(t).trim(), 'utf8'), 0);
+  return kept >= MIN_CUT_BYTES_PER_HUNK * hunkCount;
 }
 
 /**
@@ -151,7 +172,8 @@ export interface PlanProbeRef {
 }
 
 /**
- * Hunks covered by a probe that completed AND returned evidence (`entryHasEvidence`).
+ * Hunks covered by a probe that completed AND returned evidence (`entryHasEvidence`), with
+ * enough of it left for each of its hunks when it was truncated.
  * A hunk whose only probes were refused, failed, skipped or `ok` with no evidence is not
  * covered. Duplicate probe ids resolve to the first entry, exactly as in `groundFindings`.
  */
@@ -163,7 +185,7 @@ export function coveredHunkIds(
   const covered = new Set<string>();
   for (const p of planProbes) {
     const e = byId.get(p.id);
-    if (!e || !entryHasEvidence(e)) continue;
+    if (!e || !coversHunks(e, new Set(p.covers).size)) continue;
     for (const h of p.covers) covered.add(h);
   }
   return covered;

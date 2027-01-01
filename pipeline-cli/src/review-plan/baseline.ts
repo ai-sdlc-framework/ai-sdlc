@@ -7,6 +7,9 @@
  * injection, authentication and authorization, secrets, path traversal,
  * server-side request forgery, and unsafe deserialization.
  *
+ * Read and trace probes are grouped by file: one probe names the line ranges of several
+ * hunks and covers each of them.
+ *
  * Probes are deterministic: hunks and files are sorted, and ids derive from
  * those sorted positions, so the same risk map always yields the same baseline.
  *
@@ -25,9 +28,62 @@ import type {
 import { languageForPath } from '../review-risk-map/tree-sitter-languages.js';
 
 /** Bump when the checklist changes. Plans built against another version are rejected. */
-export const BASELINE_CHECKLIST_VERSION = '2';
+export const BASELINE_CHECKLIST_VERSION = '3';
 
 export const DEFAULT_TEST_COMMAND = 'pnpm test';
+
+/**
+ * The limits on one grouped probe. 600 lines of quoted code stays within the executor's
+ * 32 kB per-probe evidence budget, and 10 ranges keeps an answer for each range readable.
+ * A single hunk over the line limit gets a probe of its own.
+ */
+export const MAX_GROUP_HUNKS = 10;
+export const MAX_GROUP_LINES = 600;
+/** The plan schema's cap on the symbols of one probe target. */
+const MAX_GROUP_SYMBOLS = 100;
+
+interface IndexedHunk {
+  hunk: RiskHunk;
+  /** Position in the id-sorted hunk list; the first one of a group names its probe. */
+  index: number;
+}
+
+/** Split hunks into groups of one file each, in line order, within the group limits. */
+function groupByFile(items: readonly IndexedHunk[]): IndexedHunk[][] {
+  const files = new Map<string, IndexedHunk[]>();
+  for (const item of items) {
+    const own = files.get(item.hunk.file);
+    if (own) own.push(item);
+    else files.set(item.hunk.file, [item]);
+  }
+  const groups: IndexedHunk[][] = [];
+  for (const own of files.values()) {
+    own.sort((a, b) => a.hunk.startLine - b.hunk.startLine || a.index - b.index);
+    let group: IndexedHunk[] = [];
+    let lines = 0;
+    let symbols = 0;
+    for (const item of own) {
+      const span = Math.max(1, item.hunk.endLine - item.hunk.startLine + 1);
+      const named = item.hunk.symbols?.length ?? 0;
+      if (
+        group.length > 0 &&
+        (group.length >= MAX_GROUP_HUNKS ||
+          lines + span > MAX_GROUP_LINES ||
+          symbols + named > MAX_GROUP_SYMBOLS)
+      ) {
+        groups.push(group);
+        group = [];
+        lines = 0;
+        symbols = 0;
+      }
+      group.push(item);
+      lines += span;
+      symbols += named;
+    }
+    groups.push(group);
+  }
+  return groups;
+}
 
 export function isHighRisk(hunk: RiskHunk, threshold: number): boolean {
   // Fail closed: a missing, NaN or infinite score is treated as high risk.
@@ -198,46 +254,54 @@ export function buildBaselineProbes(
   // A trace probe asks for callers, which only a file in a parseable language can have.
   const traceable = (h: RiskHunk): boolean => languageForPath(h.file) !== undefined;
 
-  // Per high-risk hunk: read it and trace its callers.
-  hunks.forEach((h, i) => {
-    if (!isHighRisk(h, opts.riskThreshold)) return;
-    probes.push({
-      id: `hunk-read-${i}`,
-      type: 'read',
-      target: { files: [range(h)] },
-      question: 'What does this high-risk hunk change, and what could go wrong?',
-      covers: [h.id],
-      baseline: true,
-    });
-    if (!traceable(h)) return;
-    probes.push({
-      id: `hunk-trace-${i}`,
-      type: 'trace',
-      target: { files: [range(h)], ...(h.symbols?.length ? { symbols: [...h.symbols] } : {}) },
-      question: 'Who calls the changed code, and do the callers still hold their assumptions?',
-      covers: [h.id],
-      baseline: true,
-    });
-  });
+  const indexed: IndexedHunk[] = hunks.map((hunk, index) => ({ hunk, index }));
+  const ranges = (group: readonly IndexedHunk[]): ProbeFileRef[] => group.map((g) => range(g.hunk));
+  const ids = (group: readonly IndexedHunk[]): string[] => group.map((g) => g.hunk.id);
 
-  // Security probe set, regardless of ranking.
-  hunks.forEach((h, i) => {
-    const cats = [...new Set(h.flags)].sort();
-    for (const cat of cats) {
-      // An unknown flag is an input the checklist cannot cover: fail closed, never skip it.
-      for (const check of securityChecksFor(cat)) {
-        if (check.type === 'trace' && !traceable(h)) continue;
+  // High-risk hunks, grouped by file: read them and trace their callers.
+  const highRisk = indexed.filter((x) => isHighRisk(x.hunk, opts.riskThreshold));
+  for (const group of groupByFile(highRisk)) {
+    probes.push({
+      id: `hunk-read-${group[0]!.index}`,
+      type: 'read',
+      target: { files: ranges(group) },
+      question:
+        'What does each of these high-risk line ranges change, and what could go wrong? Answer for every range.',
+      covers: ids(group),
+      baseline: true,
+    });
+  }
+  for (const group of groupByFile(highRisk.filter((x) => traceable(x.hunk)))) {
+    const symbols = [...new Set(group.flatMap((g) => g.hunk.symbols ?? []))];
+    probes.push({
+      id: `hunk-trace-${group[0]!.index}`,
+      type: 'trace',
+      target: { files: ranges(group), ...(symbols.length ? { symbols } : {}) },
+      question: 'Who calls the changed code, and do the callers still hold their assumptions?',
+      covers: ids(group),
+      baseline: true,
+    });
+  }
+
+  // Security probe set, regardless of ranking, one probe per check and file group.
+  const categories = [...new Set(hunks.flatMap((h) => h.flags))].sort();
+  for (const cat of categories) {
+    const flagged = indexed.filter((x) => x.hunk.flags.includes(cat));
+    // An unknown flag is an input the checklist cannot cover: fail closed, never skip it.
+    for (const check of securityChecksFor(cat)) {
+      const own = check.type === 'trace' ? flagged.filter((x) => traceable(x.hunk)) : flagged;
+      for (const group of groupByFile(own)) {
         probes.push({
-          id: `sec-${check.id}-${i}`,
+          id: `sec-${check.id}-${group[0]!.index}`,
           type: check.type,
-          target: { files: [range(h)] },
+          target: { files: ranges(group) },
           question: check.question,
-          covers: [h.id],
+          covers: ids(group),
           baseline: true,
         });
       }
     }
-  });
+  }
 
   // Tests: run the changed tests and compare criteria with test names and assertions.
   const testFiles = [...new Set(riskMap.changedTestFiles)].sort();

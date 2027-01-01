@@ -6,6 +6,8 @@ import { validateReviewPlan } from '@ai-sdlc/reference';
 import { describe, expect, it } from 'vitest';
 import {
   BASELINE_CHECKLIST_VERSION,
+  MAX_GROUP_HUNKS,
+  MAX_GROUP_LINES,
   buildBaselineProbes,
   ABSOLUTE_MAX_PROBES,
   ABSOLUTE_MAX_TARGET_BYTES,
@@ -31,6 +33,7 @@ import {
   type Probe,
   type RejectionReason,
   type ReviewPlan,
+  type RiskHunk,
   type RiskMapInput,
   type SecurityCategory,
 } from './index.js';
@@ -191,6 +194,75 @@ describe('buildBaselineProbes', () => {
       commandAllowlist: ['pnpm lint'],
     });
     expect(nb.probes.some((p) => p.type === 'run')).toBe(false);
+  });
+});
+
+describe('buildBaselineProbes: grouping by file', () => {
+  const opts = { riskThreshold: 0.5, commandAllowlist: DEFAULT_COMMAND_ALLOWLIST };
+  const hunk = (i: number, file: string, over: Partial<RiskHunk> = {}): RiskHunk => ({
+    id: `g${String(i).padStart(3, '0')}`,
+    file,
+    fileClass: 'source',
+    startLine: i * 20 + 1,
+    endLine: i * 20 + 10,
+    riskScore: 0,
+    judged: false,
+    flags: [],
+    symbols: [`fn${i}`],
+    ...over,
+  });
+  const mapOf = (hunks: RiskHunk[]): RiskMapInput => ({
+    ...riskMap,
+    hunks,
+    changedSourceFiles: [],
+    changedTestFiles: [],
+    changedFiles: [...new Set(hunks.map((h) => h.file))],
+  });
+
+  it('has less than half the probes of one read and one trace per hunk, and covers every hunk', () => {
+    const hunks = Array.from({ length: 118 }, (_, i) => hunk(i, `src/f${i % 20}.ts`));
+    const probes = buildBaselineProbes(mapOf(hunks), task, opts).probes;
+    const before = 2 * hunks.length + 2; // plus criteria-vs-tests and scope-search
+    expect(probes.length).toBeLessThan(before / 2);
+    for (const prefix of ['hunk-read-', 'hunk-trace-']) {
+      const own = probes.filter((p) => p.id.startsWith(prefix));
+      expect(own.flatMap((p) => p.covers).sort()).toEqual(hunks.map((h) => h.id));
+      for (const p of own) expect(new Set(p.target.files!.map((f) => f.path)).size).toBe(1);
+    }
+    expect(validateReviewPlan(planOf(probes)).valid).toBe(true);
+  });
+
+  it('keeps each hunk by its own range and gathers the symbols of a group', () => {
+    const probes = buildBaselineProbes(
+      mapOf([hunk(1, 'a.ts'), hunk(0, 'a.ts', { flags: ['secrets'] })]),
+      task,
+      opts,
+    ).probes;
+    const trace = probes.find((p) => p.id === 'hunk-trace-0')!;
+    expect(trace.target.files).toEqual([
+      { path: 'a.ts', startLine: 1, endLine: 10 },
+      { path: 'a.ts', startLine: 21, endLine: 30 },
+    ]);
+    expect(trace.target.symbols).toEqual(['fn0', 'fn1']);
+    expect(trace.covers).toEqual(['g000', 'g001']);
+    expect(probes.find((p) => p.id === 'sec-hardcoded-secrets-0')!.covers).toEqual(['g000']);
+  });
+
+  it('splits a group at the hunk, line and symbol limits', () => {
+    const reads = (hunks: RiskHunk[]) =>
+      buildBaselineProbes(mapOf(hunks), task, opts)
+        .probes.filter((p) => p.id.startsWith('hunk-read-'))
+        .map((p) => p.covers.length);
+    const many = Array.from({ length: MAX_GROUP_HUNKS + 1 }, (_, i) => hunk(i, 'a.ts'));
+    expect(reads(many)).toEqual([MAX_GROUP_HUNKS, 1]);
+    const long = [0, 1, 2].map((i) =>
+      hunk(i, 'a.ts', { startLine: i * 1000 + 1, endLine: i * 1000 + MAX_GROUP_LINES / 2 }),
+    );
+    expect(reads(long)).toEqual([2, 1]);
+    const named = [0, 1].map((i) =>
+      hunk(i, 'a.ts', { symbols: Array.from({ length: 60 }, (_, n) => `s${i}_${n}`) }),
+    );
+    expect(reads(named)).toEqual([1, 1]);
   });
 });
 
