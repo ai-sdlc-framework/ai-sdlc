@@ -81,6 +81,52 @@ jobs:
           # for the canonical rationale.
           token: ${{ secrets.AI_SDLC_PAT }}
 
+  # AISDLC-1963: release-please can commit files read from an older main on top of a
+  # newer one, and then leaves the PR alone while the release notes do not change.
+  # Run the release content check on the open release PR. Only when it fails, mark the
+  # PR body so release-please rewrites the PR from current main, then check once more.
+  # A separate job, so a failure here never blocks publishing.
+  release-pr-content:
+    name: Check the release PR content
+    needs: release-please
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # writes use AI_SDLC_PAT, as the release-please step does
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@ai-sdlc/pipeline-cli..." build
+      - name: Check the release PR and request a refresh if it is wrong
+        id: content
+        env:
+          GH_TOKEN: ${{ secrets.AI_SDLC_PAT }}
+        run: |
+          node pipeline-cli/bin/cli-release-content-check.mjs \
+            --open-release-pr --request-refresh --repository "$GITHUB_REPOSITORY"
+      - name: Rewrite the release PR from current main
+        if: steps.content.outputs.refresh == 'true'
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.AI_SDLC_PAT }}
+          skip-github-release: true # releases and their outputs belong to the first run
+      - name: Check the rewritten release PR
+        if: steps.content.outputs.refresh == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node pipeline-cli/bin/cli-release-content-check.mjs \
+            --open-release-pr --repository "$GITHUB_REPOSITORY"
+
   # AISDLC-1702: ask npm, without publishing, whether it accepts this workflow
   # as a trusted publisher of every publishable package. Runs on every push to
   # main and before each publish; npm matches the workflow file name, so it has
