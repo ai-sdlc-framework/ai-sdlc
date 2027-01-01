@@ -44,6 +44,7 @@ import {
 } from './pr-state.js';
 import { codeqlRunsOnPullRequests, draftHeldMessage, draftHoldQuery } from './mark-ready.js';
 import { changesRequestedIn } from '../steps/pr-reviews.js';
+import { REBASE_CONFLICT_CAUSE } from './playbook.js';
 import { collectVerdicts, readInflightManifest, readQueuedManifest } from '../dispatch/board.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { DECISIONS_SYNC_BRANCH } from '../decisions/remote-persist.js';
@@ -140,6 +141,10 @@ export interface ReconcilePr extends PrFacts {
   baseMovedAt?: string;
   /** Where the task's manifest sits on the board, when it has one. */
   manifestState?: 'queue' | 'inflight';
+  /** AISDLC-1998: the task is inflight and no verdict is on the board: its run is still going. */
+  liveClaim?: boolean;
+  /** AISDLC-1998: the task's run ended on a rebase conflict and its failure record is on the board. */
+  conflictStop?: boolean;
   /** AISDLC-1751: the task is parked until a check passes on main again. */
   waitingForMain?: boolean;
   /** AISDLC-1091: why no lane can act on this PR; the row is `unowned` and goes to the planner. */
@@ -261,6 +266,13 @@ export function reentryLine(mark: ReentryMark, pr: number, taskId: string): stri
     `planner decision needed, then re-entry with cli-dispatch reenter ${pr} --executor-round`
   );
 }
+
+/** AISDLC-1998: note while a live run holds a conflicted PR; nothing is started or counted. */
+export const LIVE_CONFLICT_NOTE =
+  'conflicted with a live claim: the conflict round starts when the run ends';
+/** AISDLC-1998: why a second conflict stop on one head goes to the planner. */
+export const REPEAT_CONFLICT_NOTE =
+  'the conflict round on this head stopped on rebase-conflict again';
 
 /** Dependabot head branches (AISDLC-1091). */
 export const DEPS_BRANCH_PREFIX = 'dependabot/';
@@ -419,10 +431,26 @@ export function decide(
   // claim, or a dead executor after signing, hands it to the machine.
   const delivered = f.merged === true || f.draft === false || record?.delivered !== undefined;
   const takeover = f.executorDead === true;
-  // AISDLC-1595: a conflicted task PR starts its round on the first tick that sees it DIRTY, even
-  // with a live executor holding the claim (reenter hands it over in-session). The round rebases
-  // and ships one atomic branch-plus-verdict push; land-prep cannot carry a resolved conflict.
+  // AISDLC-1595: a conflicted task PR starts its round on the first tick that sees it DIRTY with no
+  // live run. The round rebases and ships one atomic branch-plus-verdict push; land-prep cannot
+  // carry a resolved conflict. A live run is left to end first (AISDLC-1998): Step 10.5 never
+  // resolves a conflict, so there is nothing to hand it.
   if (c.state === 'behind-or-dirty' && f.mergeStateStatus === 'DIRTY' && f.taskId && !f.merged) {
+    if (f.liveClaim === true) return { ...base, action: 'none', note: LIVE_CONFLICT_NOTE };
+    // AISDLC-1998: one automatic round per head. A failed `reenter` keeps its own retry.
+    if (
+      f.conflictStop === true &&
+      record !== undefined &&
+      record.actionFailed !== true &&
+      record.history.some((h) => h.action === QUEUE_REENTRY_ACTION && h.headSha === f.headSha)
+    ) {
+      return {
+        ...base,
+        action: 'route-to-planner',
+        failingLine: REPEAT_CONFLICT_NOTE,
+        note: REPEAT_CONFLICT_NOTE,
+      };
+    }
     return guardSameHead({ ...base, action: QUEUE_REENTRY_ACTION }, f, record, maxSameHeadActions);
   }
   if (!delivered && !takeover) return { ...base, action: 'none' };
@@ -2340,6 +2368,17 @@ export function gatherFacts(
     let executorDead = false;
     let approvedVerdict = false;
     let reclaimable = false;
+    const taskVerdicts =
+      kind === 'task'
+        ? verdicts.filter((v) => v.taskId.toLowerCase() === taskId.toLowerCase())
+        : [];
+    const liveClaim = inflightManifest !== undefined && taskVerdicts.length === 0;
+    // AISDLC-1998: only while GitHub reports the conflict (or has not computed it yet); any other
+    // state has no round to start here, so the draft stays unowned and reaches the planner.
+    const conflictStop =
+      onBoard === undefined &&
+      (p.mergeStateStatus === 'DIRTY' || p.mergeStateStatus === 'UNKNOWN') &&
+      taskVerdicts.some((v) => v.outcome === 'failed' && v.cause === REBASE_CONFLICT_CAUSE);
     if (kind === 'task' && isDraft && unownedReason === undefined) {
       // A draft whose task is done and has no live claim: the executor is gone, the machine owns it.
       const done = verdicts.some(
@@ -2360,7 +2399,7 @@ export function gatherFacts(
       ) {
         // AISDLC-1139: the failed verdict records a signed attestation, so reviewers approved.
         reclaimable = true;
-      } else if (!onBoard) {
+      } else if (!onBoard && !conflictStop) {
         // AISDLC-1656: only the planner decides on a re-entry; give it the run's open finding.
         const last = collectVerdicts(boardDir, { includeFailed: false })
           .filter((v) => v.taskId.toLowerCase() === taskId.toLowerCase())
@@ -2382,6 +2421,8 @@ export function gatherFacts(
       ...(taskId && isWaitingForMain(boardDir, taskId) ? { waitingForMain: true } : {}),
       ...(choreOnlySince === undefined ? {} : { choreOnlySince }),
       ...(reclaimable ? { reclaimable } : {}),
+      ...(liveClaim ? { liveClaim } : {}),
+      ...(conflictStop ? { conflictStop } : {}),
       ...(unownedReason === undefined ? {} : { unownedReason }),
       ...(executorDead ? { executorDead, approvedVerdict } : {}),
       ...(draftHold === null ? { draftTimelineUnread: true } : {}),

@@ -63,6 +63,12 @@ export const PUSH_NON_FAST_FORWARD_CAUSE = 'push-non-fast-forward';
 /** Subject prefix of the commit the pre-push hook makes when it signs an envelope. */
 const AUTO_SIGN_SUBJECT_PREFIX = 'chore: auto-sign attestation for ';
 
+/**
+ * AISDLC-1998: cause of a run stopped by a rebase conflict. Not a mechanical shape: with an open
+ * PR the reconciler starts the conflict round, once per head.
+ */
+export const REBASE_CONFLICT_CAUSE = 'rebase-conflict';
+
 /** Conflict shapes a plain rebase onto `origin/main` is expected to fix. */
 export const MECHANICAL_SHAPES: readonly string[] = [
   PUSH_NON_FAST_FORWARD_CAUSE,
@@ -219,6 +225,8 @@ export interface PlaybookDeps {
    * worktree's branch is on origin but the recorded one differs.
    */
   correctBranch?: (taskId: string, branch: string) => void;
+  /** AISDLC-1998: the task's open pull request, for a failure record that names none. */
+  openPrOf?: (taskId: string) => number | undefined;
   /** Finishes a repaired push of a signed task PR (AISDLC-1156). */
   finish?: RepairFinishDeps;
 }
@@ -374,6 +382,17 @@ export async function runPlaybook(
   // AISDLC-1751: parked until main is green; the tick re-enters it, nobody is asked anything.
   if (verdict.outcome === 'blocked' && verdict.cause === WAITING_FOR_MAIN_CAUSE) {
     const reason = 'waiting for main; re-entered by the tick when main passes';
+    record('escalate', 'done', reason);
+    return { taskId, action: 'escalate', result: 'done', reason };
+  }
+
+  // AISDLC-1998: the reconciler owns the conflict round of an open PR and routes a second stop.
+  if (
+    forced === undefined &&
+    verdict.cause === REBASE_CONFLICT_CAUSE &&
+    (verdict.prNumber ?? deps.openPrOf?.(taskId)) !== undefined
+  ) {
+    const reason = 'rebase conflict on an open pull request; the reconciler starts the round';
     record('escalate', 'done', reason);
     return { taskId, action: 'escalate', result: 'done', reason };
   }

@@ -2601,7 +2601,7 @@ describe('merge gate trust refusal (AISDLC-1387)', () => {
 });
 
 describe('conflict round starts on the first tick (AISDLC-1595)', () => {
-  it('queues the executor round for a DIRTY task PR at once, with a live claim or none', () => {
+  it('queues the executor round for a DIRTY task PR at once when no run is live', () => {
     for (const manifestState of [undefined, 'inflight' as const]) {
       const d = decide(
         taskPr({ mergeStateStatus: 'DIRTY', ...(manifestState ? { manifestState } : {}) }),

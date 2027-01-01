@@ -469,7 +469,13 @@ class ExecuteHost implements EngineHost {
       if (!state.postRebaseReviewed) {
         const rebase = await deps.preSignRebase(ctx, state);
         if (rebase.kind === 'failed') {
-          return { kind: 'halt', instruction: await failRun(ctx, state, 'aborted', rebase.reason) };
+          const stop = await failRun(ctx, state, 'aborted', rebase.reason);
+          // AISDLC-1998: the executor passes it to `complete --cause`, so the record names it.
+          if (rebase.cause === 'rebase-conflict') {
+            stop.cause = rebase.cause;
+            this.persist();
+          }
+          return { kind: 'halt', instruction: stop };
         }
         if (rebase.kind === 'changed') {
           // The rebase moved content inside our files: the approval no longer binds.
