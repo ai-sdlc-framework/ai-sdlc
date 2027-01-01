@@ -1840,7 +1840,7 @@ describe('stale verdict-check (AISDLC-1232)', () => {
         ...extra,
       },
     ]);
-  const stored = (pullRequest = 5) =>
+  const stored = (pullRequest = 5, independenceTier: 'none' | 'isolated' = 'isolated') =>
     finalizeVerdictRecord(
       {
         verdict: 'approved',
@@ -1848,7 +1848,7 @@ describe('stale verdict-check (AISDLC-1232)', () => {
           name,
           harness: 'claude-code',
           model: 'm',
-          independenceTier: 'isolated' as const,
+          independenceTier,
           verdict: 'approved' as const,
         })),
         coverage: {
@@ -1866,14 +1866,23 @@ describe('stale verdict-check (AISDLC-1232)', () => {
     leaves?: string;
     lookupError?: boolean;
     extra?: ReturnType<typeof red>[];
+    policy?: string;
+    policyUnreadable?: boolean;
   }
   const gather = (s: Scenario = {}) => {
-    const good = stored();
+    const good = stored(5, s.policy ? 'none' : 'isolated');
     const run: CommandRunner = (file, args) => {
       const a = args.join(' ');
       const ok = (stdout: string) => ({ status: 0, stdout, stderr: '' });
       const no = { status: 1, stdout: '', stderr: 'x' };
-      if (file === 'git') return { status: 128, stdout: '', stderr: 'x' };
+      if (file === 'git') {
+        if (args[0] === 'ls-tree') {
+          if (s.policyUnreadable) return { status: 128, stdout: '', stderr: 'x' };
+          return ok(s.policy ? 'blob\n' : '');
+        }
+        if (s.policy && a.endsWith('independence-policy.yaml')) return ok(s.policy);
+        return { status: 128, stdout: '', stderr: 'x' };
+      }
       if (a === 'api user --jq .login') return ok('me\n');
       if (a.startsWith('pr list')) return ok(listOf({ files: [{ path: 'src/a.ts' }] }));
       if (a.startsWith('pr view 5')) {
@@ -1943,6 +1952,8 @@ describe('stale verdict-check (AISDLC-1232)', () => {
     ['the leaves do not match the record', { leaves: '{}\n' }],
     ['the record lookup fails', { lookupError: true }],
     ['a build check is red too', { extra: [red('Build & Test')] }],
+    ['the record is below the base policy tier', { policy: 'requiredTier: isolated\n' }],
+    ['the base policy cannot be read', { policyUnreadable: true }],
   ])('keeps real-failure when %s', (_name, scenario) => {
     const f = gather(scenario);
     expect(f.staleVerdictCheck).toBeUndefined();

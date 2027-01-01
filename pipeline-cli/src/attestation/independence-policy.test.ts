@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_INDEPENDENCE_POLICY,
   loadIndependencePolicyAt,
+  meetsTier,
   parseIndependencePolicyYaml,
   stricterTier,
 } from './independence-policy.js';
@@ -53,6 +54,26 @@ describe('parseIndependencePolicyYaml — strictness (AISDLC-1933)', () => {
       expect(() => parseIndependencePolicyYaml(yaml)).toThrow();
     },
   );
+});
+
+describe('CRLF policy files (AISDLC-1933.1)', () => {
+  const lf = '# who may review\n---\n\nrequiredTier: attested   # none | attested\n# end\n';
+
+  it('parses to the same tier as the LF file', () => {
+    const crlf = lf.replaceAll('\n', '\r\n');
+    expect(parseIndependencePolicyYaml(crlf)).toEqual(parseIndependencePolicyYaml(lf));
+    expect(parseIndependencePolicyYaml(crlf)).toEqual({ requiredTier: 'attested' });
+  });
+});
+
+describe('meetsTier (AISDLC-1933.1)', () => {
+  it('satisfies nothing with an unknown tier or an unreadable requirement', () => {
+    expect(meetsTier('bogus', 'attested')).toBe(false);
+    expect(meetsTier('bogus', 'none')).toBe(false);
+    expect(meetsTier('isolated', null)).toBe(false);
+    expect(meetsTier('attested', 'attested')).toBe(true);
+    expect(meetsTier('none', 'attested')).toBe(false);
+  });
 });
 
 describe('loadIndependencePolicyAt (AISDLC-1933)', () => {

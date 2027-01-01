@@ -35,6 +35,33 @@ export const DEFAULT_INDEPENDENCE_POLICY: IndependencePolicy = { requiredTier: '
 /** Repo-root-relative path of the policy file. */
 export const INDEPENDENCE_POLICY_PATH = '.ai-sdlc/independence-policy.yaml';
 
+/** The result of one git call, sync or async. */
+interface GitResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+// `ls-tree` tells an absent file apart from a failed read without parsing git's messages.
+const listArgs = (ref: string): string[] => [
+  'ls-tree',
+  '--full-tree',
+  ref,
+  '--',
+  INDEPENDENCE_POLICY_PATH,
+];
+const showArgs = (ref: string): string[] => ['show', `${ref}:${INDEPENDENCE_POLICY_PATH}`];
+
+function stdoutOf(r: GitResult, ref: string): string {
+  if (r.code !== 0) {
+    throw new Error(`cannot read ${INDEPENDENCE_POLICY_PATH} at ${ref}: ${r.stderr.trim()}`);
+  }
+  return r.stdout;
+}
+
+const parseAt = (text: string, ref: string): IndependencePolicy =>
+  parseIndependencePolicyYaml(text, `${ref}:${INDEPENDENCE_POLICY_PATH}`);
+
 /**
  * AISDLC-1933: load the policy as committed at `ref` (the base branch, never the head or the
  * working tree, so a change cannot lower the tier that judges it). A file absent at `ref` is
@@ -45,18 +72,42 @@ export async function loadIndependencePolicyAt(
   cwd: string,
   ref: string,
 ): Promise<IndependencePolicy> {
-  const git = async (args: string[]): Promise<string> => {
-    const r = await runner('git', args, { cwd, allowFailure: true });
-    if (r.code !== 0) {
-      throw new Error(`cannot read ${INDEPENDENCE_POLICY_PATH} at ${ref}: ${r.stderr.trim()}`);
-    }
-    return r.stdout;
-  };
-  // `ls-tree` tells an absent file apart from a failed read without parsing git's messages.
-  const listed = await git(['ls-tree', '--full-tree', ref, '--', INDEPENDENCE_POLICY_PATH]);
-  if (!listed.trim()) return { ...DEFAULT_INDEPENDENCE_POLICY };
-  const text = await git(['show', `${ref}:${INDEPENDENCE_POLICY_PATH}`]);
-  return parseIndependencePolicyYaml(text, `${ref}:${INDEPENDENCE_POLICY_PATH}`);
+  const git = async (args: string[]): Promise<string> =>
+    stdoutOf(await runner('git', args, { cwd, allowFailure: true }), ref);
+  if (!(await git(listArgs(ref))).trim()) return { ...DEFAULT_INDEPENDENCE_POLICY };
+  return parseAt(await git(showArgs(ref)), ref);
+}
+
+/** {@link loadIndependencePolicyAt} for a caller with a synchronous git runner. */
+export function loadIndependencePolicyAtSync(
+  git: (args: string[]) => GitResult,
+  ref: string,
+): IndependencePolicy {
+  if (!stdoutOf(git(listArgs(ref)), ref).trim()) return { ...DEFAULT_INDEPENDENCE_POLICY };
+  return parseAt(stdoutOf(git(showArgs(ref)), ref), ref);
+}
+
+/**
+ * AISDLC-1933.1: the tier required at `ref` for a local reader. Null when the policy cannot be
+ * read or parsed: no record then counts as a review.
+ */
+export async function requiredTierAt(
+  runner: Runner,
+  cwd: string,
+  ref: string,
+): Promise<IndependenceTier | null> {
+  try {
+    return (await loadIndependencePolicyAt(runner, cwd, ref)).requiredTier;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether `actual` satisfies `required`. A tier outside the three known ones satisfies nothing. */
+export function meetsTier(actual: string, required: IndependenceTier | null): boolean {
+  if (required === null) return false;
+  const order: Record<string, number | undefined> = INDEPENDENCE_TIER_ORDER;
+  return (order[actual] ?? -1) >= (order[required] ?? Number.POSITIVE_INFINITY);
 }
 
 /** The stronger of two requirements; an omitted one counts as `none`. */
@@ -74,7 +125,7 @@ export function parseIndependencePolicyYaml(
   sourcePath = '<inline>',
 ): IndependencePolicy {
   let requiredTier: IndependenceTier | undefined;
-  for (const rawLine of yaml.split('\n')) {
+  for (const rawLine of yaml.split(/\r?\n/)) {
     const line = rawLine.replace(/(^|\s)#.*$/, '').trim();
     if (!line || line === '---') continue;
     const colonIdx = line.indexOf(':');

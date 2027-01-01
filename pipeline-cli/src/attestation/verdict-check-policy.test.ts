@@ -3,16 +3,23 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeGitEnv } from '../__test-helpers/git-env.js';
+import { runLandPrep } from '../cli/pr.js';
+import { checkHeadVerdict } from '../next-step/head-envelope.js';
+import { decideResumeReview } from '../next-step/resume-decision.js';
 import type { Runner } from '../runtime/exec.js';
-import { runVerdictCheck } from './verdict-cli.js';
+import { landPrep } from '../steps/land-prep.js';
+import { judgeVerdictRecord } from './verdict-check.js';
+import { listEarlierSubjects, runVerdictCheck } from './verdict-cli.js';
 import {
   finalizeVerdictRecord,
   verdictRefName,
   writeVerdictCommit,
   type IndependenceTier,
 } from './verdict-record.js';
+
+vi.mock('../steps/land-prep.js', () => ({ landPrep: vi.fn(), flipReady: vi.fn() }));
 
 const POLICY = '.ai-sdlc/independence-policy.yaml';
 const REVIEWERS = ['code-reviewer', 'test-reviewer', 'security-reviewer'];
@@ -97,7 +104,7 @@ function fixture(base: string | null, head?: string | null) {
       postStatus: false,
     });
 
-  return { headSha, record, check, commit };
+  return { cwd, git, headSha, record, check, commit };
 }
 
 const ATTESTED = 'requiredTier: attested\n';
@@ -165,5 +172,119 @@ describe('verdict check independence policy (AISDLC-1933)', () => {
     const next = f.commit({});
     const res = await f.check(undefined, next);
     expect(res.code.split(':')[0]).toBe(code);
+  });
+});
+
+describe('local readers apply the base policy tier (AISDLC-1933.1)', () => {
+  type Fixture = ReturnType<typeof fixture>;
+  const onOrigin = (f: Fixture) => f.git('fetch', '-q', 'origin');
+  const headVerdict = (f: Fixture) =>
+    checkHeadVerdict({ workDir: f.cwd, runner }, f.cwd, { pullRequest: 1 });
+
+  /** The carry-forward `cli-pr land-prep` hands to the rebase of a task PR. */
+  async function landPrepCarry(f: Fixture, headSha: string) {
+    f.git('checkout', '-qb', 'ai-sdlc/aisdlc-9-x');
+    vi.mocked(landPrep).mockClear();
+    vi.mocked(landPrep).mockResolvedValue({
+      ok: true,
+      pushed: true,
+      rebased: false,
+      conflictingFiles: [],
+      resolvedFiles: [],
+    });
+    await runLandPrep({
+      pr: 1,
+      flip: false,
+      worktree: f.cwd,
+      out: () => {},
+      runner: async (cmd, args, opts) =>
+        cmd === 'gh'
+          ? { stdout: 'ai-sdlc/aisdlc-9-x\n', stderr: '', code: 0 }
+          : runner(cmd, args, opts),
+    });
+    return vi.mocked(landPrep).mock.calls[0]![0].carryForward!(headSha);
+  }
+
+  it.each([
+    ['none', 'tier-short'],
+    ['attested', 'present'],
+  ] as const)('reads a %s record on the head as %s', async (tier, status) => {
+    const f = fixture(ATTESTED);
+    await f.record([tier]);
+    onOrigin(f);
+    expect((await headVerdict(f)).status).toBe(status);
+    if (status === 'tier-short') {
+      const resume = await decideResumeReview({ workDir: f.cwd, runner }, f.cwd, {
+        pullRequest: 1,
+      });
+      expect(resume.branch).toBe('full');
+    }
+  });
+
+  it('carries no short record forward, on resume or in land-prep', async () => {
+    const f = fixture(ATTESTED);
+    await f.record(['none']);
+    const next = f.commit({});
+    onOrigin(f);
+    expect(await headVerdict(f)).toMatchObject({ status: 'missing', requiredTier: 'attested' });
+    expect(await listEarlierSubjects(runner, f.cwd, next, 1, 'attested')).toEqual([]);
+    expect(await landPrepCarry(f, next)).toBeNull();
+  });
+
+  it('counts nothing when the base policy is malformed', async () => {
+    const f = fixture('requiredTier: atested\n');
+    await f.record(['isolated']);
+    onOrigin(f);
+    expect((await headVerdict(f)).status).toBe('tier-short');
+    const next = f.commit({});
+    expect(await headVerdict(f)).toMatchObject({ status: 'missing', requiredTier: null });
+    expect(await landPrepCarry(f, next)).toBeNull();
+  });
+
+  it('carries from the older attested record past a newer short one', async () => {
+    const f = fixture(ATTESTED);
+    await f.record(['attested']);
+    const newer = f.commit({});
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await f.record(['none'], newer);
+    const head = f.commit({});
+    onOrigin(f);
+    expect((await f.check(undefined, head)).code).toBe(`ok-carried:${f.headSha}`);
+    expect(await headVerdict(f)).toMatchObject({ status: 'carried', from: f.headSha });
+    expect(await landPrepCarry(f, head)).toEqual(expect.objectContaining({ from: f.headSha }));
+  });
+
+  it('refuses a record with an unknown reviewer tier', () => {
+    const { record, leavesJsonl } = finalizeVerdictRecord(
+      {
+        verdict: 'approved',
+        reviewers: REVIEWERS.map((name) => ({
+          name,
+          harness: 'h',
+          model: 'm',
+          independenceTier: 'isolated' as const,
+          verdict: 'approved' as const,
+        })),
+        coverage: { policy: 'p', required: REVIEWERS, satisfied: true },
+        leaves: [{ reviewer: 'code-reviewer' }],
+      },
+      {
+        subject: {
+          headSha: 'a'.repeat(40),
+          treeSha: 'b'.repeat(40),
+          baseSha: 'c'.repeat(40),
+          repository: 'o/r',
+          pullRequest: 1,
+        },
+      },
+    );
+    record.reviewers[1]!.independenceTier = 'bogus' as IndependenceTier;
+    const judged = judgeVerdictRecord(record, leavesJsonl, {
+      headSha: 'a'.repeat(40),
+      pullRequest: 1,
+      changedPaths: null,
+      requiredTier: 'attested',
+    });
+    expect(judged).toMatchObject({ code: 'tier-short', ok: false });
   });
 });

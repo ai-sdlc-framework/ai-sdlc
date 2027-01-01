@@ -8,7 +8,8 @@
 
 import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
-import { makeCarryForward } from '../attestation/verdict-cli.js';
+import { requiredTierAt } from '../attestation/independence-policy.js';
+import { carryForwardAtTier } from '../attestation/verdict-cli.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { flipReady, landPrep } from '../steps/land-prep.js';
 
@@ -35,7 +36,9 @@ function taskCarryForward(
     });
     const baseSha = mb.code === 0 ? mb.stdout.trim() : '';
     if (!baseSha) return null;
-    return makeCarryForward(runner, cwd, baseSha, pr)(headSha);
+    // AISDLC-1933.1: a record below the base policy's tier carries nothing.
+    const requiredTier = await requiredTierAt(runner, cwd, 'origin/main');
+    return carryForwardAtTier(runner, cwd, baseSha, pr, requiredTier, headSha);
   };
 }
 

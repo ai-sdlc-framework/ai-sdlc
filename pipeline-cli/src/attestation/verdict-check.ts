@@ -7,7 +7,7 @@
  */
 
 import type { Runner } from '../runtime/exec.js';
-import { stricterTier } from './independence-policy.js';
+import { meetsTier } from './independence-policy.js';
 import { coverageMissing, requiredReviewersFor } from './review-coverage.js';
 import {
   INDEPENDENCE_TIERS,
@@ -86,7 +86,7 @@ function tierRefusal(
   lowest: IndependenceTier,
   { requiredTier = 'none', requiredTierSource }: TierRequirement,
 ): VerdictCheckResult | null {
-  if (stricterTier(lowest, requiredTier) === lowest) return null;
+  if (meetsTier(lowest, requiredTier)) return null;
   const source = requiredTierSource ? ` (set by ${requiredTierSource})` : '';
   return fail(
     'tier-short',

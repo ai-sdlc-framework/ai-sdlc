@@ -40,6 +40,10 @@ below the requirement returns `tier-short` and a non-zero exit.
 `--required-tier <tier>` adds a floor of its own. The stricter of the policy and the flag
 applies, so neither can loosen the other.
 
+The local readers of a verdict record apply the base policy too, so a record below the
+required tier is not treated as a review: resume and dispatch, `cli-pr land-prep`, the
+pull request alarms, the fork merge and the reconciler.
+
 ### Branch-protection repos
 
 The `verdict-check` job of `ai-sdlc-gate.yml` (this repository's, and the one
@@ -48,8 +52,11 @@ scaffolded gate runs a pinned npm version of the CLI, so it enforces the file on
 that pin is a version with this behaviour. PRs that skip the job (for example docs-only
 ones) are not held to the policy.
 
-The consumer reusable workflow also takes `required-independence-tier`, a floor on top of
-the base policy (see [`adopter-attestation-verify-ci.md`](adopter-attestation-verify-ci.md)).
+The consumer reusable workflow also takes `required-independence-tier`, a floor on the
+base policy (see [`adopter-attestation-verify-ci.md`](adopter-attestation-verify-ci.md)).
+The stricter-of rule applies to the verdict check, but the workflow first requires the base
+policy's `requiredTier` to be at or above that input and fails the job otherwise. A
+repository with no policy file fails for any input above `none`.
 
 ### Procedural-gate repos (ship step)
 
