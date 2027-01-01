@@ -163,7 +163,7 @@ spec:
 - **Which version.** `claude plugin marketplace update <name>` runs at most once an hour per
   machine, then the version is read from the marketplace's local copy (folder or GitHub).
 - **Update and proof.** `claude plugin update <plugin> --scope <scope>` runs in the repository root.
-  The new version must install its runtime dependencies and `cli-hierarchy --version` must exit 0.
+  The new version must install its runtime dependencies and `cli-hierarchy --help` must exit 0.
   `up` never answers a confirmation (no `-y`), so a marketplace command that asks for one fails
   the update.
 - **On a failure** `up` prints one warning, puts the previous record back in

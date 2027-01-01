@@ -15,7 +15,7 @@ const PLUGIN = 'ai-sdlc';
 export const MARKETPLACE_REFRESH_MS = 60 * 60 * 1000;
 const REFRESH_TIMEOUT_MS = 60_000;
 const UPDATE_TIMEOUT_MS = 5 * 60_000;
-const VERSION_TIMEOUT_MS = 60_000;
+const PROOF_TIMEOUT_MS = 60_000;
 
 type Json = Record<string, unknown>;
 
@@ -171,11 +171,12 @@ export function proveInstall(deps: HierarchyDeps, installPath: string): string |
   }
   const cli = installedCli(installPath);
   if (!existsSync(cli)) return `${cli} is missing`;
-  const r = deps.run(process.execPath, [cli, '--version'], {
+  // `--help`: every released CLI accepts it, so the previous install can pass too.
+  const r = deps.run(process.execPath, [cli, '--help'], {
     cwd: deps.cwd,
-    timeoutMs: VERSION_TIMEOUT_MS,
+    timeoutMs: PROOF_TIMEOUT_MS,
   });
-  return r.status === 0 ? undefined : `cli-hierarchy --version failed: ${firstLine(r)}`;
+  return r.status === 0 ? undefined : `cli-hierarchy --help failed: ${firstLine(r)}`;
 }
 
 /** Put the record of `previous` back where the update replaced it. */

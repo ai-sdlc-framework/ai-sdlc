@@ -35,7 +35,7 @@ let webhookSpawns: string[][];
 /** What the fake commands do. */
 let refreshStatus: number;
 let updateStatus: number;
-/** Install paths whose `--version` fails. */
+/** Install paths whose CLI crashes. */
 let broken: Set<string>;
 
 const ok = (stdout = ''): CommandResult => ({ status: 0, stdout, stderr: '' });
@@ -103,7 +103,9 @@ function run(file: string, args: readonly string[]): CommandResult {
     return ok();
   }
   if (file === 'bash') return ok();
-  if (args.includes('--version')) {
+  // A released CLI (0.58.0, 0.60.0) exits 2 on `--version` and 0 on `--help`.
+  if (args.includes('--version')) return { status: 2, stdout: '', stderr: 'unknown subcommand' };
+  if (args.includes('--help')) {
     calls.push(`prove ${path.basename(args[0]!.split('/node_modules/')[0]!)}`);
     return broken.has(args[0]!.split('/node_modules/')[0]!) ? fail('crash') : ok('x\n');
   }
@@ -321,6 +323,15 @@ describe('a failed update or proof (AC4)', () => {
     expect(calls.indexOf('prove 0.58.0')).toBeLessThan(calls.indexOf('session'));
   });
 
+  it('a released previous CLI, which rejects --version, still starts the sessions', async () => {
+    updateStatus = 1;
+    const cli = installedCli(cache('0.58.0'));
+    expect(run(process.execPath, [cli, '--version']).status).toBe(2);
+    await up();
+    expect(calls).toContain('session');
+    expect(warnings()[0]).toContain('starting with 0.58.0');
+  });
+
   it('a new version that fails its proof is rolled back to the old record', async () => {
     broken.add(cache('0.60.0'));
     await up();
@@ -411,16 +422,14 @@ describe('the jobs and the receiver use the new CLI (AC6)', () => {
   });
 });
 
-describe('cli-hierarchy --version', () => {
-  it('exits 0 and prints the package version', async () => {
-    const out: string[] = [];
+describe('the proof command', () => {
+  it('is one the CLI accepts', async () => {
     const write = process.stdout.write.bind(process.stdout);
-    process.stdout.write = ((s: string) => (out.push(s), true)) as typeof process.stdout.write;
+    process.stdout.write = (() => true) as typeof process.stdout.write;
     try {
-      expect(await runHierarchyCli(['--version'])).toBe(0);
+      expect(await runHierarchyCli(['--help'])).toBe(0);
     } finally {
       process.stdout.write = write;
     }
-    expect(out.join('')).toMatch(/^\d+\.\d+\.\d+/);
   });
 });
