@@ -216,6 +216,10 @@
       "types": "./dist/governance-inputs.d.ts",
       "import": "./dist/governance-inputs.js"
     },
+    "./runs": {
+      "types": "./dist/runs/read.d.ts",
+      "import": "./dist/runs/read.js"
+    },
     "./memory-dir": {
       "types": "./dist/memory-dream/resolve-dir.d.ts",
       "import": "./dist/memory-dream/resolve-dir.js"

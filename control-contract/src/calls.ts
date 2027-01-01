@@ -410,6 +410,40 @@ const escalationRef = z.object({
   message: z.string().max(1000).optional(),
 });
 
+// ── Runs (contract 1.22.0, RFC-0072) ─────────────────────────────────────────
+
+const runRow = z.object({
+  runId: z.string(),
+  taskId: z.string(),
+  attempt: count,
+  start: z.string(),
+  end: z.string().optional(),
+  outcome: z.string(),
+  sessions: z.array(z.string()),
+  agents: count,
+  transcript: z.string(),
+});
+
+const runLogRecord = z.object({
+  ts: z.string(),
+  level: z.enum(['debug', 'info', 'warn', 'error', 'fatal']),
+  source: z.string(),
+  component: z.string(),
+  msg: z.string(),
+  taskId: z.string().optional(),
+  traceId: z.string().optional(),
+  project: z.string().optional(),
+});
+
+/** A run of another project is answered as one that is not in the record. */
+const runRefusal = z.object({
+  ok: z.literal(false),
+  reason: z.enum(['not-a-run-id', 'not-in-record', 'bad-since', 'no-such-call']),
+});
+
+/** An agent or tool-call id: no separator and no dot, so never a path. */
+const runPartId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+
 // ── Write calls (phase 5) ────────────────────────────────────────────────────
 
 const refusal = z.object({ ok: z.literal(false), reason: z.string() });
@@ -557,6 +591,88 @@ export const calls = {
       growthBytesPerDay: count.nullable(),
       expectedBytes: count.nullable(),
     }),
+  },
+
+  // Agent runs (contract 1.22.0, AISDLC-1905): what `cli-runs` reads, for the project of the call.
+  'runs.list': {
+    request: z.object({
+      task: z.string().max(64).optional(),
+      /** As `cli-runs --since`: `7d`, `2h`, or an ISO time. */
+      since: z.string().max(64).optional(),
+      canary: z.boolean().optional(),
+      ...cursorRequest,
+    }),
+    response: z.union([
+      cursorPage(runRow).extend({ ok: z.literal(true), recordedSince: z.string().optional() }),
+      runRefusal,
+    ]),
+  },
+  /** One run and a page of its log records, in the order of `cli-logs --trace`. */
+  'runs.show': {
+    request: z.object({
+      runId: nonEmpty,
+      logCursor: z.string().max(64).optional(),
+      logLimit: count.optional(),
+    }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        run: runRow.extend({
+          agentList: z.array(z.object({ agentId: z.string(), agentType: z.string() })),
+        }),
+        logs: cursorPage(runLogRecord),
+      }),
+      runRefusal,
+    ]),
+  },
+  /**
+   * A page of a run's redacted transcript; `page` is the `next` of the page before. With `entry`
+   * (the `id` of a tool line) that one call with its input and output.
+   */
+  'runs.transcript': {
+    request: z.object({
+      runId: nonEmpty,
+      /** `main`, or an id of `agentList`. */
+      agentId: runPartId.optional(),
+      page: z
+        .string()
+        .max(32 * 1024)
+        .optional(),
+      entry: runPartId.optional(),
+    }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        note: z.string(),
+        state: z.enum(['ok', 'deleted', 'no-session', 'no-harness', 'refused']),
+        entries: z.array(
+          z.object({
+            time: z.string(),
+            speaker: z.enum(['person', 'agent', 'tool']),
+            agent: z.string(),
+            text: z.string(),
+            id: z.string().optional(),
+          }),
+        ),
+        next: z.string().optional(),
+        notices: z.array(z.string()),
+      }),
+      z.object({
+        ok: z.literal(true),
+        note: z.string(),
+        call: z.object({
+          id: z.string(),
+          time: z.string(),
+          agent: z.string(),
+          tool: z.string(),
+          input: z.unknown(),
+          output: z.string().optional(),
+          isError: z.boolean().optional(),
+          notices: z.array(z.string()),
+        }),
+      }),
+      runRefusal,
+    ]),
   },
 
   // The running version and the automatic rebuild (contract 1.16.0). Needs no project.

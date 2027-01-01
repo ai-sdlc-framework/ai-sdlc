@@ -27,6 +27,7 @@ import {
   type Fixture,
 } from './__test-helpers/fixture.js';
 import { fakeRunner } from './__test-helpers/run.js';
+import { at, reply, RUN_ID, toolCall, writeRun } from './__test-helpers/runs.js';
 import { startControlService, type ControlService } from './server.js';
 
 /**
@@ -45,6 +46,35 @@ const HUGE = 1_000_000;
 beforeAll(async () => {
   fx = createFixture();
   const board = fx.board;
+  // 250 runs; one with a transcript of many large entries and 500 long log records.
+  const logDir = tmpDir('control-bounds-log-');
+  vi.stubEnv('AI_SDLC_LOG_DIR', logDir);
+  vi.stubEnv('AI_SDLC_RUNS_DIR', undefined);
+  writeRun(fx.home, fx.root, [
+    ...Array.from({ length: 12 }, (_, i) => reply(2 + i, 'word '.repeat(20_000))),
+    ...toolCall(20, 'big', { command: 'y'.repeat(600_000) }, 'z'.repeat(5_000_000)),
+  ]);
+  for (let i = 1; i < 250; i++) {
+    writeRun(fx.home, fx.root, [], {
+      runId: i.toString(16).padStart(32, '0'),
+      taskId: `AISDLC-${i}`,
+      second: 100 + i,
+    });
+  }
+  const { repoIdFor } = await import('@ai-sdlc/reference/log');
+  writeFileSync(
+    path.join(logDir, 'pipeline-cli-2026-12-30.jsonl'),
+    Array.from({ length: 500 }, () =>
+      JSON.stringify({
+        ts: at(1),
+        level: 'info',
+        component: 'pipeline-cli',
+        msg: 'word '.repeat(2000),
+        traceId: RUN_ID,
+        project: repoIdFor(fx.root),
+      }),
+    ).join('\n') + '\n',
+  );
   // More tool servers than one loadout read lists.
   vi.stubEnv('HOME', fx.home);
   vi.stubEnv('CLAUDE_CONFIG_DIR', undefined);
@@ -463,6 +493,32 @@ const cases: { [N in ReadCallName]: Case<N> } = {
     request: {},
     within: (r) => expect(r.rows.length).toBeLessThan(50),
   },
+  'runs.list': {
+    request: { limit: HUGE },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.total).toBe(250);
+      expect(r.items).toHaveLength(200);
+    },
+  },
+  'runs.show': {
+    request: { runId: RUN_ID, logLimit: HUGE },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.logs.total).toBe(500);
+      expect(r.logs.items).toHaveLength(200);
+      expect(r.logs.items.every((l) => l.msg.length <= 4100)).toBe(true);
+    },
+  },
+  'runs.transcript': {
+    request: { runId: RUN_ID },
+    within: (r) => {
+      if (!r.ok || !('entries' in r)) throw new Error('expected a page');
+      expect(r.entries.length).toBeGreaterThan(0);
+      expect(r.entries.every((e) => e.text.length <= 64 * 1024 + 20)).toBe(true);
+      expect(r.next).toBeDefined();
+    },
+  },
   'memory.list': {
     request: { limit: HUGE },
     within: (r) => {
@@ -511,6 +567,13 @@ describe('response size bounds, per call (AC3)', () => {
       expect(rawFrameBytes).toBeLessThan(1024);
     },
   );
+
+  it('cuts the input and output of one opened tool call', async () => {
+    const r = await client.call('runs.transcript', { runId: RUN_ID, entry: 'big' });
+    if (!r.ok || !('call' in r)) throw new Error('expected a call');
+    expect(JSON.stringify(r).length).toBeLessThan(600 * 1024);
+    expect(r.call.output!.endsWith('(cut)')).toBe(true);
+  });
 
   it('keeps the connection usable after a refusal', async () => {
     expect((await client.call('hierarchy.boardCounts', {})).queued).toBe(0);

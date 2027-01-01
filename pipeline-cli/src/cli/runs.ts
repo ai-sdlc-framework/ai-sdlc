@@ -16,6 +16,7 @@ import { isTraceId, repoIdFor } from '@ai-sdlc/reference/log';
 import { now as clockNow } from '../clock.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import { checkRuns, type RunCheck } from '../runs/check.js';
+import { describeRun, selectRuns } from '../runs/read.js';
 import { resolveRunsDir } from '../runs/record.js';
 import {
   clean,
@@ -26,14 +27,7 @@ import {
   type ToolCall,
   type TranscriptPage,
 } from '../runs/transcript.js';
-import {
-  allRuns,
-  inflightRunIds,
-  numberedRuns,
-  runWindow,
-  toRow,
-  type RunRow,
-} from '../runs/view.js';
+import { allRuns, inflightRunIds, runWindow, toRow, type RunRow } from '../runs/view.js';
 import { mainCheckout, parseSince } from './logs.js';
 
 export const USAGE = `usage: cli-runs list [--task <id>] [--since 7d | <ISO time>] [--canary]
@@ -181,20 +175,13 @@ export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
   const runs = allRuns(runsDir);
 
   if (args.command === 'list') {
-    const task = args.values.get('--task')?.toUpperCase();
-    const canary = (taskId: string): boolean => taskId.startsWith('CANARY-');
-    const show = args.canary || (task !== undefined && canary(task));
-    const numbered = numberedRuns(runs, repoIdFor(projectRoot));
-    const recordedSince = numbered.find(({ run }) => show || !canary(run.taskId!))?.run.openedAt;
+    const { recordedSince, selected } = selectRuns(runs, repoIdFor(projectRoot), {
+      task: args.values.get('--task'),
+      canary: args.canary,
+      sinceMs,
+    });
     const inflight = inflightRunIds(boardDir);
-    const rows = numbered
-      .filter(
-        ({ run }) =>
-          (show || !canary(run.taskId!)) &&
-          (task === undefined || run.taskId!.toUpperCase() === task) &&
-          Date.parse(run.openedAt!) >= sinceMs,
-      )
-      .map(({ run, attempt }) => toRow(run, attempt, inflight, reader));
+    const rows = selected.map(({ run, attempt }) => toRow(run, attempt, inflight, reader));
     print({ ...(recordedSince ? { recordedSince } : {}), runs: rows }, () => [
       recordedSince ? `runs recorded since ${recordedSince}` : 'no run recorded yet',
       ...rows.map(formatRow),
@@ -209,15 +196,10 @@ export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
   }
 
   if (args.command === 'show') {
-    const found = numberedRuns(runs, run.project).find((n) => n.run.runId === run.runId);
-    const row = toRow(run, found?.attempt ?? 1, inflightRunIds(boardDir), reader);
-    const agents = [...new Map(run.agents.map((a) => [a.agentId, a])).values()].map((a) => ({
-      agentId: a.agentId,
-      agentType: a.agentType ?? 'agent',
-    }));
-    print({ ...row, agentList: agents }, () => [
-      formatRow(row),
-      ...agents.map((a) => `  ${a.agentType}  ${a.agentId}`),
+    const detail = describeRun(run, runs, inflightRunIds(boardDir), reader);
+    print(detail, () => [
+      formatRow(detail),
+      ...detail.agentList.map((a) => `  ${a.agentType}  ${a.agentId}`),
     ]);
     return 0;
   }

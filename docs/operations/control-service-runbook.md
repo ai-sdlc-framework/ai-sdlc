@@ -181,6 +181,18 @@ The transcripts of agent sessions under `~/.claude/projects` are the full record
 
 **Measurement.** The service measures the folder at most once an hour, started by the resource sampler and never by a request, and stores the result in `~/.ai-sdlc/transcripts/size.json`. A project's `memory` folder counts in the size and not in the files a lower number deletes. The same figures are the row `disk.transcriptBytes` of `resources.limits` and the `agent transcripts` line of the disk report (`ai-sdlc doctor --only disk-machine`), which measures for itself when the stored figures are older than an hour.
 
+## 16. Runs and their transcripts (contract 1.22.0)
+
+Three read calls serve the run record of [RFC-0072](../../spec/rfcs/RFC-0072-agent-run-history.md), through the functions behind `cli-runs` and `cli-logs`. Each answers only for the project of the call, and no request field is a path. The token and Host rules of section 5 apply to them as to every call.
+
+| Call | Request | Answer |
+|---|---|---|
+| `runs.list` | `task`, `since` (`7d` or an ISO time), `canary`, `cursor`, `limit` (100, at most 200) | What `cli-runs list` shows, oldest first, with `recordedSince`. |
+| `runs.show` | `runId`, `logCursor`, `logLimit` (at most 200) | What `cli-runs show` shows, and one page of the records `cli-logs --trace` prints, in its order. |
+| `runs.transcript` | `runId`, `agentId` (`main` or an id of `agentList`), `page` (the `next` of the page before), `entry` | One page of the transcript, or with `entry` that tool call with its full input and output. |
+
+A refusal carries `ok: false` and a reason: `not-a-run-id`, `not-in-record` (also for a run of another project), `bad-since` or `no-such-call`. Transcript text and log records pass the secret redactor, which hides known shapes and not every secret. Long values are cut and end in `... (cut)`: an entry at 64 KiB of characters, a log message at 4,000, and the input or output of an opened call at 256 KiB. The service reads the record from `AI_SDLC_RUNS_DIR`, else `~/.ai-sdlc/runs`, and transcripts under `CLAUDE_CONFIG_DIR`, else `~/.claude`. The answers are never cached.
+
 ## For contributors: run from a checkout
 
 1. `pnpm install && pnpm build` (this builds the control service).

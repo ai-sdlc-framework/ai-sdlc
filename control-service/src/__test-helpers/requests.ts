@@ -1,5 +1,6 @@
 import type { CallRequest, ReadCallName } from '@ai-sdlc/control-contract';
 import type { Fixture } from './fixture.js';
+import { RUN_ID } from './runs.js';
 
 /** One valid request per read call (the write calls have their own tests). The type makes a call without an entry a compile error. */
 export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> } {
@@ -43,6 +44,9 @@ export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> 
     'rfcs.list': {},
     'rfcs.show': { id: 'RFC-0001' },
     'rfcs.detail': { id: 'RFC-0001' },
+    'runs.list': {},
+    'runs.show': { runId: RUN_ID },
+    'runs.transcript': { runId: RUN_ID },
     'memory.list': {},
     'memory.show': { file: 'note-0001.md' },
   };

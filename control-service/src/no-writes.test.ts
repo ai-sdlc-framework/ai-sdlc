@@ -8,6 +8,7 @@ import { readCallNames, createControlClient } from '@ai-sdlc/control-contract';
 import { transportOf } from './__test-helpers/client.js';
 import { createFixture, removeTmpDirs, snapshot, type Fixture } from './__test-helpers/fixture.js';
 import { requestsFor } from './__test-helpers/requests.js';
+import { writeRun } from './__test-helpers/runs.js';
 
 const MAIN = fileURLToPath(new URL('../dist/main.js', import.meta.url));
 
@@ -23,6 +24,8 @@ describe('the service process changes no file under the project (AC8)', () => {
       existsSync(MAIN),
       'run the build first: pnpm --filter @ai-sdlc/control-service build',
     ).toBe(true);
+    // So that the three run calls read a record and transcripts.
+    writeRun(fx.home, fx.root);
     const before = {
       project: snapshot(fx.root),
       home: snapshot(fx.home),
@@ -74,7 +77,8 @@ describe('the service process changes no file under the project (AC8)', () => {
     await client.connect();
     const requests = requestsFor(fx);
     for (const name of readCallNames) {
-      await client.call(name, requests[name] as never);
+      const answer = await client.call(name, requests[name] as never);
+      if (name.startsWith('runs.')) expect(answer, name).toMatchObject({ ok: true });
     }
     // The one write the service makes on its own account: the registry, under its config dir.
     const addResult = await client.call('projects.add', { root: added.root });
@@ -86,9 +90,10 @@ describe('the service process changes no file under the project (AC8)', () => {
 
     expect(snapshot(fx.root)).toEqual(before.project);
     expect(snapshot(added.root)).toEqual(addedBefore);
-    expect(Object.keys(snapshot(fx.home)).filter((k) => !k.endsWith('projects.json'))).toEqual(
-      Object.keys(before.home),
-    );
+    // With a transcript in the home the service also measures the transcripts' size for itself.
+    const own = (k: string): boolean =>
+      k.endsWith('projects.json') || k.includes(path.join('.ai-sdlc', 'transcripts') + path.sep);
+    expect(Object.keys(snapshot(fx.home)).filter((k) => !own(k))).toEqual(Object.keys(before.home));
     expect(snapshot(path.dirname(fx.worktree))).toEqual(before.worktree);
   });
 });
