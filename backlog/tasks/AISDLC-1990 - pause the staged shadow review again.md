@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1990
 title: 'chore(review): pause the staged shadow review until it can cover large changes and deleted files'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-31'
 labels:
