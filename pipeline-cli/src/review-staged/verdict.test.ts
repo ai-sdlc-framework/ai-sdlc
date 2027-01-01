@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { aggregateVerdicts } from '../steps/08-aggregate-verdicts.js';
 import type { StagedVerdict } from '../review-synth/types.js';
+import { MIN_CUT_BYTES_PER_HUNK, uncoveredHunkIds } from '../review-synth/ground.js';
+import { EVIDENCE_TRUNCATION_MARKER, type EvidenceEntry } from '../review-plan/executor.js';
 import { applyCoverageGate, toReviewerVerdict } from './verdict.js';
 
 const base = (over: Partial<StagedVerdict> = {}): StagedVerdict => ({
@@ -140,5 +142,56 @@ describe('applyCoverageGate (DEC-0040)', () => {
   it('does nothing for an empty plan with no hunks', () => {
     const v = base();
     expect(applyCoverageGate(v, [], [], isHigh)).toBe(v);
+  });
+});
+
+describe('coverage of a grouped probe', () => {
+  const hunks = [
+    { id: 'h1', file: 'src/a.ts', startLine: 1, endLine: 5 },
+    { id: 'h2', file: 'src/a.ts', startLine: 10, endLine: 15 },
+  ];
+  const probes = [{ id: 'hunk-read-0', covers: ['h1', 'h2'] }];
+  const gate = (over: Partial<EvidenceEntry>) => {
+    const entry: EvidenceEntry = {
+      probeId: 'hunk-read-0',
+      status: 'ok',
+      harness: 'claude-code',
+      model: 'm',
+      observations: [],
+      excerpts: [],
+      commands: [],
+      evidenceBytes: 0,
+      metrics: { latencyMs: 0, transcriptCaptured: false },
+      ...over,
+    };
+    const uncovered = uncoveredHunkIds(['h1', 'h2'], probes, {
+      schemaVersion: 1,
+      budget: { perProbeBytes: 1, totalBytes: 1 },
+      totalBytes: 0,
+      entries: [entry],
+    });
+    return applyCoverageGate(base(), hunks, uncovered, () => true);
+  };
+  const blocked = {
+    approved: false,
+    reason: 'incomplete-coverage',
+    uncoveredHunks: [{ id: 'h1' }, { id: 'h2' }],
+  };
+  const cut = { truncated: true };
+  const enough = 'x'.repeat(2 * MIN_CUT_BYTES_PER_HUNK);
+
+  it.each([
+    ['failed', { status: 'failed' as const, observations: ['The probe did not complete.'] }],
+    ['refused', { status: 'refused' as const }],
+    ['empty', {}],
+    ['only the truncation marker', { ...cut, observations: [EVIDENCE_TRUNCATION_MARKER] }],
+    ['cut to a small remainder', { ...cut, observations: [enough.slice(1)] }],
+  ])('leaves all its hunks uncovered when it is %s', (_name, over) => {
+    expect(gate(over)).toMatchObject(blocked);
+  });
+
+  it('covers its hunks when a cut entry kept enough for each, or a short one was not cut', () => {
+    expect(gate({ ...cut, observations: [enough] }).approved).toBe(true);
+    expect(gate({ observations: ['seen'] }).approved).toBe(true);
   });
 });

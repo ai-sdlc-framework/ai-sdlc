@@ -714,6 +714,21 @@ export function fitEntry(entry: EvidenceEntry, maxBytes: number): EvidenceEntry 
   return cut;
 }
 
+/**
+ * The largest per-entry cap that keeps the sum of `min(size, cap)` within `total`.
+ * `Infinity` when everything fits.
+ */
+function fairShare(sizes: readonly number[], total: number): number {
+  const ascending = [...sizes].sort((a, b) => a - b);
+  let left = total;
+  for (let i = 0; i < ascending.length; i++) {
+    const share = Math.floor(left / (ascending.length - i));
+    if (ascending[i]! > share) return share;
+    left -= ascending[i]!;
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
 /** Truncate a string to `maxBytes` (marker included), reporting how many bytes were dropped. */
 function truncateWithMarker(s: string, maxBytes: number): { text: string; omitted: number } {
   const total = byteLen(s);
@@ -1187,7 +1202,16 @@ export async function executePlan(
     // containment re-checked at open time.
     if (probe.type !== 'run') {
       let budget = MAX_READ_BYTES_PER_PROBE;
+      // A grouped probe names one path several times: read it and charge it once.
+      const reads = new Map<string, Extract<SafeReadResult, { ok: true }>>();
       for (const f of files) {
+        const seen = reads.get(f.path);
+        if (seen) {
+          const block = renderFile(f, seen.text, seen.truncated);
+          // Redaction can widen every range to the whole file; send that once.
+          if (!blocks.includes(block)) blocks.push(block);
+          continue;
+        }
         if (budget <= 0) {
           extraNotes.push(`[read budget exhausted: ${f.path} was not included]`);
           continue;
@@ -1215,6 +1239,7 @@ export async function executePlan(
             refusals: [{ reason: read.reason, target: refusalTarget(f.path) }],
           };
         budget -= read.bytesRead;
+        reads.set(f.path, read);
         blocks.push(renderFile(f, read.text, read.truncated));
       }
     }
@@ -1391,14 +1416,14 @@ export async function executePlan(
   await phase(all.filter((i) => plan.probes[i]!.type !== 'run'));
   await phase(all.filter((i) => plan.probes[i]!.type === 'run'));
 
-  // 4. Enforce the per-probe and total budgets, in plan order.
-  let remaining = totalBytes;
-  const entries = raw.map((e) => {
-    const sized: EvidenceEntry = { ...e, evidenceBytes: measureEvidence(e) };
-    const fitted = fitEntry(sized, Math.min(perProbeBytes, remaining));
-    remaining -= fitted.evidenceBytes;
-    return fitted;
-  });
+  // 4. Enforce the per-probe and total budgets. No entry's share depends on its place in
+  // the plan: small entries are kept whole and the larger ones share what is left equally.
+  const sizedEntries = raw.map((e) => ({ ...e, evidenceBytes: measureEvidence(e) }));
+  const share = fairShare(
+    sizedEntries.map((e) => Math.min(e.evidenceBytes, perProbeBytes)),
+    totalBytes,
+  );
+  const entries = sizedEntries.map((e) => fitEntry(e, Math.min(perProbeBytes, share)));
 
   return {
     schemaVersion: 1,
