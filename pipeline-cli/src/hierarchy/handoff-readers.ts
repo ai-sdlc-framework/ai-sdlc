@@ -7,7 +7,13 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { describeMetric, isCrossed, readDiskReport } from './disk-report.js';
+import {
+  describeMetric,
+  describeOldProcesses,
+  isCrossed,
+  readDiskReport,
+  type OldProcess,
+} from './disk-report.js';
 import path from 'node:path';
 
 import { budgetStatus } from './budget.js';
@@ -63,6 +69,8 @@ export interface PendingItem {
   /** When it became pending (ISO); null when the marker does not say. */
   since: string | null;
   detail?: string;
+  /** `false` marks information, which wakes no idle planner (AISDLC-1891). */
+  needsAction?: false;
 }
 
 /** What a reader may look at. */
@@ -820,18 +828,33 @@ export function readHostWarning(ctx: WatchdogContext): PendingItem[] {
   }));
 }
 
-/** AISDLC-1646: each crossed disk limit of the report the tick refreshes. */
+/**
+ * AISDLC-1646: each crossed disk limit of the report the tick refreshes, and one line per project with
+ * old plugin processes. Processes and cache versions are information (AISDLC-1891).
+ */
 export function readDiskGrowth(ctx: WatchdogContext): PendingItem[] {
   const report = readDiskReport(ctx.boardDir);
   if (!report) return [];
+  const projects = new Map<string, OldProcess[]>();
+  for (const p of report.oldProcesses) {
+    // A report written by an older version names no project; the next refresh replaces it.
+    if (!p.project || p.reportedThere) continue;
+    projects.set(p.project, [...(projects.get(p.project) ?? []), p]);
+  }
   return [
     ...report.metrics
       .filter((m) => isCrossed(m) && m.key !== 'oldProcesses')
-      .map((m) => ({ id: `${m.key}:${m.path}`, since: null, detail: describeMetric(m) })),
-    ...report.oldProcesses.map((p) => ({
-      id: `oldProcess:${p.pid}`,
+      .map((m) => ({
+        id: `${m.key}:${m.path}`,
+        since: null,
+        detail: describeMetric(m),
+        ...(m.key === 'pluginVersions' ? { needsAction: false as const } : {}),
+      })),
+    ...[...projects].map(([project, group]) => ({
+      id: `oldProcess:${project}`,
       since: null,
-      detail: `pid ${p.pid} runs plugin ${p.version} (installed ${p.installed}) from ${p.path}; run ${p.restart}`,
+      detail: describeOldProcesses(group),
+      needsAction: false as const,
     })),
   ];
 }

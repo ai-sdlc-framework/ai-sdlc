@@ -793,7 +793,8 @@ export async function runHierarchyCli(
             boardDir: deps.boardDir,
             home: deps.env.HOME || os.homedir(),
             now: deps.now(),
-            ps: () => deps.run('ps', ['-axo', 'pid=,command='], { cwd: repoRoot })?.stdout ?? '',
+            ps: () =>
+              deps.run('ps', ['-axo', 'pid=,etime=,command='], { cwd: repoRoot })?.stdout ?? '',
           });
         } catch (err) {
           note(`disk report not refreshed: ${(err as Error).message}`);

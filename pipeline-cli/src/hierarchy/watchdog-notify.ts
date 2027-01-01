@@ -8,7 +8,8 @@
  * for the message id when the prompt is submitted (`handoff/watchdog-receipts/<id>.json`). One receipt
  * confirms every gap the message covered; a gap with no receipt after its row's limit is `unconfirmed`.
  * An undelivered report whose gaps have all closed, or are covered by a newer one, is removed (AISDLC-1711).
- * A report of gaps the planner has all received before is information, not a reason to wake it (AISDLC-1969).
+ * A report of gaps the planner has all received before is information, not a reason to wake it (AISDLC-1969),
+ * and so is a report whose only new gaps are marked as information by their row (AISDLC-1891).
  */
 
 import {
@@ -283,7 +284,7 @@ export function deliverReports(
     try {
       const messageId = send(
         messageText(boardDir, report, covered, open.length, isNew),
-        covered.some((g) => !next[g.key]?.received),
+        covered.some((g) => g.item.needsAction !== false && !next[g.key]?.received),
       );
       for (const { key, row, item } of covered) {
         const notice = next[key];
@@ -311,7 +312,10 @@ export function deliverReports(
     const notice = next[key];
     const why = failed.has(key) ? { error } : {};
     if (!notice) return { ...base, messageId: null, sentAt: null, state: 'unsent', ...why };
-    return { ...base, ...stateOf(boardDir, notice, now, row.limitSeconds), ...why };
+    const state = stateOf(boardDir, notice, now, row.limitSeconds);
+    // Information waits for a notice that needs action; that is not a lost delivery (AISDLC-1891).
+    if (item.needsAction === false && state.state === 'unconfirmed') state.state = 'pending';
+    return { ...base, ...state, ...why };
   });
   if (JSON.stringify(previous) !== JSON.stringify(next)) writeNotices(boardDir, next);
   dropSupersededReports(boardDir, new Set(Object.values(next).map((n) => n.messageId)));
@@ -323,7 +327,7 @@ function stateOf(
   notice: Notice,
   now: Date,
   limitSeconds: number,
-): Pick<ReportDelivery, 'messageId' | 'sentAt' | 'state'> {
+): { messageId: string; sentAt: string; state: DeliveryOutcome } {
   const waitedS = (now.getTime() - Date.parse(notice.unconfirmedSince ?? notice.sentAt)) / 1000;
   return {
     messageId: notice.messageId,

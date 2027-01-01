@@ -551,3 +551,42 @@ describe('an unchanged repeat waits, a new gap wakes the planner (AISDLC-1969)',
     expect(lines).toHaveLength(1);
   });
 });
+
+describe('information items wake no idle planner (AISDLC-1891)', () => {
+  const info = { id: 'oldProcess:/p', since: OLD, needsAction: false as const };
+  const size = { id: 'logBytes:/b', since: OLD };
+  const row = (id: string, items: { id: string; since: string; needsAction?: false }[]) => ({
+    ...fakeRow(id, 'report', []),
+    read: () => items,
+  });
+  const run = (rows: HandoffRow[]) => {
+    const classes: (boolean | undefined)[] = [];
+    const report = runWatchdog(board, {
+      ...deps(),
+      rows,
+      sendToPlanner: (text: string, needsAction?: boolean) => {
+        classes.push(needsAction);
+        return deps().sendToPlanner(text);
+      },
+    });
+    return { classes, report };
+  };
+
+  it('queues only information, keeps the item on the board and reports no lost delivery', () => {
+    const rows = [row('disk-growth', [info])];
+    const first = run(rows);
+    expect(first.classes).toEqual([false]);
+    expect(readWatchdogReport(board)!.rows[0]!.pending.map((i) => i.id)).toEqual([info.id]);
+    advance(REPORT_REPEAT_SECONDS);
+    const later = run(rows);
+    expect(later.classes).toEqual([false]);
+    expect(later.report.deliveries!.map((d) => d.state)).toEqual(['pending']);
+  });
+
+  it('sends one message with a crossed size or a gap of another row', () => {
+    expect(run([row('disk-growth', [info, size])]).classes).toEqual([true]);
+    rmSync(path.join(board, NOTICE_FILE));
+    const other = fakeRow('pr-to-merge', 'report', [{ id: 'pr-1' }]);
+    expect(run([row('disk-growth', [info]), other]).classes).toEqual([true]);
+  });
+});
