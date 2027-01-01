@@ -2710,12 +2710,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           .option('operator-prompt', {
             type: 'string',
             describe:
-              'AISDLC-1612 — uuid of the typed operator prompt in this session transcript that delegates an operator answer (with --by operator and --quote).',
+              'AISDLC-1612 — uuid of the message the operator sent to this session (typed, accepted suggestion or sent mid-turn; also from before a /clear) that delegates an operator answer (with --by operator and --quote).',
           })
           .option('quote', {
             type: 'string',
             describe:
-              'AISDLC-1612 — at least 3 words the operator typed in that prompt; checked against the transcript and stored.',
+              'AISDLC-1612 — at least 3 words of that message, or the whole message; checked against the transcript and stored.',
           })
           .option('evidence', {
             type: 'string',

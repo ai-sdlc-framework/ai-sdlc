@@ -40,6 +40,9 @@ export function briefMessage(
   return `A dispatch brief is ready: ${shown}. Read it and ingest it.`;
 }
 
+/** Matches {@link briefMessage}; the harness tags it as human because it is typed into the pane. */
+export const BRIEF_MESSAGE_PATTERN = /A dispatch brief is ready: .*?\. Read it and ingest it\./g;
+
 /** Pause between the typed text and Enter so Claude Code does not treat the burst as one paste (AISDLC-1099). */
 export const SUBMIT_DELAY_MS = 400;
 
