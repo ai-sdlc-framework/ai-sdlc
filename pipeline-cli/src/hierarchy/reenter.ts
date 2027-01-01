@@ -344,7 +344,9 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
   const pushNote = localHead
     ? `push pending: the worktree has local commits ahead of the PR head (${short(localHead)}); review, sign and lease-push them from the executor session.`
     : undefined;
-  const note = input.note?.trim() || pushNote;
+  // AISDLC-1998: a conflict round keeps its own instructions; unpushed commits stay in the worktree.
+  const conflictRound = input.executorRound === true && view.mergeStateStatus === 'DIRTY';
+  const note = input.note?.trim() || (conflictRound ? undefined : pushNote);
 
   type Route = 'rebase' | 'rerun' | 'executor';
   let route: Route;
@@ -422,8 +424,8 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
     return { kind: 'machine', pr, state: c.state, action: route };
   }
 
-  // AISDLC-1595: a live executor holds the claim, so no manifest can be queued; its own step
-  // 10.5 rebase and atomic ship carry the conflict, and the guard records that it was handed over.
+  // AISDLC-1595: a live executor holds the claim, so no manifest can be queued. AISDLC-1998: the
+  // run never resolves a conflict, so nothing is started and the loop guard records nothing.
   if (c.state === 'behind-or-dirty' && holdsLiveClaim(deps.boardDir, taskId)) {
     // AISDLC-1715: a claimed round cannot take a new note, so refuse instead of dropping it.
     if (senderNote) {
@@ -431,13 +433,12 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
         `${taskId} is inflight: an executor holds the claim, so the note cannot reach it; send it again when the round ends`,
       );
     }
-    recordGuard(deps.boardDir, pr, entry);
     return {
       kind: 'machine',
       pr,
       state: c.state,
       action: 'in-session',
-      note: 'the live executor holds the claim; it rebases and ships the conflict in its own session',
+      note: 'the live executor holds the claim; the conflict round starts when its run ends',
     };
   }
 

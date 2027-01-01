@@ -164,7 +164,10 @@ function deps(script: Script = {}): Partial<NextStepDeps> {
     preSignRebase: async () => {
       const kind = rebases[counters.rebased] ?? 'skipped';
       counters.rebased += 1;
-      if (kind === 'failed') return { kind: 'failed', reason: 'rebase-conflict: resolve by hand' };
+      if (kind === 'failed') {
+        const reason = 'rebase-conflict: resolve by hand';
+        return { kind: 'failed', reason, cause: 'rebase-conflict' };
+      }
       if (kind === 'changed') return { kind: 'changed', before: 'A', after: 'B' };
       if (kind === 'unchanged') return { kind: 'unchanged', hash: 'A' };
       return { kind: 'skipped', reason: 'up to date' };
@@ -933,6 +936,8 @@ describe('pre-sign rebase (Step 10.5)', () => {
     const { last, exitCodes } = await drive(deps({ rebases: ['failed'] }));
     expect(last).toMatchObject({ action: 'stop', outcome: 'aborted' });
     expect(last.action === 'stop' && last.reason).toContain('rebase-conflict');
+    // AISDLC-1998: the executor records the cause in the failure record's own field.
+    expect(last.action === 'stop' && last.cause).toBe('rebase-conflict');
     expect(exitCodes.at(-1)).toBe(1);
     expect(shipped).toHaveLength(0);
   });

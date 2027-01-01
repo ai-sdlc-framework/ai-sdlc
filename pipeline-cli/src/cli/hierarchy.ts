@@ -835,6 +835,7 @@ export async function runHierarchyCli(
     const { correctManifestBranch } = await import('../dispatch/resume.js');
     const { loadOperationalPolicy } = await import('../hierarchy/operational.js');
     const { markPrReady } = await import('../hierarchy/mark-ready.js');
+    const { listLanding } = await import('../hierarchy/reconcile.js');
     let policy: OperationalPolicy | undefined;
     const readPolicy = (): OperationalPolicy =>
       (policy ??= loadOperationalPolicy(repoRoot, deps.cwd));
@@ -859,6 +860,9 @@ export async function runHierarchyCli(
       emit,
       workerId: worker,
       correctBranch: (id, b) => void correctManifestBranch(deps.boardDir, id, b),
+      openPrOf: (id) =>
+        listLanding(deps.boardDir).find((r) => r.taskId === id && !r.landed && !r.closedUnlanded)
+          ?.pr,
       finish: {
         verify:
           extras.verifyAttestation ??
