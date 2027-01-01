@@ -633,17 +633,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # AISDLC-1296: run the sandbox against this repository's own tree when
-      # the sandbox code or its configuration changes.
+      # the sandbox code or its configuration changes. AISDLC-1988: and for the
+      # package of a changed test that runs scripts. The script holds the rule.
       - name: Detect sandbox changes
         id: sandbox_changes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PACKAGE: ${{ matrix.package }}
         run: |
-          if gh pr view "$PR_NUMBER" --json files --jq '.files[].path' |
-            grep -qE '^(pipeline-cli/src/pipeline/sandbox-|\.ai-sdlc/untrusted-pr-gate\.yaml$|pnpm-lock\.yaml$|package\.json$)'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+          set -o pipefail
+          gh pr view "$PR_NUMBER" --json files --jq '.files[].path' |
+            node scripts/sandbox-self-test-trigger.mjs "$PACKAGE" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: matrix.package == 'orchestrator' || steps.sandbox_changes.outputs.run == 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
