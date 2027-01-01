@@ -49,6 +49,8 @@ export interface ReportItem {
   since: string;
   ageSeconds: number;
   detail?: string;
+  /** `false` marks information (AISDLC-1891). */
+  needsAction?: false;
   /** Past the row's limit. */
   gap: boolean;
   /** Set when the row's repair failed three runs in a row: the item is a report now. */
@@ -234,6 +236,7 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
           since,
           ageSeconds,
           ...(item.detail ? { detail: item.detail } : {}),
+          ...(item.needsAction === false ? { needsAction: false as const } : {}),
           gap: ageSeconds > limit.seconds,
         };
       });

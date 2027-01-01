@@ -20,7 +20,7 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { LOG_LIMITS, resolveLogDir } from '@ai-sdlc/reference/log';
 import { now as clockNow } from '../clock.js';
 import { WORKTREE_SWEEP_DEFAULTS } from '../steps/00-worktree-disposition.js';
@@ -40,6 +40,8 @@ const WALK_BUDGET_MS = 20_000;
 const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
 const DAY_MS = 86_400_000;
+/** A younger process may end by itself (AISDLC-1891). */
+const OLD_PROCESS_MIN_AGE_MS = 10 * 60 * 1000;
 
 export const DISK_LIMITS = {
   worktreeCount: WORKTREE_SWEEP_DEFAULTS.ceiling,
@@ -86,9 +88,16 @@ export interface DiskMetric {
 export interface OldProcess {
   pid: number;
   version: string;
-  installed: string;
+  /** The version installed for the process's project; absent when no install was found. */
+  installed?: string;
   path: string;
-  restart: string;
+  /** The folder of the project whose board the process serves. */
+  project: string;
+  /** The process serves the project that was measured. */
+  own: boolean;
+  /** Another project whose own board measures its disk, so the process is reported there. */
+  reportedThere: boolean;
+  restart?: string;
 }
 
 export interface DiskReport {
@@ -105,7 +114,7 @@ export interface DiskReportOptions {
   repoRoot: string;
   boardDir: string;
   home: string;
-  /** `ps -axo pid=,command=` output; empty when it could not be read. */
+  /** `ps -axo pid=,etime=,command=` output; empty when it could not be read. */
   psOutput: string;
   now?: Date;
   budgetMs?: number;
@@ -187,20 +196,77 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** Versions the `ai-sdlc@*` entries of the plugin registry name. */
-function installedVersions(home: string): string[] {
+interface Install {
+  marketplace: string;
+  scope: string;
+  version: string;
+  projectPath?: string;
+  /** When this version was installed; NaN when the registry does not say. */
+  at: number;
+}
+
+const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/** The `ai-sdlc@*` entries of the plugin registry. */
+function readInstalls(home: string): Install[] {
   try {
     const reg = JSON.parse(
       readFileSync(join(home, '.claude', 'plugins', 'installed_plugins.json'), 'utf8'),
-    ) as { plugins?: Record<string, Array<{ version?: unknown }>> };
+    ) as { plugins?: Record<string, Array<Record<string, unknown>>> };
     return Object.entries(reg.plugins ?? {})
       .filter(([k]) => k.startsWith('ai-sdlc@'))
-      .flatMap(([, v]) => v)
-      .map((e) => e.version)
-      .filter((v): v is string => typeof v === 'string');
+      .flatMap(([k, records]) =>
+        records.flatMap((e) => {
+          const version = text(e.version);
+          if (version === undefined) return [];
+          return [
+            {
+              marketplace: k.slice('ai-sdlc@'.length),
+              scope: text(e.scope) ?? 'user',
+              version,
+              projectPath: text(e.projectPath),
+              at: Date.parse(text(e.lastUpdated) ?? text(e.installedAt) ?? ''),
+            },
+          ];
+        }),
+      );
   } catch {
     return [];
   }
+}
+
+/**
+ * The install a session of `boardDir` loads: the project or local one of exactly its project
+ * folder, else the user one. An install of a parent folder does not apply to a child project.
+ */
+function installFor(
+  installs: Install[],
+  boardDir: string,
+  marketplace: string,
+): Install | undefined {
+  const project = projectOf(boardDir);
+  const holds = (i: Install): boolean =>
+    i.scope !== 'user' && i.projectPath !== undefined && resolve(i.projectPath) === project;
+  const rank = (a: Install, b: Install): number =>
+    Number(b.scope === 'local') - Number(a.scope === 'local') ||
+    Number(b.marketplace === marketplace) - Number(a.marketplace === marketplace) ||
+    compareVersions(b.version, a.version);
+  return (
+    installs.filter(holds).sort(rank)[0] ?? installs.filter((i) => i.scope === 'user').sort(rank)[0]
+  );
+}
+
+/** The project folder of a board at `<root>/.ai-sdlc/dispatch`, else the board folder. */
+function projectOf(boardDir: string): string {
+  const board = resolve(boardDir);
+  const tail = `${sep}.ai-sdlc${sep}dispatch`;
+  return board.endsWith(tail) ? board.slice(0, -tail.length) : board;
+}
+
+/** Whether the board's own tick measured the disk within the last day. */
+function measuresItself(boardDir: string, now: Date): boolean {
+  const at = Date.parse(readDiskReport(boardDir)?.measuredAt ?? '');
+  return now.getTime() - at < DAY_MS;
 }
 
 /** Whether the text names a `cli-<name>.mjs` script; linear, no backtracking. */
@@ -248,13 +314,20 @@ function boardDirArg(line: string): string | undefined {
   return undefined;
 }
 
-/** Board-serving plugin processes, with the version each runs. */
+/** A `ps` `etime` value, `[[dd-]hh:]mm:ss`, in milliseconds. */
+function elapsedMs(etime: string): number {
+  const [days, clock] = etime.includes('-') ? etime.split('-') : ['0', etime];
+  const seconds = clock!.split(':').reduce((n, part) => n * 60 + Number(part), 0);
+  return Number(days) * DAY_MS + seconds * 1000;
+}
+
+/** Board-serving plugin processes, with the version each runs and, when `ps` gives it, its age. */
 export function parsePluginProcesses(
   psOutput: string,
-): Array<{ pid: number; version: string; path: string; boardDir: string }> {
+): Array<{ pid: number; version: string; path: string; boardDir: string; ageMs?: number }> {
   const out = [];
   for (const line of psOutput.split('\n')) {
-    const pid = /^\s*(\d+)\s/.exec(line);
+    const pid = /^\s*(\d+)\s+(?:((?:\d+-)?(?:\d+:){1,2}\d\d)\s)?/.exec(line);
     const boardDir = boardDirArg(line);
     if (!pid || boardDir === undefined) continue;
     let found: ReturnType<typeof cacheProcess>;
@@ -263,7 +336,8 @@ export function parsePluginProcesses(
       if (found) break;
     }
     if (!found) continue;
-    out.push({ pid: Number(pid[1]), ...found, boardDir: boardDir.trim() });
+    const age = pid[2] === undefined ? {} : { ageMs: elapsedMs(pid[2]) };
+    out.push({ pid: Number(pid[1]), ...found, boardDir: boardDir.trim(), ...age });
   }
   return out;
 }
@@ -320,7 +394,8 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
   const sharedLogs = resolveLogDir(process.env, opts.home) ?? join(opts.home, '.ai-sdlc', 'logs');
   add('sharedLogBytes', 'machine', 'shared log folder', sharedLogs, measured(sharedLogs));
 
-  const installed = installedVersions(opts.home);
+  const installs = readInstalls(opts.home);
+  const installed = installs.map((i) => i.version);
   const newest = [...installed].sort(compareVersions).pop();
   const processes = parsePluginProcesses(opts.psOutput);
   const cacheRoot = join(opts.home, '.claude', 'plugins', 'cache');
@@ -332,25 +407,56 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
   );
   const used = new Set([...installed, ...processes.map((p) => p.version)]);
   const prunable = installed.length > 0 ? versions.filter((v) => !used.has(v.version)) : [];
+  const describeVersion = (version: string): string => {
+    if (installed.length === 0) return `${version} install unknown`;
+    const users = [
+      ...new Set(
+        processes.filter((p) => p.version === version).map((p) => basename(projectOf(p.boardDir))),
+      ),
+    ];
+    const uses = [
+      ...(installed.includes(version) ? ['installed'] : []),
+      ...(users.length > 0 ? [`in use (${users.join(', ')})`] : []),
+    ];
+    return `${version} ${uses.join(', ') || 'removable'}`;
+  };
   add(
     'pluginVersions',
     'machine',
     'plugin cache versions',
     cacheRoot,
     versions.length,
-    versions.map((v) => v.version).join(', '),
+    versions.map((v) => describeVersion(v.version)).join('; '),
   );
-  const oldProcesses: OldProcess[] = newest
-    ? processes
-        .filter((p) => compareVersions(p.version, newest) < 0)
-        .map((p) => ({
-          pid: p.pid,
-          version: p.version,
-          installed: newest,
-          path: p.path,
-          restart: `cli-hierarchy restart --all --board-dir ${p.boardDir}`,
-        }))
-    : [];
+  const own = (boardDir: string): boolean =>
+    resolve(boardDir) === resolve(opts.boardDir) || projectOf(boardDir) === resolve(opts.repoRoot);
+  const oldProcesses: OldProcess[] = processes.flatMap((p) => {
+    // A command that runs for seconds is never reported (AISDLC-1891).
+    if (p.ageMs === undefined || p.ageMs < OLD_PROCESS_MIN_AGE_MS) return [];
+    const marketplace = basename(resolve(p.path, '..', '..'));
+    const install = installFor(installs, p.boardDir, marketplace);
+    const target = install?.version ?? newest;
+    if (target === undefined || compareVersions(p.version, target) >= 0) return [];
+    // Started after the install: it was not left behind by that install.
+    if (install && now.getTime() - p.ageMs >= install.at) return [];
+    const mine = own(p.boardDir);
+    return [
+      {
+        pid: p.pid,
+        version: p.version,
+        path: p.path,
+        project: projectOf(p.boardDir),
+        own: mine,
+        reportedThere: !mine && measuresItself(p.boardDir, now),
+        ...(install
+          ? {
+              installed: install.version,
+              restart: `cli-hierarchy restart --all --board-dir ${p.boardDir}`,
+            }
+          : {}),
+      },
+    ];
+  });
   add(
     'oldProcesses',
     'machine',
@@ -420,6 +526,20 @@ export function formatValue(value: number, unit: DiskUnit): string {
 }
 
 export const isCrossed = (m: DiskMetric): boolean => m.value > m.limit;
+
+/** One line per project, which starts with the project folder (AISDLC-1891). */
+export function describeOldProcesses(group: OldProcess[]): string {
+  const first = group[0]!;
+  const unique = (values: string[]): string => [...new Set(values)].join(', ');
+  const count = group.length === 1 ? '1 process runs' : `${group.length} processes run`;
+  const whose = first.own ? '' : " (another project, not this board's)";
+  const versions = unique(group.map((p) => p.version));
+  const pids = `pid ${group.map((p) => p.pid).join(', ')}`;
+  const advice = first.restart
+    ? ` (installed ${first.installed}), ${pids}; ${first.own ? '' : 'for that project '}run ${first.restart}`
+    : `, ${pids}; no install found for this project`;
+  return `${basename(first.project)}${whose}: ${count} plugin ${versions}${advice}`;
+}
 
 /** `label: value (limit L) at path`, the one wording doctor and the watchdog share. */
 export function describeMetric(m: DiskMetric): string {

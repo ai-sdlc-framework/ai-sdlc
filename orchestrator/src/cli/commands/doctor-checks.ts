@@ -4239,7 +4239,7 @@ const diskReports = new WeakMap<DoctorRunContext, DiskReport>();
 function diskReportFor(ctx: DoctorRunContext): DiskReport {
   let report = diskReports.get(ctx);
   if (!report) {
-    const ps = ctx.adapters.runCommand('ps', ['-axo', 'pid=,command=']);
+    const ps = ctx.adapters.runCommand('ps', ['-axo', 'pid=,etime=,command=']);
     report = collectDiskReport({
       repoRoot: ctx.projectDir,
       boardDir: join(ctx.projectDir, '.ai-sdlc', 'dispatch'),
@@ -4277,8 +4277,10 @@ export function checkDiskMachine(ctx: DoctorRunContext): DoctorCheckResult[] {
     results.push({
       id: 'disk-machine',
       severity: 'warn',
-      title: `pid ${p.pid} runs plugin ${p.version}, older than the installed ${p.installed}, from ${p.path}`,
-      remediation: `Run \`${p.restart}\`.`,
+      title: p.installed
+        ? `pid ${p.pid} of ${p.project} runs plugin ${p.version}, older than the installed ${p.installed}, from ${p.path}`
+        : `pid ${p.pid} of ${p.project} runs plugin ${p.version} from ${p.path}; no install found for that project`,
+      ...(p.restart ? { remediation: `Run \`${p.restart}\`.` } : {}),
     });
   }
   if (report.prunableVersions.length > 0) {

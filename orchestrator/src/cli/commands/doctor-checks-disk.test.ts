@@ -37,7 +37,7 @@ function ctx(): DoctorRunContext {
       homeDir: () => home,
       runCommand: () => ({
         exitCode: 0,
-        stdout: `9 node ${cache}/0.1.0/bin/cli-dispatch.mjs reconcile --watch --board-dir /b`,
+        stdout: `9 02:00:00 node ${cache}/0.1.0/bin/cli-dispatch.mjs reconcile --watch --board-dir /b`,
       }),
     },
   };
