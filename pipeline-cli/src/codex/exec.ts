@@ -15,21 +15,64 @@ export interface ProcessResult {
   stderr: string;
 }
 
-/** Run a child with `input` on stdin; `code` is null when it was killed or never started. */
+/** How long a killed run may take to close its pipes. */
+const GRACE_MS = 5_000;
+const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/**
+ * Run a child with `input` on stdin; `code` is null when it was killed or never
+ * started. The child leads its own process group, so that the time limit also
+ * ends its grandchildren; a signal to this process is passed on to the group.
+ * A grandchild that left the group cannot be ended, so after `graceMs` the
+ * pipes are dropped.
+ */
 export function runProcess(
   command: string,
   args: string[],
-  opts: { cwd: string; env: NodeJS.ProcessEnv; input?: string; timeoutMs: number },
+  opts: {
+    cwd: string;
+    env: NodeJS.ProcessEnv;
+    input?: string;
+    timeoutMs: number;
+    graceMs?: number;
+  },
 ): Promise<ProcessResult> {
   return new Promise((done) => {
-    const child = spawn(command, args, { cwd: opts.cwd, env: opts.env });
+    const child = spawn(command, args, { cwd: opts.cwd, env: opts.env, detached: true });
     let stdout = '';
     let stderr = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), opts.timeoutMs);
+    let timedOut = false;
+    let grace: NodeJS.Timeout | undefined;
+    const killGroup = (): void => {
+      if (child.pid === undefined) return;
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // the group has ended
+      }
+    };
+    const forward = (signal: NodeJS.Signals): void => {
+      killGroup();
+      for (const s of FORWARDED_SIGNALS) process.removeListener(s, forward);
+      process.kill(process.pid, signal);
+    };
+    for (const s of FORWARDED_SIGNALS) process.on(s, forward);
     const finish = (code: number | null): void => {
       clearTimeout(timer);
-      done({ code, stdout, stderr });
+      clearTimeout(grace);
+      for (const s of FORWARDED_SIGNALS) process.removeListener(s, forward);
+      if (timedOut) stderr += `\nkilled after the time limit of ${opts.timeoutMs} ms`;
+      done({ code: timedOut ? null : code, stdout, stderr });
     };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup();
+      grace = setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish(null);
+      }, opts.graceMs ?? GRACE_MS);
+    }, opts.timeoutMs);
     child.stdout.on('data', (d) => (stdout += String(d)));
     child.stderr.on('data', (d) => (stderr += String(d)));
     child.on('error', (err) => {
@@ -63,9 +106,16 @@ export interface CodexArgs {
   mcpServers?: readonly string[];
 }
 
-/** The argument list of one agent. No bypass flag is ever part of it. */
-export function codexExecArgs(a: CodexArgs): string[] {
-  const writes = a.role === 'developer';
+/**
+ * The MCP server of the generated ai-sdlc plugin, which holds the guard hooks:
+ * the plugin stays on and its server is switched off. A server of any other
+ * plugin stops the run ({@link mcpProblem}).
+ */
+const GUARD_PLUGIN_SERVER_OFF = 'plugins.ai-sdlc@ai-sdlc-codex.mcp_servers.ai-sdlc.enabled=false';
+
+/** The `--disable` and `-c` arguments of one agent. */
+function codexOverrides(role: string, mcpServers: readonly string[] = []): string[] {
+  const writes = role === 'developer';
   const config = [
     'approval_policy="never"',
     'model_provider="openai"',
@@ -77,12 +127,19 @@ export function codexExecArgs(a: CodexArgs): string[] {
           'sandbox_workspace_write.writable_roots=[]',
           'sandbox_workspace_write.exclude_slash_tmp=true',
           'sandbox_workspace_write.exclude_tmpdir_env_var=true',
-          ...(a.mcpServers ?? []).map((n) => `mcp_servers.${n}.enabled=false`),
+          GUARD_PLUGIN_SERVER_OFF,
+          ...mcpServers.map((n) => `mcp_servers.${n}.enabled=false`),
         ]
       : []),
   ];
   // A reviewer loads no user configuration and no plugin, so it has no MCP tool at all.
   const disabled = writes ? DISABLED_FEATURES : [...DISABLED_FEATURES, 'plugins'];
+  return [...disabled.flatMap((f) => ['--disable', f]), ...config.flatMap((c) => ['-c', c])];
+}
+
+/** The argument list of one agent. No bypass flag is ever part of it. */
+export function codexExecArgs(a: CodexArgs): string[] {
+  const writes = a.role === 'developer';
   return [
     'exec',
     '--json',
@@ -95,14 +152,53 @@ export function codexExecArgs(a: CodexArgs): string[] {
     '-C',
     a.cwd,
     ...(writes ? [] : ['--ignore-user-config', '--ignore-rules']),
-    ...disabled.flatMap((f) => ['--disable', f]),
-    ...config.flatMap((c) => ['-c', c]),
+    ...codexOverrides(a.role, a.mcpServers),
     '--output-schema',
     a.schemaFile,
     '-o',
     a.outFile,
     '-',
   ];
+}
+
+/**
+ * Why the developer may not start, or null. An MCP server runs outside the
+ * sandbox, and plugins and the project bring servers that `config.toml` does not
+ * name, so Codex itself is asked with the developer's arguments. Every doubt is
+ * a refusal.
+ */
+export async function mcpProblem(
+  codexBin: string,
+  mcpServers: readonly string[],
+  opts: { cwd: string; env: NodeJS.ProcessEnv },
+): Promise<string | null> {
+  const res = await runProcess(
+    codexBin,
+    ['mcp', 'list', '--json', ...codexOverrides('developer', mcpServers)],
+    { ...opts, timeoutMs: 60_000 },
+  );
+  let list: unknown;
+  try {
+    list = JSON.parse(res.stdout);
+  } catch {
+    list = null;
+  }
+  if (res.code !== 0 || !Array.isArray(list)) {
+    return (
+      `the MCP servers of the developer cannot be read from \`codex mcp list\` (${res.code}): ` +
+      (res.stderr || res.stdout).trim().slice(-600)
+    );
+  }
+  const enabled = (list as Array<{ name?: unknown; enabled?: unknown } | null>)
+    .filter((s) => s?.enabled !== false)
+    .map((s) => String(s?.name));
+  if (enabled.length === 0) return null;
+  return (
+    `MCP servers are enabled for the developer and run outside its sandbox: ${enabled.join(', ')}. ` +
+    'Switch each one off with `enabled = false` in its table of the Codex config: ' +
+    '`[plugins."<plugin>@<marketplace>".mcp_servers.<name>]` for a plugin server, ' +
+    '`[mcp_servers.<name>]` for any other. Removing the plugin works too.'
+  );
 }
 
 const BARE_KEY = /^[A-Za-z0-9_-]+$/;
@@ -223,12 +319,13 @@ export async function runCodexAgent(run: CodexAgentRun): Promise<CodexAgentResul
   writeFileSync(schemaFile, JSON.stringify(run.schema));
   rmSync(outFile, { force: true });
   const writes = run.role === 'developer';
-  const args = codexExecArgs({
-    ...run,
-    schemaFile,
-    outFile,
-    mcpServers: writes ? userMcpServers(run.codexHome) : [],
-  });
+  const mcpServers = writes ? userMcpServers(run.codexHome) : [];
+  if (writes) {
+    const env = { ...run.env, AI_SDLC_ROLE: run.role };
+    const problem = await mcpProblem(run.codexBin, mcpServers, { cwd: run.cwd, env });
+    if (problem) return { ok: false, reason: problem };
+  }
+  const args = codexExecArgs({ ...run, schemaFile, outFile, mcpServers });
   // /tmp and TMPDIR are closed to the developer, so it gets a folder in its worktree.
   const tmp = writes ? mkdtempSync(join(run.cwd, '.codex-tmp-')) : null;
   let res: ProcessResult;

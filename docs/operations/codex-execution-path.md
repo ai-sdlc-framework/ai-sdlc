@@ -155,9 +155,9 @@ command through `scripts/codex-execute.sh`. The driver
   model of the `codex:` table) and commits its files itself, with the git hooks
   on. An empty change, a path outside the worktree or a path in `blockedPaths`
   is refused. The developer has no web search, `/tmp` is closed to it and its
-  `TMPDIR` is a folder in the worktree. MCP servers of `config.toml` are
-  switched off; write each as a `[mcp_servers.<name>]` table, any other form
-  stops the run. The hooks and
+  `TMPDIR` is a folder in the worktree. It has no MCP server (see "MCP servers"
+  below). A commit that `git commit` refuses, for example through a hook, gives
+  the developer one more round with that output. The hooks and
   the verification commands run files the developer could have changed, as in
   Claude Code;
 - sends each review to Claude Code (`claude -p`), which leaves the same
@@ -168,6 +168,35 @@ command through `scripts/codex-execute.sh`. The driver
 
 The run state is under `$CODEX_HOME/ai-sdlc-codex-run/`, which no agent's
 sandbox can write.
+
+### MCP servers
+
+An MCP server runs outside the sandbox of the agent, so no agent of a run may
+have one.
+
+| Source | What the driver does for the developer |
+|---|---|
+| User (`$CODEX_HOME/config.toml`) | Switches each one off. Write each as a `[mcp_servers.<name>]` table; any other form stops the run. |
+| The ai-sdlc Codex plugin | Switches its server off. The plugin stays on, because the guard hooks come from it. |
+| Any other plugin | Nothing: an enabled server stops the run. Switch it off yourself. |
+| Project (`.codex/config.toml`) | Nothing: an enabled server stops the run. Switch it off yourself. |
+
+Before each developer round the driver runs `codex mcp list --json` in the
+worktree with the developer's `--disable` and `-c` arguments. An enabled server,
+or a list that cannot be read, stops the run before the developer starts. The
+message names the servers. To switch a plugin server off, add this to the Codex
+config (or remove the plugin):
+
+```toml
+[plugins."<plugin>@<marketplace>".mcp_servers.<name>]
+enabled = false
+```
+
+`codex plugin add` under another marketplace name than `ai-sdlc-codex` also
+leaves the ai-sdlc server on, and the run stops until it is switched off.
+
+Reviewers load no user configuration and no plugin. The one call of the
+preflight that the guards must deny is started without these switches.
 
 ### Review proof trial (AISDLC-1921)
 

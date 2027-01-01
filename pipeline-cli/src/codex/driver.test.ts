@@ -11,6 +11,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -18,10 +19,11 @@ import {
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 import { fail, ok } from '../__test-helpers/fake-runner.js';
+import { isRunning } from '../__test-helpers/is-running.js';
 import { codexProofDirs, type CodexReviewTrial } from '../attestation/codex-review-proof.js';
 import {
   makeHarness,
@@ -29,7 +31,7 @@ import {
   writeDemoTaskFile,
   type Harness,
 } from '../__test-helpers/next-step-fixtures.js';
-import type { NextStepDeps } from '../next-step/next-step.js';
+import { readState, type NextStepDeps } from '../next-step/next-step.js';
 import { bootstrapPromptFor } from '../next-step/review-prepare.js';
 import type { ReviewRoundState, SpawnedReviewer } from '../next-step/types.js';
 import { blockedChanges, commitDeveloperWork, outsidePaths, readGitPointer } from './commit.js';
@@ -42,6 +44,8 @@ import {
 } from './driver.js';
 import { codexExecArgs, runProcess, sessionModels, userMcpServers } from './exec.js';
 import { defaultRunner } from '../runtime/exec.js';
+import { WORKFLOW_PATH } from '../workflow/digest.js';
+import { buildExecuteGraph, renderYaml } from '../workflow/graph.js';
 
 const REPO = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const TABLE = readFileSync(join(REPO, '.ai-sdlc', 'model-routing.yaml'), 'utf-8');
@@ -78,6 +82,9 @@ if (bin === 'claude') {
     out({ result: bad ? 'LGTM' : JSON.stringify({ reviewers: cfg.badReportOnce ? cfg.reports : reports }),
       session_id: 'sess-1', is_error: !!cfg.claudeError });
   }
+} else if (args[0] === 'mcp') {
+  out(cfg.mcp ?? []);
+  process.exitCode = cfg.mcpExit || 0;
 } else if (args[0] === '--version') out('codex-cli 0.177.3\\n');
 else if (args[0] === 'login') {
   process.stderr.write(cfg.login);
@@ -104,7 +111,7 @@ else if (args[0] === 'login') {
   fs.mkdirSync(sessions, { recursive: true });
   const model = (developer ? cfg.developerModel : cfg.reviewerModel) || after('-m');
   const file = path.join(sessions, 'rollout-2026-' + id + '.jsonl');
-  fs.writeFileSync(file, 'noise\\n' + JSON.stringify({ type: 'turn_context', payload: { model } }) + '\\n');
+  fs.writeFileSync(file, 'noise\\n' + (cfg.noModel ? '' : JSON.stringify({ type: 'turn_context', payload: { model } }) + '\\n'));
   if (cfg.provableReviews && !developer) {
     const verdict = JSON.stringify({ approved: false, findings: [] });
     const lines = [
@@ -158,6 +165,8 @@ let worktree: string;
 let stubDir: string;
 let cfg: Record<string, unknown>;
 let env: NodeJS.ProcessEnv;
+/** The workflow document on the base ref; none means the built-in graph. */
+let baseWorkflow: string | undefined;
 /** The files of each verdict commit: the record, then its leaves. */
 let blobs: string[];
 
@@ -221,6 +230,10 @@ function setUp(): void {
   };
 
   // No workflow file and no config on the base ref: the built-in graph of the engine runs.
+  baseWorkflow = undefined;
+  h.runner.on(/^git show \S*:\.ai-sdlc\/workflow\.yaml/, () =>
+    baseWorkflow ? ok(baseWorkflow) : fail('none'),
+  );
   h.runner.on(/^git show /, fail('none'));
   h.runner.on(/gh pr list --head/, ok('[]'));
   h.runner.on(/gh pr create/, ok(`${PR}\n`));
@@ -635,6 +648,22 @@ describe('the commit step (AC-4)', () => {
     });
   });
 
+  itStub('commits a deletion and a rename after a hook refused them once', async () => {
+    writeFileSync(join(worktree, 'gone.txt'), 'gone\n');
+    writeFileSync(join(worktree, 'old.txt'), 'renamed\n');
+    git(['add', 'gone.txt', 'old.txt'], worktree);
+    git(['commit', '-m', 'files'], worktree);
+    rmSync(join(worktree, 'gone.txt'));
+    renameSync(join(worktree, 'old.txt'), join(worktree, 'new.txt'));
+    const hook = join(h.root, 'hooks', 'pre-commit');
+    executable(hook, '#!/bin/sh\nexit 1\n');
+    expect(await commit()).toMatchObject({ ok: false, refusedCommit: true });
+    executable(hook, '#!/bin/sh\n');
+    expect(await commit()).toMatchObject({ ok: true });
+    const names = git(['show', '--name-status', '--no-renames', '--format=', 'HEAD'], worktree);
+    expect(names.split('\n').sort()).toEqual(['A\tnew.txt', 'D\tgone.txt', 'D\told.txt']);
+  });
+
   it('refuses an empty change, the task file alone included', async () => {
     writeFileSync(join(worktree, 'backlog', 'tasks', 'aisdlc-900 - demo-task.md'), 'status flip');
     expect(await commit()).toEqual({ ok: false, reason: 'commit: the change is empty' });
@@ -890,5 +919,185 @@ describe('one codex exec', () => {
     const out = await runProcess('/nonexistent', [], { cwd: h.root, env: {}, timeoutMs: 1000 });
     expect(out.code === 0).toBe(false);
     expect(out.stderr).toContain('ENOENT');
+  });
+});
+
+describe('MCP servers of the developer', () => {
+  itStub('stops before the developer when a plugin server is enabled, and names it', async () => {
+    cfg.mcp = [
+      { name: 'off', enabled: false },
+      { name: 'github', enabled: true },
+      { name: 'cua_repl' },
+    ];
+    const out = reason(await run());
+    expect(out).toContain('run outside its sandbox: github, cua_repl. ');
+    expect(agents()).toEqual([]);
+  });
+
+  itStub.each([
+    ['is not JSON', { mcp: 'Error: failed to load configuration' }],
+    ['is not a list', { mcp: { servers: [] } }],
+    ['comes with a failure', { mcpExit: 1 }],
+  ])('stops before the developer when the server list %s', async (_name, over) => {
+    Object.assign(cfg, over);
+    expect(reason(await run())).toContain('cannot be read from `codex mcp list`');
+    expect(agents()).toEqual([]);
+  });
+
+  itStub('asks Codex for the list with the arguments of the developer', async () => {
+    mkdirSync(env.CODEX_HOME!, { recursive: true });
+    writeFileSync(join(env.CODEX_HOME!, 'config.toml'), '[mcp_servers.backlog]\n');
+    cfg.mcp = [{ name: 'backlog', enabled: false }];
+    expect((await run()).action).toBe('done');
+    const list = calls().find((c) => c.args[0] === 'mcp')!;
+    expect(list.cwd.endsWith('aisdlc-900')).toBe(true);
+    const [developer] = developers();
+    const overrides = (args: string[]) =>
+      args.filter((_, i) => ['-c', '--disable'].includes(args[i - 1]!));
+    expect(overrides(list.args)).toEqual(overrides(developer!.args));
+    expect(list.args).toContain('mcp_servers.backlog.enabled=false');
+  });
+
+  it('switches off every server of the generated ai-sdlc plugin', () => {
+    const json = (file: string) => JSON.parse(readFileSync(join(REPO, file), 'utf-8'));
+    const market = json('.agents/plugins/marketplace.json').name as string;
+    const servers = Object.keys(json('codex-plugin/.mcp.json').mcpServers);
+    const base = { model: 'm', cwd: '/w', schemaFile: 's', outFile: 'o' };
+    const args = codexExecArgs({ ...base, role: 'developer' });
+    for (const name of servers) {
+      expect(args).toContain(`plugins.ai-sdlc@${market}.mcp_servers.${name}.enabled=false`);
+    }
+  });
+});
+
+describe('the end of a run', () => {
+  const hook = (body: string) =>
+    executable(join(h.root, 'hooks', 'pre-commit'), `#!/bin/sh\n${body}\n`);
+
+  itStub('gives the developer a second round when a hook refuses the commit', async () => {
+    const marker = join(stubDir, 'refused');
+    hook(`[ -f "${marker}" ] && exit 0\ntouch "${marker}"\necho "lint broke" >&2\nexit 1`);
+    expect(await run()).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+    const [first, second] = developers();
+    expect(developers()).toHaveLength(2);
+    expect(first!.prompt).not.toContain('The commit was refused');
+    expect(second!.prompt).toContain('## The commit was refused');
+    expect(second!.prompt).toContain('lint broke');
+    expect(git(['log', '-1', '--format=%s'], worktree)).toBe('feat(x): demo task (AISDLC-900)');
+  });
+
+  itStub('gives only one such round', async () => {
+    hook('echo "lint broke" >&2\nexit 1');
+    const out = await run();
+    expect(out).toMatchObject({ action: 'stop', outcome: 'developer-failed' });
+    expect(reason(out)).toContain('lint broke');
+    expect(developers()).toHaveLength(2);
+  });
+
+  itStub('rolls the task status back at the instruction cap', async () => {
+    const file = join(worktree, 'backlog', 'tasks', 'aisdlc-900 - demo-task.md');
+    expect(readFileSync(file, 'utf-8')).toContain('status: In Progress');
+    const out = await run({ maxInstructions: 1 });
+    expect(reason(out)).toBe('the run did not end after 1 instructions');
+    expect(readFileSync(file, 'utf-8')).toContain('status: To Do');
+    expect(readState(h.ctx.statePath)!.phase).toBe('aborted');
+  });
+
+  itStub('follows the workflow document of the base branch', async () => {
+    baseWorkflow = renderYaml(buildExecuteGraph());
+    expect(await run()).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
+    expect(readState(h.ctx.statePath)!.workflow!.path).toBe(WORKFLOW_PATH);
+  });
+
+  itStub('stores no Codex review for a stage before the security stage', async () => {
+    const base = deps();
+    await run({
+      // The developer and the first review stage.
+      maxInstructions: 2,
+      deps: {
+        ...base,
+        prepareReview: async (_c, _s, round) => {
+          const review = reviewRound(round);
+          review.staged = {
+            stage: 'plan',
+            seal: 's',
+            plannerAttempt: 1,
+            plannerPromptFile: review.spawned[0]!.promptFile,
+            plannerModel: 'm',
+            synthModel: 'm',
+            security: review.spawned[2]!,
+          };
+          return { kind: 'spawn', review, classifierLine: '' };
+        },
+      },
+    });
+    expect(calls().some((c) => c.bin === 'claude' && c.args[0] === '-p')).toBe(true);
+    expect(reviewers()).toEqual([]);
+  });
+
+  itStub('stops when a session file records no model', async () => {
+    cfg.noModel = true;
+    expect(reason(await run())).toContain('records no model; expected gpt-6.2-sol');
+    expect(git(['log', '-1', '--format=%s'], worktree)).toBe('init');
+  });
+});
+
+describe('the time limit of a child', () => {
+  /** A child that starts a grandchild on its stdout, prints its pid and exits. */
+  const parentOf = (detached: boolean): string[] => [
+    '-e',
+    `const c = require('node:child_process').spawn(process.execPath,
+       ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'inherit', detached: ${detached} });
+     c.unref();
+     process.stdout.write(String(c.pid));`,
+  ];
+  const start = async (args: string[]) => {
+    const began = Date.now();
+    const out = await runProcess(process.execPath, args, {
+      cwd: h.root,
+      env: {},
+      timeoutMs: 1500,
+      graceMs: 3000,
+    });
+    return { out, ms: Date.now() - began, pid: Number(out.stdout) };
+  };
+
+  it('ends a grandchild that holds stdout', async () => {
+    const { out, ms, pid } = await start(parentOf(false));
+    expect(out.code).toBeNull();
+    expect(out.stderr).toContain('killed after the time limit');
+    expect(ms).toBeLessThan(1500 + 3000);
+    await expect.poll(() => isRunning(pid)).toBe(false);
+  });
+
+  it('drops the pipes of a grandchild that left the process group', async () => {
+    const { out, ms, pid } = await start(parentOf(true));
+    try {
+      expect(out.code).toBeNull();
+      expect(ms).toBeGreaterThanOrEqual(1500 + 2900);
+    } finally {
+      process.kill(pid, 'SIGKILL');
+    }
+  });
+
+  it('passes a signal on to the process group', async () => {
+    const kill = process.kill.bind(process);
+    // The signal to this process itself must not end the test worker.
+    const spy = vi
+      .spyOn(process, 'kill')
+      .mockImplementation((pid, signal) => (pid === process.pid ? true : kill(pid, signal)));
+    try {
+      const done = runProcess(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], {
+        cwd: h.root,
+        env: {},
+        timeoutMs: 30_000,
+      });
+      const listeners = process.listeners('SIGHUP');
+      listeners.at(-1)!('SIGHUP');
+      expect((await done).code).toBeNull();
+      expect(spy).toHaveBeenCalledWith(process.pid, 'SIGHUP');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
