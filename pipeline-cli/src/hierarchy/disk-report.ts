@@ -235,25 +235,25 @@ function readInstalls(home: string): Install[] {
   }
 }
 
-/** The install a session of `boardDir` loads: its project or local one, else the user one. */
+/**
+ * The install a session of `boardDir` loads: the project or local one of exactly its project
+ * folder, else the user one. An install of a parent folder does not apply to a child project.
+ */
 function installFor(
   installs: Install[],
   boardDir: string,
   marketplace: string,
 ): Install | undefined {
-  const board = resolve(boardDir);
-  const holds = (i: Install): boolean => {
-    if (i.scope === 'user' || i.projectPath === undefined) return false;
-    const project = resolve(i.projectPath);
-    return board === project || board.startsWith(project + sep);
-  };
+  const project = projectOf(boardDir);
+  const holds = (i: Install): boolean =>
+    i.scope !== 'user' && i.projectPath !== undefined && resolve(i.projectPath) === project;
   const rank = (a: Install, b: Install): number =>
-    (b.projectPath?.length ?? 0) - (a.projectPath?.length ?? 0) ||
     Number(b.scope === 'local') - Number(a.scope === 'local') ||
     Number(b.marketplace === marketplace) - Number(a.marketplace === marketplace) ||
     compareVersions(b.version, a.version);
-  const project = installs.filter(holds).sort(rank)[0];
-  return project ?? installs.filter((i) => i.scope === 'user').sort(rank)[0];
+  return (
+    installs.filter(holds).sort(rank)[0] ?? installs.filter((i) => i.scope === 'user').sort(rank)[0]
+  );
 }
 
 /** The project folder of a board at `<root>/.ai-sdlc/dispatch`, else the board folder. */

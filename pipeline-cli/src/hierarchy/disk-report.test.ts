@@ -198,6 +198,14 @@ describe('old plugin processes (AISDLC-1891)', () => {
     expect(item!.detail).toContain('installed 0.58.0');
   });
 
+  it('does not apply the install of a parent folder to a child project', () => {
+    // '.' is the folder that holds every project of the fixture.
+    const parent = { scope: 'project', name: '.', version: '0.40.0' };
+    const s = setup([parent, { scope: 'user', version: '0.58.0' }]);
+    const [item] = s.processItems(s.line(1, '5-00:00:00', '0.57.0', 'mine'));
+    expect(item!.detail).toContain('installed 0.58.0');
+  });
+
   it('gives no restart advice when no install is found', () => {
     const s = setup([{ scope: 'project', name: 'newer', version: '0.58.0' }]);
     const [item] = s.processItems(s.line(1, ONE_DAY, '0.57.0', 'mine'));
