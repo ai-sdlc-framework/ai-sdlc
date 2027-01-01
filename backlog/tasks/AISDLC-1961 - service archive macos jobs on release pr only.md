@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1961
 title: 'fix(ci): the service archive runs its macOS jobs only on the release PR and for a release'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
