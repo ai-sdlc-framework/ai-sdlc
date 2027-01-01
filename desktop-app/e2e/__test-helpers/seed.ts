@@ -181,6 +181,15 @@ async function memories(root: string): Promise<void> {
   }
 }
 
+/** An agent and a rule of the project, with long names, descriptions and text. */
+async function extensions(root: string): Promise<void> {
+  await file(
+    join(root, '.claude', 'agents', `${UNBROKEN.slice(0, 100)}.md`),
+    `---\nname: ${UNBROKEN.slice(0, 100)}\ndescription: ${TITLE}\nmodel: sonnet\n---\n\n${BODY}`,
+  );
+  await file(join(root, '.claude', 'rules', 'long.md'), BODY);
+}
+
 /** A linked worktree with one committed file that has a long name and a long line. */
 async function worktree(root: string, parent: string): Promise<void> {
   const path = join(parent, 'aisdlc-1');
@@ -200,6 +209,7 @@ export async function seed(sandbox: { dir: string; config: string }): Promise<vo
   await decisions(root);
   await knowledge(root);
   await memories(root);
+  await extensions(root);
   await worktree(root, join(sandbox.dir, 'worktrees'));
   await file(join(root, '.ai-sdlc', 'pipeline.yaml'), `# ${UNBROKEN}${UNBROKEN}\nname: layout\n`);
   await repository(empty);

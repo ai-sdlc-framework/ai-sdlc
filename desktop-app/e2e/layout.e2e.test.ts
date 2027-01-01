@@ -84,6 +84,17 @@ const DETAILS: Record<string, Stop[]> = {
     { name: 'changes', open: (p) => click(p, /worktrees\/aisdlc-1$/) },
     { name: 'diff', open: (p) => click(p, /^unbroken.*\.txt$/) },
   ],
+  Extensions: [
+    {
+      name: 'detail',
+      open: async (p) => {
+        // The seeded agent: the other rows are whatever this machine has installed.
+        await p.getByRole('searchbox', { name: 'Filter by name or source' }).fill('unbrokenun');
+        await click(p, /^unbroken/);
+        await p.getByText('Loaded by').waitFor();
+      },
+    },
+  ],
   Settings: [],
   Resources: [],
 };
