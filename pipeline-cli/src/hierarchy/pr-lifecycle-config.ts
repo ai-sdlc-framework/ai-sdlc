@@ -11,6 +11,8 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { load as yamlLoad } from 'js-yaml';
 
@@ -173,6 +175,69 @@ export function withPrLifecycleMemo<T>(fn: () => T): T {
     return fn();
   } finally {
     memo = prior;
+  }
+}
+
+/** `hierarchy.autoUpdate` (AISDLC-1995): on when absent; `problem` means nothing may be updated. */
+export type AutoUpdateSetting = { enabled: boolean } | { problem: string };
+
+/** The setting in the file text (null: no file). Only a boolean or an absent key is accepted. */
+export function parseAutoUpdate(text: string | null): AutoUpdateSetting {
+  // The yaml library refuses an empty document; a file of blanks and comments sets nothing.
+  if (text === null || text.split('\n').every((l) => /^\s*(#|$)/.test(l))) return { enabled: true };
+  let doc: unknown;
+  try {
+    doc = yamlLoad(text);
+  } catch {
+    return { problem: `${PR_LIFECYCLE_PATH} cannot be parsed` };
+  }
+  let node = doc;
+  for (const key of ['spec', 'hierarchy', 'autoUpdate']) {
+    if (node === undefined || node === null) return { enabled: true };
+    const map = obj(node);
+    if (!map) return { problem: `${PR_LIFECYCLE_PATH}: the parent of '${key}' is not a mapping` };
+    node = map[key];
+  }
+  if (node === undefined) return { enabled: true };
+  if (typeof node === 'boolean') return { enabled: node };
+  return { problem: `${PR_LIFECYCLE_PATH}: hierarchy.autoUpdate is not true or false` };
+}
+
+/**
+ * Read the setting as committed on `baseRef`; the working tree only where that ref does not exist
+ * (a repository with no remote). A file that is there but cannot be read is a problem, not absent.
+ */
+export function readAutoUpdateSetting(
+  projectDir: string,
+  baseRef = 'origin/main',
+): AutoUpdateSetting {
+  const git = (args: string[]): string =>
+    execFileSync('git', args, {
+      cwd: projectDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  const unreadable = { problem: `${PR_LIFECYCLE_PATH} cannot be read` };
+  let onRef = true;
+  try {
+    git(['rev-parse', '--verify', '--quiet', `${baseRef}^{commit}`]);
+  } catch {
+    onRef = false;
+  }
+  if (onRef) {
+    try {
+      if (git(['ls-tree', baseRef, '--', PR_LIFECYCLE_PATH]).trim() === '') {
+        return { enabled: true };
+      }
+      return parseAutoUpdate(git(['show', `${baseRef}:${PR_LIFECYCLE_PATH}`]));
+    } catch {
+      return unreadable;
+    }
+  }
+  try {
+    return parseAutoUpdate(readFileSync(path.join(projectDir, PR_LIFECYCLE_PATH), 'utf8'));
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? { enabled: true } : unreadable;
   }
 }
 

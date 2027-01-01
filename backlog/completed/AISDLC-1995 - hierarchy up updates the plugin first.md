@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1995
 title: 'feat(hierarchy): `cli-hierarchy up` updates the plugin before it starts sessions'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31'
 labels:
@@ -34,14 +34,14 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 With `autoUpdate: false`, `up` runs no update command and prints one line when a newer version exists; with an unreadable file or a value that is not a boolean it runs no update command and prints one warning (test).
-- [ ] #2 With the setting absent or `true` and a newer version, `up` updates the install of the right scope before the first session starts (test on the order of calls).
-- [ ] #3 A project install is chosen over the user install, and an install of another project is never touched (test).
-- [ ] #4 A failed update, or a new version that fails its proof, gives one warning, and the sessions start on a version that passed the proof (test).
-- [ ] #5 No network or an unreadable marketplace does not stop `up` (test).
-- [ ] #6 After an update the watchdog job and the webhook receiver point to the new version's CLI (test).
-- [ ] #7 `docs/operations/cli-hierarchy.md` describes the setting, that it is on by default, that an update installs code which runs with the permissions of the sessions, and how to opt out.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 With `autoUpdate: false`, `up` runs no update command and prints one line when a newer version exists; with an unreadable file or a value that is not a boolean it runs no update command and prints one warning (test).
+- [x] #2 With the setting absent or `true` and a newer version, `up` updates the install of the right scope before the first session starts (test on the order of calls).
+- [x] #3 A project install is chosen over the user install, and an install of another project is never touched (test).
+- [x] #4 A failed update, or a new version that fails its proof, gives one warning, and the sessions start on a version that passed the proof (test).
+- [x] #5 No network or an unreadable marketplace does not stop `up` (test).
+- [x] #6 After an update the watchdog job and the webhook receiver point to the new version's CLI (test).
+- [x] #7 `docs/operations/cli-hierarchy.md` describes the setting, that it is on by default, that an update installs code which runs with the permissions of the sessions, and how to opt out.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 

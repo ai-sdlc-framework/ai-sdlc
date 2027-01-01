@@ -144,6 +144,41 @@ cli-hierarchy up [--executors <n>] [--planner-model <m>] [--dispatch-model <m>]
 | `--node <version>`              | Node version every session runs under (default: the version in `.nvmrc`).                                                         |
 | `--rebuild`                     | Rebuild a stale or missing `pipeline-cli` build, then launch (see below).                                                         |
 
+**Plugin auto-update (AISDLC-1995).** Before it starts a session, a job or the webhook receiver,
+`up` updates the `ai-sdlc` plugin when its marketplace offers a newer version. **It is on by
+default.** An update installs new code (hooks, agents, commands, the MCP server and
+`pipeline-cli`) that runs with the permissions of the sessions, including `bypassPermissions`,
+so keep it on only when you trust the marketplace. To opt out, commit this to `origin/main`
+(the working tree is read only in a repository that has no `origin/main`):
+
+```yaml
+# .ai-sdlc/pr-lifecycle.yaml
+spec:
+  hierarchy:
+    autoUpdate: false
+```
+
+- **Which install.** The local or project install whose path is the repository root, else the user
+  install. An install of another project is never touched.
+- **Which version.** `claude plugin marketplace update <name>` runs at most once an hour per
+  machine, then the version is read from the marketplace's local copy (folder or GitHub).
+- **Update and proof.** `claude plugin update <plugin> --scope <scope>` runs in the repository root.
+  The new version must install its runtime dependencies and `cli-hierarchy --version` must exit 0.
+  `up` never answers a confirmation (no `-y`), so a marketplace command that asks for one fails
+  the update.
+- **On a failure** `up` prints one warning, puts the previous record back in
+  `installed_plugins.json` and starts with the previous version once it passes the same proof.
+  When no version passes, `up` exits non-zero and names the command to run. No network or an
+  unreadable marketplace does not stop `up`.
+- **After an update** one line names the old and new versions. The sessions, the watchdog job, the
+  scheduler and the webhook receiver that `up` starts run the new version (a running receiver is
+  restarted). A repository with its own `pipeline-cli/src` keeps its own CLI.
+- **Opted out,** `up` runs no update and prints one line when a newer version exists. A file that
+  cannot be read or parsed, or a value that is not `true` or `false`, also runs no update and
+  prints one warning.
+
+Sessions that are already running are not updated.
+
 **The launch pins the model (AISDLC-1741).** The role commands `/ai-sdlc planner`,
 `/ai-sdlc operator-dispatch` and `/ai-sdlc executor` carry no `model:`, so a session keeps
 the model it was started with from the first turn. When you run one by hand in a session

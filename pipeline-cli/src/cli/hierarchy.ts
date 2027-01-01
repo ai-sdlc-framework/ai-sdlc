@@ -688,6 +688,12 @@ export async function runHierarchyCli(
   } = {},
 ): Promise<number> {
   let pluginScriptsWarned = false; // AISDLC-1328: the missing-plugin warning prints once per run
+  // AISDLC-1995: the proof an update runs on a new version.
+  if (argv[0] === '--version') {
+    const pkg = readFileSync(new URL('../../package.json', import.meta.url), 'utf8');
+    process.stdout.write(`${(JSON.parse(pkg) as { version: string }).version}\n`);
+    return 0;
+  }
   const { subcommand, flags } = parseArgv(argv);
   if (
     subcommand === '' ||
