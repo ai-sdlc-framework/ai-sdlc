@@ -23,17 +23,24 @@ describe('evaluateSoulDrift', () => {
     soul: string,
     daysAgo: number[],
     score: number,
-    opts: { phase?: string; dimension?: 'SA-1' | 'SA-2' } = {},
+    opts: {
+      phase?: string;
+      dimension?: 'SA-1' | 'SA-2';
+      llm?: boolean;
+      hardGated?: boolean;
+    } = {},
   ): void {
     for (const d of daysAgo) {
       db.prepare(
-        `INSERT INTO did_scoring_events (did_name, issue_number, sa_dimension, phase, composite_score, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO did_scoring_events (did_name, issue_number, sa_dimension, phase, layer1_result_json, layer3_result_json, composite_score, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         soul,
         1,
         opts.dimension ?? 'SA-1',
         opts.phase ?? '2b',
+        JSON.stringify({ hardGated: opts.hardGated ?? false }),
+        (opts.llm ?? true) ? JSON.stringify({ domainIntent: score }) : null,
         score,
         new Date(NOW.getTime() - d * DAY).toISOString().replace('T', ' ').slice(0, 19),
       );
@@ -68,6 +75,31 @@ describe('evaluateSoulDrift', () => {
     expect(requests[0].request.summary).toContain('SA-2:');
     expect(statuses.find((s) => s.soulId === 'steady')).toMatchObject({
       status: 'active',
+      drifted: false,
+    });
+  });
+
+  it('files nothing and reports calibrating for 90 days of rows without Layer 3', () => {
+    const daily = Array.from({ length: 90 }, (_, i) => i + 0.5);
+    seed('no-llm', daily, 0.2, { llm: false });
+    seed('no-llm', daily, 0.35, { llm: false, dimension: 'SA-2' });
+
+    const { statuses, requests } = evaluateSoulDrift(store, { now: NOW });
+
+    expect(requests).toEqual([]);
+    expect(statuses[0]).toMatchObject({ status: 'calibrating', drifted: false });
+  });
+
+  it('counts hard-gated rows only beside a row with a Layer 3 result', () => {
+    seed('gated-only', BREACHING, 0, { llm: false, hardGated: true });
+    seed('mixed', [75, 45, 5], 0.9);
+    seed('mixed', [85, 84, 55, 54, 20, 19], 0, { llm: false, hardGated: true });
+
+    const { statuses, requests } = evaluateSoulDrift(store, { now: NOW });
+
+    expect(requests.map((r) => r.soulId)).toEqual(['mixed']);
+    expect(statuses.find((s) => s.soulId === 'gated-only')).toMatchObject({
+      status: 'calibrating',
       drifted: false,
     });
   });
