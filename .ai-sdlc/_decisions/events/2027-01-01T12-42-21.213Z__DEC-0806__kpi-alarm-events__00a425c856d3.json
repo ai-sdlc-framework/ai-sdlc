@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"kpi-alarm-events","ts":"2027-01-01T12:42:21.213Z","decisionId":"DEC-0806","events":[{"kind":"task-verdict","from":"2027-01-01T11:42:52.357Z","to":"2027-01-01T11:42:52.357Z","detail":"AISDLC-1695.1 escalated"}],"closing":true,"by":"operator-dispatch"}
