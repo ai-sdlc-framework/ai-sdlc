@@ -10,6 +10,9 @@
  * Read and trace probes are grouped by file: one probe names the line ranges of several
  * hunks and covers each of them.
  *
+ * A file the diff deletes is not in the head commit, so no other probe names it. It gets one
+ * `search` probe, which the executor hands the removed text, and which covers its hunks.
+ *
  * Probes are deterministic: hunks and files are sorted, and ids derive from
  * those sorted positions, so the same risk map always yields the same baseline.
  *
@@ -28,7 +31,7 @@ import type {
 import { languageForPath } from '../review-risk-map/tree-sitter-languages.js';
 
 /** Bump when the checklist changes. Plans built against another version are rejected. */
-export const BASELINE_CHECKLIST_VERSION = '3';
+export const BASELINE_CHECKLIST_VERSION = '4';
 
 export const DEFAULT_TEST_COMMAND = 'pnpm test';
 
@@ -230,22 +233,28 @@ export function buildBaselineProbes(
     .map((h) => (h.symbols ? { ...h, symbols: h.symbols.filter((x) => SYMBOL.test(x)) } : h))
     .sort(byId);
 
+  const deleted = new Set(riskMap.deletedFiles ?? []);
+  const present = (path: string): boolean => !deleted.has(path);
+
   // Per changed source file: its hunks in context and its changed tests.
   const sources = [...riskMap.changedSourceFiles].sort((a, b) => (a.path < b.path ? -1 : 1));
   sources.forEach((src, i) => {
+    if (!present(src.path)) return;
     const own = hunks.filter((h) => h.file === src.path);
     const files: ProbeFileRef[] = [
       ...(own.length > 0 ? own.map(range) : [{ path: src.path }]),
-      ...[...src.changedTests].sort().map((path) => ({ path })),
+      ...src.changedTests
+        .filter(present)
+        .sort()
+        .map((path) => ({ path })),
     ];
     probes.push({
       id: `file-read-${i}`,
       type: 'read',
       target: { files },
-      question:
-        src.changedTests.length > 0
-          ? 'What does this change do, and do the changed tests exercise it?'
-          : 'What does this change do? No test changed for this file; does it need one?',
+      question: src.changedTests.some(present)
+        ? 'What does this change do, and do the changed tests exercise it?'
+        : 'What does this change do? No test changed for this file; does it need one?',
       covers: own.map((h) => h.id),
       baseline: true,
     });
@@ -254,7 +263,9 @@ export function buildBaselineProbes(
   // A trace probe asks for callers, which only a file in a parseable language can have.
   const traceable = (h: RiskHunk): boolean => languageForPath(h.file) !== undefined;
 
-  const indexed: IndexedHunk[] = hunks.map((hunk, index) => ({ hunk, index }));
+  const indexed: IndexedHunk[] = hunks
+    .map((hunk, index) => ({ hunk, index }))
+    .filter((x) => present(x.hunk.file));
   const ranges = (group: readonly IndexedHunk[]): ProbeFileRef[] => group.map((g) => range(g.hunk));
   const ids = (group: readonly IndexedHunk[]): string[] => group.map((g) => g.hunk.id);
 
@@ -304,7 +315,7 @@ export function buildBaselineProbes(
   }
 
   // Tests: run the changed tests and compare criteria with test names and assertions.
-  const testFiles = [...new Set(riskMap.changedTestFiles)].sort();
+  const testFiles = [...new Set(riskMap.changedTestFiles)].filter(present).sort();
   const testCommand = pickTestCommand(opts.commandAllowlist);
   if (testFiles.length > 0 && testCommand) {
     probes.push({
@@ -345,7 +356,7 @@ export function buildBaselineProbes(
 
   // Scope: files changed outside the task's declared references.
   const outside = [...new Set(riskMap.changedFiles)]
-    .filter((f) => !underReferences(f, task.references))
+    .filter((f) => present(f) && !underReferences(f, task.references))
     .sort();
   probes.push({
     id: 'scope-search',
@@ -357,6 +368,27 @@ export function buildBaselineProbes(
     question: 'Is each change outside the declared references justified by the task?',
     covers: [],
     baseline: true,
+  });
+
+  // One probe for each deleted file, covering all of its hunks.
+  [...deleted].sort().forEach((path, i) => {
+    const outsideReferences = underReferences(path, task.references)
+      ? ''
+      : ' The file is outside the declared references: is removing it justified by the task?';
+    probes.push({
+      id: `deleted-${i}`,
+      type: 'search',
+      target: {
+        files: [{ path }],
+        query: 'References to a deleted file and to the names it exported',
+      },
+      question:
+        'This change deletes this file; its removed text is quoted from the merge-base commit. ' +
+        'What in the head commit still refers to its path or to a name it exports, and is any ' +
+        `check or behaviour lost with it?${outsideReferences}`,
+      covers: hunks.filter((h) => h.file === path).map((h) => h.id),
+      baseline: true,
+    });
   });
 
   return { version: BASELINE_CHECKLIST_VERSION, probes };

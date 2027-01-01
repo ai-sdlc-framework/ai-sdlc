@@ -47,6 +47,7 @@ Built by code from the risk map and versioned (`BASELINE_CHECKLIST_VERSION`). A 
 - Tests: a `run` probe for the test runner over the changed test files, and a `compare` probe between the acceptance criteria and the test names and assertions.
 - Acceptance criteria: one `compare` probe per criterion the coverage judgment marked likely uncovered.
 - Scope: a `search` probe for files changed outside the task's declared references.
+- Deleted files: one `search` probe per file the diff deletes, which covers its hunks. The executor reads the removed text from the merge-base commit, and the probe searches the head commit for what still refers to the path or an exported name. No other baseline probe names a deleted path.
 
 ## Plan and evidence schemas
 

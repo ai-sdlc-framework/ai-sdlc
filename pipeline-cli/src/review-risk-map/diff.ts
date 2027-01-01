@@ -28,6 +28,8 @@ export interface DiffFile {
   added: number;
   removed: number;
   binary: boolean;
+  /** Set when the diff deletes the file. */
+  deleted?: true;
   /** True when the file header could not be read as a plain path. */
   unparseable: boolean;
   hunks: DiffHunk[];
@@ -131,6 +133,11 @@ export function parseDiff(diff: string): DiffFile[] {
       continue;
     }
     if (!file) continue;
+
+    if (line.startsWith('deleted file mode ')) {
+      file.deleted = true;
+      continue;
+    }
 
     const hm = HUNK_HEADER.exec(line);
     if (hm) {

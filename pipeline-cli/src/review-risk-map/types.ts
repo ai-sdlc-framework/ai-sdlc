@@ -96,6 +96,8 @@ export interface ReviewRiskMap {
   verifications?: RiskMapVerifications;
   changedFiles: string[];
   changedTestFiles: string[];
+  /** Changed files the diff deletes. Absent when it deletes none. */
+  deletedFiles?: string[];
   changedSourceFiles: RiskMapSourceFile[];
   /** Ranked from highest risk to lowest. */
   hunks: RiskMapHunk[];

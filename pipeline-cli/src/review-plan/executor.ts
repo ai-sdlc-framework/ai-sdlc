@@ -9,7 +9,9 @@
  *
  *   - File targets must be in the tracked set (`git ls-files`) plus the paths the
  *     diff adds, and nothing else. A target outside that set (a gitignored
- *     `.env`, say) is refused before any read and the refusal is recorded.
+ *     `.env`, say) is refused before any read and the refusal is recorded. The one
+ *     exception: a `search` probe may name a path the diff deletes. Its removed text is read
+ *     from the pinned merge-base commit; the search itself still sees the head commit only.
  *   - File content is read from the pinned head commit's tree (regular files only). A path
  *     with no entry there is read from the working tree, and containment is checked again at
  *     the moment it is opened: the file is opened `O_RDONLY | O_NOFOLLOW`, and the opened path is then confirmed, with
@@ -303,6 +305,8 @@ export const DEFAULT_DATA_BYTES = 100_000;
 export const DEFAULT_RUN_TIMEOUT_MS = 600_000;
 export const DATA_TRUNCATION_MARKER = '[data truncated at the size limit]';
 export const EVIDENCE_TRUNCATION_MARKER = '[evidence truncated to fit the review budget]';
+export const REFERRING_SCOPE_NOTE =
+  "[search scope: the files that mention a deleted file's name or an exported name, and the folders of the changed files]";
 export const NARROWED_SCOPE_NOTE =
   '[search scope narrowed to the folders of the changed files; the rest of the repository was not searched]';
 
@@ -310,6 +314,10 @@ export const NARROWED_SCOPE_NOTE =
 const CODEX_ELIGIBLE: readonly ProbeType[] = ['read', 'search', 'trace', 'compare'];
 
 const MAX_READ_BYTES_PER_PROBE = 262_144;
+/** Most exported names of a deleted file that the executor searches for. */
+const MAX_EXPORTED_NAMES = 50;
+const EXPORTED_NAME =
+  /\bexport[ \t]+(?:default[ \t]+)?(?:declare[ \t]+)?(?:abstract[ \t]+)?(?:async[ \t]+)?(?:function\*?|class|const|let|var|type|interface|enum)[ \t]+([A-Za-z_$][A-Za-z0-9_$]*)/g;
 /** Bounds on the allowlist handed to a file-less search probe. */
 const MAX_SCOPE_PATHS = 5000;
 const MAX_SCOPE_BYTES = 200_000;
@@ -464,6 +472,72 @@ export async function resolveTargetSets(
   return { all, added };
 }
 
+/**
+ * The paths the diff deletes: in the merge-base commit, not in the pinned head. Renames are
+ * not detected, so the old path of a renamed file counts. Fails closed to the empty set.
+ */
+async function resolveDeletedPaths(
+  git: GitRunner,
+  repoRoot: string,
+  mergeBase: string | undefined,
+  pinnedHead: string | undefined,
+): Promise<Set<string>> {
+  if (mergeBase === undefined || pinnedHead === undefined) return new Set();
+  try {
+    return new Set(
+      await gitList(git, repoRoot, [
+        'diff',
+        '--name-only',
+        '-z',
+        '--no-ext-diff',
+        '--no-renames',
+        '--diff-filter=D',
+        mergeBase,
+        pinnedHead,
+        '--',
+      ]),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/** The words that refer to a deleted file: its name and the names its text exports. */
+function referenceWords(path: string, text: string): string[] {
+  const stem = posix.basename(path).replace(/\.[A-Za-z0-9]+$/, '');
+  const name = stem === 'index' ? posix.basename(posix.dirname(path)) : stem;
+  const exported = [...text.matchAll(EXPORTED_NAME)].map((m) => m[1]!);
+  return [name, ...exported.slice(0, MAX_EXPORTED_NAMES)].filter((w) => w.length > 1);
+}
+
+/** Files at `sha` that hold one of `words`. `undefined` when the search cannot be done. */
+async function filesMentioning(
+  git: GitRunner,
+  repoRoot: string,
+  sha: string,
+  words: readonly string[],
+): Promise<string[] | undefined> {
+  const patterns = [...new Set(words)].flatMap((w) => ['-e', w]);
+  if (patterns.length === 0) return undefined;
+  try {
+    const hits = await gitList(git, repoRoot, [
+      'grep',
+      '-z',
+      '-l',
+      '-I',
+      '-w',
+      '-F',
+      ...patterns,
+      sha,
+      '--',
+    ]);
+    return hits.map((h) => h.slice(sha.length + 1));
+  } catch (err) {
+    // git grep exits 1 when nothing matches.
+    return (err as { code?: unknown }).code === 1 ? [] : undefined;
+  }
+}
+
 export async function resolveTargetSet(
   limits: Pick<ExecutorLimits, 'repoRoot' | 'mergeBase'>,
   hooks: Pick<ExecutorHooks, 'listTrackedFiles' | 'listAddedFiles' | 'git'> = {},
@@ -496,6 +570,8 @@ export function checkProbeTargets(
   probe: Probe,
   limits: Pick<ExecutorLimits, 'repoRoot' | 'commandAllowlist' | 'mergeBase'>,
   targetSet: ReadonlySet<string>,
+  /** Paths the diff deletes. Only a `search` probe may name one. */
+  deletedSet: ReadonlySet<string> = new Set(),
 ): EvidenceRefusal[] {
   const out: EvidenceRefusal[] = [];
   const target = probe.target ?? {};
@@ -544,7 +620,7 @@ export function checkProbeTargets(
     // Exact match against the tracked paths first: an untracked file is refused without
     // touching the filesystem, and a name that matches only after case folding or Unicode
     // normalisation is refused as such, never resolved to the tracked file.
-    if (!targetSet.has(path)) {
+    if (!targetSet.has(path) && !(probe.type === 'search' && deletedSet.has(path))) {
       out.push({
         reason: foldedSet(targetSet).has(foldPath(path)) ? 'path-case-mismatch' : 'not-tracked',
         target: refusalTarget(path),
@@ -1049,13 +1125,20 @@ export async function executePlan(
     typeof limits.mergeBase === 'string' && FULL_SHA.test(limits.mergeBase)
       ? limits.mergeBase
       : undefined;
+  // Asked of git only when a search probe names a path the head commit does not hold.
+  const namesAbsentPath = plan.probes.some(
+    (p) => p.type === 'search' && (p.target.files ?? []).some((f) => !targetSet.has(f.path)),
+  );
+  const deletedSet = namesAbsentPath
+    ? await resolveDeletedPaths(git, limits.repoRoot, mergeBase, pinnedHead)
+    : new Set<string>();
 
   // 1. Refuse before anything is read or spawned.
   const refusals = plan.probes.map((p) =>
     // Fail closed, and say why: with no pinned head nothing can be resolved at it.
     probeNeedsPin(p) && pinnedHead === undefined
       ? [{ reason: 'revision-unresolved' as const, target: 'HEAD' }]
-      : [...checkProbeTargets(p, limits, targetSet), ...runTrustRefusal(p, limits)],
+      : [...checkProbeTargets(p, limits, targetSet, deletedSet), ...runTrustRefusal(p, limits)],
   );
 
   // 2. Cap run probes, counting only those that would actually spawn.
@@ -1164,7 +1247,9 @@ export async function executePlan(
     if (regular === undefined)
       return { refusals: [{ reason: 'revision-unresolved', target: 'HEAD' }] };
     const set = new Set(regular);
-    const named = [...new Set((probe.target.files ?? []).map((f) => f.path))];
+    const listed = [...new Set((probe.target.files ?? []).map((f) => f.path))];
+    const removed = listed.filter((p) => deletedSet.has(p));
+    const named = listed.filter((p) => !deletedSet.has(p));
     if (named.length > 0) {
       const missing = named.filter((n) => !set.has(n));
       if (missing.length > 0)
@@ -1177,6 +1262,10 @@ export async function executePlan(
     // Too large to list whole: narrow to the files directly in the changed files' folders.
     const folders = await changedFolders();
     const narrowed = regular.filter((r) => folders.has(posix.dirname(r)));
+    if (removed.length > 0) {
+      const referring = await referringScope(removed, set, regular, narrowed);
+      if (referring) return { paths: referring, note: REFERRING_SCOPE_NOTE };
+    }
     if (narrowed.length === 0 || overScope(narrowed))
       return {
         refusals: [
@@ -1184,6 +1273,35 @@ export async function executePlan(
         ],
       };
     return { paths: narrowed.sort(), note: NARROWED_SCOPE_NOTE };
+  };
+
+  /**
+   * The scope of a search for references to deleted files in a tree too large to list whole:
+   * every file that mentions them, plus the changed folders when both fit. Never empty, since
+   * a search probe needs a file: with no mention and no changed folder left, the files of the
+   * nearest folder above. `undefined` leaves the caller to narrow as for any other search.
+   */
+  const referringScope = async (
+    removed: readonly string[],
+    regular: ReadonlySet<string>,
+    all: readonly string[],
+    narrowed: readonly string[],
+  ): Promise<string[] | undefined> => {
+    const words: string[] = [];
+    for (const path of removed) {
+      const blob = await readBlobAtCommit(git, limits.repoRoot, mergeBase!, path, maxReadBytes);
+      words.push(...referenceWords(path, blob.kind === 'ok' ? blob.text : ''));
+    }
+    const hits = await filesMentioning(git, limits.repoRoot, pinnedHead!, words);
+    if (hits === undefined) return undefined;
+    const referring = hits.filter((h) => regular.has(h));
+    const both = [...new Set([...referring, ...narrowed])];
+    let paths = overScope(both) ? referring : both;
+    for (let dir = posix.dirname(removed[0]!); paths.length === 0; dir = posix.dirname(dir)) {
+      paths = all.filter((r) => posix.dirname(r) === dir);
+      if (dir === '.') break;
+    }
+    return paths.length === 0 || overScope(paths) ? undefined : paths.sort();
   };
 
   const runProbe = async (
@@ -1196,6 +1314,7 @@ export async function executePlan(
     const blocks: string[] = [];
     const extraNotes: string[] = scopeNote ? [scopeNote] : [];
     const namedPaths = [...new Set(files.map((f) => f.path))];
+    const removedPaths = namedPaths.filter((p) => deletedSet.has(p));
 
     // 3. Read target files as committed at the pinned head. A path with no entry in that tree
     // (a path the diff adds that is not committed yet) is read from the working tree, with
@@ -1217,7 +1336,10 @@ export async function executePlan(
           continue;
         }
         const maxBytes = Math.min(maxReadBytes, budget);
-        const blob = await readBlobAtCommit(git, limits.repoRoot, pinnedHead!, f.path, maxBytes);
+        // A deleted path is read from the merge-base commit; every other path from the head.
+        const removed = deletedSet.has(f.path);
+        const sha = removed ? mergeBase! : pinnedHead!;
+        const blob = await readBlobAtCommit(git, limits.repoRoot, sha, f.path, maxBytes);
         let read: SafeReadResult;
         if (blob.kind === 'ok') read = { ...blob, ok: true };
         else if (blob.kind === 'refused') read = { ok: false, reason: blob.reason };
@@ -1240,7 +1362,10 @@ export async function executePlan(
           };
         budget -= read.bytesRead;
         reads.set(f.path, read);
-        blocks.push(renderFile(f, read.text, read.truncated));
+        const block = renderFile(f, read.text, read.truncated);
+        blocks.push(
+          removed ? `--- removed by this change, as at the merge-base ---\n${block}` : block,
+        );
       }
     }
 
@@ -1381,7 +1506,9 @@ export async function executePlan(
       return { ...base, status: 'failed', observations: [why] };
     }
 
-    const clean = sanitizeProbeOutput(parsed, targetSet, commandOutputBytes);
+    // A probe may quote the removed text it was given.
+    const quotable = removedPaths.length > 0 ? new Set([...targetSet, ...removedPaths]) : targetSet;
+    const clean = sanitizeProbeOutput(parsed, quotable, commandOutputBytes);
     let entry: EvidenceEntry = {
       ...base,
       status: 'ok',
