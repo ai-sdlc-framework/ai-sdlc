@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2027-01-02T12:41:17.640Z","decisionId":"DEC-0813","chosenOptionId":"dismiss","rationale":"PR #4653 merged at 2027-01-02T12:40:25Z, 1.3h after it opened; board events: none listed.","contextRef":"pr:4653","by":"operator-dispatch"}
