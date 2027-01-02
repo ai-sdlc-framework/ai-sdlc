@@ -166,7 +166,7 @@ describe('runPrAlarmTick', () => {
     expect(listRuns).toHaveBeenCalledTimes(1);
   });
 
-  it('does not alarm for one run id, and tolerates an unreadable run list', async () => {
+  it('does not alarm for one run id', async () => {
     const c = (job: string) => ({
       name: job,
       workflowName: 'W',
@@ -174,17 +174,6 @@ describe('runPrAlarmTick', () => {
     });
     snapshot([pr({ statusCheckRollup: [c('1'), c('2')] })]);
     expect((await runPrAlarmTick(deps())).alarms).toHaveLength(0);
-    const d = (id: string) => ({
-      name: 'g',
-      workflowName: 'W',
-      detailsUrl: `https://x/actions/runs/${id}/job/1`,
-    });
-    snapshot([pr({ statusCheckRollup: [d('1'), d('2')] })]);
-    const r = await runPrAlarmTick(deps({ listRuns: () => undefined }));
-    expect(r.alarms).toHaveLength(1);
-    expect(listDecisions({ workDir: work }).decisions[0].spec.body).toContain(
-      'Event and action not read: `gh run list` failed',
-    );
   });
 
   it('formats nothing for no alarms and reads state file', async () => {
@@ -534,5 +523,65 @@ describe('runPrAlarmTick', () => {
     expect(r.alarms).toHaveLength(1);
     expect(body()).toContain('jobs unreadable');
     expect(body()).toContain('run 2 (event and action not read: not in `gh run list`)');
+  });
+
+  // AISDLC-1892
+  const after = (minutes: number) => () => new Date(NOW.getTime() + minutes * 60_000);
+  const failed = () => undefined;
+
+  it('raises nothing on one failed run list and reads it again next tick', async () => {
+    snapshot([gateRollup(1, 2)]);
+    const listRuns = vi.fn(failed);
+    expect((await runPrAlarmTick(deps({ listRuns }))).alarms).toHaveLength(0);
+    expect((await runPrAlarmTick(deps({ listRuns, now: after(1) }))).alarms).toHaveLength(0);
+    expect(listRuns).toHaveBeenCalledTimes(2);
+    expect(scopes()).toEqual([]);
+  });
+
+  it.each([
+    ['only skipped jobs', skippedJobs, 0],
+    ['real work', fullJobs, 1],
+  ])('judges a good read after a failed one: runs with %s', async (_name, listJobs, alarms) => {
+    snapshot([gateRollup(1, 2)]);
+    await runPrAlarmTick(deps({ listRuns: failed }));
+    const r = await runPrAlarmTick(
+      deps({ listRuns: at([1, 2]), listJobs, readyFlips: () => [], now: after(1) }),
+    );
+    expect(r.alarms).toHaveLength(alarms);
+    expect(JSON.parse(readFileSync(stateFile(), 'utf-8')).unread).toEqual({});
+  });
+
+  it('raises the not-read alarm once reads have failed for 60 minutes', async () => {
+    snapshot([gateRollup(1, 2)]);
+    const tick = (minutes: number) =>
+      runPrAlarmTick(deps({ listRuns: failed, now: after(minutes) }));
+    expect((await tick(0)).alarms).toHaveLength(0);
+    expect((await tick(59)).alarms).toHaveLength(0);
+    expect((await tick(60)).alarms).toHaveLength(1);
+    expect(body()).toContain('Event and action not read: `gh run list` failed');
+    expect((await tick(61)).alarms).toHaveLength(0);
+  });
+
+  it('starts the wait again after a good read', async () => {
+    snapshot([gateRollup(1, 2)]);
+    await runPrAlarmTick(deps({ listRuns: failed }));
+    // A run still going: no verdict yet, but the list was read.
+    await runPrAlarmTick(
+      deps({
+        listRuns: () => [run(1, NOW.toISOString(), { status: 'in_progress' }), run(2, '')],
+        listJobs: () => [{ name: 'Detect Changes' }],
+        now: after(30),
+      }),
+    );
+    const r = await runPrAlarmTick(deps({ listRuns: failed, now: after(61) }));
+    expect(r.alarms).toHaveLength(0);
+  });
+
+  it('forgets an unread head after the retention time', async () => {
+    snapshot([gateRollup(1, 2)]);
+    await runPrAlarmTick(deps({ listRuns: failed }));
+    snapshot([]);
+    await runPrAlarmTick(deps({ now: after(31 * 24 * 60) }));
+    expect(JSON.parse(readFileSync(stateFile(), 'utf-8')).unread).toEqual({});
   });
 });

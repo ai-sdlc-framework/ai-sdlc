@@ -16,6 +16,8 @@
  *    whose listed jobs were all skipped, so it did no gate work (DEC-0639).
  *    Not raised: exactly two `pull_request` runs both created within 60 s of a `ready_for_review`
  *    event, the push plus ready-flip pair `ai-sdlc-gate.yml` documents (AISDLC-1462, DEC-0562).
+ *    While `gh run list` fails neither check can be made, so the alarm waits for a good read and is
+ *    raised unread only after 60 minutes of failures (AISDLC-1892).
  *
  * No gh call is made per PR. The verdict probe is one `git ls-remote` per candidate head. `gh run
  * list`, the jobs of each run and the PR timeline are read only for a head whose rollup already
@@ -79,6 +81,8 @@ const FIRED_RETENTION_MS = 30 * 86_400_000;
 /** How close to a `ready_for_review` event both runs of the documented pair are created. */
 const READY_FLIP_WINDOW_MS = 60_000;
 const DRAFT_ONLY_JOB = 'Detect Changes';
+/** How long the run list may stay unreadable before a duplicate alarm is raised without it. */
+const UNREAD_WAIT_MS = 60 * 60_000;
 
 export type HeadVerdictProbe = 'present' | 'carried' | 'missing' | 'tier-short' | 'unknown';
 
@@ -142,6 +146,8 @@ interface AlarmState {
   fired: Record<string, string>;
   /** Duplicate key to the run ids found to be no waste, so they are not read again. */
   cleared: Record<string, { ids: string; at: string }>;
+  /** Duplicate key to the first failed read of its run list since the last good one. */
+  unread: Record<string, string>;
 }
 
 interface RollupCheck {
@@ -156,9 +162,9 @@ const isTask = (p: FlowPr): boolean => classifyPr(p.headRefName) === 'task';
 function readState(boardDir: string): AlarmState {
   try {
     const s = JSON.parse(readFileSync(path.join(boardDir, ALARM_STATE_FILENAME), 'utf-8'));
-    return { fired: s.fired ?? {}, cleared: s.cleared ?? {} };
+    return { fired: s.fired ?? {}, cleared: s.cleared ?? {}, unread: s.unread ?? {} };
   } catch {
-    return { fired: {}, cleared: {} };
+    return { fired: {}, cleared: {}, unread: {} };
   }
 }
 
@@ -295,8 +301,8 @@ function defaultReadyFlips(deps: PrAlarmDeps): (pr: number) => string[] | undefi
 }
 
 interface DuplicateVerdict {
-  /** `clear` is no waste; `wait` is a run too young to tell from a draft run. */
-  verdict: 'alarm' | 'clear' | 'wait';
+  /** `clear` is no waste; `wait` is a run too young to tell from a draft run; `unread` is no run list. */
+  verdict: 'alarm' | 'clear' | 'wait' | 'unread';
   detail: string;
 }
 
@@ -305,7 +311,7 @@ function judgeDuplicate(deps: PrAlarmDeps, pr: number, sha: string, ids: string[
   const runs = (deps.listRuns ?? defaultListRuns(deps))(sha);
   if (!runs) {
     const detail = `${ids.length} runs: ${ids.map((id) => `run ${id}`).join('; ')}. Event and action not read: \`gh run list\` failed`;
-    return { verdict: 'alarm', detail } satisfies DuplicateVerdict;
+    return { verdict: 'unread', detail } satisfies DuplicateVerdict;
   }
   const listJobs = deps.listJobs ?? defaultListJobs(deps);
   const found = ids.map((id) => {
@@ -463,8 +469,14 @@ async function candidates(
       const ids = [...d.ids].sort().join(',');
       if (state.fired[dKey] || state.cleared[dKey]?.ids === ids) continue;
       const { verdict, detail } = judgeDuplicate(deps, p.number, sha, d.ids);
-      if (verdict === 'clear') state.cleared[dKey] = { ids, at: now.toISOString() };
-      if (verdict !== 'alarm') continue;
+      if (verdict === 'unread') {
+        const since = (state.unread[dKey] ??= now.toISOString());
+        if (now.getTime() - Date.parse(since) < UNREAD_WAIT_MS) continue;
+      } else {
+        delete state.unread[dKey];
+        if (verdict === 'clear') state.cleared[dKey] = { ids, at: now.toISOString() };
+        if (verdict !== 'alarm') continue;
+      }
       const summary = `PR #${p.number} ran ${d.workflow} twice on head ${sha.slice(0, 9)}`;
       out.push({
         key: dKey,
@@ -588,6 +600,7 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   const target = load.status === 'ok' ? load.targets['time-to-land'] : undefined;
   const owner = target?.owner ?? DEFAULT_OWNER;
   const state = readState(deps.boardDir);
+  const stateRead = JSON.stringify(state);
   const now = deps.now();
   const raw = await candidates(
     deps,
@@ -667,7 +680,10 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   for (const [k, c] of Object.entries(state.cleared)) {
     if (Date.parse(c.at) < cutoff) delete state.cleared[k];
   }
-  if (found.length > 0 || Object.keys(state.cleared).length > 0) writeState(deps.boardDir, state);
+  for (const [k, since] of Object.entries(state.unread)) {
+    if (Date.parse(since) < cutoff) delete state.unread[k];
+  }
+  if (JSON.stringify(state) !== stateRead) writeState(deps.boardDir, state);
   settleLatePrAlarms(deps, owner, target?.target, result);
   if (result.alarms.length + result.closed.length + result.routed.length > 0) {
     persistBoardDecisionLog({ ...durable, boardDir: deps.boardDir });
