@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"routing-changed","ts":"2027-01-02T06:02:17.657Z","decisionId":"DEC-0812","fromTier":"operational","toTier":"operational","reason":"PR #4639 is open and no board event explains it","by":"operator-dispatch"}
