@@ -337,7 +337,8 @@ export function briefToEnqueueEntries(brief: ParsedBrief): EnqueueEntry[] {
 
 /**
  * `after` ids in a brief block that are neither a task in the block nor known to the caller
- * (on the board in any state, or done). A known id that is unfinished holds its task. Returns `"<task> -> <after>"` strings; empty when the block is self-consistent.
+ * (queued, inflight, delivered or done). A known id that is unfinished holds its task.
+ * Returns `"<task> -> <after>"` strings; empty when the block is self-consistent.
  */
 export function findUnresolvedAfter(
   entries: readonly EnqueueEntry[],

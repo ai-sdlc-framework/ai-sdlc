@@ -1760,6 +1760,43 @@ describe('runDispatchCli ordering commands', () => {
     },
   );
 
+  it.each([
+    ['failed', 'failed/TT-8.verdict.json', '{}'],
+    ['blocked', 'blocked/TT-8.dispatch.json', '{}'],
+  ])(
+    'refuses an after id that is only %s and writes nothing (AISDLC-1890)',
+    async (_, file, body) => {
+      writeFileSync(path.join(root, 'backlog', 'tasks', 'TT-7 - x.md'), '');
+      mkdirSync(path.dirname(path.join(boardDir, file)), { recursive: true });
+      writeFileSync(path.join(boardDir, file), body);
+      const brief = path.join(root, 'stuck.md');
+      writeFileSync(
+        brief,
+        '```yaml\ndispatchBrief:\n  - task: TT-7\n    after: [TT-8]\n    wave: 1\n```\n',
+      );
+      const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      expect(await runDispatchCli(['enqueue', '--from-brief', brief, ...base()])).toBe(1);
+      expect(err.mock.calls.join('')).toContain('TT-7 -> TT-8');
+      err.mockRestore();
+      expect(existsSync(path.join(boardDir, 'queue', 'TT-7.dispatch.json'))).toBe(false);
+    },
+  );
+
+  it('enqueues a brief whose after id is delivered but not landed (AISDLC-1890)', async () => {
+    writeFileSync(path.join(root, 'backlog', 'tasks', 'TT-7 - x.md'), '');
+    mkdirSync(path.join(boardDir, 'done'), { recursive: true });
+    writeFileSync(path.join(boardDir, 'done', 'TT-8.verdict.json'), '{"outcome":"success"}');
+    const brief = path.join(root, 'delivered.md');
+    writeFileSync(
+      brief,
+      '```yaml\ndispatchBrief:\n  - task: TT-7\n    after: [TT-8]\n    wave: 1\n```\n',
+    );
+    expect(await runDispatchCli(['enqueue', '--from-brief', brief, ...base()])).toBe(0);
+    expect(listBoard(boardDir).find((e) => e.taskId === 'TT-7')).toMatchObject({
+      waitsOn: ['TT-8'],
+    });
+  });
+
   it('refuses an unknown after id and writes nothing, and accepts a done one', async () => {
     writeFileSync(path.join(root, 'backlog', 'tasks', 'TT-7 - x.md'), '');
     const brief = path.join(root, 'dangling.md');

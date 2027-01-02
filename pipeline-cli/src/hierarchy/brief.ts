@@ -485,7 +485,7 @@ export function renderBrief(
     if (open.length > 0) {
       lines.push(
         '',
-        'The prerequisites below are outside this brief. They are in the `after` list, so the board holds these tasks until each one is done. One that is neither on the board nor done must be resolved before this wave is enqueued.',
+        'The prerequisites below are outside this brief. They are in the `after` list, so the board holds these tasks until each one is done. One that is not queued, inflight, delivered or done must be resolved before this wave is enqueued.',
       );
       for (const x of open) {
         lines.push(`- ${x.task} needs ${mdText(x.prerequisite)} (${x.reason})`);

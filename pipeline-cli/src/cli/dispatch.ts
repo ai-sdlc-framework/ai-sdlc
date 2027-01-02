@@ -1602,7 +1602,8 @@ export async function runDispatchCli(
 
     case 'enqueue': {
       const { enqueueTasks } = await import('../dispatch/enqueue.js');
-      const { loadEligibilityContext } = await import('../dispatch/board.js');
+      const { loadEligibilityContext, queuedOrInflightTaskIds } =
+        await import('../dispatch/board.js');
       const { briefToEnqueueEntries, findUnresolvedAfter } =
         await import('../hierarchy/dispatch-loop.js');
       const { parseBrief } = await import('../hierarchy/brief-format.js');
@@ -1615,14 +1616,20 @@ export async function runDispatchCli(
             parseBrief(readFileSync(path.resolve(flags['from-brief']), 'utf-8')),
           );
           const ctx = loadEligibilityContext(boardDir, workDir);
+          const active = queuedOrInflightTaskIds(boardDir);
+          // An unfinished id is fine while it can still finish: `after` holds the task on it.
+          // A failed or blocked one cannot without intervention, so it is refused.
           const unresolved = findUnresolvedAfter(
             entries,
-            // An unfinished id on the board is fine: `after` holds the task until it is done.
-            (id) => ctx.onBoardTaskIds.has(id) || (ctx.isDoneOnMain?.(id) ?? false),
+            (id) =>
+              active.has(id) ||
+              ctx.doneTaskIds.has(id) ||
+              (ctx.deliveredTaskIds?.has(id) ?? false) ||
+              (ctx.isDoneOnMain?.(id) ?? false),
           );
           if (unresolved.length > 0) {
             throw new Error(
-              `after id not in the brief, not on the board and not done: ${unresolved.join(', ')}`,
+              `after id not in the brief, not queued or inflight and not done: ${unresolved.join(', ')}`,
             );
           }
         } else {

@@ -382,6 +382,17 @@ export function memoGraphSource(opts: { completedByName?: boolean } = {}): Graph
   };
 }
 
+/** Task ids with a manifest in `queue/` or `inflight/`: the ones the board is still working. */
+export function queuedOrInflightTaskIds(boardDir: string): Set<string> {
+  const ids = new Set<string>();
+  for (const sub of ['queue', 'inflight'] as const) {
+    for (const entry of safeReaddir(path.join(boardDir, sub))) {
+      if (entry.endsWith(MANIFEST_SUFFIX)) ids.add(entry.slice(0, -MANIFEST_SUFFIX.length));
+    }
+  }
+  return ids;
+}
+
 /** Read the board facts the eligibility rules need. */
 export function loadEligibilityContext(
   boardDir: string,
