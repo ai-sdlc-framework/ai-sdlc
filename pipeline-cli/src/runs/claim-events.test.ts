@@ -38,6 +38,8 @@ afterEach(() => {
 });
 
 function enqueue(taskId: string, extra: Partial<DispatchManifest> = {}): void {
+  // The task file the manifest names; it lists no dependencies.
+  writeFileSync(path.join(root, 'x.md'), '---\nid: X-1\ntitle: t\n---\n');
   writeManifest(board, {
     schemaVersion: 'v1',
     taskId,

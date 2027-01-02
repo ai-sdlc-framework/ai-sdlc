@@ -1,4 +1,4 @@
-/** AISDLC-1027: `after` is derived from the task file's `dependencies:`; a dependency counts once landed. */
+/** AISDLC-1027/1982: a queued task waits for its task file's `dependencies:`, which count once landed. */
 
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,6 +17,8 @@ import {
   writeVerdict,
 } from './board.js';
 import { enqueueTasks } from './enqueue.js';
+import { computeBlockers } from '../hierarchy/dispatch-loop.js';
+import { listHeld } from '../hierarchy/held-triage.js';
 import { reprioritizeQueued } from './reprioritize.js';
 import { FAILED_MANIFEST_SUFFIX, requeueFailed } from './requeue.js';
 import type { DispatchManifest } from './types.js';
@@ -70,30 +72,93 @@ beforeEach(() => {
 });
 afterEach(() => removeFixtureDir(root));
 
-describe('after derived from dependencies', () => {
-  it('enqueue fills after from the task file when none is passed', () => {
-    const file = task('AISDLC-2', ['AISDLC-1', 'AISDLC-9']);
-    enqueueTasks(board, [{ taskId: 'AISDLC-2' }], {
+describe('dependencies are read from the task file (AISDLC-1982)', () => {
+  const enqueue = (id: string, file: string, after?: string[]): void => {
+    enqueueTasks(board, [{ taskId: id, ...(after ? { after } : {}) }], {
       baseSha: 'abc1234',
       dispatchedBy: 'op',
       workDir: root,
       resolveTaskFile: () => file,
     });
-    expect(readQueuedManifest(board, 'AISDLC-2')?.after).toEqual(['AISDLC-1', 'AISDLC-9']);
-  });
+  };
+  const entry = (id: string) => listBoard(board).find((e) => e.taskId === id);
+  const blockerLines = (): string[] =>
+    computeBlockers(board, null, []).filter((l) => !l.includes('no executor'));
 
-  it('enqueue keeps an explicit after', () => {
+  it('enqueue stores only the explicit order', () => {
     const file = task('AISDLC-2', ['AISDLC-1']);
-    enqueueTasks(board, [{ taskId: 'AISDLC-2', after: ['AISDLC-5'] }], {
-      baseSha: 'abc1234',
-      dispatchedBy: 'op',
-      workDir: root,
-      resolveTaskFile: () => file,
-    });
-    expect(readQueuedManifest(board, 'AISDLC-2')?.after).toEqual(['AISDLC-5']);
+    enqueue('AISDLC-2', file);
+    expect(readQueuedManifest(board, 'AISDLC-2')?.after).toBeUndefined();
+    const other = task('AISDLC-3', ['AISDLC-1']);
+    enqueue('AISDLC-3', other, ['AISDLC-5']);
+    expect(readQueuedManifest(board, 'AISDLC-3')?.after).toEqual(['AISDLC-5']);
   });
 
-  it('requeue fills after from the task file', () => {
+  it('a dependency added after enqueue holds the task, with the reason naming it', () => {
+    task('AISDLC-1', []);
+    const file = task('AISDLC-2', []);
+    enqueue('AISDLC-2', file);
+    expect(entry('AISDLC-2')?.eligible).toBe(true);
+    task('AISDLC-2', ['AISDLC-1']);
+    expect(entry('AISDLC-2')).toMatchObject({
+      eligible: false,
+      reason: 'task AISDLC-1 is not on the board',
+      waitsOn: ['AISDLC-1'],
+    });
+    expect(claimNext(board, 'in-session-agent').claimed).toBe(false);
+  });
+
+  it('a dependency removed after enqueue no longer holds the task', () => {
+    task('AISDLC-1', []);
+    const file = task('AISDLC-2', ['AISDLC-1']);
+    enqueue('AISDLC-2', file);
+    expect(entry('AISDLC-2')?.eligible).toBe(false);
+    task('AISDLC-2', []);
+    expect(entry('AISDLC-2')?.eligible).toBe(true);
+    expect(blockerLines()).toEqual([]);
+    expect(claimNext(board, 'in-session-agent').claimed).toBe(true);
+  });
+
+  it('the explicit order and the file both hold, and every reader names both', () => {
+    task('AISDLC-1', []);
+    task('AISDLC-5', []);
+    const file = task('AISDLC-2', ['AISDLC-1']);
+    enqueue('AISDLC-2', file, ['AISDLC-5']);
+    expect(entry('AISDLC-2')?.waitsOn).toEqual(['AISDLC-5', 'AISDLC-1']);
+    expect(entry('AISDLC-2')?.reason).toBe(
+      'task AISDLC-5 is not on the board; task AISDLC-1 is not on the board',
+    );
+    expect(blockerLines()).toEqual(['AISDLC-2: waits on AISDLC-5, AISDLC-1']);
+    expect(listHeld(board, root).map((r) => r.dependency)).toEqual(['AISDLC-5', 'AISDLC-1']);
+    deliver('AISDLC-5', '2026-05-20T11:00:00.000Z');
+    expect(entry('AISDLC-2')?.waitsOn).toEqual(['AISDLC-1']);
+    deliver('AISDLC-1', '2026-05-20T11:00:00.000Z');
+    expect(entry('AISDLC-2')?.eligible).toBe(true);
+  });
+
+  it('an unreadable task file holds the task and the reason names the file', () => {
+    task('AISDLC-1', []);
+    writeManifest(board, mk('AISDLC-2', 'backlog/tasks/missing.md'));
+    const reason = 'task file backlog/tasks/missing.md cannot be read';
+    expect(entry('AISDLC-2')).toMatchObject({ eligible: false, reason });
+    expect(blockerLines()).toEqual([`AISDLC-2: ${reason}`]);
+    expect(claimNext(board, 'in-session-agent').claimed).toBe(false);
+  });
+
+  it('a task file without frontmatter holds the task', () => {
+    const file = task('AISDLC-2', []);
+    writeFileSync(path.join(root, file), 'no frontmatter\n');
+    writeManifest(board, mk('AISDLC-2', file));
+    expect(entry('AISDLC-2')?.eligible).toBe(false);
+  });
+
+  it('a renamed task file is found by its id', () => {
+    task('AISDLC-2', []);
+    writeManifest(board, mk('AISDLC-2', 'backlog/tasks/aisdlc-2 - old title.md'));
+    expect(entry('AISDLC-2')?.eligible).toBe(true);
+  });
+
+  it('neither requeue nor reprioritize copies the dependencies', () => {
     const file = task('AISDLC-2', ['AISDLC-1']);
     writeFileSync(
       path.join(board, 'failed', `AISDLC-2${FAILED_MANIFEST_SUFFIX}`),
@@ -104,22 +169,11 @@ describe('after derived from dependencies', () => {
       JSON.stringify({ schemaVersion: 'v1', taskId: 'AISDLC-2', outcome: 'failed' }),
     );
     requeueFailed(board, 'AISDLC-2', { prState: () => 'NONE' });
-    expect(readQueuedManifest(board, 'AISDLC-2')?.after).toEqual(['AISDLC-1']);
-  });
-
-  it('reprioritize fills after from the task file', () => {
-    const file = task('AISDLC-2', ['AISDLC-1']);
-    writeManifest(board, mk('AISDLC-2', file));
     reprioritizeQueued(board, 'AISDLC-2', { priority: 3 });
     const m = readQueuedManifest(board, 'AISDLC-2');
-    expect(m?.after).toEqual(['AISDLC-1']);
+    expect(m?.after).toBeUndefined();
     expect(m?.priority).toBe(3);
-  });
-
-  it('derives nothing when the repo root is unknown or the file is unreadable', () => {
-    writeManifest(board, mk('AISDLC-2', 'backlog/tasks/missing.md'));
-    reprioritizeQueued(board, 'AISDLC-2', { priority: 1 });
-    expect(readQueuedManifest(board, 'AISDLC-2')?.after).toBeUndefined();
+    expect(entry('AISDLC-2')?.waitsOn).toEqual(['AISDLC-1']);
   });
 });
 

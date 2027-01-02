@@ -444,6 +444,9 @@ describe('a run', () => {
     // idle CPU measured: one more executor may start
     recordCpuReading(board, new Date(NOW.getTime() - 300_000), { idle: 0, total: 0 });
     recordCpuReading(board, NOW, { idle: 50, total: 100 });
+    const queuedFile = path.join(root, 'backlog', 'tasks', 'aisdlc-9010 - x.md');
+    mkdirSync(path.dirname(queuedFile), { recursive: true });
+    writeFileSync(queuedFile, '---\nid: AISDLC-9010\ntitle: t\n---\n');
     write('queue/AISDLC-9010.dispatch.json', {
       taskId: 'AISDLC-9010',
       dispatchedAt: OLD,

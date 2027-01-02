@@ -87,6 +87,8 @@ function legacyBoard(): string {
   const legacy = path.join(root, '.ai-sdlc', 'dispatch');
   mkdirSync(path.join(root, 'backlog'), { recursive: true });
   ensureBoardDirs(legacy);
+  // The task file every manifest of `mk` names; it lists no dependencies.
+  writeFileSync(path.join(root, 'x.md'), '---\nid: X-1\ntitle: t\n---\n');
   writeFileSync(path.join(root, '.ai-sdlc', 'dispatch.yaml'), 'ranking: legacy\n');
   return legacy;
 }

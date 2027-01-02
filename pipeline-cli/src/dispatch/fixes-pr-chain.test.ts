@@ -57,6 +57,7 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'fix-chain-'));
   board = path.join(root, '.ai-sdlc', 'dispatch');
   mkdirSync(path.join(root, 'backlog', 'tasks'), { recursive: true });
+  writeFileSync(path.join(root, 'backlog', 'tasks', 'x.md'), '---\nid: X-1\ntitle: t\n---\n');
   ensureBoardDirs(board);
 });
 afterEach(() => removeFixtureDir(root));

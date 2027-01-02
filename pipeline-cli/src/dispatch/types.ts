@@ -61,7 +61,10 @@ export interface DispatchManifest {
    * claim this manifest until the wall clock passes this ISO-8601 timestamp.
    */
   noClaimBefore?: string;
-  /** Task ids that must each have a success verdict in `done/` before this manifest is claimable. */
+  /**
+   * The explicit order: task ids that must land before this manifest is claimable, besides the
+   * current `dependencies:` of its task file (`dispatch/prerequisites.ts`).
+   */
   after?: string[];
   /** At most one inflight manifest per group. */
   sequenceGroup?: string;

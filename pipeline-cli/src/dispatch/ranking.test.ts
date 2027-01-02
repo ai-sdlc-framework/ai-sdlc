@@ -38,6 +38,8 @@ function mkRepo(
       `---\nid: ${t.id}\ntitle: t\nstatus: To Do\npriority: ${t.priority}\n${deps}---\n`,
     );
   }
+  // The task file `manifest` names; it lists no dependencies.
+  writeFileSync(path.join(root, 'x.md'), '---\nid: X-1\ntitle: t\n---\n');
   return path.join(root, '.ai-sdlc', 'dispatch');
 }
 

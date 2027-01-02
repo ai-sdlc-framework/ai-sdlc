@@ -64,6 +64,11 @@ import { mintTraceId } from '@ai-sdlc/reference/log';
 import { DEFAULT_BOARD_DIR, repoRootOfBoard } from './board-dir.js';
 import { recordClaim, recordRelease, recordVerdict } from '../runs/claim-events.js';
 import { BOARD_ID_SOURCE } from './work-item-id.js';
+import {
+  prerequisiteReader,
+  type PrerequisiteSource,
+  type Prerequisites,
+} from './prerequisites.js';
 
 export { DEFAULT_BOARD_DIR, repoRootOfBoard };
 
@@ -338,6 +343,8 @@ export interface EligibilityContext {
   deliveredFixesPr?: ReadonlyMap<string, number>;
   /** Whether the task file for `id` is Done on main; absent when the repo root is unknown. */
   isDoneOnMain?: (id: string) => boolean;
+  /** The stored order plus the current `dependencies:` of the task file (AISDLC-1982). */
+  prerequisitesOf: (manifest: PrerequisiteSource) => Prerequisites;
   /** Task ids with a failure verdict or diagnostic in `failed/`. */
   failedTaskIds: ReadonlySet<string>;
   /** Task ids present on the board in any state. */
@@ -440,11 +447,32 @@ export function loadEligibilityContext(
     doneTaskIds,
     deliveredTaskIds,
     deliveredFixesPr,
+    prerequisitesOf: prerequisiteReader(root),
     ...(isDoneOnMain ? { isDoneOnMain } : {}),
     failedTaskIds,
     onBoardTaskIds,
     busyGroups,
   };
+}
+
+/** The prerequisites that still hold a queued task: what every reader of the queue names. */
+export function unmetPrerequisites(
+  manifest: PrerequisiteSource & Pick<DispatchManifest, 'fixesPr'>,
+  ctx: EligibilityContext,
+): Prerequisites {
+  const { ids, unreadable } = ctx.prerequisitesOf(manifest);
+  // AISDLC-1717: tasks on one open PR follow each other; waiting for it to merge would deadlock.
+  const onSamePr = (id: string): boolean =>
+    manifest.fixesPr !== undefined && ctx.deliveredFixesPr?.get(id) === manifest.fixesPr;
+  const unmet = ids.filter(
+    (id) => !ctx.doneTaskIds.has(id) && !onSamePr(id) && !ctx.isDoneOnMain?.(id),
+  );
+  return { ids: unmet, ...(unreadable ? { unreadable } : {}) };
+}
+
+/** The held reason for a task file that cannot be read. */
+export function unreadableTaskFile(file: string): string {
+  return `task file ${file} cannot be read`;
 }
 
 /**
@@ -463,13 +491,8 @@ export function checkEligibility(manifest: DispatchManifest, ctx: EligibilityCon
   if (until !== undefined && !ctx.doneTaskIds.has(until) && !ctx.deliveredTaskIds?.has(until)) {
     return { eligible: false, reason: `ruled: held until ${until} has a done/ verdict` };
   }
-  // AISDLC-1717: tasks on one open PR follow each other; waiting for it to merge would deadlock.
-  const onSamePr = (id: string): boolean =>
-    manifest.fixesPr !== undefined && ctx.deliveredFixesPr?.get(id) === manifest.fixesPr;
-  const unmet = (manifest.after ?? []).filter(
-    (id) => !ctx.doneTaskIds.has(id) && !onSamePr(id) && !ctx.isDoneOnMain?.(id),
-  );
-  if (unmet.length > 0) {
+  const { ids: unmet, unreadable } = unmetPrerequisites(manifest, ctx);
+  if (unmet.length > 0 || unreadable) {
     const reasons = unmet.map((id) =>
       ctx.deliveredTaskIds?.has(id)
         ? `waiting for ${id} to land`
@@ -479,6 +502,7 @@ export function checkEligibility(manifest: DispatchManifest, ctx: EligibilityCon
             ? `task ${id} is not on the board`
             : `waiting for ${id} to finish`,
     );
+    if (unreadable) reasons.push(unreadableTaskFile(unreadable));
     return { eligible: false, reason: reasons.join('; ') };
   }
   if (manifest.sequenceGroup) {
@@ -1078,6 +1102,8 @@ export interface BoardEntry {
   wave?: number;
   priority?: number;
   sequenceGroup?: string;
+  /** Unmet prerequisites of a `queue/` or `blocked/` entry. */
+  waitsOn?: string[];
 }
 
 /** The board state holding the id (`queue`, `inflight`, `blocked`, `done`, `failed`), or undefined. */
@@ -1144,6 +1170,8 @@ export function listBoard(
       eligible: verdict.eligible,
     };
     if (!verdict.eligible) entry.reason = verdict.reason;
+    const waitsOn = unmetPrerequisites(manifest, ctx).ids;
+    if (waitsOn.length > 0) entry.waitsOn = waitsOn;
     if (resumeAfter) entry.resumeAfter = resumeAfter;
     if (manifest.wave !== undefined) entry.wave = manifest.wave;
     if (manifest.priority !== undefined) entry.priority = manifest.priority;
@@ -1166,6 +1194,8 @@ export function listBoard(
         const manifest = readManifest(path.join(boardDir, sub, file));
         if (manifest?.block) entry.reason = manifest.block.reason;
         else if (manifest?.blockedBy) entry.reason = `blocked by decision ${manifest.blockedBy}`;
+        const waitsOn = manifest ? unmetPrerequisites(manifest, ctx).ids : [];
+        if (waitsOn.length > 0) entry.waitsOn = waitsOn;
       }
       entries.push(entry);
     }

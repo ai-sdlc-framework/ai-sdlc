@@ -16,6 +16,8 @@ import path from 'node:path';
 
 import {
   collectVerdicts,
+  loadEligibilityContext,
+  unmetPrerequisites,
   patchDoneVerdict,
   readInflightManifest,
   releaseInflight,
@@ -304,7 +306,11 @@ export function completeTask(boardDir: string, opts: CompleteOptions): CompleteR
       run: () => ({ status: 0, stdout: '', stderr: '' }),
     });
     releaseInflight(boardDir, opts.taskId);
-    const after = [...new Set([...(inflight.after ?? []), ...blockerIds])];
+    // Only those the board does not already hold it on are stored (a checkout behind
+    // origin/main): a stored id stays after the dependency is removed from the file.
+    const held = unmetPrerequisites(inflight, loadEligibilityContext(boardDir)).ids;
+    const unseen = blockerIds.filter((id) => !held.includes(id));
+    const after = [...new Set([...(inflight.after ?? []), ...unseen])];
     updateQueuedManifest(boardDir, opts.taskId, { after });
     return { verdictPath: file, state: 'queue', verdict };
   }
