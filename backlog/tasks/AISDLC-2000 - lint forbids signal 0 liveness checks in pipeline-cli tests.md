@@ -1,7 +1,7 @@
 ---
 id: AISDLC-2000
 title: 'chore(pipeline-cli): lint refuses a signal 0 liveness check in a test, so zombies cannot fail the sandbox self-test again'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2027-01-01'
 labels:
