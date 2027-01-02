@@ -3,7 +3,8 @@
  *
  * Per call it computes the ready set, runs `step` and `anchor` nodes in process, and
  * returns the first `agent` (or `fanout`) node as ONE spawn instruction under the
- * existing `--result` reply protocol. One record per node run is persisted in the
+ * existing `--result` reply protocol. A `human` node stops the run until its decision
+ * is answered. One record per node run is persisted in the
  * state JSON, and a resume replays those records instead of restarting the run.
  *
  * The engine is generic: the host (see `execute-host.ts`) supplies the step
@@ -61,6 +62,8 @@ export interface EngineNode {
   over?: string;
   cap?: number;
   expect?: string;
+  /** Human nodes: what the operator is asked to check. */
+  prompt?: string;
   with?: Record<string, unknown>;
   node?: { kind: 'agent'; role: string; fresh?: boolean };
 }
@@ -101,6 +104,15 @@ interface RawDoc {
 
 function nonLoop(edges: EngineEdge[]): EngineEdge[] {
   return edges.filter((e) => !e.loop);
+}
+
+/**
+ * Returns a fan-out join needs: `n` or `quorum(k)` as that number; `undefined` for `all`,
+ * where the aggregate step already treats every missing return as critical.
+ */
+export function joinThreshold(expect: string | undefined): number | undefined {
+  if (expect === undefined || expect === 'all') return undefined;
+  return Number(expect.replace(/^quorum\((.*)\)$/, '$1'));
 }
 
 /** Kahn's algorithm; the returned order is shorter than `ids` exactly when a cycle remains. */
@@ -234,10 +246,10 @@ export function prepareWorkflow(doc: unknown, opts: PrepareOptions): PreparedWor
         `node '${id}' names impl '${n.impl}' with no implementation`,
       );
     }
-    if (n.kind === 'fanout' && (n.expect ?? 'all') !== 'all') {
+    if (n.kind === 'fanout' && joinThreshold(n.expect) === 0) {
       throw new WorkflowRefusal(
         'unsupported-expect',
-        `fanout '${id}' expects '${n.expect}'; only 'all' (a missing return fails the join closed) is implemented`,
+        `fanout '${id}' expects '${n.expect}'; a join needs at least one return`,
       );
     }
   }
@@ -360,7 +372,7 @@ export async function loadWorkflowFromBase(opts: LoadOptions): Promise<PreparedW
 
 // ── run state ───────────────────────────────────────────────────────
 
-export type RecordStatus = 'ok' | 'covered' | 'skipped' | 'spawned' | 'reset';
+export type RecordStatus = 'ok' | 'covered' | 'skipped' | 'spawned' | 'paused' | 'reset';
 
 /** One node run. The state JSON holds the list; a resume replays it. */
 export interface NodeRecord {
@@ -446,6 +458,12 @@ export type SpawnOutcome =
   | { kind: 'none'; output?: Record<string, unknown>; detail?: string }
   | { kind: 'halt'; instruction: Instruction };
 
+export type PauseOutcome =
+  | { kind: 'answered'; output?: Record<string, unknown> }
+  /** No answer yet: the run stops here and asks again on the next call. */
+  | { kind: 'waiting'; instruction: Instruction }
+  | { kind: 'halt'; instruction: Instruction };
+
 export interface ShadowResult {
   nodeId: string;
   role: string;
@@ -455,7 +473,13 @@ export interface ShadowResult {
 }
 
 export type ResultOutcome =
-  | { kind: 'ok'; output?: Record<string, unknown>; shadows?: ShadowResult[] }
+  | {
+      kind: 'ok';
+      output?: Record<string, unknown>;
+      shadows?: ShadowResult[];
+      /** Fan-out children that returned; read for `expect: n` and `quorum(k)`. */
+      returns?: number;
+    }
   /** Stay on this node and hand the model a corrected-report or next-stage instruction. */
   | { kind: 'respawn'; instruction: Instruction; shadows?: ShadowResult[] }
   | { kind: 'invalidate'; nodes: readonly string[]; detail?: string }
@@ -482,6 +506,10 @@ export interface EngineHost {
     shadows: ShadowSpawn[],
     run: WorkflowRunState,
   ): Promise<ResultOutcome>;
+  /** A `human` node is ready: file its decision once, then report whether it is answered. */
+  pause(nodeId: string, node: EngineNode, run: WorkflowRunState): Promise<PauseOutcome>;
+  /** A fan-out got fewer returns than `expect` asks for: end the run. */
+  joinFailed(reason: string): Promise<Instruction>;
   /** The loop cap ended the loop: the host records that a human must look at the result. */
   onLoopExhausted(run: WorkflowRunState): void;
   appendLedger(entry: LedgerEntry): void;
@@ -650,6 +678,13 @@ export class WorkflowEngine {
       return this.advance();
     }
     this.closeShadows(out.shadows ?? []);
+    const need = node?.kind === 'fanout' ? joinThreshold(node.expect) : undefined;
+    // A host that does not count its returns fails the join closed.
+    if (need !== undefined && (out.returns ?? 0) < need) {
+      return this.host.joinFailed(
+        `fanout '${gatingId}' expects '${node?.expect}' but ${out.returns ?? 0} child(ren) returned`,
+      );
+    }
     if (gatingId) this.add(gatingId, 'ok', { output: out.output });
     return this.advance();
   }
@@ -707,10 +742,16 @@ export class WorkflowEngine {
         return this.afterSpawn(out, next, shadows);
       }
       if (node.kind === 'human') {
-        throw new WorkflowRefusal(
-          'invalid-document',
-          `human node '${next}' is not supported by the engine yet`,
-        );
+        const out = await this.host.pause(next, node, this.run);
+        if (out.kind === 'halt') return out.instruction;
+        if (out.kind === 'waiting') {
+          if (this.latest(next, false)?.status !== 'paused') this.add(next, 'paused');
+          this.host.persist();
+          return out.instruction;
+        }
+        this.add(next, 'ok', out.output ? { output: out.output } : {});
+        this.fireLoops(next);
+        continue;
       }
       const outcome = await this.host.runStep(next, node, this.run);
       if (outcome.kind === 'halt') return outcome.instruction;

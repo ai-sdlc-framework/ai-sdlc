@@ -71,7 +71,14 @@ import {
   type SpawnOutcome,
   type StepOutcome,
   type WorkflowRunState,
+  type PauseOutcome,
 } from './engine.js';
+import {
+  fileHumanDecision,
+  PROCEED_OPTION,
+  readHumanAnswer,
+  type HumanPause,
+} from './human-decision.js';
 
 /** Impl ids the execute host implements: the 14 steps of the default document. */
 export const EXECUTE_IMPLS: ReadonlySet<string> = new Set([
@@ -109,6 +116,16 @@ function taskNumber(taskId: string): number {
   return m ? Number(m[1]) : 0;
 }
 
+/** Reviewers of the round that returned, approvals held from a verdict record included. */
+function countReturns(review: NextStepState['review'], reports: ReviewerReport[]): number {
+  if (!review) return 0;
+  const all = [...(review.heldReports ?? []), ...reports];
+  const returned = review.spawned.filter((sp) =>
+    all.some((r) => r.agent === sp.agent || r.agent === sp.reviewer),
+  );
+  return returned.length + (review.held?.length ?? 0);
+}
+
 function countFindings(report: ReviewerReport): Record<string, number> {
   const out: Record<string, number> = { critical: 0, major: 0, minor: 0, suggestion: 0 };
   for (const f of report.findings ?? []) out[f.severity] = (out[f.severity] ?? 0) + 1;
@@ -120,8 +137,6 @@ class ExecuteHost implements EngineHost {
   state: NextStepState | null = null;
   run!: WorkflowRunState;
   prepared!: PreparedWorkflow;
-  /** Developer envelope text between `develop` returning and `parse` running (same call). */
-  private devText = '';
   /** RFC-0074: chosen before the first step of a new run. */
   developerCli: DeveloperCli = 'claude';
 
@@ -301,7 +316,9 @@ class ExecuteHost implements EngineHost {
 
   private async parse(run: WorkflowRunState): Promise<StepOutcome> {
     const state = this.s;
-    const parsed = await parseDeveloperReturn({ developerReturn: extractJson(this.devText) });
+    const parsed = await parseDeveloperReturn({
+      developerReturn: extractJson(String(run.scratch.devText ?? '')),
+    });
     if (!parsed.ok || !parsed.developer) {
       await rollbackStatus(this.ctx, state);
       const reason = parsed.reason ?? 'developer subagent failed';
@@ -502,6 +519,80 @@ class ExecuteHost implements EngineHost {
     return { kind: 'ok', covers: SHIP_COVERS };
   }
 
+  // ── human ─────────────────────────────────────────────────────────
+
+  async pause(nodeId: string, node: EngineNode, run: WorkflowRunState): Promise<PauseOutcome> {
+    const { ctx } = this;
+    const state = this.state;
+    if (!state) {
+      throw new WorkflowRefusal(
+        'invalid-document',
+        `human node '${nodeId}' runs before the task is initialised; add an edge from 'upkeep'`,
+      );
+    }
+    const key = `human:${nodeId}:${run.epoch}`;
+    let filed = run.scratch[key] as HumanPause | undefined;
+    if (!filed) {
+      filed = fileHumanDecision({
+        taskId: state.taskId,
+        nodeId,
+        epoch: run.epoch,
+        ...(node.prompt ? { prompt: node.prompt } : {}),
+        workDir: state.workDir,
+        worktreePath: state.worktreePath,
+        env: ctx.env,
+        now: ctx.now(),
+      });
+      run.scratch[key] = filed;
+    }
+    const answer = readHumanAnswer(filed, {
+      workDir: state.workDir,
+      worktreePath: state.worktreePath,
+      env: ctx.env,
+    });
+    const id = filed.decisionId;
+    if (answer.kind === 'open') {
+      state.phase = 'awaiting-human';
+      delete state.pending;
+      // Terminal for the claim: no agent runs while the operator decides.
+      refreshClaimHeartbeat(ctx, state.taskIdLower, 'human-pause', 'aborted');
+      const reason =
+        `paused at human node '${nodeId}': waiting for the operator to answer ${id}. ` +
+        `Answer it with 'cli-decisions answer ${id} ${PROCEED_OPTION}' (or 'stop'), then run ` +
+        `/ai-sdlc execute ${state.taskId} again. A dispatched executor reports outcome ` +
+        `'blocked' with --decisions ${id}.`;
+      return {
+        kind: 'waiting',
+        instruction: {
+          action: 'stop',
+          taskId: state.taskId,
+          outcome: 'aborted',
+          reason,
+          cause: 'waiting-for-human',
+          branch: state.branch,
+          worktreePath: state.worktreePath,
+          prUrl: null,
+          notes: reason,
+        },
+      };
+    }
+    if (answer.kind === 'answered' && answer.optionId === PROCEED_OPTION) {
+      return { kind: 'answered', output: { answer: answer.optionId } };
+    }
+    const why =
+      answer.kind === 'answered' ? `was answered '${answer.optionId}'` : `is ${answer.lifecycle}`;
+    await rollbackStatus(ctx, state);
+    return {
+      kind: 'halt',
+      instruction: await failRun(ctx, state, 'aborted', `human node '${nodeId}': ${id} ${why}`),
+    };
+  }
+
+  async joinFailed(reason: string): Promise<Instruction> {
+    await rollbackStatus(this.ctx, this.s);
+    return failRun(this.ctx, this.s, 'aborted', reason);
+  }
+
   // ── agents ────────────────────────────────────────────────────────
 
   async spawn(
@@ -579,7 +670,8 @@ class ExecuteHost implements EngineHost {
           ),
         };
       }
-      this.devText = text;
+      // Persisted: a human node may sit between `develop` and `parse`.
+      this.run.scratch.devText = text;
       return { kind: 'ok' };
     }
     return this.onReviewers(state, text, shadows, nodeId);
@@ -655,6 +747,8 @@ class ExecuteHost implements EngineHost {
       return { kind: 'respawn', instruction, shadows: shadowResults };
     }
 
+    // Counted before finalize, which drops the reports held across a single-reviewer re-run.
+    const returned = countReturns(state.review, reports);
     const fin = await deps.finalizeReview(ctx, state, reports);
     if (!fin.ok) {
       if (fin.rerun && state.review) {
@@ -683,7 +777,7 @@ class ExecuteHost implements EngineHost {
         ),
       };
     }
-    return { kind: 'ok', shadows: shadowResults };
+    return { kind: 'ok', shadows: shadowResults, returns: returned };
   }
 
   /** An unusable report: ask for a corrected one (twice at most), or stop. */
@@ -813,12 +907,14 @@ async function resumeRun(
       { persist: false },
     );
   }
-  if (input.result === undefined || input.result.trim() === '') {
+  // A paused run takes no result: it asks again whether the decision is answered.
+  const paused = s.phase === 'awaiting-human';
+  if (!paused && (input.result === undefined || input.result.trim() === '')) {
     // Nothing to act on: re-emit the pending instruction (idempotent re-call).
     if (s.pending) return s.pending;
     return failRun(ctx, s, 'aborted', `next-step called with no result while ${s.phase}`);
   }
-  if (s.phase !== 'awaiting-developer' && s.phase !== 'awaiting-reviewers') {
+  if (!paused && s.phase !== 'awaiting-developer' && s.phase !== 'awaiting-reviewers') {
     return failRun(ctx, s, 'aborted', `unexpected phase ${s.phase}`);
   }
   host.run = wf;
@@ -828,7 +924,7 @@ async function resumeRun(
     baseSha: wf.baseSha,
   });
   const engine = new WorkflowEngine(host.prepared, host, wf);
-  return finish(host, await engine.resume(input.result));
+  return finish(host, await (paused ? engine.advance() : engine.resume(input.result as string)));
 }
 
 /** The graph ended (`null`): the ship step stored the result. Anything else is an engine bug. */

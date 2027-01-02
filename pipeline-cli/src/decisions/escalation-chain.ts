@@ -289,6 +289,24 @@ export function notifyTier(
   }
 }
 
+/**
+ * Tell the dispatch session that a run paused on an operator decision (RFC-0056 human node): a
+ * hold limits actions, never reporting. Stored unread before it is sent. Never throws.
+ */
+export function reportPause(deps: ChainDeps, decisionId: string, taskId: string): NotifyResult {
+  const text = `Task ${oneLine(taskId, 40)} is paused on operator decision ${decisionId}.`;
+  const board = deps.noticeBoard ?? deps.boardDir;
+  let noticeId: string | undefined;
+  try {
+    noticeId = recordTierNotice(board, { decisionId, tier: 'operational', text }, now());
+  } catch {
+    /* an unwritable board must not stop the send */
+  }
+  return sendTo(deps, tierSession(deps, 'operational'), text, (requestId) => {
+    if (noticeId) markTierNoticeQueued(board, noticeId, requestId);
+  });
+}
+
 /** Tell the session that raised a decision that it was answered. Never throws. */
 export function notifyRaiser(
   deps: ChainDeps,

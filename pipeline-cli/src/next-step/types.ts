@@ -24,7 +24,13 @@ import type {
 } from '../types.js';
 
 /** Phase the machine is parked in, waiting for the model to report a result. */
-export type NextStepPhase = 'awaiting-developer' | 'awaiting-reviewers' | 'done' | 'aborted';
+export type NextStepPhase =
+  | 'awaiting-developer'
+  | 'awaiting-reviewers'
+  /** Paused at a `human` workflow node until its decision is answered. */
+  | 'awaiting-human'
+  | 'done'
+  | 'aborted';
 
 /** Terminal outcomes (superset of the old return-value `outcome` field). */
 export type NextStepOutcome =

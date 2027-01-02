@@ -368,7 +368,8 @@ export const REQUIRED_CONFIG_MANIFEST: readonly ConfigEntry[] = [
     id: 'workflow',
     path: '.ai-sdlc/workflow.yaml',
     since: '0.36.0',
-    description: 'workflow graph document (RFC-0056); nothing reads it at run time yet',
+    description:
+      'workflow graph document (RFC-0056); read from the base branch by the workflow engine',
     operatorInput: false,
     optional: true,
     prompts: [],

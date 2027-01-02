@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dump, load } from 'js-yaml';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,9 +12,17 @@ import {
 import { readState, type NextStepDeps } from '../next-step/next-step.js';
 import type { AggregatedVerdict } from '../types.js';
 import type { DoneInstruction, NextStepContext, ReviewRoundState } from '../next-step/types.js';
+import {
+  appendDecisionEvent,
+  makeDecisionWithdrawnEvent,
+  makeOperatorAnsweredEvent,
+} from '../decisions/event-log.js';
+import { projectAll } from '../decisions/projection.js';
+import { isPausedRun } from '../next-step/developer-cli.js';
 import { WORKFLOW_PATH, workflowDigestFromStateFile } from './digest.js';
 import { EXECUTE_IMPLS, readLedger, workflowNextStep } from './execute-host.js';
 import {
+  joinThreshold,
   loadWorkflowFromBase,
   prepareWorkflow,
   sampleDivisor,
@@ -113,10 +121,17 @@ describe('prepareWorkflow refusals (AC-2)', () => {
     expect(refusal(() => prepare(doc)).rule).toBe('unknown-impl');
   });
 
-  it('refuses a fan-out whose join is not expect: all', () => {
+  it('refuses a fan-out whose join expects zero returns, and accepts n and quorum(k)', () => {
     const doc = fresh();
-    (doc.spec.nodes.review as { expect: string }).expect = 'quorum(2)';
-    expect(refusal(() => prepare(doc)).rule).toBe('unsupported-expect');
+    const review = doc.spec.nodes.review as { expect: string };
+    for (const zero of ['0', 'quorum(0)']) {
+      review.expect = zero;
+      expect(refusal(() => prepare(doc)).rule).toBe('unsupported-expect');
+    }
+    for (const join of ['2', 'quorum(2)']) {
+      review.expect = join;
+      expect(() => prepare(doc)).not.toThrow();
+    }
   });
 
   it('refuses a schema-invalid document', () => {
@@ -614,5 +629,188 @@ describe('workflowNextStep host paths', () => {
       node: 'upkeep',
       status: 'ok',
     });
+  });
+});
+
+// ── join rules: n and quorum(k) ──────────────────────────────────────
+
+describe('join rules', () => {
+  it('reads the threshold of n and quorum(k); all is left to aggregate', () => {
+    expect(joinThreshold(undefined)).toBeUndefined();
+    expect(joinThreshold('all')).toBeUndefined();
+    expect(joinThreshold('3')).toBe(3);
+    expect(joinThreshold('quorum(2)')).toBe(2);
+  });
+
+  it.each([
+    [2, 'done'],
+    [1, 'stop'],
+  ])('quorum(2) over three children with %i return(s) ends in %s', async (returned, action) => {
+    const doc = fresh();
+    (doc.spec.nodes.review as { expect: string }).expect = 'quorum(2)';
+    // The review join is frozen: the document needs a decision on the base branch.
+    (doc.metadata as { decisions?: string[] }).decisions = ['DEC-0001'];
+    runnerFor(renderYaml(doc));
+    h.runner.on(/^git ls-tree/, ok('.ai-sdlc/_decisions/events/x__DEC-0001__y.json'));
+    const three = (round: number): ReviewRoundState => ({
+      ...reviewRound(round),
+      spawned: ['code-reviewer', 'test-reviewer', 'security-reviewer'].map((agent) => ({
+        ...reviewRound(round).spawned[0],
+        reviewer: agent as 'code-reviewer',
+        agent,
+      })),
+    });
+    const d = deps({
+      prepareReview: async (_c, _s, round) => ({
+        kind: 'spawn',
+        review: three(round),
+        classifierLine: 'c',
+      }),
+    });
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
+    await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    const reviewers = ['code-reviewer', 'test-reviewer']
+      .slice(0, returned)
+      .map((agent) => ({ agent, agentId: agent, approved: true, findings: [] }));
+    const out = await workflowNextStep(
+      ctx,
+      { task: 'AISDLC-900', result: JSON.stringify({ reviewers }) },
+      d,
+    );
+    expect(out.instruction.action).toBe(action);
+    if (out.instruction.action === 'stop') {
+      expect(out.instruction.reason).toContain("expects 'quorum(2)' but 1 child(ren) returned");
+    }
+  });
+});
+
+// ── human nodes ──────────────────────────────────────────────────────
+
+describe('human node', () => {
+  const input = { task: 'AISDLC-900' };
+  let inits: number;
+
+  function humanDocument(from: string | null = 'parse'): string {
+    const doc = fresh();
+    doc.spec.nodes.approve = { kind: 'human', prompt: 'Check the diff.' } as never;
+    if (from) doc.spec.edges.push({ from, to: 'approve' });
+    doc.spec.edges.push({ from: 'approve', to: 'plan' });
+    return renderYaml(doc);
+  }
+
+  function humanDeps(): Partial<NextStepDeps> {
+    const base = deps();
+    return {
+      ...base,
+      initTask: async (...args) => {
+        inits += 1;
+        return base.initTask!(...args);
+      },
+    };
+  }
+
+  const decisions = () => [...projectAll({ workDir: worktree }).decisions.values()];
+
+  function answer(optionId: string): void {
+    appendDecisionEvent(
+      makeOperatorAnsweredEvent({
+        decisionId: decisions()[0].metadata.id,
+        chosenOptionId: optionId,
+        by: 'operator',
+      }),
+      { workDir: h.root },
+    );
+  }
+
+  beforeEach(() => {
+    inits = 0;
+    ctx.env.AI_SDLC_DECISIONS_NO_REMOTE_PERSIST = '1';
+    runnerFor(humanDocument());
+  });
+
+  async function pauseRun(d: Partial<NextStepDeps>) {
+    await workflowNextStep(ctx, input, d);
+    return workflowNextStep(ctx, { ...input, result: DEV_JSON }, d);
+  }
+
+  it('files one decision, stops, and continues after the answer without repeating nodes', async () => {
+    const d = humanDeps();
+    const paused = await pauseRun(d);
+    expect(paused.instruction).toMatchObject({ action: 'stop', cause: 'waiting-for-human' });
+    expect(decisions()).toHaveLength(1);
+    expect(decisions()[0].metadata.scope).toBe('operator:workflow-human:AISDLC-900:approve:0');
+    expect(decisions()[0].spec.body).toContain('Check the diff.');
+    expect(readState(ctx.statePath)?.phase).toBe('awaiting-human');
+    expect(isPausedRun(ctx.statePath, existsSync)).toBe(true);
+
+    // Still unanswered: the same pause, no second decision. An answer written where the
+    // developer agent can write (the task worktree) does not count.
+    appendDecisionEvent(
+      makeOperatorAnsweredEvent({
+        decisionId: decisions()[0].metadata.id,
+        chosenOptionId: 'proceed',
+        by: 'developer',
+      }),
+      { workDir: worktree },
+    );
+    const again = await workflowNextStep(ctx, input, d);
+    expect(again.instruction).toEqual(paused.instruction);
+    expect(decisions()).toHaveLength(1);
+
+    answer('proceed');
+    const resumed = await workflowNextStep(ctx, input, d);
+    expect(resumed.instruction.action).toBe('spawn-reviewers');
+    expect(inits).toBe(1);
+    const records = readState(ctx.statePath)!.workflow!.records;
+    for (const node of ['upkeep', 'develop', 'parse']) {
+      expect(records.filter((r) => r.node === node && r.status === 'ok')).toHaveLength(1);
+    }
+    expect(records.filter((r) => r.node === 'approve').map((r) => r.status)).toEqual([
+      'paused',
+      'ok',
+    ]);
+  });
+
+  it('stops the run when the answer is stop', async () => {
+    const d = humanDeps();
+    await pauseRun(d);
+    answer('stop');
+    const out = await workflowNextStep(ctx, input, d);
+    expect(out.instruction).toMatchObject({ action: 'stop' });
+    expect((out.instruction as { reason: string }).reason).toContain("was answered 'stop'");
+    expect(readState(ctx.statePath)?.phase).toBe('aborted');
+  });
+
+  it('stops the run when the decision is withdrawn', async () => {
+    const d = humanDeps();
+    await pauseRun(d);
+    appendDecisionEvent(
+      makeDecisionWithdrawnEvent({
+        decisionId: decisions()[0].metadata.id,
+        by: 'operator',
+        reason: 'not needed',
+      }),
+      { workDir: h.root },
+    );
+    // The opening event must be visible beside the withdrawal.
+    appendDecisionEvent(decisions()[0].decisionLog[0], { workDir: h.root });
+    const out = await workflowNextStep(ctx, input, d);
+    expect((out.instruction as { reason: string }).reason).toContain('is withdrawn');
+  });
+
+  it('stops instead of running on when the decision catalog is off', async () => {
+    ctx.env.AI_SDLC_DECISION_CATALOG = 'off';
+    const out = await pauseRun(humanDeps());
+    expect((out.instruction as { reason: string }).reason).toContain('decision catalog');
+  });
+
+  it('refuses a human node that runs before the task is initialised', async () => {
+    // Declared first and with no inbound edge, it is ready before `upkeep`.
+    const doc = load(humanDocument(null)) as Doc;
+    const { approve, ...rest } = doc.spec.nodes;
+    doc.spec.nodes = { approve, ...rest };
+    runnerFor(renderYaml(doc));
+    const out = await workflowNextStep(ctx, input, humanDeps());
+    expect((out.instruction as { reason: string }).reason).toContain('before the task');
   });
 });
