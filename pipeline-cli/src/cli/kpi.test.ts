@@ -119,9 +119,33 @@ describe('runKpiCli status', () => {
 
   it('prints the time-to-land stages in text and JSON', async () => {
     execFileSync.mockReturnValue(JSON.stringify(LIST));
+    // A record that saw nothing: the whole life of the PR stays unknown.
+    const record = {
+      last: { at: 0, draft: true, working: false },
+      worked: [],
+      idle: [],
+      waits: [],
+    };
+    const board = join(dir, '.ai-sdlc', 'dispatch');
+    mkdirSync(board, { recursive: true });
+    writeFileSync(
+      join(board, 'kpi-observations.json'),
+      JSON.stringify({
+        snapshotAt: '2026-10-14T03:00:00Z',
+        prs: {
+          '1': {
+            seconds: { DIRTY: 0, BEHIND: 0, CI: 0, REVIEW: 0 },
+            rounds: 0,
+            stages: record,
+          },
+        },
+      }),
+    );
     await runKpiCli(['status', '--dir', dir]);
     const text = out.mock.calls.map((c: unknown[]) => String(c[0])).join('');
-    expect(text).toContain('time-to-land stages (7d, n=1, total 2h)');
+    expect(text).toContain(
+      'time-to-land stages (7d, n=1, total 2h; 0 landed PRs with no stage record left out)',
+    );
     for (const label of ['work in progress', 'waiting for a verify slot', 'nobody working']) {
       expect(text).toContain(`${label}: p50 0h, p90 0h`);
     }
@@ -135,6 +159,8 @@ describe('runKpiCli status', () => {
       'work',
       'verify-wait',
       'idle',
+      'repair-wait',
+      'repair',
       'ready',
       'unknown',
     ]);

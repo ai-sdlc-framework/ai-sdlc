@@ -25,10 +25,18 @@ GitHub has no event for mergeability changes, so `rework-rounds` (head-sha chang
 | work in progress (`work`) | draft time with a session on the task, or with a timed command or gate of the task running |
 | waiting for a verify slot (`verify-wait`) | draft time inside a `wait verify-slot` span of the task in the timing log |
 | nobody working (`idle`) | draft time between two snapshots where the first showed no session on the task |
-| ready until merged (`ready`) | from the first snapshot that showed the PR ready to the merge; a PR put back to draft starts it again |
+| waiting for a repair (`repair-wait`) | ready time between two snapshots where the first showed a failed gate and no session on the task |
+| repair work (`repair`) | ready time between two snapshots where the first showed a session on the task, after a failed gate and before the gate passed again |
+| ready until merged (`ready`) | the rest of the time from the first snapshot that showed the PR ready to the merge; a PR put back to draft starts it again |
 | unknown (`unknown`) | time that no record covers; it is never counted in another stage |
 
 Where two records overlap, a verify wait outranks work, and work outranks nobody working. "CI time" (`ci`) is the time observed with a check pending inside ready until merged; it is part of that stage and not added again.
+
+**Which PRs the stages cover.** Only landed PRs with a stage record; the output counts the others (`noRecord`), and they change no share. The time-to-land percentiles count every landed PR.
+
+**Failed gate.** The newest `ai-sdlc/pr-ready` row of the head failed and is not still going (without row times, any failed row and none going); a repository without that check uses all its checks. Two ready snapshots more than 30 minutes apart count as ready until merged.
+
+**Window.** The tick reads the newest 300 PRs and `status` the newest 2000. A list that fills its limit is labelled `7d, of PRs opened since <time>` (`timeToLand.since`).
 
 **Session on the task.** A running executor of the task in the roster (`<board>/hierarchy.json`), or a claim (`<board>/inflight/<task>.state.json`) with a heartbeat at most 30 minutes old.
 

@@ -10,10 +10,12 @@ import path from 'node:path';
 import { repoIdFor } from '@ai-sdlc/reference/log';
 
 import { readSpans, timingsFiles, type TimingSpan } from '../telemetry/timings.js';
+import { CLOSED_LIST_LIMIT } from './closed-unmerged.js';
 import { taskIdOfBranch } from './late-pr-events.js';
 import {
   computeStageReport,
   foldStage,
+  gateOf,
   isTaskWorking,
   renderStageLines,
   splitStages,
@@ -77,6 +79,8 @@ export interface FlowReport {
   generatedAt: string;
   timeToLand: {
     windowDays: 7;
+    /** Set when the PR list was cut: only PRs opened from this time on are all counted. */
+    since?: string;
     count: number;
     p50Hours: number | null;
     p90Hours: number | null;
@@ -130,7 +134,7 @@ export function foldObservations(
   openPrs: readonly FlowPr[],
   snapshotAt: string,
   now: Date,
-  sample?: (pr: FlowPr) => Omit<StageSample, 'at' | 'isDraft'>,
+  sample?: (pr: FlowPr) => Omit<StageSample, 'at' | 'isDraft' | 'gate'>,
 ): Observations {
   if (prev && prev.snapshotAt === snapshotAt) return prev;
   const out: Observations = { snapshotAt, prs: { ...(prev?.prs ?? {}) } };
@@ -142,7 +146,12 @@ export function foldObservations(
     const old = out.prs[key];
     const stages =
       sample && Number.isFinite(t)
-        ? foldStage(old?.stages, { ...sample(p), at: t, isDraft: p.isDraft })
+        ? foldStage(old?.stages, {
+            ...sample(p),
+            at: t,
+            isDraft: p.isDraft,
+            gate: gateOf(p.statusCheckRollup),
+          })
         : old?.stages;
     if (!old) {
       out.prs[key] = {
@@ -191,10 +200,17 @@ export function foldObservations(
   return out;
 }
 
+/** The real start of a PR list that filled its limit; undefined when nothing was cut. */
+export function listStart(listed: readonly FlowPr[], limit: number): string | undefined {
+  if (listed.length < limit) return undefined;
+  return new Date(Math.min(...listed.map((p) => ms(p.createdAt)))).toISOString();
+}
+
 export function computeFlowKpis(
   prs: readonly FlowPr[],
   observations: Observations | undefined,
   now: Date,
+  since?: string,
 ): FlowReport {
   const nowMs = now.getTime();
   const tasks = prs.filter(isTask);
@@ -219,6 +235,11 @@ export function computeFlowKpis(
     perDay.push(o.length === 0 ? null : l.length / o.length);
   }
 
+  const measured = landed7.flatMap((p) => {
+    const o = p.number === undefined ? undefined : observations?.prs[String(p.number)];
+    return o?.stages ? [splitStages(ms(p.createdAt), ms(p.mergedAt), o.stages, o.seconds.CI)] : [];
+  });
+
   const rounds = landed7
     .map((p) => (p.number === undefined ? undefined : observations?.prs[String(p.number)]))
     .filter((o): o is PrObservation => o !== undefined)
@@ -240,15 +261,11 @@ export function computeFlowKpis(
     generatedAt: now.toISOString(),
     timeToLand: {
       windowDays: 7,
+      ...(since ? { since } : {}),
       count: lat?.count ?? 0,
       p50Hours: lat ? lat.medianHours : null,
       p90Hours: lat ? lat.p90Hours : null,
-      stages: computeStageReport(
-        landed7.map((p) => {
-          const o = p.number === undefined ? undefined : observations?.prs[String(p.number)];
-          return splitStages(ms(p.createdAt), ms(p.mergedAt), o?.stages, o?.seconds.CI);
-        }),
-      ),
+      stages: computeStageReport(measured, landed7.length - measured.length),
     },
     openTaskPrs: {
       count: open.length,
@@ -272,10 +289,11 @@ const f1 = (n: number | null): string => (n === null ? '-' : `${Math.round(n * 1
 export function renderFlowText(r: FlowReport): string {
   const ratio = r.landingRatio.perDay.map((x) => (x === null ? '-' : x.toFixed(2))).join(' / ');
   const b = r.timeBlocked.hours;
+  const window = r.timeToLand.since ? `7d, of PRs opened since ${r.timeToLand.since}` : '7d';
   return (
     [
-      `time-to-land (7d, n=${r.timeToLand.count}): p50 ${f1(r.timeToLand.p50Hours)}h, p90 ${f1(r.timeToLand.p90Hours)}h`,
-      ...(r.timeToLand.stages ? renderStageLines(r.timeToLand.stages) : []),
+      `time-to-land (${window}, n=${r.timeToLand.count}): p50 ${f1(r.timeToLand.p50Hours)}h, p90 ${f1(r.timeToLand.p90Hours)}h`,
+      ...(r.timeToLand.stages ? renderStageLines(r.timeToLand.stages, window) : []),
       `open-task-prs (now): ${r.openTaskPrs.count}, oldest ${f1(r.openTaskPrs.oldestAgeHours)}h`,
       `landing-ratio (3d): ${r.landingRatio.landed}/${r.landingRatio.opened} (per day ${ratio})`,
       `rework-rounds (7d, n=${r.reworkRounds.count}): p90 ${f1(r.reworkRounds.p90)} [per checkout]`,
@@ -335,7 +353,7 @@ export function appendOpenSample(boardDir: string, sample: OpenSample, now: Date
 function stageSampler(
   boardDir: string,
   at: number,
-): (pr: FlowPr) => Omit<StageSample, 'at' | 'isDraft'> {
+): (pr: FlowPr) => Omit<StageSample, 'at' | 'isDraft' | 'gate'> {
   let byTask: Map<string, TimingSpan[]> | undefined;
   const load = (): Map<string, TimingSpan[]> => {
     const project = repoIdFor(boardDir);
@@ -402,7 +420,8 @@ export function refreshFlowKpis(
     ...openTasks.map((p) => ({ ...p, state: 'OPEN' })),
     ...(listed ?? []).filter((p) => p.state !== 'OPEN'),
   ];
-  const report = computeFlowKpis(merged, obs, now);
+  const since = listed && listStart(listed, CLOSED_LIST_LIMIT);
+  const report = computeFlowKpis(merged, obs, now, since);
   writeJson(path.join(boardDir, FLOW_FILENAME), report);
   return report;
 }

@@ -9,7 +9,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import yargs from 'yargs';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
-import { computeFlowKpis, readObservations, renderFlowText, type FlowPr } from '../kpi/flow.js';
+import {
+  computeFlowKpis,
+  listStart,
+  readObservations,
+  renderFlowText,
+  type FlowPr,
+} from '../kpi/flow.js';
 import { KPI_REGISTRY } from '../kpi/registry.js';
 import { KPI_CONFIG_REL, loadKpiTargets, renderTargets, seedKpiTargets } from '../kpi/targets.js';
 import { hideBin } from 'yargs/helpers';
@@ -23,6 +29,8 @@ import {
 import { computeSpend, loadSpendEvents, renderSpendText } from '../kpi/spend.js';
 
 export const KPI_PAGE = 'docs/operations/kpi.md';
+/** `status` is run by hand, so it lists far past one week of PRs. */
+export const STATUS_LIST_LIMIT = 2000;
 
 function fetchPrs(cacheFile: string): PrRecord[] {
   if (existsSync(cacheFile)) return JSON.parse(readFileSync(cacheFile, 'utf8')) as PrRecord[];
@@ -97,17 +105,19 @@ export async function runKpiCli(argv: string[] = hideBin(process.argv)): Promise
             '--state',
             'all',
             '--limit',
-            '300',
+            String(STATUS_LIST_LIMIT),
             '--json',
-            'number,headRefName,state,createdAt,closedAt,mergedAt,isDraft,mergeStateStatus,headRefOid',
+            'number,headRefName,state,createdAt,closedAt,mergedAt',
           ],
           { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: args.dir },
         );
         const boardDir = args['board-dir'] ?? join(args.dir, DEFAULT_BOARD_DIR);
+        const listed = JSON.parse(out) as FlowPr[];
         const report = computeFlowKpis(
-          JSON.parse(out) as FlowPr[],
+          listed,
           readObservations(boardDir),
           now(),
+          listStart(listed, STATUS_LIST_LIMIT),
         );
         const targets = loadKpiTargets(args.dir);
         process.stdout.write(
