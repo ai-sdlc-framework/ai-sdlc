@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1989
 title: 'fix(pipeline-cli): time to land covers its whole window and shows the wait for a repair'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-31'
 labels:
