@@ -165,6 +165,25 @@ describe('prepareReview with reviewerSet staged', () => {
     expect(res.review.spawned).toHaveLength(2);
   });
 
+  it.each([true, false])(
+    'runs the normal reviewer set whether the sample takes the staged review (%s) or not',
+    async (sampledIn) => {
+      h.runner.on(
+        /cli-staged-review\.mjs/,
+        ok(JSON.stringify({ ok: true, plannerPromptPath: '/run/p.md', seal: 'seal-0' })),
+      );
+      const res = await prepareReview(h.ctx, state, 1, { stagedSampledIn: () => sampledIn });
+      if (res.kind !== 'spawn') throw new Error(`expected spawn, got ${res.kind}`);
+      const normal = sampledIn ? res.review.staged?.beside : res.review.spawned;
+      expect(normal?.map((s) => s.reviewer).sort()).toEqual([
+        'correctness-reviewer',
+        'security-reviewer',
+      ]);
+      expect(res.review.staged !== undefined).toBe(sampledIn);
+      expect(stagedCalls()).toEqual(sampledIn ? ['prepare'] : []);
+    },
+  );
+
   it('does not start the staged review when the incremental gate says unchanged', async () => {
     h.runner.calls.length = 0;
     const second = makeHarness();

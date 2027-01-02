@@ -41,6 +41,19 @@ report is set aside before the join and `aggregate`, and is appended to the comp
 runs the node when the PR number is a multiple of N (the task number when no PR exists yet);
 otherwise the skip is recorded on the node and in the ledger.
 
+The default document has no staged node: the staged review runs inside `plan`. Bound its spend
+with `plan.with.stagedSample: 1/N` (default 1) in the base-branch document. It samples on the same
+key; a round that is sampled out runs the normal reviewer set alone and writes a `skipped` ledger
+entry (`node: plan`, `role: staged-review`). The knob is ignored when `plan.with.lenses` names
+`staged`, because that promotes the staged review to gating.
+
+```yaml
+metadata: { name: sampled, extends: ai-sdlc/execute-task@1 }
+spec:
+  nodes:
+    plan: { with: { stagedSample: 1/3 } }
+```
+
 ## Attestation
 
 `sign-v6` adds `workflowDigest: { path, sha256, baseSha }` to the envelope when the run state
