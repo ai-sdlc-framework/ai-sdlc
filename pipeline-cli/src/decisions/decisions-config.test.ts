@@ -40,17 +40,6 @@ describe('loadDecisionsConfig', () => {
 
   it('parses a full valid config', () => {
     const raw = `
-notification:
-  tui:
-    enabled: true
-  slack:
-    enabled: true
-    webhookUrl: "https://hooks.slack.com/services/T/B/X"
-  email:
-    enabled: true
-    recipients:
-      - alice@example.com
-      - bob@example.com
 pillarOwners:
   engineering: alice@example.com
   product: bob@example.com
@@ -61,20 +50,15 @@ overrideWindowHours: 48
 `.trim();
     const reader = (): string => raw;
     const cfg = loadDecisionsConfig({ reader });
-    expect(cfg.notification?.slack?.enabled).toBe(true);
-    expect(cfg.notification?.slack?.webhookUrl).toBe('https://hooks.slack.com/services/T/B/X');
-    expect(cfg.notification?.email?.recipients).toEqual(['alice@example.com', 'bob@example.com']);
     expect(cfg.pillarOwners?.engineering).toBe('alice@example.com');
     expect(cfg.auditDigest?.mode).toBe('all');
     expect(cfg.overrideWindowHours).toBe(48);
   });
 
-  it('parses a minimal config with only notification.tui', () => {
-    const raw = `notification:\n  tui:\n    enabled: false\n`;
-    const reader = (): string => raw;
-    const cfg = loadDecisionsConfig({ reader });
-    expect(cfg.notification?.tui?.enabled).toBe(false);
-    expect(cfg.notification?.slack).toBeUndefined();
+  it('loads a config that still has the removed notification block', () => {
+    const raw = `notification:\n  slack:\n    enabled: true\noverrideWindowHours: 48\n`;
+    const cfg = loadDecisionsConfig({ reader: () => raw });
+    expect(resolveDecisionsConfig(cfg).overrideWindowHours).toBe(48);
   });
 });
 
@@ -83,11 +67,6 @@ overrideWindowHours: 48
 describe('resolveDecisionsConfig', () => {
   it('fills in all defaults when loaded is empty', () => {
     const resolved = resolveDecisionsConfig({});
-    expect(resolved.notification.tui.enabled).toBe(true);
-    expect(resolved.notification.slack.enabled).toBe(false);
-    expect(resolved.notification.slack.webhookUrl).toBe('');
-    expect(resolved.notification.email.enabled).toBe(false);
-    expect(resolved.notification.email.recipients).toEqual([]);
     expect(resolved.auditDigest.mode).toBe('overridden-only');
     expect(resolved.overrideWindowHours).toBe(24);
     expect(resolved.pillarOwners).toEqual({});
@@ -95,17 +74,9 @@ describe('resolveDecisionsConfig', () => {
 
   it('preserves configured values', () => {
     const loaded: DecisionsConfig = {
-      notification: {
-        slack: { enabled: true, webhookUrl: 'https://example.com/hook' },
-        email: { enabled: true, recipients: ['x@y.com'] },
-      },
       overrideWindowHours: 48,
     };
     const resolved = resolveDecisionsConfig(loaded);
-    expect(resolved.notification.slack.enabled).toBe(true);
-    expect(resolved.notification.slack.webhookUrl).toBe('https://example.com/hook');
-    expect(resolved.notification.email.enabled).toBe(true);
-    expect(resolved.notification.email.recipients).toEqual(['x@y.com']);
     expect(resolved.overrideWindowHours).toBe(48);
   });
 });

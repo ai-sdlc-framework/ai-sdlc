@@ -8,7 +8,7 @@
  *   - AC-5  OQ-2 pending-triage auto-classify at 14d
  *   - AC-6  OQ-5 unknown-severity auto-classify at 14d
  *   - AC-7  OQ-6 rate-ceiling violation detection
- *   - AC-8  OQ-9 stale ladder: 3d TUI → 7d Slack → 14d email → 21d archive
+ *   - AC-8  OQ-9 stale ladder: 7d Slack → 14d email → 21d archive
  *   - AC-9  Archived captures in backlog/captures/archived/ + classifier guess
  *   - AC-10 All auto-actions reversible (reactivateCapture tested)
  *   - AC-11 Integration test: capture progresses through full lifecycle ladder
@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { generateCaptureId, type CaptureRecord } from './capture-record.js';
 import {
@@ -28,6 +28,7 @@ import {
 } from './draft-capture.js';
 import {
   LIFECYCLE_DEFAULTS,
+  PENDING_FILE_DEPRECATION_LINE,
   archiveCapture,
   captureAgeDays,
   captureAgeMs,
@@ -482,21 +483,45 @@ describe('checkRateCeiling (AC-7)', () => {
 // ── AC-8: OQ-9 stale ladder ───────────────────────────────────────────────────
 
 describe('checkStaleLadder (AC-8)', () => {
-  it('fires tui-highlight for 3d-old captures', async () => {
+  it('adds no history entry for a 3d-old capture', async () => {
     const record = makeRecord({ timestamp: '2026-05-06T00:00:00Z' }); // 3d ago
     writeSubmittedCaptureFile(record, tmp);
+    const file = join(resolveSubmittedDir(tmp), `${record.id}.md`);
+    const before = readFileSync(file, 'utf8');
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
 
     const now = new Date('2026-05-09T00:00:00Z');
-    const result = await checkStaleLadder({ repoRoot: tmp, now });
+    const result = await runLifecycleTick({ repoRoot: tmp, now, invoker: null });
 
-    const action = result.actions.find((a) => a.captureId === record.id);
-    expect(action?.action).toBe('tui-highlight');
-    expect(action?.alreadyApplied).toBe(false);
+    expect(result.staleLadder.actions.find((a) => a.captureId === record.id)?.action).toBe('none');
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    expect(stderr).not.toHaveBeenCalledWith(`${PENDING_FILE_DEPRECATION_LINE}\n`);
+    stderr.mockRestore();
+  });
 
-    // Check audit entry was written.
-    const submittedDir = resolveSubmittedDir(tmp);
-    const content = readFileSync(join(submittedDir, `${record.id}.md`), 'utf8');
-    expect(content).toContain('stale-3d-tui-notified');
+  it.each([
+    ['a stale-ladder payload', '2026-05-02T00:00:00Z', 50],
+    ['a rate-ceiling payload', '2026-05-09T00:00:00Z', 0],
+  ])('prints the deprecation line when a tick writes %s', async (_name, timestamp, cap) => {
+    const record = makeRecord({
+      timestamp,
+      source: { type: 'ai-agent', agentRole: 'code-reviewer' },
+    });
+    writeSubmittedCaptureFile(record, tmp);
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    await runLifecycleTick({
+      repoRoot: tmp,
+      now: new Date('2026-05-09T00:00:00Z'),
+      invoker: null,
+      config: {
+        ...LIFECYCLE_DEFAULTS,
+        rateCeiling: { dailyCapPerAgentRole: cap, perAgentRoleOverrides: {} },
+      },
+    });
+
+    expect(stderr).toHaveBeenCalledWith(`${PENDING_FILE_DEPRECATION_LINE}\n`);
+    stderr.mockRestore();
   });
 
   it('fires slack-notify for 7d-old captures', async () => {

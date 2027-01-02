@@ -97,11 +97,13 @@ capture:
 | `draftAutoSubmitDays` | 7 | Days before an untouched draft is auto-submitted. |
 | `pendingTriageDays` | 14 | Days a capture may stay `triage=tbd`. |
 | `unknownSeverityDays` | 14 | Days a capture may keep `severity=unknown`. |
-| `staleNotificationLadder.tuiHighlightDays` | 3 | Stale capture is highlighted in the TUI. |
-| `staleNotificationLadder.slackDmDays` | 7 | Slack DM. |
-| `staleNotificationLadder.emailDigestDays` | 14 | Email digest. |
+| `staleNotificationLadder.tuiHighlightDays` | 3 | No effect: the TUI is deleted. Still accepted. |
+| `staleNotificationLadder.slackDmDays` | 7 | Writes a Slack payload to `slack-pending.jsonl`; the product does not send it. |
+| `staleNotificationLadder.emailDigestDays` | 14 | Writes an entry to `email-digest-pending.jsonl`; the product does not send it. |
 | `staleNotificationLadder.autoArchiveDays` | 21 | Auto-archive to `backlog/captures/archived/`. |
 | `rateCeiling.dailyCapPerAgentRole` | 50 | Daily submission cap per agent role. |
 | `rateCeiling.perAgentRoleOverrides` | none | Per-role override of the daily cap. |
+
+Both pending files, under `$ARTIFACTS_DIR/_capture-notifications/`, are deprecated: a tick that writes one prints a line saying so, and they are removed in a later release unless a user asks to keep them.
 
 `show-config` prints `draftAutoSubmitDays`, `pendingTriageDays`, `unknownSeverityDays`, the four `staleNotificationLadder` keys and `rateCeiling.dailyCapPerAgentRole`.

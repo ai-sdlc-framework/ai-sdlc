@@ -107,7 +107,6 @@
     "pipeline-cli/src/decisions/exemplars-digest.ts": 1,
     "pipeline-cli/src/decisions/fatigue.ts": 1,
     "pipeline-cli/src/decisions/notebook-summary.ts": 1,
-    "pipeline-cli/src/decisions/notification.ts": 1,
     "pipeline-cli/src/decisions/operator-digest.ts": 2,
     "pipeline-cli/src/decisions/pending-exemplars.ts": 2,
     "pipeline-cli/src/decisions/projection.ts": 4,

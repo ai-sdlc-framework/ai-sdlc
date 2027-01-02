@@ -97,7 +97,7 @@ describe('renderTickResult — OQ-9 staleLadder', () => {
   it('renders fresh actions + archived count when ladder fired', () => {
     const r = emptyResult();
     r.staleLadder.actions = [
-      { captureId: 'cap_p', ageDays: 3, action: 'tui-highlight', alreadyApplied: false },
+      { captureId: 'cap_p', ageDays: 7, action: 'slack-notify', alreadyApplied: false },
       { captureId: 'cap_q', ageDays: 21, action: 'archive', alreadyApplied: false },
       { captureId: 'cap_r', ageDays: 7, action: 'slack-notify', alreadyApplied: true },
     ];
@@ -105,7 +105,7 @@ describe('renderTickResult — OQ-9 staleLadder', () => {
     const out = renderTickResult(r);
     // Only fresh (not-already-applied) actions appear in the action count
     expect(out).toContain('OQ-9 stale ladder — 2 action(s) fired:');
-    expect(out).toContain('cap_p: tui-highlight (3d old)');
+    expect(out).toContain('cap_p: slack-notify (7d old)');
     expect(out).toContain('cap_q: archive (21d old)');
     expect(out).not.toContain('cap_r: slack-notify');
     expect(out).toContain('✓ Archived 1 capture(s) → backlog/captures/archived/');
