@@ -32,7 +32,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { now as clockNow } from '../clock.js';
-import { tryParseJson } from '../runtime/spawners/codex-harness.js';
+import { tryParseJson } from '../runtime/spawners/copilot-harness.js';
 import type { ProcessSpawner } from '../runtime/shell-claude-p-spawner.js';
 import type { ReviewerType, SpawnOpts, SubagentResult, SubagentSpawner } from '../types.js';
 import { hasFlag, sandboxEnvFrom, trackedSpawner } from './replay-sandbox.js';

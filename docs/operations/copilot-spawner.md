@@ -13,7 +13,7 @@ is now a supported `SubagentSpawner` for `cli-execute` (the umbrella tick dispat
 **Companion docs:**
 
 - [`docs/operations/copilot-execution-path.md`](./copilot-execution-path.md) — Phase 1 design map: per-step Codex-vs-Copilot deltas. Read this first if you want the architectural context that motivated the adapter.
-- [`docs/operations/codex-execution-path.md`](./codex-execution-path.md) — sibling design for `--spawner codex`. The Copilot adapter mirrors the Codex one almost step-for-step; this doc only covers the Copilot-specific deltas.
+- [`docs/operations/codex-execution-path.md`](./codex-execution-path.md) — the Codex execution path, which runs tasks through the Codex driver.
 - [`docs/operations/cli-hierarchy.md`](./cli-hierarchy.md) — top-level operator runbook; cross-links here from the Execution Path References table.
 - [`pipeline-cli/README.md`](../../pipeline-cli/README.md) `#--spawner-options` — the canonical `SpawnerKind` table.
 
@@ -93,15 +93,15 @@ contract that AISDLC-377.6 cemented for the `claude` spawner applies to
 every non-`api-key` spawner. The fallback env var is honored only as a
 billing-safety warning at tick start; it produces no behavioural retry.
 
-## Known limitations vs. `claude` / `codex`
+## Known limitations vs. `claude`
 
-| Concern | `--spawner claude` | `--spawner codex` | `--spawner copilot` |
-|---|---|---|---|
-| Bridge required | No (shells out to `claude -p` directly) | Yes (`CODEX_SPAWN_AGENT_BIN`) | Yes (`COPILOT_SPAWN_AGENT_BIN`) |
-| Canonical bridge shipped in repo | n/a (uses `claude` on PATH) | Yes (`scripts/codex-spawn-agent-bridge.mjs`, AISDLC-251) | **No** — operators write their own bridge script today. A canonical bridge may ship in a follow-up phase if the pilot validates a stable Copilot CLI invocation grammar. |
-| PATH-based auto-fallback | n/a | No | **No** — env var only. The Phase 1 design map left a PATH-based discovery path as a possible future enhancement; Phase 2 shipped env-var-only resolution to keep the billing-safety guarantee simple. |
-| Cross-harness reviewer agents shipped | Yes (default) | Yes (AISDLC-247: `code-reviewer-codex`, `test-reviewer-codex`) | **No** — Copilot is currently a developer-side spawner only. Cross-harness review (Claude develops, Copilot reviews) is out of scope for Phase 3 and may land in a follow-up. |
-| Pilot validation | Production-ready (default `cli-orchestrator` spawner since AISDLC-352) | Pilot-validated 2026-05-09 (AISDLC-202.4) | **Pilot-pending** — adapter + tests landed in Phase 2 with mocked bridges; no real-CLI end-to-end pilot has run yet. Treat the first real-CLI runs as exploratory and verify reviewer-verdict shapes match the canonical envelope before relying on them. |
+| Concern | `--spawner claude` | `--spawner copilot` |
+|---|---|---|
+| Bridge required | No (shells out to `claude -p` directly) | Yes (`COPILOT_SPAWN_AGENT_BIN`) |
+| Canonical bridge shipped in repo | n/a (uses `claude` on PATH) | **No** — operators write their own bridge script today. A canonical bridge may ship in a follow-up phase if the pilot validates a stable Copilot CLI invocation grammar. |
+| PATH-based auto-fallback | n/a | **No** — env var only. The Phase 1 design map left a PATH-based discovery path as a possible future enhancement; Phase 2 shipped env-var-only resolution to keep the billing-safety guarantee simple. |
+| Cross-harness reviewer agents shipped | Yes (default) | **No** — Copilot is currently a developer-side spawner only. Cross-harness review (Claude develops, Copilot reviews) is out of scope for Phase 3 and may land in a follow-up. |
+| Pilot validation | Production-ready (default `cli-orchestrator` spawner since AISDLC-352) | **Pilot-pending** — adapter + tests landed in Phase 2 with mocked bridges; no real-CLI end-to-end pilot has run yet. Treat the first real-CLI runs as exploratory and verify reviewer-verdict shapes match the canonical envelope before relying on them. |
 
 ## Error messages
 

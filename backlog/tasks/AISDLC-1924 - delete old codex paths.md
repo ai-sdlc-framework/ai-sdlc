@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1924
 title: 'chore(orchestrator): the Codex paths that the driver replaces are deleted'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -13,18 +13,36 @@ labels:
 priority: low
 dependencies:
   - AISDLC-1920
-assumes: [RFC-0074]
+assumes:
+  - RFC-0074
 references:
   - spec/rfcs/RFC-0074-codex-cli-port.md
-  - orchestrator/src/harness/adapters/codex.ts
   - orchestrator/src/harness/index.ts
   - orchestrator/src/index.ts
-  - pipeline-cli/src/runtime/spawners/codex-harness.ts
   - pipeline-cli/src/cli/execute.ts
   - pipeline-cli/src/orchestrator/loop.ts
   - pipeline-cli/src/review-staged/probe-spawner.ts
   - scripts/codex-spawn-agent-bridge.mjs
   - docs/operations/cross-harness-review.md
+drift_status: flagged
+drift_checked: '2027-01-02'
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      orchestrator/src/harness/adapters/codex.ts
+    resolution: flagged
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/runtime/spawners/codex-harness.ts
+    resolution: flagged
+  - date: '2027-01-02'
+    type: dep-resolved
+    detail: Dependency AISDLC-1920 has been completed
+    resolution: flagged
 ---
 
 ## Description

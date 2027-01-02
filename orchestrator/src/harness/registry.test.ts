@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { HarnessRegistry, UnknownHarnessError } from './registry.js';
 import { ClaudeCodeAdapter } from './adapters/claude-code.js';
-import { CodexAdapter } from './adapters/codex.js';
+import { OpenCodeAdapter } from './adapters/opencode.js';
 import { createDefaultHarnessRegistry } from './index.js';
 
 describe('HarnessRegistry', () => {
@@ -27,16 +27,16 @@ describe('HarnessRegistry', () => {
   it('list returns registered harness names', () => {
     const reg = new HarnessRegistry();
     reg.register(new ClaudeCodeAdapter());
-    reg.register(new CodexAdapter());
-    expect(reg.list().sort()).toEqual(['claude-code', 'codex'].sort());
+    reg.register(new OpenCodeAdapter());
+    expect(reg.list().sort()).toEqual(['claude-code', 'opencode'].sort());
   });
 });
 
 describe('createDefaultHarnessRegistry', () => {
-  it('ships with claude-code and codex adapters', () => {
+  it('ships with claude-code and opencode adapters, and no codex adapter', () => {
     const reg = createDefaultHarnessRegistry();
     expect(reg.has('claude-code')).toBe(true);
-    expect(reg.has('codex')).toBe(true);
+    expect(reg.has('codex')).toBe(false);
     expect(reg.has('opencode')).toBe(true);
   });
 });

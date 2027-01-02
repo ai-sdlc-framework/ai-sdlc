@@ -13,9 +13,16 @@ parentTaskId: AISDLC-202
 dependencies:
   - AISDLC-202.2
 references:
-  - pipeline-cli/src/runtime/spawners/codex-harness.ts
   - docs/operations/codex-execution-path.md
 priority: low
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/runtime/spawners/codex-harness.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Problem

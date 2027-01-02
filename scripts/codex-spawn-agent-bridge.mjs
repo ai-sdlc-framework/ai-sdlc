@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
  * codex-spawn-agent-bridge.mjs — canonical CODEX_SPAWN_AGENT_BIN bridge
- * for `ai-sdlc-pipeline execute --spawner codex` (AISDLC-251).
+ * (AISDLC-251).
+ *
+ * Its user is the staged review (`pipeline-cli/src/review-staged/probe-spawner.ts`),
+ * which runs Codex probes through it. It is not a way to run a task: that is the
+ * Codex driver, `ai-sdlc-pipeline codex-run` (AISDLC-1924).
  *
  * ## Wire protocol
  *
- * The adapter in `pipeline-cli/src/runtime/spawners/codex-harness.ts`
- * (`subprocessCodexSpawnAgent`) spawns this script with no positional args and
+ * The caller (`CodexProbeSpawner`) spawns this script with no positional args and
  * communicates over stdin/stdout:
  *
  *   1. The adapter writes a single JSON line to stdin:
@@ -16,7 +19,7 @@
  *      stdout:
  *        { output: string, parsed?: unknown }
  *   3. This bridge exits 0 on success; non-zero exits surface stderr as the
- *      SubagentResult error field.
+ *      caller's error.
  *
  * ## Verified flag set (AISDLC-249/247 smoke test — codex-cli 0.128.0)
  *
@@ -40,8 +43,6 @@
  * ## Usage
  *
  *   export CODEX_SPAWN_AGENT_BIN="$(pwd)/scripts/codex-spawn-agent-bridge.mjs"
- *   node ./pipeline-cli/bin/ai-sdlc-pipeline.mjs execute AISDLC-NNN --run --spawner codex
- *
  * Run with: node scripts/codex-spawn-agent-bridge.mjs  (reads stdin, writes stdout)
  */
 

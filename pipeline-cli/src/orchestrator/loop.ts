@@ -67,7 +67,12 @@ import { executePipeline } from '../execute-pipeline.js';
 import { resolveArtifactsDir } from '../routing/artifacts-dir.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { defaultSpawner } from '../runtime/default-spawner.js';
-import { runExecuteCommand, type ExecuteCommandResult, type SpawnerKind } from '../cli/execute.js';
+import {
+  CODEX_SPAWNER_REMOVED_MESSAGE,
+  runExecuteCommand,
+  type ExecuteCommandResult,
+  type SpawnerKind,
+} from '../cli/execute.js';
 import { findTaskFile, parseSimpleYaml } from '../steps/01-validate.js';
 import { sweepMergedWorktrees } from '../steps/00-sweep.js';
 import {
@@ -248,7 +253,7 @@ export interface OrchestratorAdapters {
    *
    * RFC-0041 Phase 3.3 (AISDLC-377.6) removed the legacy `claude-cli` inline-
    * manifest spawner kind. The supported kinds are now `mock`, `api-key`,
-   * `claude`, and `codex`.
+   * `claude`, and `copilot`.
    */
   umbrellaSpawnerKind?: SpawnerKind;
   /**
@@ -2765,7 +2770,7 @@ function buildDefaultMaxBudgetUsdLoader(workDir: string): (taskId: string) => nu
  *
  * RFC-0041 Phase 3.3 (AISDLC-377.6) removed the legacy `claude-cli` inline-
  * manifest spawner kind. The supported kinds are `mock`, `api-key`, `claude`,
- * `codex`, and `copilot` (AISDLC-429.3 wired the GitHub Copilot CLI spawner
+ * and `copilot` (AISDLC-429.3 wired the GitHub Copilot CLI spawner
  * — see docs/operations/copilot-spawner.md).
  */
 export function resolveUmbrellaSpawnerKind(adapters: OrchestratorAdapters): SpawnerKind {
@@ -2778,14 +2783,11 @@ export function resolveUmbrellaSpawnerKind(adapters: OrchestratorAdapters): Spaw
 function resolveEnvUmbrellaSpawnerKind(): SpawnerKind | undefined {
   const raw = (process.env[ORCHESTRATOR_SPAWNER_ENV] ?? '').trim();
   if (!raw) return undefined;
-  if (
-    raw === 'mock' ||
-    raw === 'api-key' ||
-    raw === 'claude' ||
-    raw === 'codex' ||
-    raw === 'copilot'
-  ) {
+  if (raw === 'mock' || raw === 'api-key' || raw === 'claude' || raw === 'copilot') {
     return raw;
+  }
+  if (raw === 'codex') {
+    throw new Error(`${ORCHESTRATOR_SPAWNER_ENV}=codex: ${CODEX_SPAWNER_REMOVED_MESSAGE}`);
   }
   // RFC-0041 Phase 3.3 (AISDLC-377.6) — `claude-cli` was removed; surface a
   // pointed migration message rather than the generic "must be one of" list
@@ -2795,13 +2797,11 @@ function resolveEnvUmbrellaSpawnerKind(): SpawnerKind | undefined {
       `${ORCHESTRATOR_SPAWNER_ENV}=claude-cli is no longer supported. ` +
         'The `claude-cli` inline-manifest spawner was removed in RFC-0041 ' +
         'Phase 3.3 (AISDLC-377.6). Set ' +
-        `${ORCHESTRATOR_SPAWNER_ENV}=claude (default), api-key, codex, or copilot, ` +
+        `${ORCHESTRATOR_SPAWNER_ENV}=claude (default), api-key, or copilot, ` +
         'or unset it. See docs/operations/claude-cli-spawner-removed.md.',
     );
   }
-  throw new Error(
-    `${ORCHESTRATOR_SPAWNER_ENV} must be one of: mock, api-key, claude, codex, copilot`,
-  );
+  throw new Error(`${ORCHESTRATOR_SPAWNER_ENV} must be one of: mock, api-key, claude, copilot`);
 }
 
 /**
@@ -2869,7 +2869,7 @@ function extractPipelineDetail(
  *   1. Default: `claude` (subscription billing via `claude -p`, AISDLC-352).
  *      RFC-0041 Phase 3.3 (AISDLC-377.6) removed the legacy `claude-cli`
  *      inline-manifest kind; supported kinds are now `mock`, `api-key`,
- *      `claude`, and `codex`.
+ *      `claude`, and `copilot`.
  *   2. No fallback: `AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK=api-key` has no
  *      effect since `claude-cli` was removed.
  *   3. Otherwise: record `failure: { type: 'spawner-unavailable', ... }` and
