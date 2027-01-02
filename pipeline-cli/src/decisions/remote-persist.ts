@@ -42,7 +42,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 
 import { now as clockNow } from '../clock.js';
 import { loadDecisionsConfig, resolveSyncPrLimits } from './decisions-config.js';
-import { writeEscalationFile } from '../hierarchy/escalation-file.js';
+import { answerEscalationFiles, writeEscalationFile } from '../hierarchy/escalation-file.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
 import { formatDecisionId, validateDecisionEvent, type DecisionEvent } from './decision-record.js';
 import {
@@ -734,6 +734,41 @@ function syncPrLimit(
 const ghFailure = (cmd: string, r: RunResult): string =>
   `${cmd} failed (exit ${String(r.status)}: ${r.stderr.trim().slice(0, 200)})`;
 
+const CEILING_MESSAGE_RE = /^decisions sync pull request ceiling of \d+ per day reached on /;
+
+/**
+ * AISDLC-1893: a new sync pull request means the sync resumed, so close the ceiling escalations. The sync
+ * may now run from another worktree than the one that wrote the file, so the main checkout's board counts too.
+ */
+function answerCeilingEscalations(
+  ctx: Ctx,
+  prUrl: string,
+  now: Date,
+  warn: (m: string) => void,
+): void {
+  try {
+    const roots = new Set([ctx.root]);
+    const stateFile = syncStatePath(ctx);
+    // The state file sits in the git common dir, whose parent is the main checkout.
+    if (stateFile) roots.add(dirname(dirname(stateFile)));
+    const pr = /\/pull\/(\d+)/.exec(prUrl)?.[1];
+    const reason = `decisions sync resumed with pull request ${pr ? `#${pr}` : prUrl}`;
+    for (const root of roots) {
+      answerEscalationFiles(
+        join(root, DEFAULT_BOARD_DIR),
+        'decisions-sync',
+        CEILING_MESSAGE_RE,
+        reason,
+        now,
+      );
+    }
+  } catch (err) {
+    warn(
+      `[decisions] WARN: could not close the sync ceiling escalation (${(err as Error).message})`,
+    );
+  }
+}
+
 /**
  * AISDLC-1344: spacing and a daily ceiling on opening sync pull requests. Events written inside
  * the gap stay on the branch and ride in the next pull request. At the ceiling one escalation
@@ -808,6 +843,7 @@ function openSyncPr(
     ...(state.escalatedDay ? { escalatedDay: state.escalatedDay } : {}),
   });
   const prUrl = created.stdout.trim();
+  if (prUrl) answerCeilingEscalations(ctx, prUrl, now, warn);
   return prUrl ? { prUrl } : { reason: 'gh pr create printed no url' };
 }
 

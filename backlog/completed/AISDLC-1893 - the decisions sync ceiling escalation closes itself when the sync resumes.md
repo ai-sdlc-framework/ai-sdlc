@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1893
 title: 'fix(decisions): the decisions sync ceiling escalation closes itself when the sync resumes'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -29,10 +29,10 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A sync run that opens a pull request marks an earlier ceiling escalation answered, with the pull request number (test).
-- [ ] #2 A sync run that is still stopped by the ceiling leaves the escalation open (test).
-- [ ] #3 A `decisions-sync` escalation with another cause stays open (test).
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A sync run that opens a pull request marks an earlier ceiling escalation answered, with the pull request number (test).
+- [x] #2 A sync run that is still stopped by the ceiling leaves the escalation open (test).
+- [x] #3 A `decisions-sync` escalation with another cause stays open (test).
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
