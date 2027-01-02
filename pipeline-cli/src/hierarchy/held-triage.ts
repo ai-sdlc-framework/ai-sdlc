@@ -7,7 +7,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { loadEligibilityContext, type GraphSource } from '../dispatch/board.js';
+import { loadEligibilityContext, unmetPrerequisites, type GraphSource } from '../dispatch/board.js';
+import type { DispatchManifest } from '../dispatch/types.js';
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
 
 export type HeldClass = 'waiting' | 'operator-gated' | 'absent' | 'circular' | 'failed-dependency';
@@ -107,16 +108,15 @@ export function listHeld(boardDir: string, repoDir: string, graphOf?: GraphSourc
   const ctx = loadEligibilityContext(boardDir, repoDir, graphOf);
   const rows: HeldRow[] = [];
   for (const file of readdirSync(queueDir).filter((f) => f.endsWith('.dispatch.json'))) {
-    let manifest: { taskId?: unknown; after?: unknown };
+    let manifest: DispatchManifest;
     try {
       manifest = JSON.parse(readFileSync(path.join(queueDir, file), 'utf-8')) as typeof manifest;
     } catch {
       continue;
     }
-    if (typeof manifest.taskId !== 'string' || !Array.isArray(manifest.after)) continue;
+    if (typeof manifest.taskId !== 'string') continue;
     const taskId = manifest.taskId;
-    for (const dep of manifest.after.filter((d): d is string => typeof d === 'string')) {
-      if (ctx.doneTaskIds.has(dep) || ctx.isDoneOnMain?.(dep)) continue;
+    for (const dep of unmetPrerequisites(manifest, ctx).ids) {
       const depPath = findTaskFileRelative(dep, repoDir);
       const taskPath = findTaskFileRelative(taskId, repoDir);
       const cls = classifyHold({

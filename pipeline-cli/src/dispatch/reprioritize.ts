@@ -7,8 +7,7 @@
  * so an audit note cannot overwrite an execution instruction.
  */
 
-import { dependenciesOfTaskFile } from './enqueue.js';
-import { readQueuedManifest, repoRootOfBoard, updateQueuedManifest } from './board.js';
+import { updateQueuedManifest } from './board.js';
 import { normaliseNote } from './resume.js';
 
 export interface ReprioritizeOptions {
@@ -29,14 +28,8 @@ export function reprioritizeQueued(
     throw new Error('reprioritize: --priority must be a finite number');
   }
   const reorderNote = opts.note !== undefined ? normaliseNote(opts.note) : undefined;
-  const queued = readQueuedManifest(boardDir, taskId);
-  const derived =
-    queued && (!queued.after || queued.after.length === 0)
-      ? dependenciesOfTaskFile(repoRootOfBoard(boardDir), queued.spec.taskFile)
-      : [];
   return updateQueuedManifest(boardDir, taskId, {
     priority: opts.priority,
-    ...(derived.length > 0 ? { after: derived } : {}),
     ...(reorderNote !== undefined ? { reorderNote } : {}),
   });
 }

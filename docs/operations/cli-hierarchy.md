@@ -860,13 +860,20 @@ skipped on ingest, so a later hand-written brief naming it is harmless. Still wr
 hand when the task has dependencies (`after`), belongs to a sequence group, or needs a hold:
 use `--no-brief` and `cli-hierarchy brief`.
 
-**`after` is derived from `dependencies:` (AISDLC-1027).** A manifest written by `enqueue`,
-`requeue` or `reprioritize` with no explicit `after` carries the task file's `dependencies:` as
-`after`, so a hand requeue cannot skip them. A dependency counts as met only once it has
-**landed**: a completion marker or a success verdict stamped `landed` in `done/`, or its task
-file Done on `main`. A delivered-but-unlanded dependency holds the claim (`waiting for <id> to
-land`), the same test the executor's dependency preflight applies, so the board never offers a
-claim the preflight will refuse.
+**`dependencies:` are read from the task file (AISDLC-1027, AISDLC-1982).** A queued manifest
+stores in `after` only an explicit order (a brief, `enqueue --after`, or a blocker named by a
+dependency preflight that the board did not see). The claim check, `board`, the blocker lines,
+held triage and the handoff add the `dependencies:` the task file has now, so a change of the file
+reaches a task that is already queued. A task file that cannot be read holds the task, and the
+reason names the file. A dependency counts as met only once it has **landed**: a completion marker
+or a success verdict stamped `landed` in `done/`, or its task file Done on `main`. A
+delivered-but-unlanded dependency holds the claim (`waiting for <id> to land`), the same test the
+executor's dependency preflight applies, so the board never offers a claim the preflight will
+refuse.
+
+A manifest queued before AISDLC-1982 holds copied ids in `after`, which look like an explicit
+order and still hold the task. To drop a removed dependency from it, run
+`cli-dispatch dequeue` and then `cli-dispatch enqueue` for the task.
 
 ### `down`
 

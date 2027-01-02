@@ -346,9 +346,6 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
       rows.push(() => {
         const m = manifestOf(e.state, e.taskId);
         const held = e.state === 'blocked' || e.eligible === false;
-        const after = Array.isArray(m?.after)
-          ? m.after.filter((x): x is string => typeof x === 'string')
-          : [];
         const title = taskTitle(root, m);
         const since = isoOf(strOf(m?.dispatchedAt));
         return {
@@ -358,7 +355,7 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
           ...(since ? { since } : {}),
           ...(held ? { held: true } : {}),
           ...(held && e.reason ? { heldReason: e.reason } : {}),
-          ...(held && after.length > 0 ? { waitsOn: after } : {}),
+          ...(held && e.waitsOn ? { waitsOn: e.waitsOn } : {}),
           ...prFacts(e.taskId),
         };
       });

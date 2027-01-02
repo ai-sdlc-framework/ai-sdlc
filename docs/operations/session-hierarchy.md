@@ -130,7 +130,7 @@ Manifest fields that control claiming order:
 | --------------- | ------------------------------------------------------------------------------------------------ |
 | `wave`          | Lower waves are claimed first (default 0). A task with an open pull request goes before all.    |
 | `priority`      | Lower is claimed first within a wave; absent sorts last. Ties stay first-in first-out.           |
-| `after`         | Task ids that must each have a `success` verdict in `done/` before this manifest can be claimed. |
+| `after`         | Explicit order, added to the task file's current `dependencies:`; each must have landed. |
 | `sequenceGroup` | At most one manifest per group is inflight at a time.                                            |
 | `blockedBy`     | Decision id the manifest waits on; such a manifest is never claimed.                             |
 

@@ -34,6 +34,9 @@ function verdict(id: string, landed?: string): void {
 }
 
 function queue(id: string, after: string[]): void {
+  const file = path.join(root, 'backlog', 'tasks', 'x.md');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, '---\nid: X-1\ntitle: t\n---\n');
   writeManifest(board, {
     schemaVersion: 'v1',
     taskId: id,

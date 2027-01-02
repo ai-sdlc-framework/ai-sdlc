@@ -286,6 +286,7 @@ interface ClaimableManifest {
   dispatchedAt?: string;
   noClaimBefore?: string;
   after?: string[];
+  spec?: { taskFile?: string };
   blockedBy?: string;
   ruling?: { until?: string };
   sequenceGroup?: string;

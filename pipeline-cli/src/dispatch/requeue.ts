@@ -16,8 +16,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path';
 
 import { now } from '../clock.js';
-import { ensureBoardDirs, repoRootOfBoard, TASK_ID_RE, writeManifest } from './board.js';
-import { dependenciesOfTaskFile } from './enqueue.js';
+import { ensureBoardDirs, TASK_ID_RE, writeManifest } from './board.js';
 import { PARENT_DIRTY_CAUSE } from '../steps/parent-dirty.js';
 import { DEFAULT_REQUEUE_RETRY_LIMIT } from './session-reaper.js';
 import type { DispatchManifest, DispatchVerdict } from './types.js';
@@ -163,10 +162,6 @@ export function requeueFailed(
     retryCount,
     requeuedAt: now().toISOString(),
   };
-  if (!next.after || next.after.length === 0) {
-    const derived = dependenciesOfTaskFile(repoRootOfBoard(boardDir), manifest.spec.taskFile);
-    if (derived.length > 0) next.after = derived;
-  }
   delete next.workerId;
   delete next.blockedBy;
   const queuePath = writeManifest(boardDir, next);

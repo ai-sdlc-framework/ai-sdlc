@@ -19,6 +19,11 @@ let board: string;
 beforeEach(() => {
   board = mkdtempSync(path.join(tmpdir(), 'backfill-'));
   mkdirSync(path.join(board, 'done'));
+  mkdirSync(path.join(board, 'backlog', 'tasks'), { recursive: true });
+  writeFileSync(
+    path.join(board, 'backlog', 'tasks', 'aisdlc-3 - t.md'),
+    '---\nid: AISDLC-3\ntitle: t\n---\n',
+  );
 });
 afterEach(() => rmSync(board, { recursive: true, force: true }));
 
