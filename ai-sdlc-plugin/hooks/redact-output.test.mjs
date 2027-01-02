@@ -9,10 +9,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -100,6 +101,58 @@ describe('secret assignments', () => {
   });
 });
 
+describe('secret names in colon form (AISDLC-1980)', () => {
+  it('YAML and JSON keep the name and lose the value', () => {
+    const plain = hex(32);
+    const quoted = hex(32);
+    const content = `WEBHOOK_SECRET: ${plain}\n{"env": {"AI_SDLC_WEBHOOK_SECRET": "${quoted}"}}\n`;
+    for (const out of [
+      replaced(run('Read', read(content))).file.content,
+      replaced(run('Bash', bash(content))).stdout,
+    ]) {
+      assert.ok(!out.includes(plain) && !out.includes(quoted));
+      assert.match(out, /^WEBHOOK_SECRET: \[REDACTED:COLON_SECRET\]$/m);
+      assert.match(out, /"AI_SDLC_WEBHOOK_SECRET": "\[REDACTED:COLON_SECRET\]"\}\}/);
+    }
+  });
+});
+
+describe('tokens with a dot (AISDLC-1980)', () => {
+  it('Authorization and password lines lose the value', () => {
+    const bearer = `ya29.${randomBytes(32).toString('base64url')}`;
+    const password = `Ab1.${hex(24)}`;
+    const content = `Authorization: Bearer ${bearer}\npassword: ${password}\n`;
+    const out = replaced(run('Bash', bash(content))).stdout;
+    assert.ok(!out.includes(bearer) && !out.includes(password));
+    assert.match(out, /^Authorization: Bearer \[REDACTED:AUTH_HEADER\]$/m);
+    assert.match(out, /^password: \[REDACTED:COLON_SECRET\]$/m);
+  });
+});
+
+describe('installed plugin layouts (AISDLC-1980)', () => {
+  const { findRedactor } = createRequire(import.meta.url)('./lib/output-redaction');
+  const { runtimeDependencies } = JSON.parse(
+    readFileSync(join(here, '..', 'plugin.json'), 'utf-8'),
+  );
+  const reference = join('@ai-sdlc', 'reference');
+  const packages = [
+    reference,
+    ...Object.keys(runtimeDependencies).map((dep) => join(dep, 'node_modules', reference)),
+  ];
+  for (const pkg of packages) {
+    it(`finds the redactor in node_modules/${pkg}`, () => {
+      const dir = mkdtempSync(join(tmpdir(), 'layout-'));
+      const plugin = join(dir, 'plugin');
+      const file = join(plugin, 'node_modules', pkg, 'dist', 'security', 'secret-redact.js');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, 'export const SECRET_PATTERNS = [];\n');
+      assert.equal(findRedactor({}, plugin), file);
+      assert.equal(findRedactor({ CLAUDE_PLUGIN_ROOT: plugin }, join(dir, 'other')), file);
+      rmSync(dir, { recursive: true, force: true });
+    });
+  }
+});
+
 describe('output without a secret is returned unchanged (AC4)', () => {
   const contentHash = createHash('sha256').update('content').digest('hex');
   const shas = Array.from({ length: 5 }, () => `${hex(20)} fix: a commit`).join('\n');
@@ -107,6 +160,13 @@ describe('output without a secret is returned unchanged (AC4)', () => {
     'git sha list': shas,
     'public key': publicKey,
     'content hash': `sha256:${contentHash}\n"integrity": "sha512-${randomBytes(64).toString('base64')}"`,
+    'code and variable references': [
+      'password: config.password',
+      'clientSecret: options.clientSecret',
+      'Authorization: Bearer $TOKEN',
+      'Authorization: Bearer <token>',
+      'Authorization: Bearer {token}',
+    ].join('\n'),
     'source code': [
       'password: string;',
       'const tokens = text.split(" ");',

@@ -77,7 +77,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/enforce-blocked-actions.sh\"",
-            "statusMessage": "Checking read policy..."
+            "statusMessage": "Checking access policy..."
           }
         ]
       },
