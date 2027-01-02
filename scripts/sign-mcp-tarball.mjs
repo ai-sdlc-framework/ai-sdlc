@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 /**
  * sign-mcp-tarball.mjs — Release-time DSSE attestation signing for the

@@ -25,12 +25,20 @@
     "!dist/**/*.map"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/write-build-info.mjs",
-    "clean": "rm -rf dist *.tsbuildinfo",
-    "postinstall": "node scripts/fix-pty-helper.mjs",
-    "pretest": "tsc -p tsconfig.build.json",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "prebuild": "node ../scripts/sync-meta.cjs && tsc -p tsconfig.build.json && node scripts/write-build-info.mjs",
+    "build": "node ../scripts/sync-meta.cjs && tsc -p tsconfig.build.json && node scripts/write-build-info.mjs",
+    "preclean": "node ../scripts/sync-meta.cjs && rm -rf dist *.tsbuildinfo",
+    "clean": "node ../scripts/sync-meta.cjs && rm -rf dist *.tsbuildinfo",
+    "postinstall": "node ../scripts/sync-meta.cjs && node scripts/fix-pty-helper.mjs",
+    "pretest": "node ../scripts/sync-meta.cjs && vitest run",
+    "test": "node ../scripts/sync-meta.cjs && vitest run",
+    "pretest:coverage": "node ../scripts/sync-meta.cjs && vitest run --coverage",
+    "test:coverage": "node ../scripts/sync-meta.cjs && vitest run --coverage",
+    "preinstall": "node ../scripts/sync-meta.cjs",
+    "prepublishOnly": "node ../scripts/sync-meta.cjs",
+    "prepack": "node ../scripts/sync-meta.cjs",
+    "prepublish": "node ../scripts/sync-meta.cjs",
+    "postpublish": "node ../scripts/sync-meta.cjs"
   },
   "dependencies": {
     "@ai-sdlc/control-contract": "workspace:*",

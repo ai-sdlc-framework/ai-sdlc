@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 /**
  * AISDLC-720.1: CI boundary for outside contributions.

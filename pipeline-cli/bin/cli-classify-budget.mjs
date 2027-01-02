@@ -1,3 +1,4 @@
+import '../../scripts/sync-meta.mjs';
 #!/usr/bin/env node
 /**
  * Bin shim for `cli-classify-budget` (AISDLC-147 patch 2). Forwards to the

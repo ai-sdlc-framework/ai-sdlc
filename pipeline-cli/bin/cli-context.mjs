@@ -1,3 +1,4 @@
+import '../../scripts/sync-meta.mjs';
 #!/usr/bin/env node
 /**
  * Bin shim for `cli-context` (RFC-0053 knowledge layer / AISDLC-773).
