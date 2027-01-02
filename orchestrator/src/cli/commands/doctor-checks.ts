@@ -3469,7 +3469,7 @@ export function checkWorkflowDocument(ctx: DoctorRunContext): DoctorCheckResult 
     return {
       id,
       severity: 'warn',
-      title: '.ai-sdlc/workflow.yaml is missing (not read at run time yet)',
+      title: '.ai-sdlc/workflow.yaml is missing (the built-in default workflow runs)',
       remediation: 'Run `ai-sdlc init` to scaffold .ai-sdlc/workflow.yaml',
     };
   }

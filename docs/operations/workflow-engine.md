@@ -25,13 +25,32 @@ document, `workflow.records[]` has one entry per node run (node id, outcome, ite
   is `origin/main`, or `AI_SDLC_WORKFLOW_BASE_REF`.
 - Refuses, before any node runs: a document not loaded from the base branch, an agent declared as
   an anchor, a path to `ship` that crosses no anchor, an undeclared cycle, an unknown `impl`, and
-  a fan-out whose `expect` is not `all` (a missing reviewer return fails the join closed).
+  a fan-out that expects zero returns.
 - Per call: computes the ready set over a Kahn order, runs `step` and `anchor` nodes in process,
   returns the first `agent` or `fanout` node as one spawn instruction (the same `--result` reply
   protocol for every node).
 - Persists one record per node run in the state JSON under `workflow.records`; a resume replays
   them. The loop `max` on an edge is the cap on developer passes (the developer iteration cap);
   when it is spent the run opens the PR flagged `needs-human-attention`.
+
+## Join rules
+
+A fan-out with `expect: n` or `quorum(k)` needs at least that many returns; with fewer the run
+stops. `expect: all` (the default) is joined by the `aggregate` step, where a missing reviewer is a
+critical finding. That rule is frozen and also applies to the review fan-out under any `expect`.
+An overlay changing `expect` on the review node is refused without a decision record.
+
+## Human nodes
+
+A `human` node files one decision for the operator (options `proceed` and `stop`, the node's
+`prompt` in the body), tells the dispatch session, and stops the run with
+`cause: waiting-for-human`. The state file keeps the run in phase `awaiting-human`;
+`next-step --fresh` keeps such a state while the worktree exists. Answer with
+`cli-decisions answer <id> proceed`, then run `/ai-sdlc execute <task-id>` again: the run continues
+at the node and earlier nodes do not run again. Any other answer, or a withdrawn decision, stops
+the run. Answers are read from the main checkout's store, `origin/main` and the decisions sync
+branch, never from the task worktree. To drop a paused run, delete its state file. Put the node
+after `upkeep`. A `when` may read the answer as `<node>.answer`.
 
 ## Non-gating (shadow) nodes
 

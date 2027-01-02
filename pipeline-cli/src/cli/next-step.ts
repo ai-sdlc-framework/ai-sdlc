@@ -13,7 +13,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 import { now } from '../clock.js';
-import { DEVELOPER_CLIS, freshRunRefusal, type DeveloperCli } from '../next-step/developer-cli.js';
+import {
+  DEVELOPER_CLIS,
+  freshRunRefusal,
+  isPausedRun,
+  type DeveloperCli,
+} from '../next-step/developer-cli.js';
 import { workflowNextStep } from '../workflow/execute-host.js';
 import type { NextStepContext } from '../next-step/types.js';
 import { defaultRunner } from '../runtime/exec.js';
@@ -121,7 +126,8 @@ export function nextStepCommand(): CommandModule {
         .option('fresh', {
           type: 'boolean',
           default: false,
-          describe: 'Discard any existing state file (and its files dir) before the first call.',
+          describe:
+            'Discard any existing state file (and its files dir) first, unless it is paused at a human node.',
         })
         .option('cli', {
           type: 'string',
@@ -148,8 +154,11 @@ export function nextStepCommand(): CommandModule {
         if (argv.fresh === true) {
           const refusal = freshRunRefusal(statePath, cli, existsSync);
           if (refusal) throw new Error(refusal);
-          rmSync(statePath, { force: true });
-          rmSync(`${statePath}.files`, { recursive: true, force: true });
+          // A run paused at a human node is continued, never discarded.
+          if (!isPausedRun(statePath, existsSync)) {
+            rmSync(statePath, { force: true });
+            rmSync(`${statePath}.files`, { recursive: true, force: true });
+          }
         }
         const resultArg = argv.result as string | undefined;
         const result =

@@ -305,6 +305,14 @@ describe('handler', () => {
     expect(JSON.parse(stdout).action).toBe('stop');
   });
 
+  it('--fresh keeps a run paused at a human node', async () => {
+    const state = join(dir, 's.json');
+    const saved = JSON.stringify({ schemaVersion: 99, phase: 'awaiting-human', worktreePath: dir });
+    writeFileSync(state, saved);
+    await run({ task: 'AISDLC-1', state, fresh: true });
+    expect(readFileSync(state, 'utf8')).toBe(saved);
+  });
+
   it('turns an unreadable state (schema mismatch) into a stop instead of a crash', async () => {
     const state = join(dir, 's.json');
     writeFileSync(state, JSON.stringify({ schemaVersion: 99 }));

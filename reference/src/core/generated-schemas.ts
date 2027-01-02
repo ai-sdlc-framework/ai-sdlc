@@ -12065,7 +12065,7 @@ export const workflowSchema = {
   $id: 'https://ai-sdlc.io/schemas/v1alpha1/workflow.schema.json',
   title: 'AI-SDLC Workflow',
   description:
-    'A composable workflow graph (RFC-0056): typed nodes joined by edges. Phase 2 defines the document and its validator only; nothing reads it at run time yet. Every `when` is written in the @ai-sdlc/reference policy expression grammar (createSimpleExpressionEvaluator): comparisons (==, !=, >, >=, <, <=), &&, ||, !, dotted paths, `contains` and literals. A `when` may only name identifiers that an upstream node declares as an output.',
+    'A composable workflow graph (RFC-0056): typed nodes joined by edges. The `ai-sdlc-pipeline next-step` workflow engine reads `.ai-sdlc/workflow.yaml` from the base branch and runs it. Every `when` is written in the @ai-sdlc/reference policy expression grammar (createSimpleExpressionEvaluator): comparisons (==, !=, >, >=, <, <=), &&, ||, !, dotted paths, `contains` and literals. A `when` may only name identifiers that an upstream node declares as an output.',
   type: 'object',
   required: ['apiVersion', 'kind', 'metadata', 'spec'],
   additionalProperties: false,

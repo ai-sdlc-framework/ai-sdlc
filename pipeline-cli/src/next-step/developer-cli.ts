@@ -79,6 +79,16 @@ export function otherCliRefusal(
   );
 }
 
+/** True when a state file holds a run paused at a `human` node whose worktree still exists. */
+export function isPausedRun(statePath: string, exists: (path: string) => boolean): boolean {
+  try {
+    const state = JSON.parse(readFileSync(statePath, 'utf8')) as NextStepState;
+    return state.phase === 'awaiting-human' && exists(state.worktreePath);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * `--fresh` discards the state file, so it must not be a way round the refusal. A stopped run
  * whose worktree is gone holds no work and may start again in either CLI.
