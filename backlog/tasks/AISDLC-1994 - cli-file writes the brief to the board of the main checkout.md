@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1994
 title: 'fix(pipeline-cli): cli-file writes the brief to the board of the main checkout'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-31'
 labels:
