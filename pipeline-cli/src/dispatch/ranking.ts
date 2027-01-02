@@ -44,6 +44,8 @@ export interface RankInput {
   wave?: number;
   /** Manifest priority number (0 critical, 1 high, 2 medium, 3 low); absent when unknown. */
   priority?: number;
+  /** True when `reprioritize` set {@link priority}; it then wins over the task file. */
+  pinned?: boolean;
   dispatchedAt?: string;
 }
 
@@ -77,7 +79,7 @@ export function buildRankKeys(
     const fallback = typeof input.priority === 'number' ? 4 - input.priority : 2;
     return {
       wave: input.wave ?? 0,
-      effectivePriority: rec ? rec.effectivePriority : fallback,
+      effectivePriority: rec && !input.pinned ? rec.effectivePriority : fallback,
       criticalPathLength: rec ? rec.criticalPathLength : 0,
       ageBonus: ageBonus(input.dispatchedAt, nowMs),
       id: input.taskId,

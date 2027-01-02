@@ -4707,6 +4707,11 @@ export const dispatchManifestV1Schema = {
       },
       additionalProperties: false,
     },
+    priorityPinned: {
+      type: 'boolean',
+      description:
+        'Set by reprioritize: priority was chosen on purpose and wins over the task file in the claim order (AISDLC-1992).',
+    },
     reorderNote: {
       type: 'string',
       minLength: 1,

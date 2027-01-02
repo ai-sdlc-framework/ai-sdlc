@@ -1330,6 +1330,7 @@ function sortEffective(boardDir: string, eligible: Ranked[], nowMs: number): voi
       taskId: e.manifest.taskId,
       ...(e.manifest.wave !== undefined ? { wave: e.manifest.wave } : {}),
       ...(typeof e.manifest.priority === 'number' ? { priority: e.manifest.priority } : {}),
+      ...(e.manifest.priorityPinned ? { pinned: true } : {}),
       dispatchedAt: e.manifest.dispatchedAt,
     }),
   }));
@@ -1419,7 +1420,10 @@ export function updateQueuedManifest(
     throw new Error(`reprioritize: no queued manifest for ${taskId}`);
   }
   const next: DispatchManifest = { ...current };
-  if (patch.priority !== undefined) next.priority = patch.priority;
+  if (patch.priority !== undefined) {
+    next.priority = patch.priority;
+    next.priorityPinned = true;
+  }
   if (patch.resume !== undefined) next.resume = patch.resume;
   if (patch.reorderNote !== undefined) next.reorderNote = patch.reorderNote;
   if (patch.after !== undefined) next.after = [...patch.after];

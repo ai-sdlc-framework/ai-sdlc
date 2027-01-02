@@ -70,6 +70,11 @@ export interface DispatchManifest {
   sequenceGroup?: string;
   /** Lower is claimed first within a wave; absent sorts last. */
   priority?: number;
+  /**
+   * Set by `reprioritize` (AISDLC-1992): {@link priority} was chosen on purpose and wins over the
+   * task file in the claim order. A number copied at enqueue is not marked.
+   */
+  priorityPinned?: boolean;
   /** Lower is claimed first (default 0). Never set on a resume manifest (AISDLC-800). */
   wave?: number;
   /** PR number this task fixes; exempts the claim from the undelivered-PR pause (AISDLC-816). */

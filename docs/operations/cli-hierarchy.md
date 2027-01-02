@@ -1810,7 +1810,7 @@ command per role is `/ai-sdlc:planner`, `/ai-sdlc operator-dispatch` and `/ai-sd
 
 In both modes a queued task with an open pull request is claimed before a task without one (AISDLC-1846): the manifest resumes or fixes a pull request, or `landing/` records an open task pull request for it. Within each of the two halves the order is set by `ranking:` in `.ai-sdlc/dispatch.yaml`. Eligibility, holds, the budget floor and the executor limits decide what may be claimed, as before:
 
-- `effective-priority` (default, also with no file or no key; AISDLC-1947): the tuple `(wave, effectivePriority desc, criticalPathLength desc, ageBonus desc, id)`. Effective priority is RFC-0014's `max` over downstream tasks (`critical` = 4), so a low leaf that unblocks a critical task outranks an unrelated high one. It is read from the backlog task's `priority:`; the manifest priority counts only for a task that is not in the backlog. `ageBonus` is `clamp((ageDays - 30) / 180, 0, 1)` from the manifest's `dispatchedAt`. Manifest mtime is never a key.
+- `effective-priority` (default, also with no file or no key; AISDLC-1947): the tuple `(wave, effectivePriority desc, criticalPathLength desc, ageBonus desc, id)`. Effective priority is RFC-0014's `max` over downstream tasks (`critical` = 4), so a low leaf that unblocks a critical task outranks an unrelated high one. It is read from the backlog task's `priority:`; the manifest priority counts only for a task that is not in the backlog, or when `reprioritize` marked it (AISDLC-1992). `ageBonus` is `clamp((ageDays - 30) / 180, 0, 1)` from the manifest's `dispatchedAt`. Manifest mtime is never a key.
 - `legacy` (to go back, put `ranking: legacy` in `.ai-sdlc/dispatch.yaml`): wave, manifest priority (`critical`, `high`, `medium`, `low`), then enqueue time. `cli-dispatch board` prints one extra line, `ranking: diverges at position N: legacy A, effective-priority B` or `ranking: identical`, comparing this order with the new one.
 
 `critical` sorts first under both modes.
@@ -3073,7 +3073,7 @@ PRs. `executors.max`, the budget pacer, load headroom and the scale ceiling boun
 
 ## Claim order and reprioritize (AISDLC-904)
 
-The default order is `effective-priority` ([Claim order and `ranking`](#claim-order-and-ranking-aisdlc-1208-rfc-0062)). `reprioritize` and the order in this section apply with `ranking: legacy`; under the default a new manifest priority does not move a task that is in the backlog, so change the task's `priority:` instead.
+The default order is `effective-priority` ([Claim order and `ranking`](#claim-order-and-ranking-aisdlc-1208-rfc-0062)). `reprioritize` moves a task under both orders.
 
 With `ranking: legacy` a worker claims the eligible queue entry that sorts first by: an open pull request before none
 (AISDLC-1846), then `wave` ascending (absent is 0),
@@ -3094,7 +3094,13 @@ To move a queued task, never hand-edit the manifest:
 node "$PIPELINE_CLI_BIN/cli-dispatch.mjs" reprioritize <task-id> --priority 0 [--note "<text>"] --board-dir "$BOARD_DIR"
 ```
 
-`reprioritize` rewrites only `priority` on `queue/<id>.dispatch.json` (the enqueue time is kept).
+`reprioritize` writes `priority` and the mark `priorityPinned` on `queue/<id>.dispatch.json` (the
+enqueue time is kept). The marked number wins over the task file, for that manifest only, and is kept
+through a resume and a requeue. Under the default order it counts as a priority band (`0` critical,
+`1` high, `2` medium, `3` low): wave still goes first, `0` goes before every `high` task of its wave,
+and inside one band the critical-path length, age and id decide. It never lifts an eligibility hold
+or the budget floor, and a task with an open pull request still goes first. The output gives the new
+place as `claimPosition` of `eligibleCount`; a held task has `claimPosition: null` and a `held` reason.
 `--note` is audit metadata stored in `reorderNote` and never touches `resume` (AISDLC-1047): an
 existing resume block, including its `resume.note` instructions, is copied through unchanged, and the
 command output names its first line as `resumeNote`. `--note` never creates a resume block, so a
