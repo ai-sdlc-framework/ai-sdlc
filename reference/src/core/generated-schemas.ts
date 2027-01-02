@@ -5569,7 +5569,7 @@ export const governanceReportV1Schema = {
           uniqueItems: true,
           minItems: 1,
           items: {
-            enum: ['quality', 'cost'],
+            enum: ['quality', 'cost', 'rd'],
           },
         },
         shardScope: {
@@ -5719,6 +5719,84 @@ export const governanceReportV1Schema = {
         },
       },
     },
+    rd: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['rule', 'leftOutCount', 'decisionRecords', 'signalClusters'],
+      properties: {
+        rule: {
+          type: 'string',
+        },
+        leftOutCount: {
+          anyOf: [
+            {
+              type: 'integer',
+              minimum: 0,
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        decisionRecords: {
+          anyOf: [
+            {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['id', 'openedAt', 'answeredAt', 'quote'],
+                properties: {
+                  id: {
+                    type: 'string',
+                    pattern: '^DEC-[0-9]{4,}$',
+                  },
+                  openedAt: {
+                    type: 'string',
+                    format: 'date-time',
+                  },
+                  answeredAt: {
+                    type: 'string',
+                    format: 'date-time',
+                  },
+                  quote: {
+                    type: 'string',
+                  },
+                },
+              },
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+        signalClusters: {
+          anyOf: [
+            {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['clusterId', 'signalCount'],
+                properties: {
+                  clusterId: {
+                    type: 'string',
+                    minLength: 1,
+                  },
+                  signalCount: {
+                    type: 'integer',
+                    minimum: 0,
+                  },
+                },
+              },
+            },
+            {
+              const: 'no data',
+            },
+          ],
+        },
+      },
+    },
     status: {
       type: 'object',
       additionalProperties: false,
@@ -5746,6 +5824,7 @@ export const governanceReportV1Schema = {
                   'review-overrides',
                   'usage-ledger',
                   'usage-snapshots',
+                  'decision-log',
                 ],
               },
               newestRecordAt: {

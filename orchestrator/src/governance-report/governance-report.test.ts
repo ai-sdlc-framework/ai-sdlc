@@ -209,6 +209,7 @@ describe('governance report', () => {
     write(ledgerPath(), []);
     write(join(usage, 'snapshots.jsonl'), []);
     mkdirSync(join(root, '.ai-sdlc', 'reviews'), { recursive: true });
+    mkdirSync(join(root, '.ai-sdlc', '_decisions', 'events'), { recursive: true });
     const report = await generate();
     for (const row of report.status.sources) expect(row.state).toBe('empty');
     expect(report.quality!.dorCommonFailures).toBe('no data');
@@ -315,7 +316,9 @@ describe('governance report', () => {
     expect(await cli()).toContain('--period is required');
     expect(await cli('--period', 'daily')).toContain('Invalid --period');
     expect(await cli('--period', 'weekly', '--end', '2026-02-31')).toContain('Invalid --end');
-    expect(await cli('--period', 'weekly', '--sections', 'rd')).toContain('Unknown --sections');
+    expect(await cli('--period', 'weekly', '--sections', 'scoring')).toContain(
+      'Unknown --sections',
+    );
     writeFileSync(join(root, 'x.json'), '{}');
     expect(await cli('compare', join(root, 'x.json'), join(root, 'x.json'))).toContain('not a');
   });

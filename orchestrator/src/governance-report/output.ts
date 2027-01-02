@@ -5,7 +5,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { contentHashOf } from './generate.js';
-import type { GovernanceReport, PeriodKind } from './types.js';
+import {
+  NO_DATA,
+  SIGNAL_CLUSTER_FIELDS,
+  type GovernanceReport,
+  type PeriodKind,
+  type ResearchSection,
+} from './types.js';
 
 /** Where the copy meant for a pull request goes (RFC-0033 section 9.5). */
 export const COMMITTED_DIR = join('.ai-sdlc', 'governance-reports');
@@ -27,6 +33,32 @@ function show(value: unknown): string {
   return String(value);
 }
 
+const SECTION_TITLES = { quality: 'Quality', cost: 'Cost', rd: 'Research and development' };
+
+function renderResearch(rd: ResearchSection): string[] {
+  const lines = [rd.rule, '', `Answered records in the period left out: ${rd.leftOutCount}`];
+  lines.push('', '### Decision records', '');
+  if (rd.decisionRecords === NO_DATA) lines.push(NO_DATA);
+  else if (rd.decisionRecords.length === 0) lines.push('none');
+  else {
+    for (const r of rd.decisionRecords) {
+      lines.push(`- ${r.id}, opened ${r.openedAt}, answered ${r.answeredAt}`, '');
+      lines.push(...r.quote.split('\n').map((line) => `  > ${line}`), '');
+    }
+    lines.pop();
+  }
+  lines.push('', '### Signal clusters', '');
+  if (rd.signalClusters === NO_DATA) lines.push(NO_DATA);
+  else {
+    // Only the allowed fields are ever printed (DEC-0613).
+    lines.push(`| ${SIGNAL_CLUSTER_FIELDS.join(' | ')} |`, '| --- | --- |');
+    for (const cluster of rd.signalClusters) {
+      lines.push(`| ${SIGNAL_CLUSTER_FIELDS.map((f) => cluster[f]).join(' | ')} |`);
+    }
+  }
+  return lines;
+}
+
 export function renderMarkdown(report: GovernanceReport): string {
   const { spec, status } = report;
   const lines = [
@@ -39,7 +71,11 @@ export function renderMarkdown(report: GovernanceReport): string {
     `- Content hash: ${status.contentHash}`,
   ];
   for (const name of spec.sections) {
-    lines.push('', `## ${name === 'cost' ? 'Cost' : 'Quality'}`, '');
+    lines.push('', `## ${SECTION_TITLES[name]}`, '');
+    if (name === 'rd') {
+      if (report.rd) lines.push(...renderResearch(report.rd));
+      continue;
+    }
     if (name === 'cost') {
       lines.push('These figures cover the whole subscription, not only this project.', '');
     }

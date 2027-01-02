@@ -35,7 +35,7 @@ function fail(err: unknown): void {
 
 export function createGovernanceReportCommand(): Command {
   const command = new Command('governance-report')
-    .description('Write a governance report with quality and cost figures (RFC-0033)')
+    .description('Write a governance report with quality, cost and research sections (RFC-0033)')
     .option('--period <period>', 'weekly, sprint, quarterly, annual or YYYY-QN')
     .option('--sections <list>', 'Comma-separated sections', REPORT_SECTIONS.join(','))
     .option('--end <date>', 'A day in the period (sprint: its last day), YYYY-MM-DD')
