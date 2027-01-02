@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1999
 title: 'fix(pipeline-cli): prove that a Codex reviewer gets no MCP server, and close three small driver gaps'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2027-01-01'
 labels:
