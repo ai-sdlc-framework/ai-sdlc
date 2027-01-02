@@ -5,6 +5,24 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.61.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.60.0...ai-sdlc-plugin-v0.61.0) (2027-01-02)
+
+
+### Features
+
+* next-step instructions fit any CLI and a run keeps the CLI it started with (AISDLC-1919) ([#4531](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4531)) ([ad43f4c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ad43f4c382284a10843a6d98cf0ce878d53c7f81))
+* **pipeline-cli:** a driver runs one task in Codex, one sandboxed process per agent (AISDLC-1920) ([#4533](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4533)) ([c20db1f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c20db1f346da4d5a22b0c0088cba614db6a1c33d))
+* **pipeline-cli:** nine checks prove a Codex review, stored as a trial that does not count (AISDLC-1921) ([#4546](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4546)) ([a87e1c4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a87e1c4e265712ce8446d3367dace355d33bfb15))
+* **pipeline-cli:** only a notice that needs action wakes the planner (AISDLC-1969) ([#4520](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4520)) ([c6cc74e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c6cc74ec42d2bba231624ea2e4200f4d7fb80582))
+* **plugin:** refuse extension writes through the control service to every session (AISDLC-1911) ([#4530](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4530)) ([e17a9c2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e17a9c2f8d18d609d0c65d98f7f7012857592b30))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** a compaction rebuilds the session load ledger before the retrieval (AISDLC-1926) ([#4538](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4538)) ([b519bb1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b519bb1b01c104197d0fa42a67957e771be68d22))
+* **plugin:** close the redaction and key guard gaps (AISDLC-1980) ([#4636](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4636)) ([3a7ab80](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a7ab80591a352458d0e75723064cedcc04e3e8b))
+* **plugin:** secrets never reach a session through tool output (AISDLC-1975) ([#4525](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4525)) ([9f1cb75](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9f1cb759930b30510acd5f2c5728366a76b3738e))
+
 ## [0.60.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.59.0...ai-sdlc-plugin-v0.60.0) (2026-12-30)
 
 

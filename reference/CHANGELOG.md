@@ -1,5 +1,20 @@
 # @ai-sdlc/reference
 
+## [0.61.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.60.0...reference-v0.61.0) (2027-01-02)
+
+
+### Features
+
+* **ci:** substrate gate checks schema, preserved locks and field classes (AISDLC-1943) ([#4562](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4562)) ([3a46799](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a467998afad768f5af4f1b9d3faf69d3803789f))
+* **orchestrator:** list dated decision records in the governance report (AISDLC-1862) ([#4652](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4652)) ([c130d4b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c130d4b845bb9247e652c5689c5676f771d27fe3))
+* **reference:** record judgment-layer model calls in the usage ledger (AISDLC-1935) ([#4548](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4548)) ([4138116](https://github.com/ai-sdlc-framework/ai-sdlc/commit/413811646da30daffc0db61bf70e66bf93d5b977))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** the staged review can cover the hunks of a deleted file (AISDLC-1987) ([#4601](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4601)) ([c51b55e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c51b55e99d566bd55cb49af3c731180e31e1ae18))
+* reprioritize changes the claim order and names the new place (AISDLC-1992) ([#4643](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4643)) ([3c92d8a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3c92d8a1fc16877e12400a0db8920fb8b183b3ea))
+
 ## [0.60.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.59.0...reference-v0.60.0) (2026-12-30)
 
 

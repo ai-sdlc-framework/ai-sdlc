@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.61.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.60.0...pipeline-cli-v0.61.0) (2027-01-02)
+
+
+### Features
+
+* an Extensions screen lists and shows what sessions load (AISDLC-1910) ([#4609](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4609)) ([b170d83](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b170d83b443c61feccce9f66db4b170603cf75f2))
+* **ci:** substrate gate checks schema, preserved locks and field classes (AISDLC-1943) ([#4562](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4562)) ([3a46799](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a467998afad768f5af4f1b9d3faf69d3803789f))
+* **control-service:** read calls for runs and their transcripts (AISDLC-1905) ([#4607](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4607)) ([33b7a40](https://github.com/ai-sdlc-framework/ai-sdlc/commit/33b7a409fe79bd7c71d2949144818ccee0721359))
+* **desktop-app:** a running attempt shows its last activity and what it waits for (AISDLC-1906) ([#4628](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4628)) ([afe60cb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/afe60cba82bb3dc05f321e6f61e5563635d606ec))
+* **desktop-app:** a Runs view shows the history and logs of each task run (AISDLC-1695.1) ([#4613](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4613)) ([5011746](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5011746f49b704e55d99da70a10a4b706c017b1c))
+* expected task cost is estimated from the usage ledger (AISDLC-1949) ([#4649](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4649)) ([0aafb9e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0aafb9e40fada5dbce7d66a9e80d7c1357222002))
+* next-step instructions fit any CLI and a run keeps the CLI it started with (AISDLC-1919) ([#4531](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4531)) ([ad43f4c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ad43f4c382284a10843a6d98cf0ce878d53c7f81))
+* **orchestrator:** list dated decision records in the governance report (AISDLC-1862) ([#4652](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4652)) ([c130d4b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c130d4b845bb9247e652c5689c5676f771d27fe3))
+* **pipeline-cli:** a driver runs one task in Codex, one sandboxed process per agent (AISDLC-1920) ([#4533](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4533)) ([c20db1f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c20db1f346da4d5a22b0c0088cba614db6a1c33d))
+* **pipeline-cli:** a running hierarchy updates to a new plugin release between tasks (AISDLC-1996) ([#4605](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4605)) ([459f683](https://github.com/ai-sdlc-framework/ai-sdlc/commit/459f68339451f49c313c762601cc2b127bdcecc3))
+* **pipeline-cli:** cli-hierarchy up updates the plugin before it starts sessions (AISDLC-1995) ([#4600](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4600)) ([ff74ac1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ff74ac1d8956ec263a0c17ea1f36f3709b0d30e4))
+* **pipeline-cli:** cli-usage replay can run a reviewer in Codex (AISDLC-1922) ([#4532](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4532)) ([a67ff66](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a67ff66504f9054bc8b9794bc7537500fd153351))
+* **pipeline-cli:** nine checks prove a Codex review, stored as a trial that does not count (AISDLC-1921) ([#4546](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4546)) ([a87e1c4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a87e1c4e265712ce8446d3367dace355d33bfb15))
+* **pipeline-cli:** one extra executor slot for a PR repair near the budget line (AISDLC-1997) ([#4606](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4606)) ([f4616b2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f4616b274e531aa1e253f4d0eaa0b7142c9521db))
+* **pipeline-cli:** only a notice that needs action wakes the planner (AISDLC-1969) ([#4520](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4520)) ([c6cc74e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c6cc74ec42d2bba231624ea2e4200f4d7fb80582))
+* **pipeline-cli:** the claim order uses effective priority by default (AISDLC-1947) ([#4565](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4565)) ([d5a7ae9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d5a7ae9ee4d85bb40fc5727fcdfc3d68fc186280))
+* **pipeline-cli:** tokens per run and per agent type from the run record (AISDLC-1907) ([#4658](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4658)) ([a89b94a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a89b94a21b26115e133566f8ebe88a9f71f9445f))
+
+
+### Bug Fixes
+
+* a rebase conflict at the ship step starts its conflict round without the planner (AISDLC-1998) ([#4622](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4622)) ([5ae6f62](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5ae6f620546eeb1f7fe5a8950f81d040c802f685))
+* **ci:** run the sandbox self-test on the PR that adds a test it cannot pass (AISDLC-1988) ([#4598](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4598)) ([35523ec](https://github.com/ai-sdlc-framework/ai-sdlc/commit/35523ecdefa222d00eb2bbfa6a2aa90d3456f94d))
+* **ci:** the release PR is refreshed when its files miss a merged change (AISDLC-1963) ([#4603](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4603)) ([66443b0](https://github.com/ai-sdlc-framework/ai-sdlc/commit/66443b0d18e86a358d79dd93bc8bd131cd0a8115))
+* cli-file writes the brief to the board of the main checkout (AISDLC-1994) ([#4647](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4647)) ([44b176a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/44b176a896182a6502c22eafa0c8ad03d015c267))
+* close the decisions sync ceiling escalation when the sync resumes (AISDLC-1893) ([#4657](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4657)) ([0aa4881](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0aa4881037d076973a16f1f102e203062faa1369))
+* enqueue a brief by hand when its prerequisites are on the board (AISDLC-1890) ([#4653](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4653)) ([5e81687](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5e816873c8d4ca6e8c1e4458da4d289084d9726b))
+* memory dream apply keeps live changes to files that are not notes (AISDLC-1977) ([#4528](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4528)) ([865041d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/865041d4c9d51c35e8f28f0474cf7130d435e309))
+* **pipeline-cli:** a compaction rebuilds the session load ledger before the retrieval (AISDLC-1926) ([#4538](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4538)) ([b519bb1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b519bb1b01c104197d0fa42a67957e771be68d22))
+* **pipeline-cli:** a duplicate gate run alarm waits when the run list cannot be read (AISDLC-1892) ([#4654](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4654)) ([395bff1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/395bff1b0b293b2bbf126008f9e1e84babbc7d82))
+* **pipeline-cli:** accept every message the operator sends as approval evidence (AISDLC-1993) ([#4582](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4582)) ([c0c4f21](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c0c4f2193debad4a70290f9e166604d0b0ece7d9))
+* **pipeline-cli:** check CodeQL and reviews before the reconciler flips a draft (AISDLC-1937) ([#4552](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4552)) ([d26d4b5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d26d4b51c0fa0a8d30501d4804bfd612b9873ffc))
+* **pipeline-cli:** close Codex driver gaps in stop reason and rollback (AISDLC-1999) ([#4665](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4665)) ([038b61f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/038b61f8d8002bdb3accdbfec7998e120e430e17))
+* **pipeline-cli:** harden the Codex review proof (AISDLC-1983) ([#4651](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4651)) ([ed0b853](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ed0b853263032a0c73c1127eaa3b59c1d0feee9a))
+* **pipeline-cli:** independence policy parses CRLF and local readers apply it (AISDLC-1933.1) ([#4634](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4634)) ([5919366](https://github.com/ai-sdlc-framework/ai-sdlc/commit/591936668b6f6e65af6d388e9ba8803f094548d4))
+* **pipeline-cli:** no rotation alarm while an executor waits on its reviewers (AISDLC-2002) ([#4650](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4650)) ([f369b76](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f369b7627db4b0214ce2519227e46c302484fe21))
+* **pipeline-cli:** report old plugin processes per project, wake no idle planner (AISDLC-1891) ([#4602](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4602)) ([e720525](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e7205253c252324e4f1e53aeb40ba3e332c48669))
+* **pipeline-cli:** spend report reads the usage ledger (AISDLC-1936) ([#4553](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4553)) ([2869cfc](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2869cfc32a230cb01787a9c79071fc3dbbc7a09d))
+* **pipeline-cli:** test dependent packages in a task worktree (AISDLC-2004) ([#4664](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4664)) ([dd8fb93](https://github.com/ai-sdlc-framework/ai-sdlc/commit/dd8fb9305de5133cad290f09a3c8c8e56028072d))
+* **pipeline-cli:** the Codex developer has no MCP server, and the driver ends cleanly (AISDLC-1981) ([#4616](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4616)) ([b1a42b1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b1a42b1844ac2847598c40fdb738885ba17e2c3b))
+* **pipeline-cli:** the queue reads task dependencies live (AISDLC-1982) ([#4637](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4637)) ([a1ec7e2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a1ec7e2e043e16041bd387f05b941cbbbf630df0))
+* **pipeline-cli:** the staged review can cover the hunks of a deleted file (AISDLC-1987) ([#4601](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4601)) ([c51b55e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c51b55e99d566bd55cb49af3c731180e31e1ae18))
+* **pipeline-cli:** the staged review connects the dependency lookup its trace probes need (AISDLC-1973) ([#4527](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4527)) ([1f6713d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1f6713d7e005ea8794654be1ce66bc03cd059cc9))
+* **pipeline-cli:** the staged review verdict sees its probe evidence (AISDLC-1972) ([#4524](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4524)) ([fe655b9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fe655b9c03ce35ac494fce886f88acbeb3004919))
+* **pipeline-cli:** the verdict check enforces the repository independence policy (AISDLC-1933) ([#4544](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4544)) ([3ce0ca9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3ce0ca9edcfb896a01322108d9256e279a7247d6))
+* **pipeline-cli:** time to land covers its window and shows repair waits (AISDLC-1989) ([#4639](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4639)) ([8bb96de](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8bb96de6355608126640419e86cef2db7d115b48))
+* reprioritize changes the claim order and names the new place (AISDLC-1992) ([#4643](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4643)) ([3c92d8a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3c92d8a1fc16877e12400a0db8920fb8b183b3ea))
+* the staged review groups hunk probes so large changes keep their evidence (AISDLC-1986) ([#4599](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4599)) ([3abb381](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3abb3818e4d0e4e7097c00448c2a57b74e57cc93))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.61.0
+
 ## [0.60.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.59.0...pipeline-cli-v0.60.0) (2026-12-30)
 
 
