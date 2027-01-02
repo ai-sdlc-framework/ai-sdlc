@@ -17,7 +17,7 @@ references:
   - pipeline-cli/src/decisions/event-log.ts
   - pipeline-cli/src/hierarchy/handoff-table.ts
   - pipeline-cli/src/hierarchy/handoff-readers.ts
-  - pipeline-cli/src/hierarchy/stall-notice.ts
+  - pipeline-cli/src/hierarchy/desktop-notice.ts
   - pipeline-cli/src/hierarchy/watchdog-notify.ts
   - docs/operations/gap-watchdog-runbook.md
 priority: high

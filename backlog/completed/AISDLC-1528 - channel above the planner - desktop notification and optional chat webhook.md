@@ -12,7 +12,7 @@ labels:
 dependencies:
   - AISDLC-1525
 references:
-  - pipeline-cli/src/hierarchy/stall-notice.ts
+  - pipeline-cli/src/hierarchy/desktop-notice.ts
   - pipeline-cli/src/hierarchy/escalation-file.ts
   - pipeline-cli/src/hierarchy/status.ts
   - pipeline-cli/src/cli/hierarchy.ts
@@ -58,7 +58,7 @@ The watchdog now raises unhandled escalations and unconfirmed planner deliveries
 
 - pipeline-cli/src/hierarchy/watchdog-channel.ts
 - pipeline-cli/src/hierarchy/watchdog-channel.test.ts
-- pipeline-cli/src/hierarchy/stall-notice.ts
+- pipeline-cli/src/hierarchy/desktop-notice.ts
 - pipeline-cli/src/hierarchy/watchdog-notify.ts
 - pipeline-cli/src/hierarchy/watchdog-job.ts
 - pipeline-cli/src/hierarchy/watchdog-job.test.ts

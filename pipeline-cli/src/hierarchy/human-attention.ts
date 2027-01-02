@@ -81,7 +81,7 @@ export function formatHumanAttentionRow(r: HumanAttentionRow): string {
   );
 }
 
-/** The stall-notice line for a flagged PR older than 24 h. */
+/** The stall line for a flagged PR older than 24 h. */
 export function formatHumanAttentionStall(r: HumanAttentionRow): string {
   return `PR #${r.number} needs a human for ${hours(r.ageMs)}h`;
 }

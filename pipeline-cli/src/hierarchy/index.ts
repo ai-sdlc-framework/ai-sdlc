@@ -363,12 +363,7 @@ export {
   reapStalledClaims,
   type StalledReport,
 } from './stall.js';
-export {
-  DEFAULT_STALL_NOTICE_MINUTES,
-  runStallNotice,
-  desktopNotice,
-  type StallNoticeResult,
-} from './stall-notice.js';
+export { desktopNotice } from './desktop-notice.js';
 export { paneInfo, paneTail } from './tmux.js';
 export {
   DEFAULT_WEBHOOK_PORT,

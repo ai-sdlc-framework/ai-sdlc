@@ -427,7 +427,7 @@ export async function runDispatchCli(
       const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
       const { startHostWatch } = await import('../hierarchy/host-liveness.js');
       const { resolveStuckAfterMinutes } = await import('../hierarchy/drain-stall.js');
-      const { desktopNotice } = await import('../hierarchy/stall-notice.js');
+      const { desktopNotice } = await import('../hierarchy/desktop-notice.js');
       const { checkOnMain, fetchMainSha } = await import('../hierarchy/superseded.js');
       const { reconcilerRunner } = await import('./dispatch-reenter.js');
 

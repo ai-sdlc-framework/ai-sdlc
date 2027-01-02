@@ -614,3 +614,38 @@ describe('what merge-to-landed and escalation-to-answer count (AISDLC-1551)', ()
     expect(readEscalationToAnswer(c()).map((i) => i.id)).toEqual(['AISDLC-1472-1.json']);
   });
 });
+
+describe('a queue that does not move (AISDLC-1932)', () => {
+  it('is a gap only past the queue-to-claim limit', () => {
+    const taskFile = path.join(root, 'backlog', 'tasks', 'aisdlc-9100 - x.md');
+    mkdirSync(path.dirname(taskFile), { recursive: true });
+    writeFileSync(taskFile, '---\nid: AISDLC-9100\ntitle: t\n---\n');
+    write('queue/AISDLC-9100.dispatch.json', {
+      taskId: 'AISDLC-9100',
+      dispatchedAt: NOW.toISOString(),
+    });
+    const at = (minutes: number) => {
+      const now = new Date(NOW.getTime() + minutes * 60_000);
+      // two fresh CPU readings, so the executor cap is not held at zero
+      recordCpuReading(board, new Date(now.getTime() - 300_000), { idle: 0, total: 0 });
+      recordCpuReading(board, now, { idle: 50 * minutes, total: 100 * minutes });
+      const report = runWatchdog(board, { ...deps, now: () => now });
+      return report.rows.find((r) => r.id === 'queue-to-claim')!.pending;
+    };
+    expect(at(29)).toMatchObject([{ id: 'AISDLC-9100', gap: false }]);
+    expect(at(31)).toMatchObject([{ id: 'AISDLC-9100', gap: true }]);
+    expect(hasOpenWatchdogGap(board)).toBe(true);
+  });
+});
+
+describe('the deleted stall-notice command (AISDLC-1932)', () => {
+  it('is an unknown command', async () => {
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      expect(await runHierarchyCli(['stall-notice'], { boardDir: board })).toBe(2);
+      expect(err.mock.calls.join('')).toContain("unknown command 'stall-notice'");
+    } finally {
+      err.mockRestore();
+    }
+  });
+});

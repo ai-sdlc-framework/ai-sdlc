@@ -14,7 +14,7 @@ references:
   - pipeline-cli/src/hierarchy/reconcile.ts
   - pipeline-cli/src/hierarchy/reenter.ts
   - pipeline-cli/src/hierarchy/human-attention.ts
-  - pipeline-cli/src/hierarchy/stall-notice.ts
+  - pipeline-cli/src/hierarchy/desktop-notice.ts
   - docs/operations/cli-hierarchy.md
 ---
 

@@ -18,7 +18,7 @@ import process from 'node:process';
 
 import { REPORT_REPEAT_SECONDS } from './watchdog-notify.js';
 import { readRosterChecked } from './roster.js';
-import { desktopNotice } from './stall-notice.js';
+import { desktopNotice } from './desktop-notice.js';
 import type { CommandRunner } from './types.js';
 import { WATCHDOG_WEBHOOK_ENV, webhookUrlProblem } from './watchdog-job.js';
 import type { WatchdogReport } from './watchdog.js';

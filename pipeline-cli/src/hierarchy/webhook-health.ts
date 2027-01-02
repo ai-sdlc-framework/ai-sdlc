@@ -21,7 +21,7 @@ import {
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
 import { persistBoardDecisionLog } from './decision-sync.js';
-import { desktopNotice } from './stall-notice.js';
+import { desktopNotice } from './desktop-notice.js';
 import type { CommandRunner } from './types.js';
 import type { WebhookClass, WebhookHealth } from './webhook.js';
 import {
@@ -68,7 +68,7 @@ export interface WebhookHealthTickDeps {
   closeStale?: (lastEventAt: string, note: string) => number;
   /** Changes whenever the catalog does: the cheap check before `closeStale` reads it. */
   catalogStamp?: () => string;
-  /** The stall-notice channel (desktop notification and digest line). */
+  /** The stall channel (desktop notification and digest line). */
   notify?: (message: string) => void;
   /** Self-repair of the feed, tried before any decision is opened (AISDLC-1299). */
   repair?: WebhookRepair;
@@ -365,7 +365,7 @@ export function catalogWebhookEscalation(
   };
 }
 
-/** The stall-notice channel: a desktop notification and one digest line. */
+/** The stall channel: a desktop notification and one digest line. */
 export function stallChannelNotifier(
   boardDir: string,
   run: CommandRunner,
