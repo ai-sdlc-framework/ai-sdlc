@@ -1450,7 +1450,7 @@ never holds a spawn slot. The down returns any inflight manifest the entry held 
 that exists is never downed by this rule: a live session, and one tagged with another board's dir,
 stay. Only tmux's clean "no such session" answer counts as gone: a timed-out or failed probe
 (a stalled tmux server) leaves the entry in place. No timer or setting applies; the next spawn step on the same tick uses the freed slots.
-With the variable set, `executor-start` claims only that task and refuses `--wait`. It exits `0` with
+With the variable set, `executor-start` claims only that task. It exits `0` with
 `taskId: null` and `finished: true` when the task is already in `done/`, and with the reason in `held`
 when the task is queued (or parked in `blocked/`) but not eligible, or the board is held. It exits `1`
 naming the reason when the task is inflight under another session, in `failed/` or not on the board.
@@ -1466,6 +1466,9 @@ authority (RFC-0051).
 ```bash
 cli-hierarchy executor-start
 ```
+
+There is no `--wait` flag (RFC-0058 phase 1): the hooks module wakes an idle executor, and passing it exits `2` with
+`unknown flag --wait`.
 
 Prints the `[executor] I am '<name>'` identity line, then one JSON line
 `{"name", "project", "dispatch", "taskId": "<id>"|null, "manifest": {...}}`. Exit `1` when the session is not an
@@ -3223,7 +3226,7 @@ To stop waiting by hand, delete the task's record and `cli-dispatch unblock --ta
 
 Weekly token audit, 2026-10-16 to 2026-10-23: three idle executor sessions on 2026-10-23 re-ran `executor-start --wait 1500` in a background loop and read its output 2,100 to 3,000 times each, at an average context of 450k to 483k tokens (peak 966k). They consumed 3,702M cache-read tokens, 47 percent of the week, and wrote under 0.4M output tokens. Their hooks module was not loaded, so nothing woke or rotated them and the model polled. Even with a module, polling climbs about 1k context per minute per executor.
 
-Guards: `executor-start --wait N` (N > 0) exits 1 with a one-line refusal when the session has no `loaded` module heartbeat (`handoff/module-<name>.json`); a second `executor-start` within 60 s from the same roster name with no new enqueue (recorded under `<board-dir>/starts/<name>.json`) prints "already idle; stop the turn" and returns `{"taskId":null,"repeat":true}`. An idle executor ends its turn with `[executor] idle` and costs no model calls until the module wakes it.
+Guards: `executor-start` has no `--wait` flag (it is rejected as unknown); a second `executor-start` within 60 s from the same roster name with no new enqueue (recorded under `<board-dir>/starts/<name>.json`) prints "already idle; stop the turn" and returns `{"taskId":null,"repeat":true}`. An idle executor ends its turn with `[executor] idle` and costs no model calls until the module wakes it.
 
 Admission order for the events below follows the Product Priority Algorithm ([RFC-0005](../../spec/rfcs/RFC-0005-product-priority-algorithm.md)).
 
@@ -4007,6 +4010,10 @@ or `failed` when the request could not be recorded; the module's own result is i
 - **Install tier (OQ-4).** The hierarchy runs on every install tier (user, project, managed). The module records the
   detected tier and, when `$.session.identity()` answers, the identity as an informational field in its start line; it is
   never authority, and enterprise-only gating (organisation allow-lists, managed settings) is accepted rather than worked around.
+  The start line is `role=<r> tier=<user|managed> identity=<...> guards=version>=<floor>,<probed primitives>`.
+- **Module chain (OQ-4).** The module refuses no module. Its `plugin.register` hook logs `module registered name=<n> tier=<t>`
+  for each module the host asks it to judge, which is each one registered after it; modules loaded earlier (built-ins among
+  them) are not seen. Names seen before `session.start` are written after the start line.
 - **Version floor and probe (OQ-5).** At `session.start` the module compares `$.session.version()` with the floor and probes each
   primitive it registers (`prompt.submit`, `command.run`, `session.compact`, `session.measure`, `session.send`; the dispatch
   host needs `clock.every`, `process.run`, `session.send`, `ui.open` and `session.measure`). On a miss it registers nothing and

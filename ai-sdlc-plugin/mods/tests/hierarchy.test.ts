@@ -28,6 +28,7 @@ import {
   ROTATION_KEY,
   hierarchyKey,
   VERSION_FLOOR,
+  PRIMITIVES,
   WRITE_SCRIPT,
   atLeast,
   guard,
@@ -42,6 +43,7 @@ import {
   writeWatchdogReceipt,
 } from '../../hooks/hierarchy/executor.ts';
 import {
+  DISPATCH_PRIMITIVES,
   recordReceivedSender,
   resolveBoardDir,
   writeModuleHealth,
@@ -190,6 +192,7 @@ describe('hierarchy module: gate', () => {
     await s.start();
     await s.start();
     expect([...s.handlers.keys()].sort()).toEqual([
+      'plugin.register',
       'prompt.submit',
       'session.measure',
       'session.receive',
@@ -199,6 +202,40 @@ describe('hierarchy module: gate', () => {
       'ui.render',
     ]);
     expect(logOf(s.kv)[0]).toContain('role=executor tier=managed');
+  });
+
+  it.each([
+    ['executor', PRIMITIVES],
+    ['planner', PRIMITIVES],
+    ['operator-dispatch', DISPATCH_PRIMITIVES],
+  ])('the start line of the %s role names role, tier and guards', async (role, names) => {
+    const s = setup({ role });
+    // The dispatch role probes two primitives the executor never uses.
+    Object.assign(s.$, { clock: { every: vi.fn() }, ui: { open: vi.fn() } });
+    await s.start();
+    expect(logOf(s.kv)[0]).toBe(
+      `[hierarchy] role=${role} tier=user identity=none guards=version>=${VERSION_FLOOR},${names.join(',')}`,
+    );
+  });
+
+  it('logs every registered module name, before and after start, and refuses none', async () => {
+    const s = setup();
+    const register = s.handlers.get('plugin.register');
+    const admit = async () => ({ allow: true });
+    expect(await register(s.$, { name: 'early-mod', tier: 'user' }, admit)).toEqual({
+      allow: true,
+    });
+    await s.start();
+    expect(await register(s.$, { name: 'late-mod', tier: 'managed' }, admit)).toEqual({
+      allow: true,
+    });
+    expect(logOf(s.kv)[0]).toContain('role=executor');
+    expect(logOf(s.kv)).toEqual(
+      expect.arrayContaining([
+        '[hierarchy] module registered name=early-mod tier=user',
+        '[hierarchy] module registered name=late-mod tier=managed',
+      ]),
+    );
   });
 
   it('records a user tier without identity for the planner role', async () => {

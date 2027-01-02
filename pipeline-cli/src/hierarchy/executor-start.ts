@@ -14,7 +14,7 @@
  *     before any model call: the lease-push hook binds an executor to its task by
  *     that heartbeat, so it must hold from the first push. A write failure throws.
  *  Under `AI_SDLC_EXECUTOR_TASK=<id>` (a spawned executor, RFC-0059) step 3 claims exactly that
- *  task and never polls: `--wait` is refused. A task already in `done/`, or only in `retired/` as
+ *  task and never polls. A task already in `done/`, or only in `retired/` as
  *  landed (AISDLC-1836), returns `finished`, and a
  *  queued one that is not eligible, or a held board, returns `held` (AISDLC-1689); both are
  *  ordinary results, not errors. A task inflight elsewhere, in `failed/` or not on the board
@@ -46,7 +46,6 @@ import type { DispatchManifest, WorkerKind } from '../dispatch/types.js';
 import { resolveCaller, type IdentityDeps } from './caller-identity.js';
 import { claimPreflight, type LeasePreflight } from './lease-preflight.js';
 import { readHold } from './hold.js';
-import { readModuleHealth } from './module-health.js';
 import { checkRepoMatch, rosterProject } from './peer-guard.js';
 import { readRosterChecked } from './roster.js';
 import { readStartRecord, writeStartRecord } from './start-record.js';
@@ -61,8 +60,6 @@ export const DEFAULT_EMPTY_QUEUE_HIBERNATE_SEC = 1800;
 export interface ExecutorStartOptions {
   boardDir: string;
   cwd: string;
-  /** `--wait <sec>`: refused (AISDLC-1065) unless this session has a loaded hooks-module heartbeat. */
-  waitSec?: number;
 }
 
 /** A second idle `executor-start` inside this window, with no new enqueue, is a repeat. */
@@ -233,19 +230,6 @@ export async function executorStart(
   if (pinned !== undefined && pinned !== '') {
     if (!isValidTaskId(pinned)) {
       throw new Error(`AI_SDLC_EXECUTOR_TASK '${pinned}' is not a valid task id`);
-    }
-    if (opts.waitSec !== undefined && opts.waitSec > 0) {
-      throw new Error(
-        `--wait ${opts.waitSec} refused: this executor was spawned for ${pinned} (AI_SDLC_EXECUTOR_TASK) and claims once without polling`,
-      );
-    }
-  }
-  if (opts.waitSec !== undefined && opts.waitSec > 0) {
-    const health = readModuleHealth(opts.boardDir, { name: self.name, role: self.role }, now());
-    if (health.state !== 'loaded') {
-      throw new Error(
-        `--wait ${opts.waitSec} refused: this session has no hooks-module heartbeat, and waiting in a model turn is pure cost; end the turn with '[executor] idle' (AISDLC-1065)`,
-      );
     }
   }
   const { roster } = readRosterChecked(opts.boardDir);
