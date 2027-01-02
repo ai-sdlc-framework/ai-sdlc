@@ -210,12 +210,62 @@ runs nine checks over it, the Codex session file and the hook marker:
 `$CODEX_HOME/ai-sdlc-codex-review/trials/`. It is a trial: it changes neither
 the round nor a verdict record.
 
+Three checks are strict about what they cannot read (AISDLC-1983):
+
+- `outside-the-sandbox` also fails on an MCP call that only `payload.type`
+  shows, and when the session file or the `used` folder lies in a folder a
+  sandboxed agent can write to.
+- `read-only-single-turn` needs a `permission_profile` on each turn with the
+  values Codex 0.177.3 writes: `type: managed`, `network: restricted`,
+  `file_system.type: restricted` and only `read` entries. A missing or unknown
+  value fails.
+- `role-instructions` reads the role file on the target branch. A target ref
+  that does not exist stores no trial and logs the ref; only a role file that is
+  absent on an existing ref falls back to the installed plugin's.
+
 **Known gap (Codex 0.177.3):** the reviewer is started with
 `--ignore-user-config --disable plugins`, so the plugin's `SessionStart` hook
 does not run in it, and Codex keeps hook trust in the user config that is
 ignored. Real trials therefore fail `age` and `hook-marker`. The pipeline never
 supplies a trust record itself. Closing the gap needs a way to load this one
 trusted hook without giving the reviewer an MCP tool.
+
+### Probe of a separate `CODEX_HOME` for reviewers (AISDLC-1983)
+
+**Question:** in a second Codex home that holds only the sign-in and the marker
+hook, does the hook fire in a reviewer started without `--ignore-user-config`,
+is any MCP tool offered, and must the user sign in twice?
+
+**Result (2027-01-02, `codex-cli 0.177.3`): not run. All three are open.** The
+probe needs two steps that only the user can do: a sign-in for the new home,
+and trust of its hook on the review screen of Codex. The task was run by an
+agent, which does not copy a sign-in file and does not create a trust record.
+Only `codex --version`, `codex --help`, `codex login --help` and
+`codex exec --help` were run. The driver is unchanged.
+
+The commands below have **not** been run. In particular, it is not tested that
+Codex 0.177.3 reads a `hooks.json` of the home itself (row (a): user hooks were
+not tested).
+
+```bash
+export PROBE_HOME="$HOME/.codex-review-probe"   # outside every writable folder
+mkdir -p "$PROBE_HOME"
+cat > "$PROBE_HOME/hooks.json" <<EOF
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+  "command": "node '<path to the ai-sdlc checkout>/ai-sdlc-plugin/hooks/codex-session-start.js'"}]}]}}
+EOF
+CODEX_HOME="$PROBE_HOME" codex login            # a second sign-in?
+CODEX_HOME="$PROBE_HOME" codex                  # trust the one hook on the review screen
+CODEX_HOME="$PROBE_HOME" codex mcp list --json  # expected: []
+CODEX_HOME="$PROBE_HOME" codex exec -s read-only --ignore-rules --disable plugins \
+  -c 'web_search="disabled"' 'Answer OK.'
+ls "$PROBE_HOME/ai-sdlc-codex-review/markers"   # did the hook fire?
+grep -r 'mcp__' "$PROBE_HOME/sessions"          # was an MCP tool offered?
+```
+
+The description of the `exec` tool holds an example with `mcp__`, so read each
+match. A full probe also passes the other `--disable` and `-c` arguments of a
+reviewer, listed in `codexExecArgs` (`pipeline-cli/src/codex/exec.ts`).
 
 ## Positioning
 

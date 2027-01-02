@@ -156,6 +156,7 @@ function readJson(path: string): Json | null {
 }
 
 interface Session {
+  path: string;
   meta: Json;
   entries: Array<{ type: unknown; payload: Json }>;
   mtimeMs: number;
@@ -193,7 +194,7 @@ function readSession(codexHome: string, id: string): Session | string {
   ) {
     return 'unknown session format: not a `codex exec` session';
   }
-  return { meta, entries, mtimeMs: statSync(path).mtimeMs };
+  return { path, meta, entries, mtimeMs: statSync(path).mtimeMs };
 }
 
 const payloads = (s: Session, type: string, kind?: string): Json[] =>
@@ -221,6 +222,23 @@ function prompts(s: Session): string[] {
 /** Codex's description of its `exec` tool names a made-up MCP tool; no other form is let through. */
 const DOCUMENTED_EXAMPLE = /for example `await tools\.mcp__\w+\(\.\.\.\)`/g;
 
+/**
+ * Whether a turn's permission profile is the one Codex writes for a read-only
+ * `codex exec`. A missing or unknown value is not read-only.
+ */
+function readOnlyProfile(value: unknown): boolean {
+  const profile = obj(value);
+  const files = obj(profile.file_system);
+  const entries = list(files.entries);
+  return (
+    profile.type === 'managed' &&
+    profile.network === 'restricted' &&
+    files.type === 'restricted' &&
+    entries.length > 0 &&
+    entries.every((e) => obj(e).access === 'read')
+  );
+}
+
 /** Why the reviewer may have had an MCP tool, or null. */
 function mcpProblem(s: Session): string | null {
   const offered = payloads(s, 'response_item', 'additional_tools');
@@ -231,6 +249,7 @@ function mcpProblem(s: Session): string | null {
   const called = s.entries.some(
     ({ type, payload }) =>
       (type === 'response_item' && /^mcp/.test(String(payload.namespace ?? payload.name ?? ''))) ||
+      /mcp/i.test(String(payload.type ?? '')) ||
       /mcp/i.test(String(obj(payload.item).type ?? '')),
   );
   return called ? 'the reviewer called an MCP tool' : null;
@@ -321,7 +340,8 @@ export function checkCodexReview(x: CodexReviewExpectation): CodexReviewTrial {
         : 'the prompt does not hold the instructions of the role from main';
     }),
     'outside-the-sandbox': inSession((s) => {
-      for (const path of [x.recordPath, markerPath]) {
+      const { used } = codexProofDirs(x.codexHome);
+      for (const path of [x.recordPath, markerPath, s.path, used]) {
         const root = x.writableRoots.find((r) => isInside(path, r));
         if (root) return `${path} lies in ${root}, which a sandboxed agent can write to`;
       }
@@ -337,11 +357,7 @@ export function checkCodexReview(x: CodexReviewExpectation): CodexReviewTrial {
     'read-only-single-turn': inSession((s) => {
       const turns = payloads(s, 'turn_context');
       const readOnly = turns.every(
-        (t) =>
-          obj(t.sandbox_policy).type === 'read-only' &&
-          list(obj(obj(t.permission_profile).file_system).entries).every(
-            (e) => obj(e).access !== 'write',
-          ),
+        (t) => obj(t.sandbox_policy).type === 'read-only' && readOnlyProfile(t.permission_profile),
       );
       if (turns.length === 0 || !readOnly) return 'the sandbox was not read-only';
       const started = payloads(s, 'event_msg', 'task_started').length;

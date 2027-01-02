@@ -63,6 +63,17 @@ const message = (role: string, text: string, kind: string): Line => ({
   },
 });
 
+/** The profile Codex 0.177.3 writes for a read-only `codex exec`. */
+const profile = (over: Record<string, unknown> = {}, access = 'read') => ({
+  type: 'managed',
+  network: 'restricted',
+  file_system: {
+    type: 'restricted',
+    entries: [{ access, path: { type: 'special', value: { kind: 'root' } } }],
+  },
+  ...over,
+});
+
 function world(): World {
   return {
     record: {
@@ -95,7 +106,7 @@ function world(): World {
         type: 'turn_context',
         payload: {
           sandbox_policy: { type: 'read-only' },
-          permission_profile: { file_system: { entries: [{ access: 'read' }] } },
+          permission_profile: profile(),
         },
       },
       {
@@ -176,6 +187,21 @@ const changes: Array<[CodexProofCheckName, string, (w: World) => void]> = [
     (w) =>
       w.lines.push({ type: 'event_msg', payload: { type: 'x', item: { type: 'McpToolCall' } } }),
   ],
+  [
+    'outside-the-sandbox',
+    'an MCP call that only payload.type shows',
+    (w) => w.lines.push({ type: 'event_msg', payload: { type: 'mcp_tool_call_end' } }),
+  ],
+  [
+    'outside-the-sandbox',
+    'a writable session folder',
+    (w) => w.writableRoots.push(join(codexHome, 'sessions')),
+  ],
+  [
+    'outside-the-sandbox',
+    'a writable used folder',
+    (w) => w.writableRoots.push(codexProofDirs(codexHome).used),
+  ],
   ['age', 'a late last write', (w) => (w.writtenAt = 1 + 30 * 60 + 1)],
   ['age', 'no start marker', (w) => (w.marker = null)],
   [
@@ -186,11 +212,26 @@ const changes: Array<[CodexProofCheckName, string, (w: World) => void]> = [
   [
     'read-only-single-turn',
     'a write entry',
-    (w) =>
-      (line(w, 'turn_context').payload.permission_profile = {
-        file_system: { entries: [{ access: 'write' }] },
-      }),
+    (w) => (line(w, 'turn_context').payload.permission_profile = profile({}, 'write')),
   ],
+  [
+    'read-only-single-turn',
+    'no permission profile',
+    (w) => delete line(w, 'turn_context').payload.permission_profile,
+  ],
+  ...(
+    [
+      ['an unknown profile type', profile({ type: 'disabled' })],
+      ['an unknown network value', profile({ network: 'enabled' })],
+      ['an unknown access value', profile({}, 'append')],
+      ['an unknown file system type', profile({ file_system: { type: 'unrestricted' } })],
+      ['no file system entry', profile({ file_system: { type: 'restricted', entries: [] } })],
+    ] as const
+  ).map(([what, value]): [CodexProofCheckName, string, (w: World) => void] => [
+    'read-only-single-turn',
+    what,
+    (w) => (line(w, 'turn_context').payload.permission_profile = value),
+  ]),
   ['read-only-single-turn', 'two turns', (w) => w.lines.push(line(w, 'event_msg', 'task_started'))],
   [
     'final-answer',
@@ -267,6 +308,43 @@ describe('checkCodexReview', () => {
     expect(failedNames(w)).toContain('new-session');
     w.marker = null;
     expect(failedNames(w)).toEqual(expect.arrayContaining(['new-session', 'hook-marker']));
+  });
+
+  it.each<[string, CodexProofCheckName, string, (w: World) => void]>([
+    [
+      'a forked session',
+      'new-session',
+      'the session was forked',
+      (w) => (line(w, 'session_meta').payload.parent_thread_id = 'beef'),
+    ],
+    [
+      'a resumed session',
+      'new-session',
+      'the session was resumed',
+      (w) => w.lines.push(line(w, 'session_meta')),
+    ],
+    [
+      'a marker that is not of a new session',
+      'new-session',
+      'the hook marker is not of a new session',
+      (w) => (w.marker!.source = 'clear'),
+    ],
+    [
+      'a session file in a writable folder',
+      'outside-the-sandbox',
+      `rollout-x-${ID}.jsonl lies in`,
+      (w) => w.writableRoots.push(join(codexHome, 'sessions')),
+    ],
+    [
+      'a used folder in a writable folder',
+      'outside-the-sandbox',
+      'used lies in',
+      (w) => w.writableRoots.push(codexProofDirs(codexHome).used),
+    ],
+  ])('gives the reason for %s', (_what, name, why, change) => {
+    const w = world();
+    change(w);
+    expect(check(w).checks.find((c) => c.name === name)!.detail).toContain(why);
   });
 
   it.each([

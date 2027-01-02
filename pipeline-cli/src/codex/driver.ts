@@ -202,23 +202,32 @@ function modelOf(run: Run, role: string): string {
 }
 
 /** The plugin's instructions for a role, without frontmatter and Claude Code only text. */
-function instructionsOf(run: Run, role: string): string {
+function instructionsOf(run: Pick<Run, 'ctx'>, role: string): string {
   const file = join(run.ctx.pluginScriptsDir, '..', 'agents', `${role}.md`);
   return roleInstructions(readFileSync(file, 'utf-8'));
 }
 
 /**
  * The instructions of a role on the target branch. A project that does not hold
- * the plugin in its repository has only the installed plugin's.
+ * the plugin in its repository has only the installed plugin's. A target ref
+ * that cannot be read is an error, never a reason to fall back.
  */
-async function mainInstructionsOf(run: Run, role: string): Promise<string> {
+export async function mainInstructionsOf(
+  run: Pick<Run, 'ctx' | 'git' | 'childEnv'>,
+  role: string,
+): Promise<string> {
   const ref = `origin/${resolveTargetBranch(run.ctx.workDir)}`;
-  const shown = await run.git('git', ['show', `${ref}:ai-sdlc-plugin/agents/${role}.md`], {
-    cwd: run.ctx.workDir,
-    env: run.childEnv,
-    allowFailure: true,
-  });
-  return shown.code === 0 ? roleInstructions(shown.stdout) : instructionsOf(run, role);
+  const path = `ai-sdlc-plugin/agents/${role}.md`;
+  const git = (args: string[]) =>
+    run.git('git', args, { cwd: run.ctx.workDir, env: run.childEnv, allowFailure: true });
+  const found = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  if (found.code !== 0) throw new Error(`the target ref ${ref} does not exist`);
+  const listed = await git(['ls-tree', '--full-tree', '--name-only', ref, '--', path]);
+  if (listed.code !== 0) throw new Error(`the target ref ${ref} cannot be read: ${listed.stderr}`);
+  if (!listed.stdout.trim()) return instructionsOf(run, role);
+  const shown = await git(['show', `${ref}:${path}`]);
+  if (shown.code !== 0) throw new Error(`${path} on ${ref} cannot be read: ${shown.stderr}`);
+  return roleInstructions(shown.stdout);
 }
 
 async function startCodex(
