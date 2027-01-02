@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1999
 title: 'fix(pipeline-cli): prove that a Codex reviewer gets no MCP server, and close three small driver gaps'
-status: To Do
+status: Done
 assignee: []
 created_date: '2027-01-01'
 labels:
@@ -45,15 +45,45 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 `docs/operations/codex-execution-path.md` states the result of the reviewer probe for a trusted and an untrusted project, with the Codex version and the commands, or why the probe could not be run.
-- [ ] #2 If a project server reaches a reviewer, a test shows that the run stops or that the server is off; if not, the PR body says that no code was needed.
-- [ ] #3 A failing `codex mcp list` with a secret in stdout gives a stop reason without that secret (test).
-- [ ] #4 When `rollbackStatus` throws, the run is recorded as failed with both reasons (test).
-- [ ] #5 No test in `driver.test.ts` can call `process.kill` with a pid that is not a positive integer.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `docs/operations/codex-execution-path.md` states the result of the reviewer probe for a trusted and an untrusted project, with the Codex version and the commands, or why the probe could not be run.
+- [x] #2 If a project server reaches a reviewer, a test shows that the run stops or that the server is off; if not, the PR body says that no code was needed.
+- [x] #3 A failing `codex mcp list` with a secret in stdout gives a stop reason without that secret (test).
+- [x] #4 When `rollbackStatus` throws, the run is recorded as failed with both reasons (test).
+- [x] #5 No test in `driver.test.ts` can call `process.kill` with a pid that is not a positive integer.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Authority.** RFC-0074. DEC-0692: the planner files a class (a) fix at once after a duplicate check; AISDLC-1923, 1924, 1980 and 1983 do not cover these points.
 - **Source.** The body of PR #4616 ("Open and non-blocking") and the verdict of AISDLC-1981.
 - **Order.** AISDLC-1981 holds the code this task changes. AISDLC-1983 changes the same files, so this task waits for it, and its probe of a reviewer home can answer part of the first point. AISDLC-1923 does not need to wait: its reviews run in Claude Code.
+
+## Final Summary
+
+## Summary
+
+A real probe with codex-cli 0.177.3 showed that a Codex reviewer does not load a project MCP server, trusted or not, so no reviewer check was added. The MCP stop reason no longer copies stdout and redacts stderr, a failed rollback still records the run as failed, and the test can no longer call `process.kill` with an invalid pid.
+
+## Changes
+
+- docs/operations/codex-execution-path.md
+- pipeline-cli/src/codex/driver.test.ts
+- pipeline-cli/src/codex/driver.ts
+- pipeline-cli/src/codex/exec.ts
+
+## Design decisions
+
+AC-2 needed no code, and the PR body says so. The probe used a temporary HOME and CODEX_HOME, no sign-in file and a local mock model server, so no model ran. The project trust record was written by hand into that temporary home only. A real ChatGPT sign-in and a system-wide or managed Codex config were not tested. The real `rollbackStatus` catches its own errors, so the AC-4 test makes it reject through a mock. The task file in the worktree has an uncommitted one-line change that was there before my commit; I left it for the orchestrator's finalize step.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (213 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

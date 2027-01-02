@@ -614,8 +614,14 @@ export async function runCodexTask(options: CodexDriverOptions): Promise<Instruc
   }
   const abort = async (reason: string): Promise<StopInstruction> => {
     const state = readState(ctx.statePath)!;
-    await rollbackStatus(ctx, state);
-    return failRun(ctx, state, 'aborted', reason);
+    let why = reason;
+    try {
+      await rollbackStatus(ctx, state);
+    } catch (err) {
+      const failure = err instanceof Error ? err.message : String(err);
+      why = `${reason}; the task status could not be rolled back: ${failure}`;
+    }
+    return failRun(ctx, state, 'aborted', why);
   };
   const cap = options.maxInstructions ?? MAX_INSTRUCTIONS;
   let result: string | undefined;

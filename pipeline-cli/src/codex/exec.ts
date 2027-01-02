@@ -9,6 +9,8 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { redactSecrets } from '@ai-sdlc/reference';
+
 export interface ProcessResult {
   code: number | null;
   stdout: string;
@@ -133,6 +135,8 @@ function codexOverrides(role: string, mcpServers: readonly string[] = []): strin
       : []),
   ];
   // A reviewer loads no user configuration and no plugin, so it has no MCP tool at all.
+  // The trust record of the project is user configuration too, so Codex does not load the
+  // project's `.codex/config.toml` either (probe: docs/operations/codex-execution-path.md).
   const disabled = writes ? DISABLED_FEATURES : [...DISABLED_FEATURES, 'plugins'];
   return [...disabled.flatMap((f) => ['--disable', f]), ...config.flatMap((c) => ['-c', c])];
 }
@@ -184,9 +188,11 @@ export async function mcpProblem(
     list = null;
   }
   if (res.code !== 0 || !Array.isArray(list)) {
+    // Never stdout: it can hold env values and headers of a configured server.
+    const detail = redactSecrets(res.stderr).trim().slice(-600);
     return (
-      `the MCP servers of the developer cannot be read from \`codex mcp list\` (${res.code}): ` +
-      (res.stderr || res.stdout).trim().slice(-600)
+      `the MCP servers of the developer cannot be read from \`codex mcp list\` (${res.code})` +
+      (detail ? `: ${detail}` : '')
     );
   }
   const enabled = (list as Array<{ name?: unknown; enabled?: unknown } | null>)

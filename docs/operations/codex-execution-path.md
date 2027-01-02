@@ -195,8 +195,72 @@ enabled = false
 `codex plugin add` under another marketplace name than `ai-sdlc-codex` also
 leaves the ai-sdlc server on, and the run stops until it is switched off.
 
-Reviewers load no user configuration and no plugin. The one call of the
-preflight that the guards must deny is started without these switches.
+Reviewers load no user configuration and no plugin, and need no such list: they
+get no server of the project either (probe below). The one call of the preflight
+that the guards must deny is started without these switches.
+
+A list that cannot be read is reported with its exit code and its redacted
+stderr. Its stdout is never copied, because it can hold env values and headers of
+a server.
+
+### Probe of a project MCP server and a reviewer (AISDLC-1999)
+
+**Question:** does `codex exec` with the arguments of a reviewer start a server
+from the `.codex/config.toml` of the project?
+
+**Result (2027-01-02, `codex-cli 0.177.3`): no, in a trusted and in an untrusted
+project.** No reviewer check is needed. `--ignore-user-config` also drops the
+trust record, which lives in the user config, so Codex does not load the project
+file.
+
+| Project | Reviewer arguments | Without `--ignore-user-config` (control) | `codex mcp list --json --disable plugins` |
+|---|---|---|---|
+| Trusted | server not started, no tool in the model request | server started, tool in the model request | server listed, enabled |
+| Untrusted | server not started, no tool | server not started, no tool | `[]` |
+
+A plain repository and a linked worktree (trust on the main checkout) gave the
+same results. `codex mcp list` has no `--ignore-user-config`, so it cannot answer
+for a reviewer.
+
+How it was tested: a temporary `HOME` and `CODEX_HOME`, no sign-in file and no
+paid plan. A local server answered as a custom model provider, so no model ran.
+The trust record was a line written by hand into the temporary home:
+
+```toml
+[projects."<scratch repo>"]
+trust_level = "trusted"
+```
+
+The project file named a small server that writes a marker file when it starts:
+
+```toml
+[mcp_servers.probe]
+command = "<node>"
+args = ["<probe server>.js", "<marker file>"]
+```
+
+The reviewer command is the output of `codexExecArgs` for `code-reviewer`, with
+the local provider added:
+
+```bash
+codex exec --json --color never -s read-only -m gpt-6.2-sol -C <worktree> \
+  --ignore-user-config --ignore-rules \
+  --disable apps --disable browser_use --disable computer_use \
+  --disable image_generation --disable multi_agent --disable multi_agent_v2 \
+  --disable plugins \
+  -c 'approval_policy="never"' -c 'model_provider="openai"' \
+  -c 'forced_login_method="chatgpt"' -c 'web_search="disabled"' \
+  --output-schema <schema file> -o <answer file> \
+  -c 'model_providers.mock.name="mock"' \
+  -c 'model_providers.mock.base_url="http://127.0.0.1:<port>/v1"' \
+  -c 'model_providers.mock.wire_api="responses"' \
+  -c 'model_providers.mock.requires_openai_auth=false' \
+  -c 'model_provider="mock"' -
+```
+
+Not tested: a real ChatGPT sign-in, and a system-wide or managed Codex config.
+Run the probe again before the reviewer arguments change or a newer Codex version
+is trusted with them.
 
 ### Review proof trial (AISDLC-1921)
 

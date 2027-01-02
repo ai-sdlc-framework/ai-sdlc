@@ -31,7 +31,7 @@ import {
   writeDemoTaskFile,
   type Harness,
 } from '../__test-helpers/next-step-fixtures.js';
-import { readState, type NextStepDeps } from '../next-step/next-step.js';
+import { readState, rollbackStatus, type NextStepDeps } from '../next-step/next-step.js';
 import { bootstrapPromptFor } from '../next-step/review-prepare.js';
 import type { ReviewRoundState, SpawnedReviewer } from '../next-step/types.js';
 import { blockedChanges, commitDeveloperWork, outsidePaths, readGitPointer } from './commit.js';
@@ -47,6 +47,12 @@ import { codexExecArgs, runProcess, sessionModels, userMcpServers } from './exec
 import { defaultRunner } from '../runtime/exec.js';
 import { WORKFLOW_PATH } from '../workflow/digest.js';
 import { buildExecuteGraph, renderYaml } from '../workflow/graph.js';
+
+// The real function, which one test makes fail.
+vi.mock('../next-step/next-step.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../next-step/next-step.js')>();
+  return { ...actual, rollbackStatus: vi.fn(actual.rollbackStatus) };
+});
 
 const REPO = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const TABLE = readFileSync(join(REPO, '.ai-sdlc', 'model-routing.yaml'), 'utf-8');
@@ -85,6 +91,7 @@ if (bin === 'claude') {
   }
 } else if (args[0] === 'mcp') {
   out(cfg.mcp ?? []);
+  process.stderr.write(cfg.mcpStderr || '');
   process.exitCode = cfg.mcpExit || 0;
 } else if (args[0] === '--version') out('codex-cli 0.177.3\\n');
 else if (args[0] === 'login') {
@@ -977,6 +984,27 @@ describe('MCP servers of the developer', () => {
     expect(agents()).toEqual([]);
   });
 
+  itStub('leaves stdout out of the stop reason and redacts stderr', async () => {
+    const inStdout = 'plain-value-of-a-server-env';
+    const inStderr = `ghp_${'a1B2'.repeat(9)}`;
+    Object.assign(cfg, {
+      mcpExit: 1,
+      mcp: `{"env": {"TOKEN": "${inStdout}"}}`,
+      mcpStderr: `bad config near ${inStderr}\n`,
+    });
+    const out = reason(await run());
+    expect(out).toContain('(1): bad config near ');
+    expect(out).not.toContain(inStdout);
+    expect(out).not.toContain(inStderr);
+  });
+
+  itStub('names only the exit code when stderr is empty', async () => {
+    cfg.mcp = 'plain-value-of-a-server-env';
+    expect(reason(await run())).toBe(
+      'the MCP servers of the developer cannot be read from `codex mcp list` (0)',
+    );
+  });
+
   itStub('asks Codex for the list with the arguments of the developer', async () => {
     mkdirSync(env.CODEX_HOME!, { recursive: true });
     writeFileSync(join(env.CODEX_HOME!, 'config.toml'), '[mcp_servers.backlog]\n');
@@ -1036,6 +1064,18 @@ describe('the end of a run', () => {
     expect(readState(h.ctx.statePath)!.phase).toBe('aborted');
   });
 
+  itStub('records the run as failed when the rollback fails too', async () => {
+    vi.mocked(rollbackStatus).mockRejectedValueOnce(new Error('disk full'));
+    const out = await run({ maxInstructions: 1 });
+    const both =
+      'the run did not end after 1 instructions; the task status could not be rolled back: disk full';
+    expect(reason(out)).toBe(both);
+    expect(readState(h.ctx.statePath)).toMatchObject({
+      phase: 'aborted',
+      result: { reason: both },
+    });
+  });
+
   itStub('follows the workflow document of the base branch', async () => {
     baseWorkflow = renderYaml(buildExecuteGraph());
     expect(await run()).toMatchObject({ action: 'done', outcome: 'approved', prUrl: PR });
@@ -1092,7 +1132,12 @@ describe('the time limit of a child', () => {
       timeoutMs: 1500,
       graceMs: 3000,
     });
-    return { out, ms: Date.now() - began, pid: Number(out.stdout) };
+    const pid = Number(out.stdout);
+    // `kill(0)` and negative pids signal a whole process group, the test runner's included.
+    if (!Number.isInteger(pid) || pid <= 0) {
+      throw new Error(`the child printed no pid of a grandchild: ${JSON.stringify(out.stdout)}`);
+    }
+    return { out, ms: Date.now() - began, pid };
   };
 
   it('ends a grandchild that holds stdout', async () => {
