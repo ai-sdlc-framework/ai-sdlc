@@ -79,10 +79,16 @@ function putLedger(id: string, text: string): void {
 beforeAll(async () => {
   fx = createFixture();
   mkdirSync(path.join(fx.root, 'backlog', 'tasks'), { recursive: true });
-  writeFileSync(
-    path.join(fx.root, 'backlog', 'tasks', 'AISDLC-20 - task.md'),
-    "---\nid: AISDLC-20\ntitle: 'A held task'\n---\n",
-  );
+  // A queued task whose task file cannot be read is held (AISDLC-1982), so each one has a file.
+  for (const [id, title] of [
+    ['AISDLC-20', 'A held task'],
+    ['AISDLC-21', 'A free task'],
+  ]) {
+    writeFileSync(
+      path.join(fx.root, 'backlog', 'tasks', `${id} - task.md`),
+      `---\nid: ${id}\ntitle: '${title}'\n---\n`,
+    );
+  }
   service = await startControlService({
     projectRoot: fx.root,
     port: 0,
