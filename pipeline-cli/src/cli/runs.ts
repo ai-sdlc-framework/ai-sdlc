@@ -1,5 +1,5 @@
 /**
- * `cli-runs` (RFC-0072, AISDLC-1901, AISDLC-1903). Read only.
+ * `cli-runs` (RFC-0072, AISDLC-1901, AISDLC-1903, AISDLC-1907). Read only.
  *
  *   cli-runs list [--task <id>] [--since 7d] [--canary] [--json]
  *   cli-runs show <run> [--json]
@@ -28,6 +28,13 @@ import {
   type ToolCall,
   type TranscriptPage,
 } from '../runs/transcript.js';
+import {
+  formatTotals,
+  readRunTokens,
+  sumTotals,
+  TOKENS_NOT_RECORDED,
+  type TokenTotals,
+} from '../runs/tokens.js';
 import { allRuns, inflightRunIds, runWindow, toRow, type RunRow } from '../runs/view.js';
 import { mainCheckout, parseSince } from './logs.js';
 
@@ -110,6 +117,10 @@ function formatRow(r: RunRow): string {
   ].join('  ');
 }
 
+function formatTokens(tokens: TokenTotals | typeof TOKENS_NOT_RECORDED): string {
+  return `tokens ${typeof tokens === 'string' ? tokens : formatTotals(tokens)}`;
+}
+
 function formatLive(live: RunLive): string[] {
   const last = live.last;
   return [
@@ -153,7 +164,7 @@ function formatCall(call: ToolCall): string[] {
   ];
 }
 
-export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
+export async function runRuns(argv: readonly string[], deps: RunsDeps = {}): Promise<number> {
   const out = deps.out ?? ((l: string) => process.stdout.write(`${l}\n`));
   const err = deps.err ?? ((l: string) => process.stderr.write(`${l}\n`));
   const env = deps.env ?? process.env;
@@ -189,6 +200,8 @@ export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
 
   const reader = { env, ...(deps.home ? { home: deps.home } : {}) };
   const runs = allRuns(runsDir);
+  const usageDir =
+    env.AI_SDLC_USAGE_DIR || (deps.home ? path.join(deps.home, '.ai-sdlc', 'usage') : undefined);
 
   if (args.command === 'list') {
     const { recordedSince, selected } = selectRuns(runs, repoIdFor(projectRoot), {
@@ -197,11 +210,44 @@ export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
       sinceMs,
     });
     const inflight = inflightRunIds(boardDir);
-    const rows = selected.map(({ run, attempt }) => toRow(run, attempt, inflight, reader));
-    print({ ...(recordedSince ? { recordedSince } : {}), runs: rows }, () => [
-      recordedSince ? `runs recorded since ${recordedSince}` : 'no run recorded yet',
-      ...rows.map(formatRow),
-    ]);
+    const tokens = await readRunTokens(
+      selected.map(({ run }) => run),
+      runs,
+      usageDir,
+    );
+    const rows = selected.map(({ run, attempt }) => ({
+      ...toRow(run, attempt, inflight, reader),
+      tokens: tokens.get(run.runId)?.total ?? TOKENS_NOT_RECORDED,
+    }));
+    const task = args.values.get('--task');
+    const recorded = [...tokens.values()].map((t) => t.total);
+    const taskTokens =
+      task === undefined || rows.length === 0
+        ? undefined
+        : {
+            total: recorded.length ? sumTotals(recorded) : TOKENS_NOT_RECORDED,
+            attempts: rows.length,
+            attemptsNotRecorded: rows.length - recorded.length,
+          };
+    print(
+      {
+        ...(recordedSince ? { recordedSince } : {}),
+        runs: rows,
+        ...(taskTokens && { taskTokens }),
+      },
+      () => [
+        recordedSince ? `runs recorded since ${recordedSince}` : 'no run recorded yet',
+        ...rows.map((r) => `${formatRow(r)}  ${formatTokens(r.tokens)}`),
+        ...(taskTokens
+          ? [
+              `all ${taskTokens.attempts} listed attempts  ${formatTokens(taskTokens.total)}` +
+                (taskTokens.attemptsNotRecorded
+                  ? `  (${taskTokens.attemptsNotRecorded} not recorded)`
+                  : ''),
+            ]
+          : []),
+      ],
+    );
     return 0;
   }
 
@@ -216,9 +262,19 @@ export function runRuns(argv: readonly string[], deps: RunsDeps = {}): number {
       root: projectRoot,
       boardDir,
     });
-    print(detail, () => [
+    const tokens = (await readRunTokens([run], runs, usageDir)).get(run.runId);
+    const shown = {
+      ...detail,
+      tokens: tokens?.total ?? TOKENS_NOT_RECORDED,
+      tokensByAgentType: tokens?.byAgentType ?? {},
+    };
+    print(shown, () => [
       formatRow(detail),
       ...detail.agentList.map((a) => `  ${a.agentType}  ${a.agentId}`),
+      formatTokens(shown.tokens),
+      ...Object.entries(shown.tokensByAgentType).map(
+        ([type, t]) => `  ${clean(type)}  ${formatTotals(t)}`,
+      ),
       ...(detail.live ? formatLive(detail.live) : []),
     ]);
     return 0;

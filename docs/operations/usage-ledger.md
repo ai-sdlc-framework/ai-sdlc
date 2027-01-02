@@ -263,6 +263,27 @@ jit      2026-09-10T00:00:00Z  1,100 (1)  1,900 (1)   RAISED NET TOKENS
 
 ---
 
+## Tokens per run and per agent type
+
+A run is one claim of one task ([RFC-0072](../../spec/rfcs/RFC-0072-agent-run-history.md)). `cli-runs` joins ledger rows to the run record each time it is asked; the ledger and its records are not changed, and it does not ingest, so run `cli-usage ingest` first for current figures.
+
+```bash
+node pipeline-cli/bin/cli-runs.mjs show <run>              # total of the run and per agent type
+node pipeline-cli/bin/cli-runs.mjs list --task AISDLC-123  # total per attempt and for the task
+```
+
+Both take `--json`. The figures are token counts per class (input, 5-minute cache write, 1-hour cache write, cache read, output, and their sum). No amount of money is printed.
+
+How a row finds its run:
+
+- A subagent row goes to the run that recorded its agent id.
+- Any other row, and a subagent row whose agent id no run recorded, goes to the run of its session id.
+- A session or agent that served more than one run is split by the claim times: a row goes to the latest claim at or before its time, and rows from before the first claim go to that first run. No row counts twice.
+
+The agent type is the one in the run record, else the agent role of the ledger row, so the agent types always add up to the total of the run. The task total of `list` covers the attempts listed (`--since` narrows them). Only the ledger months the runs cover are read.
+
+A run with no ledger row shows `not recorded`, never zero. This happens when nothing was ingested yet, when the run has no recorded session or subagent, or when the harness writes no rows under that session id.
+
 ## Weighted units
 
 The provider reports plan consumption as a percentage of a window and publishes no conversion from tokens. Reports therefore weigh each call in units. One input token of the reference model is one unit; every other token class and model is weighed against it using the price history in force. Cache reads weigh far less than output, and a larger model weighs more than a smaller one.

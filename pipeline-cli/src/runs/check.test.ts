@@ -100,7 +100,7 @@ describe('cli-runs check', () => {
     ]);
   });
 
-  it('prints text or JSON, and refuses bad arguments', () => {
+  it('prints text or JSON, and refuses bad arguments', async () => {
     seed();
     const lines: string[] = [];
     const deps = {
@@ -110,12 +110,12 @@ describe('cli-runs check', () => {
       out: (l: string) => lines.push(l),
       err: (l: string) => lines.push(l),
     };
-    expect(runRuns(['check'], deps)).toBe(0);
+    expect(await runRuns(['check'], deps)).toBe(0);
     expect(lines.join('\n')).toContain('finished verdicts with no run: 2 of 4');
     expect(lines.join('\n')).toContain('runs with no session: 1 of 2');
     expect(lines.join('\n')).toContain('1 of 2 (50%)');
     lines.length = 0;
-    expect(runRuns(['check', '--since', '1d', '--board-dir', board, '--json'], deps)).toBe(0);
+    expect(await runRuns(['check', '--since', '1d', '--board-dir', board, '--json'], deps)).toBe(0);
     expect(JSON.parse(lines[0]!)).toMatchObject({ verdicts: 0, runs: 0 });
     for (const argv of [
       [],
@@ -124,7 +124,7 @@ describe('cli-runs check', () => {
       ['check', '--since'],
       ['check', '--since', 'z'],
     ]) {
-      expect(runRuns(argv, deps)).toBe(1);
+      expect(await runRuns(argv, deps)).toBe(1);
     }
   });
 
