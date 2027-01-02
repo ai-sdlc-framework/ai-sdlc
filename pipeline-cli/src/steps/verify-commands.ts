@@ -8,8 +8,16 @@
  * @module steps/verify-commands
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join, matchesGlob, relative } from 'node:path';
+import { load as loadYaml } from 'js-yaml';
 import { reviewsLedgerRelativePath } from '../attestation/reviews-ledger.js';
 import { now } from '../clock.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
@@ -260,6 +268,43 @@ function owningPackageDir(cwd: string, file: string): string {
   return dir;
 }
 
+/**
+ * Whether a directory is a member per `pnpm-workspace.yaml`. Without a readable `packages` list
+ * every directory with a `package.json` counts, so a miss in pnpm's answer is never ignored.
+ */
+function workspaceMembership(cwd: string): (dir: string) => boolean {
+  let patterns: string[] = [];
+  try {
+    const doc = loadYaml(readFileSync(join(cwd, 'pnpm-workspace.yaml'), 'utf8')) as {
+      packages?: unknown;
+    } | null;
+    if (Array.isArray(doc?.packages)) {
+      patterns = doc.packages.filter((p): p is string => typeof p === 'string');
+    }
+  } catch {
+    // unreadable: strict
+  }
+  if (patterns.length === 0) return () => true;
+  const clean = (p: string) => p.replace(/^\.\//, '').replace(/\/$/, '');
+  const include = patterns.filter((p) => !p.startsWith('!')).map(clean);
+  const exclude = patterns.filter((p) => p.startsWith('!')).map((p) => clean(p.slice(1)));
+  return (dir) =>
+    include.some((p) => matchesGlob(dir, p)) && !exclude.some((p) => matchesGlob(dir, p));
+}
+
+/** Workspace packages (not the root) that own a changed file; Markdown selects no package. */
+function changedMembers(cwd: string, files: readonly string[]): string[] {
+  const isMember = workspaceMembership(cwd);
+  const out = new Set<string>();
+  for (const file of files) {
+    if (file.endsWith('.md')) continue;
+    let dir = owningPackageDir(cwd, file);
+    while (dir !== '.' && !isMember(dir)) dir = owningPackageDir(cwd, dir);
+    if (dir !== '.') out.add(dir);
+  }
+  return [...out].sort();
+}
+
 /** Git that never throws: a spawn failure reads as a non-zero exit. */
 function quietGit(runner: Runner, cwd: string) {
   return (args: string[]) =>
@@ -320,17 +365,11 @@ export async function firstRoundScope(
   const files = await changedFiles(runner, cwd, base, ledger);
   if (!files) return undefined;
   if (!manual && (files.length === 0 || files.some((f) => forcesFull(cwd, f)))) return undefined;
-  const affected = await pnpmAffected(runner, cwd, base);
-  if (!affected) return undefined;
-  const owned = manual
-    ? files
-        .filter((f) => !f.endsWith('.md'))
-        .map((f) => ({ file: f, pkg: owningPackageDir(cwd, f) }))
-        .filter((o) => o.pkg !== '.')
-    : [];
-  // pnpm does not see untracked files, so the owners are added by hand.
-  const packages = [...new Set([...affected, ...owned.map((o) => o.pkg)])].sort();
-  const whole = new Set(owned.filter((o) => PACKAGE_CONFIG.test(o.file)).map((o) => o.pkg));
+  const packages = await pnpmAffected(runner, cwd, files);
+  if (!packages) return undefined;
+  const whole = new Set(
+    manual ? files.filter((f) => PACKAGE_CONFIG.test(f)).map((f) => owningPackageDir(cwd, f)) : [],
+  );
   const allRootChecks =
     manual && files.some((f) => owningPackageDir(cwd, f) === '.' && forcesFull(cwd, f));
   const related: Record<string, string[]> = {};
@@ -344,15 +383,30 @@ export async function firstRoundScope(
   return { packages, related, base, ...(allRootChecks ? { allRootChecks } : {}) };
 }
 
+/**
+ * The packages owning `files` plus their dependents. pnpm gets the directories, not a git ref:
+ * its `[<ref>]` filter resolves the changed paths against the main checkout when run in a
+ * worktree and returns nothing with exit 0 (AISDLC-2004). `undefined` on a pnpm failure or when
+ * a changed package is missing from the answer.
+ */
 async function pnpmAffected(
   runner: Runner,
   cwd: string,
-  ref: string,
+  files: readonly string[],
 ): Promise<string[] | undefined> {
+  const changed = changedMembers(cwd, files);
+  if (changed.length === 0) return [];
   try {
     const r = await runner(
       'pnpm',
-      ['ls', '-r', '--depth', '-1', '--json', '--filter', `...[${ref}]`],
+      [
+        'ls',
+        '-r',
+        '--depth',
+        '-1',
+        '--json',
+        ...changed.flatMap((d) => ['--filter', `...{./${d}}`]),
+      ],
       {
         cwd,
         allowFailure: true,
@@ -362,12 +416,15 @@ async function pnpmAffected(
     if (r.code !== 0) return undefined;
     const parsed: unknown = JSON.parse(r.stdout);
     if (!Array.isArray(parsed)) return undefined;
-    return parsed
+    const real = (p: string) => (existsSync(p) ? realpathSync(p) : p);
+    const root = real(cwd);
+    const found = parsed
       .map((x) => (x as { path?: unknown }).path)
       .filter((x): x is string => typeof x === 'string')
-      .map((x) => relative(cwd, x))
+      .map((x) => relative(root, real(x)))
       .filter((x) => x !== '' && !x.startsWith('..'))
       .sort();
+    return changed.every((d) => found.includes(d)) ? found : undefined;
   } catch {
     return undefined;
   }
@@ -444,8 +501,7 @@ async function laterRoundScope(
     return everything();
   const files = await changedFiles(runner, cwd, rec.headSha, ledger);
   if (!files || files.some((f) => forcesFull(cwd, f))) return everything();
-  if (files.length === 0) return { packages: [] };
-  const packages = await pnpmAffected(runner, cwd, rec.headSha);
+  const packages = await pnpmAffected(runner, cwd, files);
   return packages ? { packages } : everything();
 }
 

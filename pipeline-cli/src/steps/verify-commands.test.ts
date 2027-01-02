@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { makeGitEnv } from '../__test-helpers/git-env.js';
+import { defaultRunner } from '../runtime/exec.js';
 import { HIERARCHY_SESSION_ENV_VARS } from '../hierarchy/session-env.js';
 import { acquireVerifySlot, listVerifySlots } from '../runtime/verify-slots.js';
 import { FakeRunner, fail, ok } from '../__test-helpers/fake-runner.js';
@@ -617,7 +620,10 @@ describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
       'pnpm lint',
       'pnpm format:check',
     ]);
-    expect(m.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain(`...[head1]`);
+    expect(m.fr.calls.find((c) => c.command === 'git' && c.args[0] === 'diff')?.args).toContain(
+      'head1',
+    );
+    expect(m.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain('...{./pipeline-cli}');
     rmSync(m.dir, { recursive: true, force: true });
   });
 
@@ -707,7 +713,7 @@ describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
     const cmds = shellCmds(m.fr);
     expect(cmds.join('\n')).toContain(gateCommand('mb1'));
     expect(cmds.join('\n')).toContain('vitest related --run');
-    expect(m.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain('...[mb1]');
+    expect(m.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain('...{./pipeline-cli}');
     rmSync(m.dir, { recursive: true, force: true });
   });
 
@@ -817,7 +823,7 @@ describe('first round runs only affected tests (AISDLC-1377, DEC-0423)', () => {
     );
     expect(cmds.some((c) => c === 'pnpm --filter ./pipeline-cli test:coverage')).toBe(false);
     expect(cmds.some((c) => c.includes(gateCommand('mb1')))).toBe(true);
-    expect(m.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain('...[mb1]');
+    expect(m.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain('...{./pipeline-cli}');
     rmSync(m.dir, { recursive: true, force: true });
   });
 
@@ -871,5 +877,123 @@ describe('first round runs only affected tests (AISDLC-1377, DEC-0423)', () => {
     } finally {
       delete process.env['AI_SDLC_VERIFY_FULL'];
     }
+  });
+});
+
+describe('affected scope in a task worktree (AISDLC-2004)', () => {
+  beforeEach(() => {
+    vi.stubEnv('AI_SDLC_VERIFY_FULL', '');
+  });
+  const dirs: string[] = [];
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    for (const d of dirs.splice(0)) removeFixtureDir(d);
+  });
+
+  const put = (root: string, file: string, text: string) => {
+    mkdirSync(join(root, file, '..'), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+
+  /** A real repository with a pnpm workspace (b depends on a) and a worktree inside it. */
+  const repo = () => {
+    const main = mkdtempSync(join(tmpdir(), 'verify-worktree-'));
+    dirs.push(main);
+    const git = (cwd: string, ...args: string[]) =>
+      execFileSync('git', args, { cwd, env: makeGitEnv(), encoding: 'utf8' }).trim();
+    put(main, '.gitignore', '.worktrees/\n');
+    put(main, 'package.json', '{"name":"root","private":true}');
+    put(main, 'pnpm-workspace.yaml', 'packages:\n  - a\n  - b\n  - c\n');
+    put(main, 'a/package.json', '{"name":"a","version":"1.0.0"}');
+    put(
+      main,
+      'b/package.json',
+      '{"name":"b","version":"1.0.0","dependencies":{"a":"workspace:*"}}',
+    );
+    put(main, 'c/package.json', '{"name":"c","version":"1.0.0"}');
+    put(main, 'scripts/list-coverage-packages.mjs', "console.log('[]');\n");
+    git(main, 'init', '-b', 'main');
+    git(main, 'add', '-A');
+    git(main, 'commit', '-m', 'base');
+    git(main, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const cwd = join(main, '.worktrees', 't');
+    git(main, 'worktree', 'add', '-b', 'task', cwd);
+    const commit = (file: string) => {
+      put(cwd, file, 'x\n');
+      git(cwd, 'add', '-A');
+      git(cwd, 'commit', '-m', file);
+    };
+    const verify = (narrowFrom?: string) =>
+      runVerifyCommands({
+        commands: ['pnpm test'],
+        cwd,
+        // git, pnpm and node are real; only the verify commands themselves are not run
+        runner: (c, a, o) =>
+          c === 'sh'
+            ? Promise.resolve({ stdout: '', stderr: '', code: 0 })
+            : defaultRunner(c, a, o),
+        slotsRoot: main,
+        ...(narrowFrom ? { narrowFrom } : {}),
+      });
+    return { main, cwd, git, commit, verify };
+  };
+
+  it('puts the changed package and its dependent in the first round scope', async () => {
+    const m = repo();
+    m.commit('a/src/x.ts');
+    const r = await m.verify();
+    expect(r.scope).toBe('affected');
+    expect(r.scopePackages).toEqual(['a', 'b']);
+  });
+
+  it('does the same in a later round after a clean pass', async () => {
+    const m = repo();
+    const record = join(m.main, 'record.json');
+    writeFileSync(
+      record,
+      JSON.stringify({ ok: true, clean: true, headSha: m.git(m.cwd, 'rev-parse', 'HEAD') }),
+    );
+    m.commit('a/src/x.ts');
+    const r = await m.verify(record);
+    expect(r.scope).toBe('affected');
+    expect(r.scopePackages).toEqual(['a', 'b']);
+  });
+
+  it('selects no package for a change of only Markdown files', async () => {
+    const m = repo();
+    m.commit('a/README.md');
+    const r = await m.verify();
+    expect(r.scope).toBe('affected');
+    expect(r.scopePackages).toEqual([]);
+  });
+
+  it.each([
+    ['nothing', []],
+    ['only another package', ['b']],
+  ])('runs everything when pnpm returns %s for a changed package', async (_n, returned) => {
+    const m = repo();
+    m.commit('a/src/x.ts');
+    const scope = await firstRoundScope(
+      (c, a, o) =>
+        c === 'pnpm'
+          ? Promise.resolve({
+              stdout: JSON.stringify(returned.map((p) => ({ path: join(m.cwd, p) }))),
+              stderr: '',
+              code: 0,
+            })
+          : defaultRunner(c, a, o),
+      m.cwd,
+      [],
+    );
+    expect(scope).toBeUndefined();
+  });
+
+  it('maps a package.json outside the workspace to its owning member', async () => {
+    const m = repo();
+    put(m.cwd, 'tools/package.json', '{"name":"tools"}');
+    put(m.cwd, 'c/fixtures/f/package.json', '{"name":"f"}');
+    put(m.cwd, 'scripts/x.mjs', '');
+    const scope = await firstRoundScope(defaultRunner, m.cwd, [], undefined, true);
+    expect(scope?.packages).toEqual(['c']);
   });
 });
