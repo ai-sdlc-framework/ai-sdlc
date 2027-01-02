@@ -289,7 +289,7 @@ const f1 = (n: number | null): string => (n === null ? '-' : `${Math.round(n * 1
 export function renderFlowText(r: FlowReport): string {
   const ratio = r.landingRatio.perDay.map((x) => (x === null ? '-' : x.toFixed(2))).join(' / ');
   const b = r.timeBlocked.hours;
-  const window = r.timeToLand.since ? `PRs opened since ${r.timeToLand.since}` : '7d';
+  const window = r.timeToLand.since ? `7d, of PRs opened since ${r.timeToLand.since}` : '7d';
   return (
     [
       `time-to-land (${window}, n=${r.timeToLand.count}): p50 ${f1(r.timeToLand.p50Hours)}h, p90 ${f1(r.timeToLand.p90Hours)}h`,

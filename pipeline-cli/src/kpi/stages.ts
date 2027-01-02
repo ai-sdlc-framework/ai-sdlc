@@ -43,22 +43,35 @@ const FAILED_RE = /^(FAILURE|TIMED_OUT|STARTUP_FAILURE|ERROR)$/;
 
 export type Gate = 'failed' | 'passed';
 
+type RollupRow = {
+  name?: string;
+  context?: string;
+  status?: string;
+  conclusion?: string;
+  state?: string;
+  startedAt?: string | null;
+  completedAt?: string | null;
+};
+
+/** When a row started, else when it completed; undefined without one (`0001-01-01` is unset). */
+function rowTime(c: RollupRow): number | undefined {
+  return [c.startedAt, c.completedAt].map((v) => Date.parse(v ?? '')).find((t) => t > 0);
+}
+
+/** The newest row, or all of them when one carries no time. */
+function newest(rows: RollupRow[]): RollupRow[] {
+  if (rows.length < 2 || rows.some((c) => rowTime(c) === undefined)) return rows;
+  return [rows.reduce((a, b) => (rowTime(b)! > rowTime(a)! ? b : a))];
+}
+
 /**
- * The gate of a snapshot's check rollup: the `ai-sdlc/pr-ready` rows, or every check where there
- * is none. Undefined while a row is still running or nothing was reported.
+ * The gate of a snapshot's check rollup: the newest `ai-sdlc/pr-ready` row, or every check where
+ * there is none. Undefined while a row is still running or nothing was reported.
  */
 export function gateOf(rollup: unknown): Gate | undefined {
-  const all = Array.isArray(rollup)
-    ? (rollup as {
-        name?: string;
-        context?: string;
-        status?: string;
-        conclusion?: string;
-        state?: string;
-      }[])
-    : [];
+  const all = Array.isArray(rollup) ? (rollup as RollupRow[]) : [];
   const ready = all.filter((c) => (c.name ?? c.context) === ROLLUP_CHECK);
-  const rows = ready.length ? ready : all;
+  const rows = ready.length ? newest(ready) : all;
   const pending = rows.some(
     (c) =>
       (c.status !== undefined && c.status !== 'COMPLETED') ||

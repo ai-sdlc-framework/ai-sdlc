@@ -34,9 +34,9 @@ Where two records overlap, a verify wait outranks work, and work outranks nobody
 
 **Which PRs the stages cover.** Only landed PRs with a stage record; the output counts the others (`noRecord`), and they change no share. The time-to-land percentiles count every landed PR.
 
-**Failed gate.** A failed `ai-sdlc/pr-ready` check with no run of it still going; a repository without that check uses all its checks. Two ready snapshots more than 30 minutes apart count as ready until merged.
+**Failed gate.** The newest `ai-sdlc/pr-ready` row of the head failed and is not still going (without row times, any failed row and none going); a repository without that check uses all its checks. Two ready snapshots more than 30 minutes apart count as ready until merged.
 
-**Window.** The tick reads the newest 300 PRs and `status` the newest 2000. A list that fills its limit replaces `7d` with `PRs opened since <time>` (`timeToLand.since`).
+**Window.** The tick reads the newest 300 PRs and `status` the newest 2000. A list that fills its limit is labelled `7d, of PRs opened since <time>` (`timeToLand.since`).
 
 **Session on the task.** A running executor of the task in the roster (`<board>/hierarchy.json`), or a claim (`<board>/inflight/<task>.state.json`) with a heartbeat at most 30 minutes old.
 

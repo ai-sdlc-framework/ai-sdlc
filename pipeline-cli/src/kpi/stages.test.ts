@@ -216,15 +216,50 @@ describe('window and repair (AISDLC-1989)', () => {
     expect(renderFlowText(report)).toContain('2 landed PRs with no stage record left out');
   });
 
-  it('states the real start when the list was cut', () => {
-    const list = [landed(1), { ...landed(2), createdAt: iso(20) }];
-    expect(listStart(list, 3)).toBeUndefined();
-    const since = listStart(list, 2);
-    expect(since).toBe(iso(0));
-    const text = renderFlowText(computeFlowKpis(list, undefined, NOW, since));
-    expect(text).toContain(`time-to-land (PRs opened since ${iso(0)}, n=2)`);
-    expect(text).toContain(`time-to-land stages (PRs opened since ${iso(0)}, n=0`);
-    expect(renderFlowText(computeFlowKpis(list, undefined, NOW))).toContain('time-to-land (7d,');
+  it('names the window and the real start when the list was cut', () => {
+    const day = 24 * 60 * MIN;
+    const render = (createdAt: string, limit: number) => {
+      const list = [landed(1), { ...landed(2), createdAt }];
+      const since = listStart(list, limit);
+      return renderFlowText(computeFlowKpis(list, undefined, NOW, since));
+    };
+    const old = new Date(NOW.getTime() - 10 * day).toISOString();
+    for (const [createdAt, start] of [
+      [old, old],
+      [iso(20), iso(0)],
+    ]) {
+      const text = render(createdAt!, 2);
+      expect(text).toContain(`time-to-land (7d, of PRs opened since ${start}, n=`);
+      expect(text).toContain(`time-to-land stages (7d, of PRs opened since ${start}, n=0`);
+    }
+    const whole = render(old, 3);
+    expect(whole).toContain('time-to-land (7d, n=');
+    expect(whole).toContain('time-to-land stages (7d, n=0');
+    expect(whole).not.toContain('opened since');
+  });
+
+  it('reads only the newest pr-ready row of a head', () => {
+    const row = (conclusion: string, m: number) => ({
+      name: 'ai-sdlc/pr-ready',
+      status: 'COMPLETED',
+      conclusion,
+      startedAt: iso(m),
+      completedAt: iso(m + 30),
+    });
+    // The replaced run can complete after its successor, so the start decides.
+    expect(gateOf([row('FAILURE', 0), row('SUCCESS', 10)])).toBe('passed');
+    expect(gateOf([row('SUCCESS', 10), row('FAILURE', 0)])).toBe('passed');
+    expect(gateOf([row('SUCCESS', 0), row('FAILURE', 10)])).toBe('failed');
+    const running = {
+      name: 'ai-sdlc/pr-ready',
+      status: 'IN_PROGRESS',
+      conclusion: '',
+      startedAt: iso(10),
+      completedAt: '0001-01-01T00:00:00Z',
+    };
+    expect(gateOf([row('FAILURE', 0), running])).toBeUndefined();
+    const untimed = { name: 'ai-sdlc/pr-ready', status: 'COMPLETED', conclusion: 'FAILURE' };
+    expect(gateOf([untimed, row('SUCCESS', 10)])).toBe('failed');
   });
 
   it('reads the gate from the rollup check, else from every check', () => {
