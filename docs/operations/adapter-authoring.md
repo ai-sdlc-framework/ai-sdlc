@@ -149,7 +149,7 @@ Adapters execute external CLIs with full credential scope. The maintainer review
 
 ## Runner child process: environment and output cap
 
-The CLI agent runners in `orchestrator/src/runners/` (`claude-code`, `codex`, `copilot`, `cursor`) spawn a third-party CLI. Since AISDLC-1396 they share `orchestrator/src/runners/runner-env.ts`, and any new runner MUST use it too.
+The CLI agent runners in `orchestrator/src/runners/` (`claude-code`, `codex`, `copilot`, `cursor`, `kiro`) spawn a third-party CLI. Since AISDLC-1396 they share `orchestrator/src/runners/runner-env.ts`, and any new runner MUST use it too.
 
 ### Environment allow-list
 
@@ -164,6 +164,7 @@ The CLI agent runners in `orchestrator/src/runners/` (`claude-code`, `codex`, `c
    | `codex` | `CODEX_API_KEY`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `CODEX_HOME` |
    | `copilot` | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` (the Copilot CLI authenticates with a GitHub token, and the registry enables it on `GH_TOKEN`/`GITHUB_TOKEN`) |
    | `cursor` | `CURSOR_API_KEY` |
+   | `kiro` | `KIRO_API_KEY` |
 
 3. **Operator override:** `AI_SDLC_RUNNER_ENV_PASSTHROUGH` is a comma-separated list of extra names passed to every runner child, for example `AI_SDLC_RUNNER_ENV_PASSTHROUGH=AWS_PROFILE,AWS_REGION` for Claude Code on Bedrock, or the variables an OpenShell sandbox needs. A name listed here is passed even if the base rules would drop it.
 
@@ -173,7 +174,7 @@ A new runner adds its entry to `RUNNER_CREDENTIAL_ENV` and passes `env: buildRun
 
 Each buffered child stream (stdout and stderr) is held in a `TailBuffer` capped at 8 MiB by default; set `AI_SDLC_RUNNER_OUTPUT_CAP_BYTES` to change it. Past the cap the buffer drops the oldest bytes and keeps the tail, where the CLI's final result lives, so memory stays bounded however much the child writes. Claude Code parses stdout line by line; a single unterminated line longer than the cap is discarded.
 
-When anything was dropped, the runner's `AgentResult` carries `outputTruncatedBytes` (the number of bytes dropped) and its `summary` starts with `[output truncated: dropped the first N bytes, kept the last M]`.
+When anything was dropped, the runner's `AgentResult` carries `outputTruncatedBytes` (the number of bytes dropped) and its `summary` starts with `[output truncated: dropped the first N bytes, kept the last M]`. Kiro also puts that note at the start of its failure `error`.
 
 ## Capability matrix maintenance
 

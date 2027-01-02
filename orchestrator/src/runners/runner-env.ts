@@ -73,6 +73,7 @@ export const RUNNER_CREDENTIAL_ENV = {
   codex: ['CODEX_API_KEY', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'CODEX_HOME'],
   copilot: ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'],
   cursor: ['CURSOR_API_KEY'],
+  kiro: ['KIRO_API_KEY'],
 } as const satisfies Record<string, readonly string[]>;
 
 function parsePassthrough(raw: string | undefined): string[] {
