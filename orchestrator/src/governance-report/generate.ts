@@ -9,7 +9,9 @@ import { now } from '../clock.js';
 import { costSection } from './cost.js';
 import type { ReportPeriod } from './period.js';
 import { qualitySection } from './quality.js';
+import { researchSection } from './research.js';
 import {
+  readDecisionLog,
   readDorCalibration,
   readReviewLedger,
   readReviewOverrides,
@@ -111,6 +113,12 @@ export async function generateGovernanceReport(
       repoRoot,
       readBaseConfig: options.readBaseConfig,
     });
+  }
+
+  if (sections.includes('rd')) {
+    const decisions = readDecisionLog(repoRoot, period.end);
+    sources.push(decisions.row);
+    report.rd = researchSection(decisions, repoRoot, period.start, period.end);
   }
 
   report.status.contentHash = contentHashOf(report);

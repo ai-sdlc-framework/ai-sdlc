@@ -9,13 +9,19 @@ import { join } from 'node:path';
 import {
   LIMIT_EVENTS_FILE,
   SNAPSHOTS_FILE,
+  foldDecisionEvents,
   loadAllReviewLedgers,
   loadEntries,
+  readDecisionEvents,
   readLimitObservations,
   readSnapshots,
   resolveCalibrationLogPath,
+  resolveEventLogPath,
+  resolveEventsDir,
   sha256Hex,
   type CalibrationEntry,
+  type Decision,
+  type DecisionEvent,
 } from '@ai-sdlc/pipeline-cli/governance-inputs';
 import { readModelCalls, type ModelCallRecord } from '@ai-sdlc/reference';
 import type { SourceName, SourceRow } from './types.js';
@@ -129,4 +135,23 @@ export function readUsageSnapshots(usageDir: string, end: number): SourceData<Wi
     ...readLimitObservations({ dir: usageDir }),
   ];
   return collect('usage-snapshots', exists, all, (s) => s.ts, end);
+}
+
+export interface DecisionLog extends SourceData<DecisionEvent> {
+  /**
+   * The records as they stand now, not at the period end: one withdrawn or
+   * superseded since then is no longer listed.
+   */
+  decisions: Decision[];
+}
+
+/** RFC-0035 decision event log, `.ai-sdlc/_decisions/`. */
+export function readDecisionLog(repoRoot: string, end: number): DecisionLog {
+  const exists =
+    existsSync(resolveEventsDir(repoRoot)) || existsSync(resolveEventLogPath(repoRoot));
+  const { events } = readDecisionEvents({ workDir: repoRoot });
+  return {
+    ...collect('decision-log', exists, events, (e) => e.ts, end),
+    decisions: [...foldDecisionEvents(events).values()],
+  };
 }
