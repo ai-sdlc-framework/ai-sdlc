@@ -37,7 +37,7 @@ The `/ai-sdlc execute` Step 7b spawns `code-reviewer`, `test-reviewer`, `securit
 
 ### Codex-developed PRs (Codex -> Claude review)
 
-When a task runs on Codex (via `--spawner codex` in `ai-sdlc-pipeline execute`), the developer is Codex. The reviewers should be Claude variants (the defaults). No change needed — `code-reviewer` and `test-reviewer` are always Claude unless explicitly overridden.
+When a task runs on Codex (via the Codex driver, `ai-sdlc-pipeline codex-run`), the developer is Codex. The reviewers should be Claude variants (the defaults). No change needed — `code-reviewer` and `test-reviewer` are always Claude unless explicitly overridden.
 
 ### Claude-developed PRs requiring Codex review (Claude -> Codex review)
 
@@ -337,7 +337,7 @@ do not explicitly set the field:
 
 | Log line | Meaning |
 |----------|---------|
-| `harness: codex@X.Y.Z` | Codex CLI vX.Y.Z was the execution harness. Developer ran via `--spawner codex`; reviewers are Claude variants (default cross-harness). |
+| `harness: codex@X.Y.Z` | Codex CLI vX.Y.Z was the execution harness. Developer ran in Codex; reviewers are Claude variants (default cross-harness). |
 | `harness: codex` | Codex was the harness but version was not recorded (pre-202.3 Codex path or version detection failed). |
 | `harness: claude-code` | Claude Code was explicitly declared as the harness (future; current Claude Code path omits the field). |
 | `harness: <unknown>` | Envelope predates AISDLC-202.3 OR was produced by a Claude Code path that does not set the field. Treat as `claude-code` for trust purposes. |
@@ -348,7 +348,7 @@ do not explicitly set the field:
 is invoked by the pre-push hook without `--harness-name`. The `harness` field
 is absent in the envelope — the `<unknown>` log line appears.
 
-**Codex path (`ai-sdlc-pipeline execute --spawner codex`):** Pass
+**Codex-developed task:** Pass
 `--harness-name codex --harness-version <version>` to `sign-attestation.mjs`
 when invoking it manually after a Codex-driven task:
 
@@ -415,10 +415,6 @@ corpus.
 1. Codex CLI v0.128.0+ installed and authenticated (see "Prerequisites" above).
 2. A backlog task with `dispatchable: true` and limited blast radius (docs change
    or localized bug fix). Do NOT pilot on critical-path work.
-3. The `CODEX_SPAWN_AGENT_BIN` env var set to your bridge script if using the
-   `--spawner codex` programmatic path (see
-   `docs/operations/codex-execution-path.md` for the wire protocol). For the
-   attended path (operator in Codex session), this env var is not required.
 
 ### Pilot procedure — attended Codex session
 
@@ -532,7 +528,6 @@ Pre-populated with the smoke-test data captured 2026-05-09.
 - `ai-sdlc-plugin/README.md` — plugin agent listing
 - `ai-sdlc-plugin/agents/code-reviewer-codex.md` — Codex code reviewer body
 - `ai-sdlc-plugin/agents/test-reviewer-codex.md` — Codex test reviewer body
-- `pipeline-cli/src/runtime/spawners/codex-harness.ts` — `CodexHarnessAdapter` for programmatic dispatch
-- `pipeline-cli/README.md` — `--spawner codex` flag documentation
+- `docs/operations/codex-execution-path.md` — the Codex driver (`codex-run`)
 - `docs/operations/adapter-authoring.md` — how to add a new harness adapter
 - `docs/operations/staged-review.md` — staged review probes may run on Codex (`review-executor-codex`) when the bridge declares file-scope enforcement

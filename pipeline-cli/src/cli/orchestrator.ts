@@ -55,7 +55,7 @@ import {
 } from '../runtime/spawners/dispatch-result.js';
 import { launchUsageIngestDetached } from '../usage/launch.js';
 import { checkAndRebuildIfStale, type DistStalenessOptions } from './dist-staleness.js';
-import { SPAWNER_KINDS, type SpawnerKind } from './execute.js';
+import { SPAWNER_KINDS, rejectRemovedSpawner, type SpawnerKind } from './execute.js';
 
 function emit(result: unknown): void {
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
@@ -219,6 +219,7 @@ export function buildOrchestratorCli(
         'subscription-billed parallel autonomous drain.',
       type: 'string',
       choices: SPAWNER_KINDS,
+      coerce: rejectRemovedSpawner,
       // NO yargs `default` — see AISDLC-352 code-reviewer MAJOR. A yargs default
       // populates argv.spawner unconditionally, which shadows AI_SDLC_ORCHESTRATOR_SPAWNER
       // env var in resolveUmbrellaSpawnerKind. The 'claude' fallback lives in

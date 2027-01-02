@@ -1,6 +1,8 @@
 ---
 id: AISDLC-429.1
-title: 'Phase 1: Document Copilot CLI execution path and identify invocation grammar gaps'
+title: >-
+  Phase 1: Document Copilot CLI execution path and identify invocation grammar
+  gaps
 status: Done
 labels:
   - rfc-0012
@@ -16,10 +18,17 @@ references:
   - ai-sdlc-plugin/commands/execute.md
   - pipeline-cli/src/cli/execute.ts
   - pipeline-cli/src/execute-pipeline.ts
-  - pipeline-cli/src/runtime/spawners/codex-harness.ts
   - docs/operations/codex-execution-path.md
 priority: high
 permittedExternalPaths: []
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/runtime/spawners/codex-harness.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Description

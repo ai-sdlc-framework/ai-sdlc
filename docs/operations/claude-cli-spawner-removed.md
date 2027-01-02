@@ -28,7 +28,6 @@
 - `--spawner mock` — plumbing-only dry-run.
 - `--spawner api-key` — `ClaudeCodeSDKSpawner`, requires `ANTHROPIC_API_KEY`.
 - `--spawner claude` — `ShellClaudePSpawner`, shells out to `claude -p` (the default since AISDLC-352).
-- `--spawner codex` — `CodexHarnessAdapter`, requires `CODEX_SPAWN_AGENT_BIN`.
 - `dispatch-result.json` consumer-bridge helpers (`writeDispatchResult` / `readDispatchResult`). The tick command that consumed them is retired (AISDLC-763).
 
 ## What you'll see if you still pass `--spawner claude-cli`
@@ -41,7 +40,7 @@ constraint no longer lists `claude-cli`:
 ```
 $ ai-sdlc-pipeline execute <task> --run --spawner claude-cli
 Invalid values:
-  Argument: spawner, Given: "claude-cli", Choices: "mock", "api-key", "claude", "codex"
+  Argument: spawner, Given: "claude-cli", Choices: "mock", "api-key", "claude", "copilot"
 ```
 
 ### From programmatic callers
@@ -54,7 +53,6 @@ Error: The `claude-cli` spawner was removed in RFC-0041 Phase 3.3 (AISDLC-377.6)
 Migrate to one of the supported spawner kinds:
   --spawner claude              (default; subscription billing via `claude -p`)
   --spawner api-key             (ANTHROPIC_API_KEY required)
-  --spawner codex               (Codex CLI host-bridge dispatch)
 For autonomous parallel drain, use `cli-hierarchy up`.
 Migration guide: docs/operations/claude-cli-spawner-removed.md
 ```

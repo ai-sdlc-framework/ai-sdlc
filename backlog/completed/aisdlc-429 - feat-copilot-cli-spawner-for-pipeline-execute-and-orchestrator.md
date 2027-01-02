@@ -1,6 +1,8 @@
 ---
 id: AISDLC-429
-title: 'feat(pipeline-cli): add `copilot` spawner kind — GitHub Copilot CLI as a coding harness alongside `claude` / `codex` / `api-key`'
+title: >-
+  feat(pipeline-cli): add `copilot` spawner kind — GitHub Copilot CLI as a
+  coding harness alongside `claude` / `codex` / `api-key`
 status: Done
 labels:
   - enhancement
@@ -15,7 +17,6 @@ assumes:
   - RFC-0012
 references:
   - pipeline-cli/src/cli/execute.ts
-  - pipeline-cli/src/runtime/spawners/codex-harness.ts
   - pipeline-cli/src/runtime/shell-claude-p-spawner.ts
   - pipeline-cli/src/runtime/default-spawner.ts
   - pipeline-cli/src/runtime/subagent-spawner.ts
@@ -24,11 +25,23 @@ references:
 priority: medium
 permittedExternalPaths: []
 blocked:
-  reason: 'Umbrella parent task — dispatch sub-phases AISDLC-429.1, AISDLC-429.2, AISDLC-429.3 directly. 429.1 (design map, paper-only) unblocks 429.2 (adapter + resolver); 429.2 unblocks 429.3 (orchestrator wiring + docs). Parent unblocks when all three sub-tasks reach Done.'
+  reason: >-
+    Umbrella parent task — dispatch sub-phases AISDLC-429.1, AISDLC-429.2,
+    AISDLC-429.3 directly. 429.1 (design map, paper-only) unblocks 429.2
+    (adapter + resolver); 429.2 unblocks 429.3 (orchestrator wiring + docs).
+    Parent unblocks when all three sub-tasks reach Done.
   unblockedBy:
     - AISDLC-429.1
     - AISDLC-429.2
     - AISDLC-429.3
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/runtime/spawners/codex-harness.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Resolution

@@ -10,7 +10,7 @@
  */
 
 import '../__test-helpers/temp-artifacts-dir.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -160,47 +160,18 @@ describe('cli-orchestrator router', () => {
       expect(out.ticksRun).toBe(2);
     });
 
-    it('threads --spawner codex into start umbrella dispatch', async () => {
+    it('rejects --spawner codex on start and names the driver (AISDLC-1924)', async () => {
       process.env[ORCHESTRATOR_FLAG] = 'experimental';
-      const calls: string[] = [];
-      const adapters: OrchestratorAdapters = {
-        ...noHostProbes,
-        logger: silentLogger(),
-        sleep: () => Promise.resolve(),
-        frontier: () => [{ id: 'AISDLC-START-CODEX', title: 'AISDLC-START-CODEX' }],
-        escalate: async () => {},
-        umbrellaExecutor: async (taskId, spawnerKind) => {
-          calls.push(`${taskId}:${spawnerKind}`);
-          return {
-            ok: true,
-            pipeline: approvedResult(taskId),
-          };
-        },
-        graphLoader: () => ({ nodes: new Map(), openIds: [], completedIds: [] }),
-        taskLabelsLoader: () => [],
-        calibrationLogPath: '/nonexistent-bypass.jsonl',
-        // AISDLC-363 — skip the parent-branch guard in tests (no real git state).
-        parentBranchGuard: async () => {},
-      };
-      setArgv(
-        'start',
-        '--max-ticks',
-        '1',
-        '--tick-interval-sec',
-        '0',
-        '--max-concurrent',
-        '1',
-        '--spawner',
-        'codex',
-      );
+      setArgv('start', '--max-ticks', '1', '--max-concurrent', '1', '--spawner', 'codex');
 
-      await buildOrchestratorCli(adapters).parseAsync();
+      // yargs prints a coerce failure with console.error.
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      expect(calls).toEqual(['AISDLC-START-CODEX:codex']);
-      const out = stdoutJson() as { ok: boolean; mode: string; ticksRun: number };
-      expect(out.ok).toBe(true);
-      expect(out.mode).toBe('start');
-      expect(out.ticksRun).toBe(1);
+      await expect(
+        (async () => buildOrchestratorCli(fakeAdapters(['AISDLC-X'])).parseAsync())(),
+      ).rejects.toThrow('process.exit(1)');
+      expect(errors.mock.calls.flat().join('\n')).toContain('codex-run --task');
+      errors.mockRestore();
     });
   });
 
@@ -224,37 +195,18 @@ describe('cli-orchestrator router', () => {
       expect(out.tick.dispatched).toEqual(['AISDLC-Z']);
     });
 
-    it('threads --spawner codex into tick umbrella dispatch', async () => {
+    it('rejects --spawner codex on tick and names the driver (AISDLC-1924)', async () => {
       process.env[ORCHESTRATOR_FLAG] = 'experimental';
-      const calls: string[] = [];
-      const adapters: OrchestratorAdapters = {
-        ...noHostProbes,
-        logger: silentLogger(),
-        sleep: () => Promise.resolve(),
-        frontier: () => [{ id: 'AISDLC-TICK-CODEX', title: 'AISDLC-TICK-CODEX' }],
-        escalate: async () => {},
-        umbrellaExecutor: async (taskId, spawnerKind) => {
-          calls.push(`${taskId}:${spawnerKind}`);
-          return {
-            ok: true,
-            pipeline: approvedResult(taskId),
-          };
-        },
-        graphLoader: () => ({ nodes: new Map(), openIds: [], completedIds: [] }),
-        taskLabelsLoader: () => [],
-        calibrationLogPath: '/nonexistent-bypass.jsonl',
-        // AISDLC-363 — skip the parent-branch guard in tests (no real git state).
-        parentBranchGuard: async () => {},
-      };
       setArgv('tick', '--max-concurrent', '1', '--spawner', 'codex');
 
-      await buildOrchestratorCli(adapters).parseAsync();
+      // yargs prints a coerce failure with console.error.
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      expect(calls).toEqual(['AISDLC-TICK-CODEX:codex']);
-      const out = stdoutJson() as { ok: boolean; mode: string; tick: { dispatched: string[] } };
-      expect(out.ok).toBe(true);
-      expect(out.mode).toBe('tick');
-      expect(out.tick.dispatched).toEqual(['AISDLC-TICK-CODEX']);
+      await expect(
+        (async () => buildOrchestratorCli(fakeAdapters(['AISDLC-X'])).parseAsync())(),
+      ).rejects.toThrow('process.exit(1)');
+      expect(errors.mock.calls.flat().join('\n')).toContain('codex-run --task');
+      errors.mockRestore();
     });
 
     it('honors --dry-run by reporting candidates without dispatching', async () => {
@@ -876,10 +828,10 @@ describe('cli-orchestrator tick --task-from-file (AISDLC-373)', () => {
       '1',
       '--task-from-file',
       taskFile,
-      // Default spawner is `claude`; pass `codex` so we don't trip the
+      // Default spawner is `claude`; pass `copilot` so we don't trip the
       // ANTHROPIC_API_KEY billing-safety warning emit path.
       '--spawner',
-      'codex',
+      'copilot',
     );
 
     await buildOrchestratorCli(adapters).parseAsync();

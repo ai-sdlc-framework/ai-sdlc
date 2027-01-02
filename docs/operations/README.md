@@ -52,7 +52,7 @@ Claude and Codex review each other's work. Bidirectional coverage with harness-t
 | Runbook | Description |
 |---------|-------------|
 | [`cross-harness-review.md`](cross-harness-review.md) | Full bidirectional convention, Codex CLI prerequisites, security architecture, cost comparison, pilot procedure, and results log |
-| [`codex-execution-path.md`](codex-execution-path.md) | Wire protocol for `--spawner codex` programmatic dispatch via the `CodexHarnessAdapter` |
+| [`codex-execution-path.md`](codex-execution-path.md) | Codex CLI behaviour, the generated plugin and the Codex driver (`codex-run`) |
 | [`codex-completion.md`](codex-completion.md) | Codex completion path reference |
 
 **RFC:** [`spec/rfcs/RFC-0010-parallel-execution-worktree-pooling.md`](../../spec/rfcs/RFC-0010-parallel-execution-worktree-pooling.md) §13

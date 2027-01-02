@@ -165,7 +165,6 @@
     "pipeline-cli/src/routing/resolve-model.ts": 1,
     "pipeline-cli/src/runtime/claude-code-sdk-spawner.ts": 5,
     "pipeline-cli/src/runtime/shell-claude-p-spawner.ts": 5,
-    "pipeline-cli/src/runtime/spawners/codex-harness.ts": 3,
     "pipeline-cli/src/runtime/spawners/copilot-harness.ts": 3,
     "pipeline-cli/src/runtime/spawners/dispatch-result.ts": 1,
     "pipeline-cli/src/runtime/worktree-mutex.ts": 2,

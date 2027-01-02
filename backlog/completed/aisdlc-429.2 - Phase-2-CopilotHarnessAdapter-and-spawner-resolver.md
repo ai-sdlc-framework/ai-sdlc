@@ -15,12 +15,24 @@ assumes:
   - RFC-0012
 references:
   - pipeline-cli/src/cli/execute.ts
-  - pipeline-cli/src/runtime/spawners/codex-harness.ts
-  - pipeline-cli/src/runtime/spawners/codex-harness.test.ts
   - pipeline-cli/src/runtime/subagent-spawner.ts
   - pipeline-cli/src/types.ts
 priority: high
 permittedExternalPaths: []
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/runtime/spawners/codex-harness.ts
+    resolution: flagged
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/runtime/spawners/codex-harness.test.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Description

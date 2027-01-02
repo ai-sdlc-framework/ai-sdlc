@@ -1,7 +1,8 @@
 ---
 id: AISDLC-650
 title: >-
-  RFC-0050 Part A: Codex session ingester and direct usage reporters for API runners and embeddings
+  RFC-0050 Part A: Codex session ingester and direct usage reporters for API
+  runners and embeddings
 status: Done
 assignee: []
 created_date: '2026-09-30'
@@ -17,9 +18,16 @@ references:
   - orchestrator/src/runners/review-agent.ts
   - orchestrator/src/runners/security-triage.ts
   - orchestrator/src/embedding/adapters/openai-text-embedding-3-small.ts
-  - orchestrator/src/harness/adapters/codex.ts
 priority: medium
 dispatchable: true
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      orchestrator/src/harness/adapters/codex.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Description

@@ -4,7 +4,7 @@
  * Coverage:
  *   1. Spawner resolution — `mock` succeeds, `api-key` errors when
  *      ANTHROPIC_API_KEY is unset, `claude` returns ShellClaudePSpawner,
- *      `codex` requires CODEX_SPAWN_AGENT_BIN. The removed `claude-cli`
+ *      the removed `codex` kind is rejected. The removed `claude-cli`
  *      kind (RFC-0041 Phase 3.3 / AISDLC-377.6) is rejected with a
  *      pointed migration error.
  *   2. Verdict-file write — `writeVerdictFile()` lands the JSON at
@@ -25,6 +25,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   CLAUDE_CLI_SPAWNER_REMOVED_MESSAGE,
+  CODEX_SPAWNER_REMOVED_MESSAGE,
+  rejectRemovedSpawner,
   buildApprovingMockSpawner,
   resolveSpawner,
   runExecuteCommand,
@@ -139,14 +141,14 @@ describe('resolveSpawner', () => {
     }
   });
 
-  it('errors with a clear configuration message when kind=codex and CODEX_SPAWN_AGENT_BIN is unset (AISDLC-202.2)', async () => {
-    const saved = process.env.CODEX_SPAWN_AGENT_BIN;
-    delete process.env.CODEX_SPAWN_AGENT_BIN;
-    try {
-      await expect(resolveSpawner('codex')).rejects.toThrow(/CODEX_SPAWN_AGENT_BIN/);
-    } finally {
-      if (saved !== undefined) process.env.CODEX_SPAWN_AGENT_BIN = saved;
-    }
+  it('rejects the removed codex kind and names the driver (AISDLC-1924)', async () => {
+    await expect(resolveSpawner('codex' as never)).rejects.toThrow(/codex-run --task/);
+  });
+
+  it('--spawner coerce rejects codex and passes every other value (AISDLC-1924)', () => {
+    expect(() => rejectRemovedSpawner('codex')).toThrow(CODEX_SPAWNER_REMOVED_MESSAGE);
+    expect(rejectRemovedSpawner('claude')).toBe('claude');
+    expect(rejectRemovedSpawner(undefined)).toBeUndefined();
   });
 
   it('returns a ShellClaudePSpawner when kind=claude (AISDLC-349)', async () => {
@@ -184,22 +186,6 @@ describe('resolveSpawner', () => {
     ).buildArgv({ type: 'developer', prompt: 'noop', cwd: '/tmp' });
     expect(argv).toContain('--model');
     expect(argv).toContain('sonnet');
-  });
-
-  it('returns a CodexHarnessAdapter when kind=codex and CODEX_SPAWN_AGENT_BIN is set (AISDLC-202.2)', async () => {
-    const saved = process.env.CODEX_SPAWN_AGENT_BIN;
-    process.env.CODEX_SPAWN_AGENT_BIN = '/tmp/fake-codex-bridge';
-    try {
-      const spawner = await resolveSpawner('codex');
-      expect(typeof spawner.spawn).toBe('function');
-      expect(typeof spawner.spawnParallel).toBe('function');
-    } finally {
-      if (saved === undefined) {
-        delete process.env.CODEX_SPAWN_AGENT_BIN;
-      } else {
-        process.env.CODEX_SPAWN_AGENT_BIN = saved;
-      }
-    }
   });
 
   it('errors with a clear configuration message when kind=copilot and COPILOT_SPAWN_AGENT_BIN is unset (AISDLC-429.2)', async () => {

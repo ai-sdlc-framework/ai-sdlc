@@ -225,85 +225,9 @@ node ./pipeline-cli/bin/ai-sdlc-pipeline.mjs execute AISDLC-182 --run --spawner 
 | `mock` | shipped (default) | Dry-run/plumbing only. A no-`--run` invocation validates and prints the plan without resolving the spawner or mutating files. `--run --spawner mock` refuses before filesystem mutation. |
 | `api-key` | shipped | Constructs the `ClaudeCodeSDKSpawner` (lazy SDK import). Requires `ANTHROPIC_API_KEY` in env and explicit `--run`. Same billing model as `pnpm dogfood watch`. |
 | `claude` | shipped (AISDLC-349; default for `cli-orchestrator tick` since AISDLC-352) | Constructs the `ShellClaudePSpawner` — shells out to the operator's installed `claude -p` for each dispatch. Uses subscription auth (Agent SDK credit pool post-2026-06-15). Recommended for cron / daemon / sidecar dispatch from a plain shell. |
-| `codex` | shipped (AISDLC-202.2) | Constructs the `CodexHarnessAdapter` (callback-driven Codex `spawn_agent` bridge). The CLI resolver wires a subprocess bridge whose path is read from `CODEX_SPAWN_AGENT_BIN`; when that env var is unset the resolver fails with a configuration message before any pipeline mutation. Programmatic callers can construct `CodexHarnessAdapter` directly with their own `CodexSpawnAgentFn`. Design map: `docs/operations/codex-execution-path.md`. Billing: Codex plan. |
+| `codex` | **removed** (AISDLC-1924) | Rejected with a message that names the Codex driver. Run a task in Codex with `ai-sdlc-pipeline codex-run --task <id>`. See [`docs/operations/codex-execution-path.md`](../docs/operations/codex-execution-path.md). |
 | `copilot` | shipped (AISDLC-429.2 + AISDLC-429.3) | Constructs the `CopilotHarnessAdapter` (callback-driven GitHub Copilot CLI bridge). The CLI resolver wires a subprocess bridge whose path is read from `COPILOT_SPAWN_AGENT_BIN`; when that env var is unset the resolver fails with a configuration message before any pipeline mutation — refuses to silently fall back to `ANTHROPIC_API_KEY` billing. Programmatic callers can construct `CopilotHarnessAdapter` directly with their own `CopilotSpawnAgentFn`. Design map: [`docs/operations/copilot-execution-path.md`](../docs/operations/copilot-execution-path.md). Operator runbook: [`docs/operations/copilot-spawner.md`](../docs/operations/copilot-spawner.md). Billing: GitHub Copilot subscription. |
 | `claude-cli` | **removed** (RFC-0041 Phase 3.3 / AISDLC-377.6) | Was the `ClaudeCliInlineSpawner` inline-manifest path (AISDLC-198). Deleted after the AISDLC-377.4 deprecation-warning window. Yargs `--spawner claude-cli` is rejected at parse time; programmatic callers receive `CLAUDE_CLI_SPAWNER_REMOVED_MESSAGE`. Migration: [`docs/operations/claude-cli-spawner-removed.md`](../docs/operations/claude-cli-spawner-removed.md). |
-
-##### `--spawner codex` — Codex CLI host-bridge dispatch (AISDLC-202.2 + AISDLC-251)
-
-Phase 2 of the Codex execution path ships the `CodexHarnessAdapter`, a
-host-agnostic `SubagentSpawner` over Codex's `spawn_agent` host tool.
-Codex CLI does not expose Claude Code's plugin `Agent` system, so the
-adapter centralises the developer + reviewer dispatch contract that the
-AISDLC-201 run had to reconstruct by hand:
-
-- Per-`SubagentType` system prompts derived from
-  `ai-sdlc-plugin/agents/<type>.md` (overridable via constructor option).
-- A single injected `spawnAgent` callback that wraps the operator's host
-  bridge — no Codex CLI version coupling lives in `pipeline-cli`.
-- Reviewer envelopes returned by the adapter pass through Step 8
-  aggregation **without manual reshaping** (`coerceReviewerVerdict`
-  consumes them directly; verdicts are tagged `harness: 'codex'`).
-
-**Canonical bridge script (AISDLC-251):** The repo ships a ready-to-use bridge
-at `scripts/codex-spawn-agent-bridge.mjs`. Set `CODEX_SPAWN_AGENT_BIN` to this
-script — no hand-written bridge needed:
-
-```bash
-# Canonical setup — set CODEX_SPAWN_AGENT_BIN to the canonical bridge script,
-# then run ai-sdlc-pipeline execute with --spawner codex.
-export CODEX_SPAWN_AGENT_BIN="$(pwd)/scripts/codex-spawn-agent-bridge.mjs"
-node ./pipeline-cli/bin/ai-sdlc-pipeline.mjs execute AISDLC-NNN --run --spawner codex
-```
-
-The canonical bridge uses the verified flag set for codex-cli 0.128.0:
-`codex exec -s workspace-write --skip-git-repo-check --color never` for
-developer dispatch, and `codex exec -s read-only --skip-git-repo-check
---color never` for reviewer dispatch. A developer agent must be able to edit
-the task worktree; reviewers remain read-only. The composed prompt is passed on
-stdin with `-` as the prompt argument.
-DO NOT use `--quiet` (errors with "unexpected argument") or `--model o4-mini`
-(HTTP 400 on ChatGPT-account auth) — see AISDLC-249/247 smoke test notes.
-If the bridge or `codex exec` exits 0 with empty stdout, the adapter treats
-that as a bridge error with diagnostics instead of returning an empty developer
-JSON envelope.
-The bridge only forwards safe model/provider `extraArgs` (`--model`/`-m`,
-`--oss`, `--local-provider`) and strips config, sandbox, cwd, and writable-root
-overrides.
-
-Two ways to use it:
-
-```bash
-# CLI form — requires CODEX_SPAWN_AGENT_BIN (use canonical bridge above or your own).
-export CODEX_SPAWN_AGENT_BIN="$(pwd)/scripts/codex-spawn-agent-bridge.mjs"
-node ./pipeline-cli/bin/ai-sdlc-pipeline.mjs execute AISDLC-202 --run --spawner codex
-```
-
-```typescript
-// Programmatic form — inject any CodexSpawnAgentFn (host-tool wrapper,
-// in-process bridge, etc.). Tests use a deterministic mock.
-import { CodexHarnessAdapter } from '@ai-sdlc/pipeline-cli';
-
-const adapter = new CodexHarnessAdapter({
-  spawnAgent: async ({ agentType, systemPrompt, userPrompt, cwd, timeoutMs }) => {
-    // Wrap Codex's spawn_agent host tool here.
-    return { output: '<agent JSON return>', parsed: { /* optional pre-parse */ } };
-  },
-});
-```
-
-Bridge JSON-line protocol (the wire format `subprocessCodexSpawnAgent`
-produces / consumes):
-
-| Direction | Stream | Shape |
-|---|---|---|
-| Adapter → bridge | `stdin` (single JSON line) | `{ agentType, systemPrompt, userPrompt, cwd, timeoutMs }` |
-| Bridge → adapter | `stdout` (single JSON envelope) | `{ output: string, parsed?: unknown }` |
-| Bridge → adapter | exit code | `0` for success; non-zero surfaces `stderr` as the error |
-
-The adapter normalises reviewer responses into the canonical
-`ReviewerVerdict` envelope (`{ approved, findings, summary, harness:
-'codex' }`) before returning, so Step 8 aggregation runs unchanged.
 
 ## `cli-judgment` - measure and inspect the judgment layer
 

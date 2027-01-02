@@ -112,7 +112,7 @@ import { GeminiCliAdapter } from './adapters/gemini-cli.js';
 export function createDefaultHarnessRegistry(): HarnessRegistry {
   const reg = new HarnessRegistry();
   reg.register(new ClaudeCodeAdapter());
-  reg.register(new CodexAdapter());
+  reg.register(new OpenCodeAdapter());
   reg.register(new GeminiCliAdapter());  // ← new line
   return reg;
 }
@@ -135,7 +135,7 @@ Every new adapter MUST ship with unit tests (`adapters/<name>.test.ts`) covering
 - [ ] `isAvailable` caches result
 - [ ] `availableModels` returns the canonical list
 
-Reference: `orchestrator/src/harness/adapters/claude-code.test.ts` and `codex.test.ts`.
+Reference: `orchestrator/src/harness/adapters/claude-code.test.ts` and `opencode.test.ts`.
 
 ## Security review requirements
 
@@ -183,7 +183,7 @@ The capability matrix in [RFC-0010 §13.3](../../spec/rfcs/RFC-0010-parallel-exe
 
 Two pieces of the adapter contract are stubbed in Phase 2.7 and complete in later phases:
 
-- **`invoke` end-to-end execution.** The default `invoke` throws `not wired into dispatch yet`. Phase 3 (concurrency + worker pool) routes dispatch through the adapter registry.
+- **`invoke` end-to-end execution.** The default `invoke` of an adapter-only harness throws. Phase 3 (concurrency + worker pool) routes dispatch through the adapter registry.
 - **Schema-conformant artifact emission.** Per RFC §13.9, adapters MUST validate any JSON artifacts they produce against `spec/schemas/artifacts/<name>.schema.json`. The artifact schemas land in Phase 4.
 
-When implementing a new adapter today, you can ship the static capabilities + version probe + getAccountId + availableModels and leave `invoke` stubbed (matching Claude Code and Codex's pattern). Phase 3 will populate the dispatch path uniformly across all adapters.
+When implementing a new adapter today, you can ship the static capabilities + version probe + getAccountId + availableModels and leave `invoke` stubbed (matching the Claude Code and OpenCode adapters). Phase 3 will populate the dispatch path uniformly across all adapters.

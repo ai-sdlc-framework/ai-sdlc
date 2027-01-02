@@ -237,7 +237,7 @@ export interface AttestationPredicate {
   pipelineVersion?: string;
   /**
    * Harness that produced the developer + reviewer verdicts (AISDLC-202.3).
-   * Populated by the calling adapter (e.g. `CodexHarnessAdapter` sets
+   * Populated by the calling adapter (e.g. `the Codex driver` sets
    * `{ name: 'codex', version: '0.128.0' }` when signing a Codex-run task).
    * Claude Code paths omit this field or set `{ name: 'claude-code' }`.
    *

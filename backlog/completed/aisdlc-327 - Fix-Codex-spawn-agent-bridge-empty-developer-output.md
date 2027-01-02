@@ -12,10 +12,17 @@ labels:
 dependencies: []
 references:
   - scripts/codex-spawn-agent-bridge.mjs
-  - pipeline-cli/src/runtime/spawners/codex-harness.ts
   - pipeline-cli/src/cli/execute.ts
   - docs/operations/codex-execution-path.md
 priority: high
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/runtime/spawners/codex-harness.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Description

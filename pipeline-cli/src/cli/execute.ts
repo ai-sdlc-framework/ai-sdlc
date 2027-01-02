@@ -36,7 +36,7 @@
  *   - `mock`       — `MockSpawner` with hard-coded approval fixtures.
  *                    For dry-run plumbing checks + integration tests only.
  *                    Default in v1 because the real spawners (`api-key`,
- *                    `claude`, `codex`) carry billing / cross-session
+ *                    `claude`) carry billing / cross-session
  *                    implications that need explicit operator opt-in.
  *                    `--run --spawner mock` refuses before filesystem mutation.
  *   - `api-key`    — `defaultSpawner()`'s SDK path (uses `ANTHROPIC_API_KEY`).
@@ -49,17 +49,6 @@
  *                    Uses subscription auth (Agent SDK credit pool post-
  *                    2026-06-15). The recommended path for cron / daemon /
  *                    sidecar invocations.
- *   - `codex`      — `CodexHarnessAdapter` over the Codex `spawn_agent` host
- *                    tool (AISDLC-202.2, Phase 2). The CLI resolver constructs
- *                    the adapter with a subprocess bridge whose path is read
- *                    from `CODEX_SPAWN_AGENT_BIN` (the operator's wrapper
- *                    around Codex's `spawn_agent`). When that env var is
- *                    absent the resolver fails with a clear configuration
- *                    message rather than silently dispatching to nothing.
- *                    Programmatic callers can bypass the env var by
- *                    constructing `CodexHarnessAdapter` directly with a
- *                    custom `CodexSpawnAgentFn` injection.
- *                    Design map: `docs/operations/codex-execution-path.md`.
  *   - `copilot`    — `CopilotHarnessAdapter` over the Copilot `spawn_agent`
  *                    host tool (AISDLC-429.2, Phase 2). The CLI resolver
  *                    constructs the adapter with a subprocess bridge whose
@@ -99,10 +88,6 @@ import { defaultSpawner } from '../runtime/default-spawner.js';
 import { MockSpawner } from '../runtime/subagent-spawner.js';
 import { ShellClaudePSpawner } from '../runtime/shell-claude-p-spawner.js';
 import {
-  CodexHarnessAdapter,
-  subprocessCodexSpawnAgent,
-} from '../runtime/spawners/codex-harness.js';
-import {
   CopilotHarnessAdapter,
   subprocessCopilotSpawnAgent,
 } from '../runtime/spawners/copilot-harness.js';
@@ -121,15 +106,32 @@ import {
 } from '../types.js';
 
 /** Spawner identifiers accepted by `--spawner`. */
-export type SpawnerKind = 'mock' | 'api-key' | 'claude' | 'codex' | 'copilot';
+export type SpawnerKind = 'mock' | 'api-key' | 'claude' | 'copilot';
 
 export const SPAWNER_KINDS: readonly SpawnerKind[] = [
   'mock',
   'api-key',
   'claude',
-  'codex',
   'copilot',
 ] as const;
+
+/**
+ * Error for the removed `codex` spawner kind (AISDLC-1924). It used built-in
+ * prompts and had no preflight; the Codex driver is the one guarded way.
+ */
+export const CODEX_SPAWNER_REMOVED_MESSAGE =
+  'The `codex` spawner was removed (AISDLC-1924). Run a task in Codex with the ' +
+  'Codex driver: `ai-sdlc-pipeline codex-run --task <id>`. ' +
+  'See docs/operations/codex-execution-path.md.';
+
+/**
+ * yargs `coerce` for `--spawner`: it runs before the `choices` check, so the
+ * removed value gets the message above and not the generic list.
+ */
+export function rejectRemovedSpawner(value: string | undefined): string | undefined {
+  if (value === 'codex') throw new Error(CODEX_SPAWNER_REMOVED_MESSAGE);
+  return value;
+}
 
 /**
  * Operator-facing error message printed when `--spawner claude-cli` is passed
@@ -148,7 +150,6 @@ export const CLAUDE_CLI_SPAWNER_REMOVED_MESSAGE =
   'Migrate to one of the supported spawner kinds:\n' +
   '  --spawner claude              (default; subscription billing via `claude -p`)\n' +
   '  --spawner api-key             (ANTHROPIC_API_KEY required)\n' +
-  '  --spawner codex               (Codex CLI host-bridge dispatch)\n' +
   'For autonomous parallel drain, use the Dispatch Board model:\n' +
   '  /ai-sdlc orchestrator-tick    (Conductor) + /ai-sdlc dispatch-worker (Worker sessions)\n' +
   'Migration guide: docs/operations/claude-cli-spawner-removed.md';
@@ -218,6 +219,10 @@ export async function resolveSpawner(kind: SpawnerKind): Promise<SubagentSpawner
     throw new Error(CLAUDE_CLI_SPAWNER_REMOVED_MESSAGE);
   }
 
+  if ((kind as string) === 'codex') {
+    throw new Error(CODEX_SPAWNER_REMOVED_MESSAGE);
+  }
+
   switch (kind) {
     case 'mock':
       return buildApprovingMockSpawner();
@@ -246,19 +251,6 @@ export async function resolveSpawner(kind: SpawnerKind): Promise<SubagentSpawner
       // `/ai-sdlc execute`. Same `ShellClaudePSpawner` implementation that
       // `executePipeline()` falls back to in Tier 2 (RFC-0012 §8.2).
       return new ShellClaudePSpawner();
-    case 'codex': {
-      // AISDLC-202.2 — Phase 2 of the Codex execution path. The
-      // `CodexHarnessAdapter` is callback-driven (host-agnostic); the CLI
-      // resolver wires the default subprocess bridge that shells out to
-      // `$CODEX_SPAWN_AGENT_BIN`. `subprocessCodexSpawnAgent()` throws
-      // synchronously when that env var is unset so the operator sees a
-      // clear "configure CODEX_SPAWN_AGENT_BIN" message before any
-      // pipeline mutation. Programmatic callers can construct
-      // `CodexHarnessAdapter` directly with their own `CodexSpawnAgentFn`
-      // injection (e.g. an in-process bridge to Codex's host tools).
-      const spawnAgent = subprocessCodexSpawnAgent();
-      return new CodexHarnessAdapter({ spawnAgent });
-    }
     case 'copilot': {
       // AISDLC-429.2 — Phase 2 of the Copilot execution path. The
       // `CopilotHarnessAdapter` is callback-driven (host-agnostic); the CLI
@@ -500,7 +492,7 @@ export async function runExecuteCommand(
       return {
         ok: false,
         reason:
-          '`--resume-from-draft` requires a real spawner (--spawner api-key, claude, or codex).',
+          '`--resume-from-draft` requires a real spawner (--spawner api-key, claude, or copilot).',
       };
     }
     let spawner: SubagentSpawner;
@@ -531,7 +523,7 @@ export async function runExecuteCommand(
     if (opts.spawnerKind === 'mock') {
       return {
         ok: false,
-        reason: '`--rework-pr` requires a real spawner (--spawner api-key, claude, or codex).',
+        reason: '`--rework-pr` requires a real spawner (--spawner api-key, claude, or copilot).',
       };
     }
     let spawner: SubagentSpawner;
@@ -799,9 +791,10 @@ export function executeCommand(): CommandModule {
         })
         .option('spawner', {
           describe:
-            'SubagentSpawner: mock (default; dry-run plumbing only) | api-key (paid Anthropic API) | claude (real `claude -p` shell-out for cron/daemon tick, AISDLC-349; default for cli-orchestrator) | codex (Codex CLI host-bridge dispatch via CodexHarnessAdapter, AISDLC-202.2; requires CODEX_SPAWN_AGENT_BIN) | copilot (Copilot CLI host-bridge dispatch via CopilotHarnessAdapter, AISDLC-429.2; requires COPILOT_SPAWN_AGENT_BIN). The legacy `claude-cli` inline-manifest spawner was removed in RFC-0041 Phase 3.3 (AISDLC-377.6) — see docs/operations/claude-cli-spawner-removed.md. See pipeline-cli/README.md.',
+            'SubagentSpawner: mock (default; dry-run plumbing only) | api-key (paid Anthropic API) | claude (real `claude -p` shell-out for cron/daemon tick, AISDLC-349; default for cli-orchestrator) | copilot (Copilot CLI host-bridge dispatch via CopilotHarnessAdapter, AISDLC-429.2; requires COPILOT_SPAWN_AGENT_BIN). The legacy `claude-cli` inline-manifest spawner was removed in RFC-0041 Phase 3.3 (AISDLC-377.6) — see docs/operations/claude-cli-spawner-removed.md. See pipeline-cli/README.md.',
           type: 'string',
           choices: SPAWNER_KINDS as unknown as string[],
+          coerce: rejectRemovedSpawner,
           default: 'mock' as SpawnerKind,
         })
         .option('run', {

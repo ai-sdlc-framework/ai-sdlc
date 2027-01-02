@@ -43,7 +43,7 @@ harness-specific part.
 | 4. Begin task and write sentinel | Plugin task edit plus per-worktree `.active-task`. | `next-step` (Step 4) or plugin/backlog MCP plus sentinel write. | No change needed (shared deterministic primitives), with Copilot workflow constraint. | Per-worktree sentinel must live INSIDE the worktree (matches the Pattern C contract in CLAUDE.md). The Copilot CLI invocation will be cwd'd to the worktree per Step 5b below, so the sentinel resolves correctly. |
 | 5. Build developer prompt | Shared `buildDeveloperPrompt`. | `next-step` (Step 5) or CLI prompt builder. | No change needed (shared deterministic primitives). | The prompt should include a `harness: copilot` note only outside the task contract, not by changing the developer return schema. |
 | **5b. Spawn developer** | Claude Code `Agent(developer)`. | `copilot` CLI invocation in non-interactive mode (see "Copilot CLI invocation grammar" below). | **Needs Copilot adapter.** | `CopilotHarnessAdapter.spawn({ type: 'developer', prompt, cwd, … }) -> SubagentResult`. The adapter loads the system prompt from `options.systemPrompts.developer` (defaulting to the built-in "behave like the ai-sdlc developer + return canonical JSON" string), spawns the CLI cwd'd to the worktree, and demands the same `DeveloperReturn` JSON envelope Step 6 expects. |
-| 6. Parse developer return | Shared `parseDeveloperReturnWithRetry`. | Same shared parser after Copilot developer output is captured. | No change needed after adapter normalisation. | Adapter passes raw stdout + (when available) the bridge's pre-parsed JSON in a `SubagentResult`-compatible envelope so existing parser/retry code runs unmodified. `tryParseJson()` in `codex-harness.ts` already tolerates ``` ```json ... ``` ``` fenced output; the Copilot adapter MUST reuse the same lenient extraction (Copilot CLI may also emit fenced JSON despite a system prompt asking for raw). |
+| 6. Parse developer return | Shared `parseDeveloperReturnWithRetry`. | Same shared parser after Copilot developer output is captured. | No change needed after adapter normalisation. | Adapter passes raw stdout + (when available) the bridge's pre-parsed JSON in a `SubagentResult`-compatible envelope so existing parser/retry code runs unmodified. `tryParseJson()` in `copilot-harness.ts` tolerates ``` ```json ... ``` ``` fenced output; the Copilot adapter MUST keep the same lenient extraction (Copilot CLI may also emit fenced JSON despite a system prompt asking for raw). |
 | 7. Build review prompts | Shared `buildReviewPrompts`. | `next-step` (Step 7) or CLI prompt builder. | No change needed (shared deterministic primitives). | Copilot must preserve the returned reviewer-specific prompts and harness note. |
 | **7b. Spawn reviewers** | Claude Code `Agent(code-reviewer)`, `Agent(test-reviewer)`, `Agent(security-reviewer)` in parallel. | Three concurrent `copilot` CLI invocations (one per reviewer). | **Needs Copilot adapter.** | `CopilotHarnessAdapter.spawnParallel([…])` fans out via `Promise.all`. Each reviewer dispatch must return canonical `ReviewerVerdict` envelopes (`{approved, findings, summary, harness: 'copilot'}`) — see "Reviewer verdict shape" below. |
 | 8. Aggregate verdicts | Shared `aggregateVerdicts`. | `next-step` (Step 8) or shared function. | No change needed after adapter normalisation. | Adapter output must be accepted directly by Step 8. Counts and approval are derived by the shared aggregator, not by Copilot prose. |
@@ -150,8 +150,8 @@ MUST NOT guess the flag surface; the operator's walkthrough of the
 
 ### Per-`SubagentType` system prompt strategy
 
-Mirrors the Codex adapter (`DEFAULT_SYSTEM_PROMPTS` in
-`pipeline-cli/src/runtime/spawners/codex-harness.ts`):
+Mirrors the Codex adapter that was removed in AISDLC-1924
+(`DEFAULT_SYSTEM_PROMPTS`):
 
 | `SubagentType` | Built-in default | Operator override channel |
 |---|---|---|
@@ -204,7 +204,7 @@ If the `copilot` CLI does NOT emit structured JSON natively (see
 **OQ-3**), the adapter's only lever is the **prompt-side instruction**:
 the system prompts above explicitly demand the canonical envelope as
 the FINAL assistant message, and `normalizeReviewerVerdict()` (reused
-verbatim from `codex-harness.ts`) coerces whatever object-shaped
+verbatim from the removed Codex adapter) coerces whatever object-shaped
 response comes back into the canonical shape (defaulting
 `approved=false`, `findings=[]`, `harness='copilot'` when fields are
 missing). Non-object responses fall through to Step 8's "no parseable
@@ -235,7 +235,7 @@ TTY consideration:
    `CopilotSpawnAgentResponse` accumulates the full transcript;
    `parsed` is set when the bridge extracts a JSON envelope.
 4. **Per-call timeout.** Honour `request.timeoutMs` — default 30
-   minutes (matches `ShellClaudePSpawner` + `CodexHarnessAdapter`).
+   minutes (matches `ShellClaudePSpawner`).
    `SIGTERM` on timeout, surface as `error` on the `SubagentResult`.
 5. **Temp-file cleanup.** If the proposed `--prompt-file` /
    `--system-prompt-file` grammar is correct (OQ-1), the bridge MUST
@@ -297,7 +297,7 @@ The Tier 1 attended path is meaningfully different from Claude Code:
   works than how Claude Code Tier 1 works.
 
 This is a deliberate choice, not a limitation: it keeps the Copilot
-adapter symmetric with `ShellClaudePSpawner` and `CodexHarnessAdapter`
+adapter symmetric with `ShellClaudePSpawner`
 (both per-call shell-outs), and it sidesteps the "how does an LLM-driven
 slash-command body call back into another LLM" recursion problem that
 `/ai-sdlc execute` solves via the plugin `Agent` tool but `copilot`
@@ -632,7 +632,6 @@ dispatchable.**
 
 - [`docs/operations/codex-execution-path.md`](./codex-execution-path.md) — the architectural template this design mirrors.
 - [`docs/operations/cross-harness-review.md`](./cross-harness-review.md) — for the eventual Copilot-as-reviewer extension (out of scope here).
-- [`pipeline-cli/src/runtime/spawners/codex-harness.ts`](../../pipeline-cli/src/runtime/spawners/codex-harness.ts) — the reference adapter; `CopilotHarnessAdapter` will be structurally parallel.
 - [`pipeline-cli/src/cli/execute.ts`](../../pipeline-cli/src/cli/execute.ts) — `SpawnerKind`, `SPAWNER_KINDS`, `resolveSpawner()`; Phase 2 extends all three.
 - [`spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md`](../../spec/rfcs/RFC-0012-two-tier-pipeline-architecture.md) — §8 `SubagentSpawner` contract.
 - [`spec/rfcs/RFC-0035-decision-catalog-operator-routing.md`](../../spec/rfcs/RFC-0035-decision-catalog-operator-routing.md) — the routing mechanism for the open questions above.
