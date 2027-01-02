@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.6.0...desktop-app-v0.7.0) (2027-01-02)
+
+
+### Features
+
+* an Extensions screen lists and shows what sessions load (AISDLC-1910) ([#4609](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4609)) ([b170d83](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b170d83b443c61feccce9f66db4b170603cf75f2))
+* **desktop-app:** a running attempt shows its last activity and what it waits for (AISDLC-1906) ([#4628](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4628)) ([afe60cb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/afe60cba82bb3dc05f321e6f61e5563635d606ec))
+* **desktop-app:** a Runs view shows the history and logs of each task run (AISDLC-1695.1) ([#4613](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4613)) ([5011746](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5011746f49b704e55d99da70a10a4b706c017b1c))
+
 ## [0.6.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.5.0...desktop-app-v0.6.0) (2026-12-30)
 
 

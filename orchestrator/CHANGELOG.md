@@ -5,6 +5,30 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.61.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.60.0...orchestrator-v0.61.0) (2027-01-02)
+
+
+### Features
+
+* **ci:** substrate gate checks schema, preserved locks and field classes (AISDLC-1943) ([#4562](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4562)) ([3a46799](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a467998afad768f5af4f1b9d3faf69d3803789f))
+* **dogfood:** soul drift is evaluated and filed as a decision (AISDLC-1944) ([#4556](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4556)) ([445be88](https://github.com/ai-sdlc-framework/ai-sdlc/commit/445be88d6f5688c37c459013aacc0fbbb4e09bf2))
+* expected task cost is estimated from the usage ledger (AISDLC-1949) ([#4649](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4649)) ([0aafb9e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0aafb9e40fada5dbce7d66a9e80d7c1357222002))
+* **orchestrator:** list dated decision records in the governance report (AISDLC-1862) ([#4652](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4652)) ([c130d4b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c130d4b845bb9247e652c5689c5676f771d27fe3))
+
+
+### Bug Fixes
+
+* **orchestrator:** soul drift ignores scoring rows that have no LLM score (AISDLC-1984) ([#4627](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4627)) ([aeec86c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/aeec86c2ffa91c1fd8924a23b85577a48421f2b6))
+* **pipeline-cli:** report old plugin processes per project, wake no idle planner (AISDLC-1891) ([#4602](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4602)) ([e720525](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e7205253c252324e4f1e53aeb40ba3e332c48669))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.61.0
+    * @ai-sdlc/reference bumped to 0.61.0
+
 ## [0.60.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.59.0...orchestrator-v0.60.0) (2026-12-30)
 
 
