@@ -42,7 +42,14 @@ import {
   type OverlapHold,
 } from './file-overlap.js';
 import { activeClaimFloor, PRIORITY_RANK } from '../hierarchy/budget.js';
-import { buildRankKeys, compareRankKeys, readRankingMode, shadowLine } from './ranking.js';
+import {
+  buildRankKeys,
+  compareRankKeys,
+  readRankingMode,
+  shadowLine,
+  type CostOf,
+  type RankKey,
+} from './ranking.js';
 
 import { now as clockNow } from '../clock.js';
 import { reportCapabilityOutcome } from '@ai-sdlc/reference';
@@ -1322,9 +1329,20 @@ function rankingModeOf(boardDir: string): 'legacy' | 'effective-priority' {
 }
 
 /** RFC-0062 order: wave, effective priority, critical-path length, age bonus, id. No mtime. */
-function sortEffective(boardDir: string, eligible: Ranked[], nowMs: number): void {
-  const keyOf = buildRankKeys(repoRootOfBoard(boardDir), nowMs);
-  const keyed = eligible.map((e) => ({
+function sortEffective(boardDir: string, eligible: Ranked[], nowMs: number, costOf?: CostOf): void {
+  const keyed = rankKeyed(boardDir, eligible, nowMs, costOf);
+  keyed.sort((a, b) => compareRankKeys(a.k, b.k));
+  eligible.splice(0, eligible.length, ...keyed.map((x) => x.e));
+}
+
+function rankKeyed(
+  boardDir: string,
+  eligible: Ranked[],
+  nowMs: number,
+  costOf?: CostOf,
+): { e: Ranked; k: RankKey }[] {
+  const keyOf = buildRankKeys(repoRootOfBoard(boardDir), nowMs, costOf);
+  return eligible.map((e) => ({
     e,
     k: keyOf({
       taskId: e.manifest.taskId,
@@ -1334,8 +1352,37 @@ function sortEffective(boardDir: string, eligible: Ranked[], nowMs: number): voi
       dispatchedAt: e.manifest.dispatchedAt,
     }),
   }));
-  keyed.sort((a, b) => compareRankKeys(a.k, b.k));
-  eligible.splice(0, eligible.length, ...keyed.map((x) => x.e));
+}
+
+/**
+ * Shadow comparison of the cost-weighted order (RFC-0062 Phase 2): one line naming the first
+ * divergence between the claim order and the order with critical-path cost in place of
+ * critical-path length, or `cost-ranking: identical`. Claims nothing and reorders nothing.
+ * `loadCostOf` runs only when two entries tie on wave and effective priority, since cost cannot
+ * reorder anything else. Returns undefined when the board runs `legacy`.
+ */
+export async function costRankingShadow(
+  boardDir: string,
+  loadCostOf: () => Promise<CostOf>,
+  now: () => Date = () => clockNow(),
+): Promise<string | undefined> {
+  if (rankingModeOf(boardDir) !== 'effective-priority') return undefined;
+  const candidates = listManifestCandidates(path.join(boardDir, 'queue'));
+  const claim = orderEligible(boardDir, candidates, undefined, now);
+  const nowMs = now().getTime();
+  const buckets = new Set(
+    rankKeyed(boardDir, claim, nowMs).map(({ k }) => `${k.wave}/${k.effectivePriority}`),
+  );
+  const alt = [...claim];
+  if (buckets.size < claim.length) {
+    sortEffective(boardDir, alt, nowMs, await loadCostOf());
+    openPrFirst(boardDir, alt);
+  }
+  return shadowLine(
+    claim.map((e) => e.manifest.taskId),
+    alt.map((e) => e.manifest.taskId),
+    { line: 'cost-ranking', from: 'count', to: 'cost' },
+  );
 }
 
 /**

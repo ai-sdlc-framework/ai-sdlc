@@ -11,7 +11,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deriveTaskClass, readTaskFrontmatter } from '../labels/task-file.js';
-import { TASK_CLASSES, type TaskClass } from '../estimation/types.js';
+import { BUCKETS, TASK_CLASSES, type Bucket, type TaskClass } from '../estimation/types.js';
 import { readRecentEvents } from '../orchestrator/events.js';
 import {
   assignmentKey,
@@ -78,6 +78,31 @@ function frontmatterClass(repoRoot: string, taskId: string): TaskClass | undefin
   return c === 'uncategorized' ? undefined : c;
 }
 
+/** Latest recorded estimate per task, from the estimate log. */
+function readEstimates(artifactsDir: string): Map<string, { cls?: TaskClass; size?: string }> {
+  const estimates = new Map<string, { cls?: TaskClass; size?: string }>();
+  for (const raw of parseLines(join(artifactsDir, '_estimates', 'log.jsonl'))) {
+    const e = raw as Record<string, unknown> | null;
+    if (!e || typeof e !== 'object' || typeof e.taskId !== 'string') continue;
+    estimates.set(e.taskId, {
+      ...(isTaskClass(e.class) ? { cls: e.class } : {}),
+      ...(typeof e.finalBucket === 'string' ? { size: e.finalBucket } : {}),
+    });
+  }
+  return estimates;
+}
+
+/** Latest estimated t-shirt size per lowercased task id. */
+export function loadEstimatedSizes(artifactsDir: string): Map<string, Bucket> {
+  const out = new Map<string, Bucket>();
+  for (const [id, { size }] of readEstimates(artifactsDir)) {
+    if (size && (BUCKETS as readonly string[]).includes(size)) {
+      out.set(id.toLowerCase(), size as Bucket);
+    }
+  }
+  return out;
+}
+
 /**
  * Task class and size per task: frontmatter class first, then the latest
  * recorded estimate, else `uncategorized`.
@@ -86,15 +111,7 @@ export function loadTaskInfo(
   taskIds: Iterable<string>,
   opts: { repoRoot: string; artifactsDir: string },
 ): Map<string, TaskInfo> {
-  const estimates = new Map<string, { cls?: TaskClass; size?: string }>();
-  for (const raw of parseLines(join(opts.artifactsDir, '_estimates', 'log.jsonl'))) {
-    const e = raw as Record<string, unknown> | null;
-    if (!e || typeof e !== 'object' || typeof e.taskId !== 'string') continue;
-    estimates.set(e.taskId, {
-      ...(isTaskClass(e.class) ? { cls: e.class } : {}),
-      ...(typeof e.finalBucket === 'string' ? { size: e.finalBucket } : {}),
-    });
-  }
+  const estimates = readEstimates(opts.artifactsDir);
   const out = new Map<string, TaskInfo>();
   for (const id of taskIds) {
     const est = estimates.get(id);

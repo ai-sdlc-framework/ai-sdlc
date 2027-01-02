@@ -1673,6 +1673,9 @@ export async function runDispatchCli(
       process.stdout.write(formatBoard(entries));
       const shadow = rankingShadow(boardDir);
       if (shadow) process.stdout.write(`${shadow}\n`);
+      const { costShadowLine } = await import('../dispatch/cost-shadow.js');
+      const costShadow = await costShadowLine(boardDir);
+      if (costShadow) process.stdout.write(`${costShadow}\n`);
       return 0;
     }
 

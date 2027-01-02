@@ -58,7 +58,6 @@
     "orchestrator/src/sa-scoring/drift-monitor.ts": 1,
     "orchestrator/src/sa-scoring/rescore-orchestrator.ts": 1,
     "orchestrator/src/sa-scoring/revision-proposal.ts": 4,
-    "orchestrator/src/scheduling/calibration.ts": 2,
     "orchestrator/src/scheduling/off-peak.ts": 2,
     "orchestrator/src/signal-ingestion/adapters/manual.ts": 1,
     "orchestrator/src/signal-ingestion/classifier.ts": 1,

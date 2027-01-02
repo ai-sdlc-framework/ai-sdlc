@@ -55,10 +55,6 @@ export interface LedgerKey {
 }
 
 export const DEFAULT_TENANT = '__default__';
-export const COLD_START_DEFAULT_INPUT = 50_000;
-export const COLD_START_DEFAULT_OUTPUT = 10_000;
-export const ESTIMATE_VARIANCE_THRESHOLD = 0.5;
-export const ROLLING_WINDOW_SIZE = 20;
 
 export interface WindowState {
   windowStart: Date;

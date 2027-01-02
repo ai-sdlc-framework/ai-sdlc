@@ -15,7 +15,7 @@ import path from 'node:path';
 
 import { load as yamlLoad } from 'js-yaml';
 
-import { buildDependencyGraph } from '../deps/dependency-graph.js';
+import { buildDependencyGraph, type DependencyGraph } from '../deps/dependency-graph.js';
 import { computeEffectivePriorities } from '../deps/effective-priority.js';
 
 export type RankingMode = 'legacy' | 'effective-priority';
@@ -65,14 +65,50 @@ export function ageBonus(dispatchedAt: string | undefined, nowMs: number): numbe
   return Math.min(1, Math.max(0, (ageDays - AGE_GRACE_DAYS) / AGE_SPAN_DAYS));
 }
 
-/** Build a key function over the backlog graph under `root` (memoised once per call). */
+/** Expected cost of one task (RFC-0062 `c(u)`). */
+export type CostOf = (taskId: string) => number;
+
+/** Largest summed cost of any dependency path from each task to a sink, both ends included. */
+function criticalPathCosts(graph: DependencyGraph, costOf: CostOf): Map<string, number> {
+  const dependents = new Map<string, string[]>();
+  for (const [key, node] of graph.nodes) {
+    for (const dep of node.dependencies) {
+      const list = dependents.get(dep.toLowerCase()) ?? [];
+      list.push(key);
+      dependents.set(dep.toLowerCase(), list);
+    }
+  }
+  const memo = new Map<string, number>();
+  const visit = (key: string, onStack: Set<string>): number => {
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    if (onStack.has(key)) return 0; // cycle guard
+    onStack.add(key);
+    let longest = 0;
+    for (const child of dependents.get(key) ?? []) {
+      longest = Math.max(longest, visit(child, onStack));
+    }
+    onStack.delete(key);
+    const total = costOf(graph.nodes.get(key)!.id) + longest;
+    memo.set(key, total);
+    return total;
+  };
+  for (const key of graph.nodes.keys()) visit(key, new Set());
+  return memo;
+}
+
+/**
+ * Build a key function over the backlog graph under `root` (memoised once per call).
+ * With `costOf`, `criticalPathLength` is the path's summed cost instead of its task count.
+ */
 export function buildRankKeys(
   root: string | undefined,
   nowMs: number,
+  costOf?: CostOf,
 ): (input: RankInput) => RankKey {
-  const records = root
-    ? computeEffectivePriorities(buildDependencyGraph({ workDir: root }))
-    : undefined;
+  const graph = root ? buildDependencyGraph({ workDir: root }) : undefined;
+  const records = graph ? computeEffectivePriorities(graph) : undefined;
+  const costs = graph && costOf ? criticalPathCosts(graph, costOf) : undefined;
   return (input) => {
     const rec = records?.get(input.taskId.toLowerCase());
     // Manifest priority 0..3 maps to weight 4..1; absent is medium (2).
@@ -80,7 +116,9 @@ export function buildRankKeys(
     return {
       wave: input.wave ?? 0,
       effectivePriority: rec && !input.pinned ? rec.effectivePriority : fallback,
-      criticalPathLength: rec ? rec.criticalPathLength : 0,
+      criticalPathLength:
+        costs?.get(input.taskId.toLowerCase()) ??
+        (rec ? rec.criticalPathLength : (costOf?.(input.taskId) ?? 0)),
       ageBonus: ageBonus(input.dispatchedAt, nowMs),
       id: input.taskId,
     };
@@ -98,12 +136,16 @@ export function compareRankKeys(a: RankKey, b: RankKey): number {
   );
 }
 
-/** One line naming the first position where the legacy and new orders differ. */
-export function shadowLine(legacyIds: string[], newIds: string[]): string {
+/** One line naming the first position where two orders differ. */
+export function shadowLine(
+  legacyIds: string[],
+  newIds: string[],
+  names = { line: 'ranking', from: 'legacy', to: 'effective-priority' },
+): string {
   for (let i = 0; i < Math.max(legacyIds.length, newIds.length); i++) {
     if (legacyIds[i] !== newIds[i]) {
-      return `ranking: diverges at position ${i + 1}: legacy ${legacyIds[i] ?? '-'}, effective-priority ${newIds[i] ?? '-'}`;
+      return `${names.line}: diverges at position ${i + 1}: ${names.from} ${legacyIds[i] ?? '-'}, ${names.to} ${newIds[i] ?? '-'}`;
     }
   }
-  return 'ranking: identical';
+  return `${names.line}: identical`;
 }
