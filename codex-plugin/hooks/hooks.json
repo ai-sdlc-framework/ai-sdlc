@@ -1,5 +1,5 @@
 {
-  "description": "Generated from ai-sdlc-plugin/plugin.json by ai-sdlc-plugin/scripts/generate-codex-plugin.mjs. Do not edit. Source hooks fc7375d94c008981.",
+  "description": "Generated from ai-sdlc-plugin/plugin.json by ai-sdlc-plugin/scripts/generate-codex-plugin.mjs. Do not edit. Source hooks dfd5e53c4d319e59.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/enforce-blocked-actions.sh\"",
-            "statusMessage": "Checking read policy..."
+            "statusMessage": "Checking access policy..."
           },
           {
             "type": "command",

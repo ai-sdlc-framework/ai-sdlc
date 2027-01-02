@@ -23,7 +23,21 @@ const READERS = new Set(
 );
 /** Readers whose first operand is a pattern or a script, not a file. */
 const PATTERN_FIRST = new Set('grep egrep fgrep rg ag awk gawk sed jq yq'.split(' '));
-const PREFIXES = new Set('sudo nohup time nice exec xargs'.split(' '));
+const PREFIXES = new Set('sudo nohup time nice exec xargs timeout'.split(' '));
+const KEYWORDS = new Set('if then elif else while until do !'.split(' '));
+/** Options of a prefix command whose value is the next word. */
+const VALUE_OPTIONS = {
+  sudo: {
+    short: 'ughpCDrtUTR',
+    long: new Set(
+      (
+        '--user --group --host --prompt --close-from --chdir --role --type --other-user ' +
+        '--command-timeout --chroot'
+      ).split(' '),
+    ),
+  },
+  timeout: { short: 'sk', long: new Set(['--signal', '--kill-after']) },
+};
 const KEY_SUBCOMMANDS = new Set(['pkey', 'rsa', 'ec', 'dsa', 'pkcs8']);
 const GLOB = /[*?[{]/;
 
@@ -70,13 +84,36 @@ function opensslLeak(args, cwd, home) {
   return args.includes('-pubout') || args.includes('-noout') ? null : key;
 }
 
-function commandLeak(words, cwd, home) {
-  let i = commandWordIndex(words);
-  while (PREFIXES.has(words[i])) {
+/** True when `option` of `prefix` takes the next word (`-u bob`, `-nu bob`, `--user bob`). */
+function takesNextWord(prefix, option) {
+  const spec = VALUE_OPTIONS[prefix];
+  if (!spec) return false;
+  if (option.startsWith('--')) return spec.long.has(option);
+  const first = [...option.slice(1)].findIndex((c) => spec.short.includes(c));
+  return first === option.length - 2;
+}
+
+/** The words from the command on: keywords, assignments and prefix commands are dropped. */
+function commandWords(words) {
+  let i = 0;
+  for (;;) {
+    i += commandWordIndex(words.slice(i));
+    if (KEYWORDS.has(words[i])) {
+      i++;
+      continue;
+    }
+    const prefix = basename(words[i] || '');
+    if (!PREFIXES.has(prefix)) return words.slice(i);
     i++;
-    while (i < words.length && words[i].startsWith('-')) i++;
+    while (i < words.length && words[i].startsWith('-')) {
+      i += takesNextWord(prefix, words[i]) ? 2 : 1;
+    }
+    // The duration.
+    if (prefix === 'timeout') i++;
   }
-  const rest = words.slice(i);
+}
+
+function commandLeak(rest, cwd, home) {
   const name = rest.length && !rest[0].startsWith('<') ? basename(rest.shift()) : '';
 
   const args = [];
@@ -133,7 +170,8 @@ function evaluateKeyFileCommand(command, { cwd = process.cwd(), home = homedir()
     return none;
   }
   let dir = cwd;
-  for (const words of commands || []) {
+  for (const simple of commands || []) {
+    const words = commandWords(simple);
     if (words[0] === 'cd' && words[1]) {
       dir = expand(words[1], dir, home);
       continue;

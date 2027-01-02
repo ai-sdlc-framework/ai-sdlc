@@ -9,7 +9,9 @@ Tool output goes to the model provider and into the session transcript. A secret
 It differs from the redactor used for records:
 
 - The high-entropy catch-all is off, so git shas, content hashes and public keys pass.
-- `NAME=value`, `name: value`, flag and auth header forms are redacted only when the value looks literal, so source code stays readable.
+- `NAME=value`, `name: value` and flag forms are redacted only when the value looks literal, so source code stays readable. An unquoted `name: value` with a dot also needs a run of 16 or more letters and digits.
+- An auth header value is redacted unless it starts with `$`, `<` or `{`.
+- A `name: value` whose name ends in `SECRET` is redacted too (the redactor for records leaves a bare `secret` alone).
 
 A file that does hold a secret is shown with `[REDACTED:...]` in its place. An `Edit` whose `old_string` covers that text will not match; edit around it.
 
@@ -40,6 +42,9 @@ This is an observation of one version, not a documented guarantee. Observe again
 - **Large outputs.** The original stays in `tool-results/` on the local disk.
 - **A bare value.** `printenv NAME` or `echo "$NAME"` prints a value with no name next to it, so only values with a known token shape are caught.
 - **Encoded or split output**, and secrets under names the redactor does not know.
+- **Values that do not look literal.** A `name: value` or flag value shorter than 8 characters, without both a letter and a digit, or unquoted with other punctuation (`:`, `~`, `|`), and an unquoted dotted value with only short parts.
+- **Secret names that go on after `SECRET`**, such as `SECRET_VALUE: x` or `secretKey: x`, in the colon form.
+- **Key file guard forms.** A path built in a variable or a loop (`for f in ~/.ai-sdlc/*.pem; do cat "$f"; done`), `bash -c` or `eval` strings, interpreters and copies (`python`, `cp` then `cat`), prefix commands not in its list (`stdbuf`, `setsid`, `flock`), and option values of `nice` or `xargs` (`nice -n 5 cat`).
 - **Other tools.** `Grep` and MCP tool output are not redacted.
 
 A secret that reached a session is still to be replaced. When the redactor cannot be loaded or the hook fails, the session shows a warning that output was not checked.
