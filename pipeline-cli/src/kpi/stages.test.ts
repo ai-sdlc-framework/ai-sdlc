@@ -4,11 +4,19 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { readObservations, refreshFlowKpis, renderFlowText, type FlowPr } from './flow.js';
+import {
+  computeFlowKpis,
+  listStart,
+  readObservations,
+  refreshFlowKpis,
+  renderFlowText,
+  type FlowPr,
+} from './flow.js';
 import {
   computeStageReport,
   describeLargestStage,
   foldStage,
+  gateOf,
   isTaskWorking,
   splitStages,
   STAGES,
@@ -61,6 +69,8 @@ describe('splitStages', () => {
       work: 40 * MIN,
       'verify-wait': 20 * MIN,
       idle: 30 * MIN,
+      'repair-wait': 0,
+      repair: 0,
       ready: 30 * MIN,
       // 0-10 before the first snapshot, 100-110 between draft and ready.
       unknown: 20 * MIN,
@@ -162,5 +172,136 @@ describe('records of the board and the tick', () => {
     expect(stages.stages.ready.totalHours).toBe(0.17);
     expect(renderFlowText(report)).toContain('waiting for a verify slot: p50 0.08h');
     expect(() => readFileSync(calls)).toThrow();
+  });
+});
+
+describe('window and repair (AISDLC-1989)', () => {
+  const NOW = new Date(T0 + 200 * MIN);
+  const landed = (number: number): FlowPr => ({
+    number,
+    headRefName: `ai-sdlc/aisdlc-${number}-x`,
+    state: 'MERGED',
+    createdAt: iso(0),
+    mergedAt: iso(100),
+  });
+
+  it('leaves a PR without a stage record out of the shares and counts it', () => {
+    const stages = foldStage(undefined, {
+      at: T0 + 10 * MIN,
+      isDraft: false,
+      working: false,
+      spans: [],
+    });
+    const obs = {
+      snapshotAt: iso(10),
+      prs: {
+        '1': {
+          head: 'a',
+          rounds: 0,
+          state: null,
+          at: iso(10),
+          seconds: { DIRTY: 0, BEHIND: 0, CI: 0, REVIEW: 0 },
+          lastSeen: iso(10),
+          stages,
+        },
+      },
+    };
+    const alone = computeFlowKpis([landed(1)], obs, NOW).timeToLand.stages!;
+    const report = computeFlowKpis([landed(1), landed(2), landed(3)], obs, NOW);
+    const both = report.timeToLand.stages!;
+    expect(both.stages).toEqual(alone.stages);
+    expect(describeLargestStage(both)).toBe(describeLargestStage(alone));
+    expect(report.timeToLand.count).toBe(3);
+    expect(both.noRecord).toBe(2);
+    expect(renderFlowText(report)).toContain('2 landed PRs with no stage record left out');
+  });
+
+  it('states the real start when the list was cut', () => {
+    const list = [landed(1), { ...landed(2), createdAt: iso(20) }];
+    expect(listStart(list, 3)).toBeUndefined();
+    const since = listStart(list, 2);
+    expect(since).toBe(iso(0));
+    const text = renderFlowText(computeFlowKpis(list, undefined, NOW, since));
+    expect(text).toContain(`time-to-land (PRs opened since ${iso(0)}, n=2)`);
+    expect(text).toContain(`time-to-land stages (PRs opened since ${iso(0)}, n=0`);
+    expect(renderFlowText(computeFlowKpis(list, undefined, NOW))).toContain('time-to-land (7d,');
+  });
+
+  it('reads the gate from the rollup check, else from every check', () => {
+    const check = (name: string, conclusion: string) => ({
+      name,
+      conclusion,
+      status: 'COMPLETED',
+    });
+    expect(gateOf(undefined)).toBeUndefined();
+    expect(gateOf([check('lint', 'FAILURE'), check('ai-sdlc/pr-ready', 'SUCCESS')])).toBe('passed');
+    expect(gateOf([check('lint', 'FAILURE')])).toBe('failed');
+    expect(gateOf([{ context: 'ci', state: 'ERROR' }])).toBe('failed');
+    expect(gateOf([check('lint', 'FAILURE'), { name: 'test', status: 'IN_PROGRESS' }])).toBe(
+      undefined,
+    );
+  });
+
+  it('shows 80 minutes of waiting for a repair, then the repair, and adds up', () => {
+    let rec: StageRecord | undefined;
+    // Ready at 10, failed at 20, a session from 100, checks running at 110, green at 120.
+    for (let m = 10; m <= 130; m += 10) {
+      rec = foldStage(rec, {
+        at: T0 + m * MIN,
+        isDraft: false,
+        working: m === 100 || m === 110,
+        gate: m >= 20 && m <= 100 ? 'failed' : m === 110 ? undefined : 'passed',
+        spans: [],
+      });
+    }
+    const s = splitStages(T0, T0 + 130 * MIN, rec);
+    expect(s.ms['repair-wait']).toBe(80 * MIN);
+    expect(s.ms.repair).toBe(20 * MIN);
+    expect(s.ms.ready).toBe(20 * MIN);
+    expect(sum(s.ms)).toBe(s.totalMs);
+
+    // A return to draft afterwards keeps the repair time as its own stage.
+    const back = foldStage(rec, { at: T0 + 140 * MIN, isDraft: true, working: true, spans: [] });
+    const t = splitStages(T0, T0 + 150 * MIN, back);
+    expect(t.ms['repair-wait']).toBe(80 * MIN);
+    expect(sum(t.ms)).toBe(t.totalMs);
+  });
+
+  it('the tick records the wait from the snapshot and still calls no gh', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'kpi-repair-'));
+    try {
+      const bin = path.join(dir, 'bin');
+      const calls = path.join(dir, 'gh-calls');
+      mkdirSync(bin);
+      writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$@" >> "${calls}"\n`, { mode: 0o755 });
+      vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
+      vi.stubEnv('AI_SDLC_TIMINGS_FILE', 'off');
+      const pr = {
+        number: 1,
+        headRefName: 'ai-sdlc/aisdlc-1-x',
+        createdAt: iso(0),
+        isDraft: false,
+        statusCheckRollup: [
+          { name: 'ai-sdlc/pr-ready', status: 'COMPLETED', conclusion: 'FAILURE' },
+        ],
+      };
+      const tick = (m: number, listed: FlowPr[]) => {
+        writeFileSync(
+          path.join(dir, 'pr-snapshot.json'),
+          JSON.stringify({ fetchedAt: iso(m), prs: m > 90 ? [] : [pr] }),
+        );
+        return refreshFlowKpis(dir, listed, new Date(T0 + m * MIN))!;
+      };
+      for (let m = 10; m <= 90; m += 10) tick(m, []);
+      const other = { ...landed(2), headRefName: 'ai-sdlc/release' };
+      const full = [landed(1), ...Array.from({ length: 299 }, () => other)];
+      const report = tick(100, full);
+      expect(report.timeToLand.stages!.stages['repair-wait'].totalHours).toBe(1.33);
+      expect(report.timeToLand.since).toBe(iso(0));
+      expect(() => readFileSync(calls)).toThrow();
+    } finally {
+      vi.unstubAllEnvs();
+      removeFixtureDir(dir);
+    }
   });
 });

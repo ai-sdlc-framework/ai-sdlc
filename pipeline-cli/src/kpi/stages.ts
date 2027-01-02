@@ -1,7 +1,7 @@
 /**
  * Time to land per stage (AISDLC-1847). The life of a task PR (opened to merged) is split into
- * stages that add up to the total: work in progress, waiting for a verify slot, nobody working and
- * ready until merged (CI time is reported inside it). What no record covers is `unknown`, never
+ * stages that add up to the total: work in progress, waiting for a verify slot, nobody working,
+ * waiting for a repair, repair work and ready until merged (CI time is reported inside it). What no record covers is `unknown`, never
  * part of another stage.
  *
  * Records: the draft flag of each PR snapshot the tick reads, the board's session records and
@@ -14,13 +14,23 @@ import { DEFAULT_HEARTBEAT_STALE_MS } from '../dispatch/board.js';
 import { LONG_RUNNING, type TimingSpan } from '../telemetry/timings.js';
 import { latencyOf } from './pr-throughput.js';
 
-export const STAGES = ['work', 'verify-wait', 'idle', 'ready', 'unknown'] as const;
+export const STAGES = [
+  'work',
+  'verify-wait',
+  'idle',
+  'repair-wait',
+  'repair',
+  'ready',
+  'unknown',
+] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const STAGE_LABELS: Record<Stage, string> = {
   work: 'work in progress',
   'verify-wait': 'waiting for a verify slot',
   idle: 'nobody working',
+  'repair-wait': 'waiting for a repair',
+  repair: 'repair work',
   ready: 'ready until merged',
   unknown: 'unknown',
 };
@@ -28,13 +38,50 @@ export const STAGE_LABELS: Record<Stage, string> = {
 /** Two snapshots further apart than this say nothing about the time between them. */
 export const MAX_SAMPLE_GAP_MS = DEFAULT_HEARTBEAT_STALE_MS;
 
+const ROLLUP_CHECK = 'ai-sdlc/pr-ready';
+const FAILED_RE = /^(FAILURE|TIMED_OUT|STARTUP_FAILURE|ERROR)$/;
+
+export type Gate = 'failed' | 'passed';
+
+/**
+ * The gate of a snapshot's check rollup: the `ai-sdlc/pr-ready` rows, or every check where there
+ * is none. Undefined while a row is still running or nothing was reported.
+ */
+export function gateOf(rollup: unknown): Gate | undefined {
+  const all = Array.isArray(rollup)
+    ? (rollup as {
+        name?: string;
+        context?: string;
+        status?: string;
+        conclusion?: string;
+        state?: string;
+      }[])
+    : [];
+  const ready = all.filter((c) => (c.name ?? c.context) === ROLLUP_CHECK);
+  const rows = ready.length ? ready : all;
+  const pending = rows.some(
+    (c) =>
+      (c.status !== undefined && c.status !== 'COMPLETED') ||
+      c.state === 'PENDING' ||
+      c.state === 'EXPECTED',
+  );
+  if (pending || rows.length === 0) return undefined;
+  return rows.some((c) => FAILED_RE.test(c.conclusion || c.state || '')) ? 'failed' : 'passed';
+}
+
 /** `[from, to]` in epoch milliseconds. */
 export type Interval = [number, number];
 
 /** What one checkout saw of the stages of one PR. */
 export interface StageRecord {
-  /** The last snapshot and whether it showed a draft with a session on it. */
-  last: { at: number; draft: boolean; working: boolean };
+  /** The last snapshot: draft, a session on the task, and a failed gate on a ready PR. */
+  last: { at: number; draft: boolean; working: boolean; failed?: boolean };
+  /** The gate of the ready PR failed and has not passed since. */
+  broken?: boolean;
+  /** Ready time with a failed gate and no session. */
+  repairWait?: Interval[];
+  /** Ready time with a session on a failed gate. */
+  repair?: Interval[];
   /** Last snapshot that showed the PR as a draft. */
   draftUntil?: number;
   /** First snapshot of the current ready period. */
@@ -49,6 +96,8 @@ export interface StageSample {
   isDraft: boolean | undefined;
   /** A session was on the task at this snapshot. */
   working: boolean;
+  /** The gate of the PR at this snapshot. */
+  gate?: Gate;
   /** Timing spans of this task. */
   spans: readonly TimingSpan[];
 }
@@ -69,10 +118,16 @@ export function union(intervals: readonly Interval[]): Interval[] {
 export function foldStage(prev: StageRecord | undefined, s: StageSample): StageRecord {
   const rec: StageRecord = {
     ...(prev ?? { worked: [], idle: [], waits: [] }),
-    last: { at: s.at, draft: s.isDraft === true, working: s.working },
+    last: {
+      at: s.at,
+      draft: s.isDraft === true,
+      working: s.working,
+      ...(s.isDraft === false && s.gate === 'failed' ? { failed: true } : {}),
+    },
   };
   if (s.isDraft === true) {
     delete rec.readyAt;
+    delete rec.broken;
     rec.draftUntil = s.at;
     if (prev?.last.draft && s.at - prev.last.at <= MAX_SAMPLE_GAP_MS) {
       const seen: Interval[] = [[prev.last.at, s.at]];
@@ -81,6 +136,14 @@ export function foldStage(prev: StageRecord | undefined, s: StageSample): StageR
     }
   } else if (s.isDraft === false) {
     rec.readyAt ??= s.at;
+    // A repair stays open while the checks of the new head run, until the gate passes.
+    if (prev?.broken && s.at - prev.last.at <= MAX_SAMPLE_GAP_MS) {
+      const seen: Interval[] = [[prev.last.at, s.at]];
+      if (prev.last.working) rec.repair = union([...(rec.repair ?? []), ...seen]);
+      else if (prev.last.failed) rec.repairWait = union([...(rec.repairWait ?? []), ...seen]);
+    }
+    if (s.gate === 'failed') rec.broken = true;
+    else if (s.gate === 'passed') delete rec.broken;
   }
   const waits: Interval[] = [];
   const worked: Interval[] = [];
@@ -154,17 +217,26 @@ export function splitStages(
   const waits = rec?.waits ?? [];
   const worked = [...waits, ...(rec?.worked ?? [])];
   const seen = [...worked, ...(rec?.idle ?? [])];
-  const waitMs = covered(waits, createdAt, draftEnd);
-  const workedMs = covered(worked, createdAt, draftEnd);
-  const seenMs = covered(seen, createdAt, draftEnd);
-  const ready = end - readyFrom;
+  const repair = rec?.repair ?? [];
+  const fix = [...repair, ...(rec?.repairWait ?? [])];
+  // Repair time is its own stage wherever it falls, also when the PR returned to draft later.
+  const draftMs = (intervals: readonly Interval[]): number =>
+    covered([...intervals, ...fix], createdAt, draftEnd) - covered(fix, createdAt, draftEnd);
+  const waitMs = draftMs(waits);
+  const workedMs = draftMs(worked);
+  const seenMs = draftMs(seen);
+  const fixMs = covered(fix, createdAt, end);
+  const repairMs = covered(repair, createdAt, end);
+  const ready = end - readyFrom - covered(fix, readyFrom, end);
   return {
     ms: {
       work: workedMs - waitMs,
       'verify-wait': waitMs,
       idle: seenMs - workedMs,
+      'repair-wait': fixMs - repairMs,
+      repair: repairMs,
       ready,
-      unknown: totalMs - seenMs - ready,
+      unknown: totalMs - seenMs - fixMs - ready,
     },
     totalMs,
     ciMs: Math.min(ready, ciSeconds * 1000),
@@ -180,7 +252,10 @@ export interface StageFigures {
 }
 
 export interface StageReport {
+  /** Landed PRs with a stage record; the figures cover these only. */
   count: number;
+  /** Landed PRs with no stage record. */
+  noRecord: number;
   totalHours: number;
   stages: Record<Stage, StageFigures>;
   /** CI time inside ready until merged. */
@@ -191,7 +266,7 @@ export interface StageReport {
 const HOUR_MS = 3_600_000;
 const f2 = (n: number): number => Math.round(n * 100) / 100;
 
-export function computeStageReport(prs: readonly PrStages[]): StageReport {
+export function computeStageReport(prs: readonly PrStages[], noRecord = 0): StageReport {
   const total = prs.reduce((n, p) => n + p.totalMs, 0);
   const figures = (values: number[]): StageFigures => {
     const sum = values.reduce((n, v) => n + v, 0);
@@ -205,6 +280,7 @@ export function computeStageReport(prs: readonly PrStages[]): StageReport {
   };
   return {
     count: prs.length,
+    noRecord,
     totalHours: f2(total / HOUR_MS),
     stages: Object.fromEntries(STAGES.map((s) => [s, figures(prs.map((p) => p.ms[s]))])) as Record<
       Stage,
@@ -218,11 +294,11 @@ export function computeStageReport(prs: readonly PrStages[]): StageReport {
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
 const hours = (n: number | null): string => (n === null ? '-' : `${f2(n)}h`);
 
-export function renderStageLines(r: StageReport): string[] {
+export function renderStageLines(r: StageReport, window = '7d'): string[] {
   const line = (label: string, f: StageFigures): string =>
     `  ${label}: p50 ${hours(f.p50Hours)}, p90 ${hours(f.p90Hours)}, total ${hours(f.totalHours)} (${pct(f.share)})`;
   return [
-    `time-to-land stages (7d, n=${r.count}, total ${hours(r.totalHours)}) [per checkout]`,
+    `time-to-land stages (${window}, n=${r.count}, total ${hours(r.totalHours)}; ${r.noRecord} landed PRs with no stage record left out) [per checkout]`,
     ...STAGES.flatMap((s) => [
       line(STAGE_LABELS[s], r.stages[s]),
       ...(s === 'ready' ? [line('  of which CI', r.ci)] : []),

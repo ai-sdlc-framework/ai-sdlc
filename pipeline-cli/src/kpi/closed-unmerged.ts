@@ -114,6 +114,9 @@ export function classifyClosedUnmerged(
   };
 }
 
+/** How many PRs the tick's list holds at most. */
+export const CLOSED_LIST_LIMIT = 300;
+
 /** One `gh pr list --state all` call; undefined when GitHub cannot be read. */
 export function fetchClosedUnmergedPrs(
   run: CommandRunner,
@@ -127,7 +130,7 @@ export function fetchClosedUnmergedPrs(
       '--state',
       'all',
       '--limit',
-      '300',
+      String(CLOSED_LIST_LIMIT),
       '--json',
       'number,title,headRefName,state,createdAt,closedAt,mergedAt,labels',
     ],
