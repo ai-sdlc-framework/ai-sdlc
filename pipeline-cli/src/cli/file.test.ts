@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -480,6 +481,98 @@ describe('cli-file', () => {
       sh(remote, 'branch', '-D', 'ai-sdlc/file-aisdlc-900');
       fileTask(repo, writeFm('blocked:\n  reason: hold\n'), { pr: true }, deps);
       expect(existsSync(briefPath())).toBe(false);
+    });
+  });
+
+  describe('brief goes to the board of the main checkout (AISDLC-1994)', () => {
+    const briefs = (dir: string) => join(dir, '.ai-sdlc/dispatch/briefs');
+    let wt: string;
+    let lines: string[];
+    beforeEach(() => {
+      wt = join(repo, '.worktrees/evidence');
+      sh(repo, 'worktree', 'add', '--detach', wt, 'main');
+      lines = [];
+      vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
+        lines.push(String(m));
+      });
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const task = (dir: string, n: number, extra = '') => {
+      mkdirSync(join(dir, 'backlog/tasks'), { recursive: true });
+      const p = `backlog/tasks/aisdlc-${n} - thing.md`;
+      writeFileSync(join(dir, p), `---\nid: AISDLC-${n}\n${extra}---\nbody\n`);
+      return p;
+    };
+    const briefLine = () => lines.find((l) => l.includes('brief'));
+    const mainBrief = (name: string) => join(briefs(realpathSync(repo)), `${name}.md`);
+
+    it('writes it under the main checkout from a linked worktree and names the path', () => {
+      fileTask(wt, task(wt, 900), { pr: true }, deps);
+      expect(existsSync(mainBrief('tasks-aisdlc-900'))).toBe(true);
+      expect(existsSync(briefs(wt))).toBe(false);
+      expect(briefLine()).toBe(`[cli-file] brief: ${mainBrief('tasks-aisdlc-900')}`);
+    });
+
+    it('does the same for --fixes-pr and keeps fixesPr and prHeadRef', () => {
+      const view: FileDeps = {
+        ...deps,
+        exec(cmd, args, cwd) {
+          if (cmd === 'gh' && args[1] === 'view') {
+            return { status: 0, stdout: '{"headRefName":"feat/the-pr"}', stderr: '' };
+          }
+          return deps.exec(cmd, args, cwd);
+        },
+      };
+      fileTask(wt, task(wt, 900), { pr: true, fixesPr: 4582 }, view);
+      const [entry] = parseBrief(readFileSync(mainBrief('tasks-aisdlc-900'), 'utf8')).entries;
+      expect(entry).toMatchObject({ fixesPr: 4582, prHeadRef: 'feat/the-pr' });
+      expect(existsSync(briefs(wt))).toBe(false);
+    });
+
+    it('does the same for a batch filing', () => {
+      fileTasks(wt, [task(wt, 900), task(wt, 901)], { pr: true }, deps);
+      const dest = mainBrief('tasks-aisdlc-900-batch-2');
+      expect(parseBrief(readFileSync(dest, 'utf8')).entries.map((e) => e.task)).toEqual([
+        'AISDLC-900',
+        'AISDLC-901',
+      ]);
+      expect(existsSync(briefs(wt))).toBe(false);
+      expect(briefLine()).toBe(`[cli-file] brief: ${dest}`);
+    });
+
+    it('keeps the path when run from the main checkout', () => {
+      fileTask(repo, task(repo, 900), { pr: true }, deps);
+      const dest = join(repo, '.ai-sdlc/dispatch/briefs/tasks-aisdlc-900.md');
+      expect(existsSync(dest)).toBe(true);
+      expect(briefLine()?.endsWith('.ai-sdlc/dispatch/briefs/tasks-aisdlc-900.md')).toBe(true);
+    });
+
+    it.each([
+      ['--no-brief', { pr: true, brief: false }, '', /no brief written: --no-brief/],
+      ['a held task', { pr: true }, 'dispatchable: false\n', /no brief written: no task is/],
+    ])('says why no brief was written for %s', (_name, opts, extra, why) => {
+      fileTask(wt, task(wt, 900, extra), opts, deps);
+      expect(briefLine()).toMatch(why);
+    });
+
+    it('says why for --no-brief and for a held batch', () => {
+      fileTasks(wt, [task(wt, 900), task(wt, 901)], { pr: true, brief: false }, deps);
+      expect(briefLine()).toBe('[cli-file] no brief written: --no-brief');
+      lines = [];
+      const held = 'dispatchable: false\n';
+      fileTasks(wt, [task(wt, 902, held), task(wt, 903, held)], { pr: true }, deps);
+      expect(briefLine()).toMatch(/no brief written: no task is dispatchable/);
+    });
+
+    it('says why when a brief of that name already exists', () => {
+      const dest = mainBrief('tasks-aisdlc-900');
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, 'kept\n');
+      fileTask(wt, task(wt, 900), { pr: true }, deps);
+      expect(briefLine()).toBe(`[cli-file] no brief written: ${dest} already exists`);
+      expect(readFileSync(dest, 'utf8')).toBe('kept\n');
     });
   });
 

@@ -38,6 +38,7 @@ import {
   resolveEventsDir,
 } from '../decisions/event-log.js';
 import { answerReplacementRefusal, supersedeRefusal } from '../decisions/answer-authority.js';
+import { resolveCatalogRoot } from '../decisions/catalog-root.js';
 import {
   foldDecisionEvents,
   isClosedLifecycle,
@@ -56,6 +57,7 @@ import { isProtectedBranch } from '../hierarchy/lease-policy.js';
 import {
   blockedOnlyLine,
   blockedOnlyPaths,
+  noBriefReason,
   readBlockedPaths,
   writeAutoBrief,
   writeBatchBrief,
@@ -141,6 +143,19 @@ export const defaultDeps: FileDeps = {
     return r.status === 0 ? null : `DoR: ${(r.stdout + r.stderr).trim()}`;
   },
 };
+
+/**
+ * AISDLC-1994: the board the dispatch loop reads is the one of the main checkout, also when
+ * `cli-file` runs in a linked worktree.
+ */
+function mainBoardDir(repo: string): string {
+  return join(resolveCatalogRoot(repo), DEFAULT_BOARD_DIR);
+}
+
+/** AISDLC-1994: the one line that names the brief, or says why there is none. */
+function reportBrief(written: string | undefined, why: () => string): void {
+  console.error(written ? `[cli-file] brief: ${written}` : `[cli-file] no brief written: ${why()}`);
+}
 
 function git(deps: FileDeps, cwd: string, ...args: string[]): string {
   const r = deps.exec('git', args, cwd);
@@ -820,8 +835,16 @@ export function fileTask(
   if (opts.pr && opts.brief !== false) {
     // AISDLC-1482: a task whose every referenced path is blocked gets no brief and one line.
     const blocked = blockedOnlyPaths(readFileSync(abs, 'utf8'), readBlockedPaths(repo));
+    // That line is the "no brief, and why" output of this branch.
     if (blocked) console.error(blockedOnlyLine(id, blocked));
-    else writeAutoBrief(repo, abs, undefined, fixesOf(deps, repo, opts.fixesPr));
+    else {
+      const boardDir = mainBoardDir(repo);
+      reportBrief(writeAutoBrief(repo, abs, boardDir, fixesOf(deps, repo, opts.fixesPr)), () =>
+        noBriefReason(repo, [abs], `tasks-${slug}`, boardDir),
+      );
+    }
+  } else if (opts.pr) {
+    reportBrief(undefined, () => '--no-brief');
   }
   afterFiled(deps, repo, { abs, rel, id }, res.branch, filedText);
   return res;
@@ -918,11 +941,13 @@ export function fileTasks(
       if (blocked) console.error(blockedOnlyLine(t.id, blocked));
     });
     // Before the cleanup below, which may remove a source the brief is read from.
-    writeBatchBrief(
-      repo,
-      tasks.map((t) => t.abs),
-      `tasks-${slug}`,
+    const files = tasks.map((t) => t.abs);
+    const boardDir = mainBoardDir(repo);
+    reportBrief(writeBatchBrief(repo, files, `tasks-${slug}`, boardDir), () =>
+      noBriefReason(repo, files, `tasks-${slug}`, boardDir),
     );
+  } else if (opts.pr) {
+    reportBrief(undefined, () => '--no-brief');
   }
   tasks.forEach((t, i) => afterFiled(deps, repo, t, res.branch, texts[i]));
   return res;
