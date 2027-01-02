@@ -160,6 +160,20 @@ export function composeTitle(
 }
 
 /**
+ * Warning prepended to a PR body when acceptance criteria lack developer
+ * evidence. Shared by new PRs and existing-PR/fixesPr body updates.
+ */
+export function acceptanceCriteriaWarning(
+  outstanding: readonly number[],
+  needsHumanAttention = true,
+): string {
+  if (!needsHumanAttention || outstanding.length === 0) return '';
+  return `> **⚠ This PR has unresolved acceptance criteria (#${outstanding.join(
+    ', #',
+  )}); the task was not marked Done. Human review/intervention requested.**`;
+}
+
+/**
  * Compose the PR body — developer summary, changed-files list, and a
  * collapsed code-reviewer details block. Exported for unit tests.
  *
@@ -171,9 +185,15 @@ export function composeTitle(
 export function composeBody(opts: PushAndPrOptions): string {
   const isGhIssue = opts.sourceKind === 'gh-issue' && opts.issueNumber !== undefined;
 
-  const headerWarning = opts.needsHumanAttention
-    ? `> **⚠ This PR exceeded the auto-iteration cap with unresolved review findings. Human review/intervention requested.**\n\n`
-    : '';
+  const warning = acceptanceCriteriaWarning(
+    opts.outstandingAcceptanceCriteria ?? [],
+    !!opts.needsHumanAttention,
+  );
+  const headerWarning = warning
+    ? `${warning}\n\n`
+    : opts.needsHumanAttention
+      ? `> **⚠ This PR exceeded the auto-iteration cap with unresolved review findings. Human review/intervention requested.**\n\n`
+      : '';
   const closesHeader = isGhIssue ? `Closes #${opts.issueNumber}\n\n` : '';
   const filesBlock =
     opts.developerReturn.filesChanged.length > 0
@@ -539,12 +559,19 @@ async function untrustedPushCheck(
   return { sha };
 }
 
-/** AISDLC-1054: append "Fixed by <task id>" to the body of the PR this task fixes; creates no PR. */
-export async function noteFixedBy(
-  opts: Pick<PushAndPrStepOptions, 'fixesPr' | 'taskId' | 'worktreePath' | 'logger'>,
+interface PrBodyAppendResult {
+  ok: boolean;
+  url: string | null;
+  reason?: string;
+}
+
+/** Append missing lines to an existing PR body; one `gh pr view` + best-effort edit. */
+async function appendToPrBody(
+  pr: string,
+  additions: readonly string[],
+  opts: { worktreePath: string; logger?: PushAndPrStepOptions['logger'] },
   runner: Runner,
-): Promise<PushAndPrResult> {
-  const pr = String(opts.fixesPr);
+): Promise<PrBodyAppendResult> {
   const view = await runner('gh', ['pr', 'view', pr, '--json', 'body,url'], {
     cwd: opts.worktreePath,
     allowFailure: true,
@@ -557,29 +584,77 @@ export async function noteFixedBy(
   }
   if (!info.url) {
     return {
-      pushed: true,
-      prUrl: null,
-      reason: `pushed to the head branch of PR #${pr}, but gh pr view failed: ${view.stderr.trim() || 'unreadable output'}`,
+      ok: false,
+      url: null,
+      reason: `gh pr view failed: ${view.stderr.trim() || 'unreadable output'}`,
     };
   }
-  const line = `Fixed by ${opts.taskId}`;
   const body = info.body ?? '';
-  if (!body.includes(line)) {
+  const missing = additions.filter((line) => line.length > 0 && !body.includes(line));
+  if (missing.length > 0) {
     const edit = await runner(
       'gh',
-      ['pr', 'edit', pr, '--body', `${body.trimEnd()}\n\n${line}\n`],
+      ['pr', 'edit', pr, '--body', `${body.trimEnd()}\n\n${missing.join('\n\n')}\n`],
       {
         cwd: opts.worktreePath,
         allowFailure: true,
       },
     );
     if (edit.code !== 0) {
+      const detail = edit.stderr.trim() || edit.stdout.trim() || 'unknown error';
       (opts.logger ?? DEFAULT_LOGGER).warn(
-        `[ai-sdlc] Step 11: gh pr edit on #${pr} failed (non-fatal): ${edit.stderr.trim() || 'unknown error'}`,
+        `[ai-sdlc] Step 11: gh pr edit on #${pr} failed (non-fatal): ${detail}`,
       );
+      return { ok: false, url: info.url, reason: `gh pr edit failed: ${detail}` };
     }
   }
-  return { pushed: true, prUrl: info.url };
+  return { ok: true, url: info.url };
+}
+
+/** Flag an existing PR body when a task's acceptance evidence is incomplete. */
+export async function notePrAcceptanceCriteria(
+  opts: {
+    prNumber: number;
+    worktreePath: string;
+    logger?: PushAndPrStepOptions['logger'];
+    outstandingAcceptanceCriteria: readonly number[];
+  },
+  runner: Runner,
+): Promise<{ ok: boolean; reason?: string }> {
+  const warning = acceptanceCriteriaWarning(opts.outstandingAcceptanceCriteria, true);
+  if (!warning) return { ok: true };
+  const appended = await appendToPrBody(String(opts.prNumber), [warning], opts, runner);
+  return appended.ok ? { ok: true } : { ok: false, reason: appended.reason ?? 'unknown error' };
+}
+
+/** AISDLC-1054: append "Fixed by <task id>" to the body of the PR this task fixes; creates no PR. */
+export async function noteFixedBy(
+  opts: Pick<
+    PushAndPrStepOptions,
+    | 'fixesPr'
+    | 'taskId'
+    | 'worktreePath'
+    | 'logger'
+    | 'needsHumanAttention'
+    | 'outstandingAcceptanceCriteria'
+  >,
+  runner: Runner,
+): Promise<PushAndPrResult> {
+  const pr = String(opts.fixesPr);
+  const warning = acceptanceCriteriaWarning(
+    opts.outstandingAcceptanceCriteria ?? [],
+    !!opts.needsHumanAttention,
+  );
+  const additions = warning ? [warning] : [`Fixed by ${opts.taskId}`];
+  const appended = await appendToPrBody(pr, additions, opts, runner);
+  if (!appended.url) {
+    return {
+      pushed: true,
+      prUrl: null,
+      reason: `pushed to the head branch of PR #${pr}, but ${appended.reason ?? 'gh pr view failed'}`,
+    };
+  }
+  return { pushed: true, prUrl: appended.url };
 }
 
 export async function pushAndPr(opts: PushAndPrStepOptions): Promise<PushAndPrResult> {
@@ -765,7 +840,25 @@ export async function pushAndPr(opts: PushAndPrStepOptions): Promise<PushAndPrRe
   // 1b. A resumed task updates its existing PR: the push above already did.
   if (opts.resume) {
     const existing = await detectDraftPrForBranch(runner, opts.worktreePath, opts.branch);
-    if (existing) return { pushed: true, prUrl: existing.prUrl || null };
+    if (existing) {
+      if (opts.needsHumanAttention && (opts.outstandingAcceptanceCriteria?.length ?? 0) > 0) {
+        const flagged = await notePrAcceptanceCriteria(
+          {
+            prNumber: existing.prNumber,
+            worktreePath: opts.worktreePath,
+            ...(opts.logger ? { logger: opts.logger } : {}),
+            outstandingAcceptanceCriteria: opts.outstandingAcceptanceCriteria ?? [],
+          },
+          runner,
+        );
+        if (!flagged.ok) {
+          (opts.logger ?? DEFAULT_LOGGER).warn(
+            `[ai-sdlc] Step 11: could not flag existing PR #${existing.prNumber} with unresolved acceptance criteria: ${flagged.reason}`,
+          );
+        }
+      }
+      return { pushed: true, prUrl: existing.prUrl || null };
+    }
   }
 
   // 2. gh pr create

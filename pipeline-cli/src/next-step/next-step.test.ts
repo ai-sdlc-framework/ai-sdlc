@@ -333,6 +333,71 @@ describe('happy path', () => {
     expect(persisted().schemaVersion).toBe(1);
   });
 
+  it.each([
+    [[], '#1, #2'],
+    [[1], '#2'],
+  ])(
+    'routes an APPROVED verdict to needs-human-attention when criteria lack evidence (%j)',
+    async (met, missing) => {
+      const devJson = JSON.stringify({ ...DEV_RETURN, acceptanceCriteriaMet: met });
+      const { instructions, last } = await drive(deps(), { devResult: () => devJson });
+      expect(last).toMatchObject({ action: 'done', outcome: 'needs-human-attention' });
+      expect(shipped[0].needsHumanAttention).toBe(true);
+      expect(instructions.map((i) => i.action)).toEqual([
+        'spawn-developer',
+        'spawn-reviewers',
+        'done',
+      ]);
+      expect(counters.rebased).toBe(0);
+      expect(h.logs.some((l) => l.includes(`unresolved acceptance criteria ${missing}`))).toBe(
+        true,
+      );
+    },
+  );
+
+  it('keeps earlier-round evidence when a resumed task has no developer run', async () => {
+    const base = deps();
+    const decide = vi.spyOn(resumeDecision, 'decideResumeReview').mockResolvedValue({
+      branch: 'unchanged',
+      note: 'review-skipped: verdict record present',
+      lastHead: 'a'.repeat(40),
+      held: [],
+    });
+    try {
+      const { instructions, last } = await drive({
+        ...base,
+        initTask: async (c, t) => {
+          const init = await base.initTask!(c, t);
+          if (!init.ok) return init;
+          return {
+            ...init,
+            resumed: true,
+            task: makeTask({ acceptanceCriteriaChecked: [true, true] }),
+          };
+        },
+      });
+      expect(last).toMatchObject({ action: 'done', outcome: 'approved' });
+      expect(instructions.map((i) => i.action)).toEqual(['spawn-reviewers', 'done']);
+      expect(shipped[0].developer?.acceptanceCriteriaMet).toEqual([1, 2]);
+      expect(shipped[0].needsHumanAttention).toBe(false);
+    } finally {
+      decide.mockRestore();
+    }
+  });
+
+  it('retains acceptance evidence reported in an earlier developer round', async () => {
+    const { last } = await drive(deps({ approvals: [false, true] }), {
+      devResult: (i) =>
+        JSON.stringify({
+          ...DEV_RETURN,
+          acceptanceCriteriaMet: i === 1 ? [1] : [2],
+        }),
+    });
+    expect(last).toMatchObject({ action: 'done', outcome: 'approved' });
+    expect(shipped[0].developer?.acceptanceCriteriaMet).toEqual([1, 2]);
+    expect(shipped[0].needsHumanAttention).toBe(false);
+  });
+
   it('goes straight to ship when the review has nothing to spawn', async () => {
     const { instructions } = await drive(
       deps({

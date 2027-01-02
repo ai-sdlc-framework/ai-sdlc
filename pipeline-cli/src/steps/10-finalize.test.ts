@@ -115,7 +115,7 @@ describe('Step 10 — buildFinalSummary', () => {
     expect(r.finalSummary).toContain('## Follow-up');
   });
 
-  it('defaults acceptanceCriteriaCheck to all ACs when developer reports none', () => {
+  it('keeps acceptanceCriteriaCheck empty when developer reports none', () => {
     const r = buildFinalSummary({
       taskId: 'AISDLC-1',
       workDir: tmp,
@@ -125,7 +125,46 @@ describe('Step 10 — buildFinalSummary', () => {
       verdict: approved(),
       iterations: 1,
     });
-    expect(r.acceptanceCriteriaCheck).toEqual([1, 2, 3]);
+    expect(r.acceptanceCriteriaCheck).toEqual([]);
+  });
+
+  it('counts criteria already ticked in the task file as met', () => {
+    const r = buildFinalSummary({
+      taskId: 'AISDLC-1',
+      workDir: tmp,
+      worktreePath: tmp,
+      task: { ...task, acceptanceCriteriaChecked: [true, false, true] },
+      developerReturn: { ...dev, acceptanceCriteriaMet: [] },
+      verdict: approved(),
+      iterations: 1,
+    });
+    expect(r.acceptanceCriteriaCheck).toEqual([1, 3]);
+  });
+
+  it('keeps only valid, deduped, sorted acceptance criteria indices', () => {
+    const r = buildFinalSummary({
+      taskId: 'AISDLC-1',
+      workDir: tmp,
+      worktreePath: tmp,
+      task,
+      developerReturn: { ...dev, acceptanceCriteriaMet: [3, 2, 2, 0, 9, 1.5] },
+      verdict: approved(),
+      iterations: 1,
+    });
+    expect(r.acceptanceCriteriaCheck).toEqual([2, 3]);
+  });
+
+  it('reports no criteria as satisfied for a task with zero criteria', () => {
+    const r = buildFinalSummary({
+      taskId: 'AISDLC-1',
+      workDir: tmp,
+      worktreePath: tmp,
+      task: { ...task, acceptanceCriteria: [], acceptanceCriteriaChecked: [] },
+      developerReturn: { ...dev, acceptanceCriteriaMet: [] },
+      verdict: approved(),
+      iterations: 1,
+    });
+    expect(r.acceptanceCriteriaCheck).toEqual([]);
   });
 
   it('appends harness note when present', () => {
@@ -334,9 +373,146 @@ describe('Step 10 — finalizeTask', () => {
       skipCommit: true,
     });
     expect(r.skipped).toBe(false);
+    expect(r.acceptanceCriteriaCheck).toEqual([1, 2, 3]);
+    expect(r.outstandingAcceptanceCriteria).toEqual([]);
     const completedPath = join(tmp, 'backlog', 'completed', 'aisdlc-3 - three.md');
     expect(existsSync(completedPath)).toBe(true);
     expect(readFileSync(completedPath, 'utf8')).toContain('status: Done');
+  });
+
+  it('leaves the task open with empty acceptanceCriteriaMet (no criteria evidence)', async () => {
+    const taskPath = writeTaskFile(tmp, {
+      id: 'AISDLC-8',
+      title: 'eight',
+      status: 'In Progress',
+    });
+    const r = await finalizeTask({
+      taskId: 'AISDLC-8',
+      workDir: tmp,
+      worktreePath: tmp,
+      task,
+      developerReturn: { ...dev, acceptanceCriteriaMet: [] },
+      verdict: approved(),
+      iterations: 1,
+      runner: new FakeRunner().toRunner(),
+      skipCommit: true,
+    });
+    expect(r.acceptanceCriteriaCheck).toEqual([]);
+    expect(r.outstandingAcceptanceCriteria).toEqual([1, 2, 3]);
+    expect(r.skipped).toBe(true);
+    expect(existsSync(taskPath)).toBe(true);
+    expect(existsSync(join(tmp, 'backlog', 'completed', 'aisdlc-8 - eight.md'))).toBe(false);
+    expect(readFileSync(taskPath, 'utf8')).not.toContain('status: Done');
+  });
+
+  it('completes when prior ticks plus developer evidence cover every criterion', async () => {
+    const taskPath = writeTaskFile(tmp, {
+      id: 'AISDLC-13',
+      title: 'thirteen',
+      status: 'In Progress',
+      acceptanceCriteria: ['first', 'second'],
+      acceptanceCriteriaChecked: [true, false],
+    });
+    const priorTickedTask: TaskSpec = {
+      ...task,
+      id: 'AISDLC-13',
+      acceptanceCriteria: ['first', 'second'],
+      acceptanceCriteriaChecked: [true, false],
+    };
+    const r = await finalizeTask({
+      taskId: 'AISDLC-13',
+      workDir: tmp,
+      worktreePath: tmp,
+      task: priorTickedTask,
+      developerReturn: { ...dev, acceptanceCriteriaMet: [2] },
+      verdict: approved(),
+      iterations: 1,
+      runner: new FakeRunner().toRunner(),
+      skipCommit: true,
+    });
+    expect(r.acceptanceCriteriaCheck).toEqual([1, 2]);
+    expect(r.outstandingAcceptanceCriteria).toEqual([]);
+    expect(r.skipped).toBe(false);
+    expect(existsSync(taskPath)).toBe(false);
+    expect(
+      readFileSync(join(tmp, 'backlog', 'completed', 'aisdlc-13 - thirteen.md'), 'utf8'),
+    ).toContain('status: Done');
+  });
+
+  it('checks only reported criteria and blocks Done while others remain outstanding', async () => {
+    const taskPath = writeTaskFile(tmp, {
+      id: 'AISDLC-10',
+      title: 'ten',
+      status: 'In Progress',
+    });
+    const r = await finalizeTask({
+      taskId: 'AISDLC-10',
+      workDir: tmp,
+      worktreePath: tmp,
+      task,
+      developerReturn: { ...dev, acceptanceCriteriaMet: [2] },
+      verdict: approved(),
+      iterations: 1,
+      runner: new FakeRunner().toRunner(),
+      skipCommit: true,
+    });
+    expect(r.acceptanceCriteriaCheck).toEqual([2]);
+    expect(r.outstandingAcceptanceCriteria).toEqual([1, 3]);
+    expect(r.skipped).toBe(true);
+    expect(existsSync(taskPath)).toBe(true);
+    expect(existsSync(join(tmp, 'backlog', 'completed', 'aisdlc-10 - ten.md'))).toBe(false);
+    expect(readFileSync(taskPath, 'utf8')).not.toContain('status: Done');
+  });
+
+  it('completes a task with zero acceptance criteria', async () => {
+    writeTaskFile(tmp, {
+      id: 'AISDLC-11',
+      title: 'eleven',
+      status: 'In Progress',
+      acceptanceCriteria: [],
+    });
+    const zeroTask: TaskSpec = { ...task, acceptanceCriteria: [], acceptanceCriteriaChecked: [] };
+    const r = await finalizeTask({
+      taskId: 'AISDLC-11',
+      workDir: tmp,
+      worktreePath: tmp,
+      task: zeroTask,
+      developerReturn: { ...dev, acceptanceCriteriaMet: [] },
+      verdict: approved(),
+      iterations: 1,
+      runner: new FakeRunner().toRunner(),
+      skipCommit: true,
+    });
+    expect(r.skipped).toBe(false);
+    expect(r.acceptanceCriteriaCheck).toEqual([]);
+    expect(r.outstandingAcceptanceCriteria).toEqual([]);
+    const completedPath = join(tmp, 'backlog', 'completed', 'aisdlc-11 - eleven.md');
+    expect(existsSync(completedPath)).toBe(true);
+    expect(readFileSync(completedPath, 'utf8')).toContain('status: Done');
+  });
+
+  it('preserves the already-completed resume behavior even without a fresh evidence list', async () => {
+    writeTaskFile(tmp, {
+      id: 'AISDLC-12',
+      title: 'twelve',
+      status: 'Done',
+      completed: true,
+    });
+    const r = await finalizeTask({
+      taskId: 'AISDLC-12',
+      workDir: tmp,
+      worktreePath: tmp,
+      task,
+      developerReturn: { ...dev, acceptanceCriteriaMet: [] },
+      verdict: approved(),
+      iterations: 1,
+      runner: new FakeRunner().toRunner(),
+      skipCommit: true,
+      resume: true,
+    });
+    expect(r.skipped).toBe(false);
+    expect(r.outstandingAcceptanceCriteria).toEqual([]);
+    expect(existsSync(join(tmp, 'backlog', 'completed', 'aisdlc-12 - twelve.md'))).toBe(true);
   });
 
   it('runs git add + commit when skipCommit is false', async () => {

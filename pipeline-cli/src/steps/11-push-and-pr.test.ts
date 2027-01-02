@@ -8,6 +8,7 @@ import {
   checkClobberSignature,
   composeBody,
   composeTitle,
+  noteFixedBy,
   pushAndPr,
   readTitleTemplate,
 } from './11-push-and-pr.js';
@@ -420,6 +421,46 @@ describe('Step 11 — composeBody', () => {
       needsHumanAttention: true,
     });
     expect(body).toMatch(/⚠ This PR exceeded the auto-iteration cap/);
+  });
+
+  it('reports unresolved acceptance criteria numbers in the warning', () => {
+    const body = composeBody({
+      taskId: 'AISDLC-1',
+      workDir: tmp,
+      worktreePath: tmp,
+      branch: 'b',
+      task,
+      developerReturn: dev,
+      verdict: approved,
+      needsHumanAttention: true,
+      outstandingAcceptanceCriteria: [1, 3],
+    });
+    expect(body).toContain('unresolved acceptance criteria (#1, #3)');
+    expect(body).toContain('not marked Done');
+  });
+
+  it('warns on an existing fixed PR instead of marking it Fixed by when evidence is missing', async () => {
+    const fake = new FakeRunner()
+      .on(/gh pr view 42/, () =>
+        ok(JSON.stringify({ body: 'Original PR body', url: 'https://github.com/x/y/pull/42' })),
+      )
+      .on(/gh pr edit 42/, ok(''));
+    const r = await noteFixedBy(
+      {
+        fixesPr: 42,
+        taskId: 'AISDLC-1',
+        worktreePath: tmp,
+        needsHumanAttention: true,
+        outstandingAcceptanceCriteria: [1, 2],
+      },
+      fake.toRunner(),
+    );
+    expect(r).toMatchObject({ pushed: true, prUrl: 'https://github.com/x/y/pull/42' });
+    const edit = fake.calls.find((c) => c.args[0] === 'pr' && c.args[1] === 'edit');
+    const body = edit?.args[edit.args.indexOf('--body') + 1] ?? '';
+    expect(body).toContain('unresolved acceptance criteria (#1, #2)');
+    expect(body).toContain('not marked Done');
+    expect(body).not.toContain('Fixed by AISDLC-1');
   });
 
   // AISDLC-393 — GH-issue path: body opens with `Closes #N` (auto-closes
