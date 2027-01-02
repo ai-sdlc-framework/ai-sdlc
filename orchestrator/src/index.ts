@@ -993,8 +993,6 @@ export {
 
 // RFC-0010 subscription scheduling
 export {
-  CalibrationStore,
-  COLD_START_DEFAULT,
   analyzeTier,
   PLAN_COSTS_USD,
   isOffPeakAt,
@@ -1002,10 +1000,6 @@ export {
   ageInDays,
   freshnessLevel,
   DEFAULT_TENANT,
-  COLD_START_DEFAULT_INPUT,
-  COLD_START_DEFAULT_OUTPUT,
-  ESTIMATE_VARIANCE_THRESHOLD,
-  ROLLING_WINDOW_SIZE,
   type SubscriptionPlan,
   type Schedule,
   type TokenEstimate,
@@ -1017,7 +1011,6 @@ export {
   type BillingMode,
   type QuotaSource,
   type OffPeakSchedule,
-  type CalibrationStoreDeps,
   type Confidence,
   type ContentionEvent,
   type TierAnalysisInput,

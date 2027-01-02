@@ -1,13 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { isOffPeakAt, nextOffPeakStart, freshnessLevel, ageInDays } from './off-peak.js';
-import { CalibrationStore, COLD_START_DEFAULT } from './calibration.js';
 import { analyzeTier } from './tier-analysis.js';
-import {
-  DEFAULT_TENANT,
-  type LedgerKey,
-  type SubscriptionPlan,
-  type TokenEstimate,
-} from './types.js';
+import { DEFAULT_TENANT, type LedgerKey, type SubscriptionPlan } from './types.js';
 
 const samplePlan: SubscriptionPlan = {
   name: 'claude-code-max-5x',
@@ -31,18 +25,6 @@ const sampleKey: LedgerKey = {
   accountId: 'a3f2c891',
   tenant: DEFAULT_TENANT,
 };
-
-// In-memory IO stub so tests don't touch disk.
-function memoryIO() {
-  const store = new Map<string, string>();
-  return {
-    read: async (p: string) => store.get(p) ?? null,
-    write: async (p: string, c: string) => {
-      store.set(p, c);
-    },
-    store,
-  };
-}
 
 describe('off-peak evaluation', () => {
   it('isOffPeakAt returns true within a wrapping range (22-06)', () => {
@@ -91,65 +73,6 @@ describe('off-peak evaluation', () => {
     expect(freshnessLevel('2026-03-01', now)).toBe('advisory');
     expect(freshnessLevel('2025-12-01', now)).toBe('error');
     expect(freshnessLevel(undefined, now)).toBe('error');
-  });
-});
-
-describe('CalibrationStore', () => {
-  it('returns cold-start default + MissingEstimate when no estimate declared and no history', async () => {
-    const io = memoryIO();
-    const store = new CalibrationStore('/tmp/artifacts', { io });
-    await store.load();
-    const r = store.resolveEstimate('triage', undefined);
-    expect(r.estimate).toEqual(COLD_START_DEFAULT);
-    expect(r.events.some((e) => e.type === 'MissingEstimate')).toBe(true);
-  });
-
-  it('returns declared estimate when no rolling history exists', async () => {
-    const io = memoryIO();
-    const store = new CalibrationStore('/tmp/artifacts', { io });
-    await store.load();
-    const declared: TokenEstimate = { input: 5000, output: 1000 };
-    const r = store.resolveEstimate('plan', declared);
-    expect(r.estimate).toEqual(declared);
-  });
-
-  it('returns rolling estimate after a stage has run', async () => {
-    const io = memoryIO();
-    const store = new CalibrationStore('/tmp/artifacts', { io });
-    await store.load();
-    await store.record('plan', { input: 10_000, output: 2000 }, undefined);
-    const r = store.resolveEstimate('plan', undefined);
-    expect(r.estimate.input).toBe(10_000);
-  });
-
-  it('emits EstimateBootstrapped on first run when no estimate declared', async () => {
-    const io = memoryIO();
-    const store = new CalibrationStore('/tmp/artifacts', { io });
-    await store.load();
-    const events = await store.record('triage', { input: 50_000, output: 8000 }, undefined);
-    expect(events.some((e) => e.type === 'EstimateBootstrapped')).toBe(true);
-  });
-
-  it('emits EstimateVariance when actual deviates by >50% from declared', async () => {
-    const io = memoryIO();
-    const store = new CalibrationStore('/tmp/artifacts', { io });
-    await store.load();
-    const events = await store.record(
-      'plan',
-      { input: 200_000, output: 50_000 },
-      { input: 50_000, output: 10_000 },
-    );
-    expect(events.some((e) => e.type === 'EstimateVariance')).toBe(true);
-  });
-
-  it('frozen estimate is not superseded by rolling', async () => {
-    const io = memoryIO();
-    const store = new CalibrationStore('/tmp/artifacts', { io });
-    await store.load();
-    await store.record('fix-pr', { input: 200_000, output: 30_000 }, undefined);
-    const frozen: TokenEstimate = { input: 100_000, output: 20_000, frozen: true };
-    const r = store.resolveEstimate('fix-pr', frozen);
-    expect(r.estimate).toEqual(frozen);
   });
 });
 

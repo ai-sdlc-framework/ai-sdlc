@@ -1815,6 +1815,8 @@ In both modes a queued task with an open pull request is claimed before a task w
 
 `critical` sorts first under both modes.
 
+Under `effective-priority`, `cli-dispatch board` also prints `cost-ranking: diverges at position N: count A, cost B` or `cost-ranking: identical` (AISDLC-1949). It is a shadow comparison that never changes the claim order: `criticalPathLength` is replaced by the summed expected cost of the path. A task's cost is the log-normal median from the usage ledger of completed tasks with a size estimate, the size midpoint with no such data, and 1 with no estimate (`pipeline-cli/src/estimation/cost-model.ts`).
+
 ### File-overlap hold and the filing warning (AISDLC-1596)
 
 Two tasks that change the same files do not raise throughput: the second pays a conflict round, a review round and CI runs. The claim therefore holds a queued task whose file set overlaps an inflight task's file set; `cli-dispatch board` and `status` show `overlaps inflight <id> on <paths>`. The spawn side reads the same eligibility (`peekQueueOrder`), so no executor starts for a held task. The task becomes eligible on the tick its blocker leaves `inflight/`, like `after`.

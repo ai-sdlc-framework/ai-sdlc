@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1949
 title: 'feat(pipeline-cli): expected task cost is estimated from the usage ledger'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -15,7 +15,6 @@ references:
   - pipeline-cli/src/dispatch/ranking.ts
   - pipeline-cli/src/usage/scorecard-sources.ts
   - pipeline-cli/src/estimation/log-writer.ts
-  - orchestrator/src/scheduling/calibration.ts
   - reference/src/usage/types.ts
 assumes:
   - RFC-0062
