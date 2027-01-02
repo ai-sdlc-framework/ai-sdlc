@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"routing-changed","ts":"2027-01-02T04:32:10.032Z","decisionId":"DEC-0811","fromTier":"operational","toTier":"design","reason":"operational timebox of 30 minutes lapsed unanswered","by":"framework"}
