@@ -151,6 +151,27 @@ describe('tokens of a run', () => {
     expect(await cli('list', '--task', 'AISDLC-1')).toContain('all 2 listed attempts  tokens ');
   });
 
+  it('totals the listed attempts only, not other tasks or attempts before --since', async () => {
+    claim(RUN_A, 1, 's1'); // before --since
+    claim(RUN_B, 20, 's2');
+    claim(RUN_C, 30, 's3', 'AISDLC-2');
+    row(2, 's1', 1);
+    row(21, 's2', 10);
+    row(31, 's3', 1000);
+
+    const since = at(10).toISOString();
+    const listed = JSON.parse(await cli('list', '--task', 'AISDLC-1', '--since', since, '--json'));
+    expect(listed.runs.map((r: { tokens: unknown }) => r.tokens)).toEqual([totals(10)]);
+    expect(listed.taskTokens).toEqual({
+      total: totals(10),
+      attempts: 1,
+      attemptsNotRecorded: 0,
+    });
+    const text = await cli('list', '--task', 'AISDLC-1', '--since', since);
+    expect(text).toContain('all 1 listed attempts  tokens input=10 ');
+    expect(text).not.toContain('(-'); // no negative "not recorded" count
+  });
+
   it('AC4: a run without ledger rows shows "not recorded", never zero', async () => {
     claim(RUN_A, 1, 's1');
     expect((await show(RUN_A)).tokens).toBe(TOKENS_NOT_RECORDED);

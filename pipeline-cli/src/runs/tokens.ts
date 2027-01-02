@@ -135,7 +135,14 @@ export async function readRunTokens(
     const opts = usageDir ? { dir: usageDir } : {};
     for await (const row of readModelCalls(ledgerRange(wanted), opts)) join.add(row);
   }
-  return join.result();
+  const joined = join.result();
+  // The join holds every run that got a row; a total over it must cover the wanted ones only.
+  return new Map(
+    wanted.flatMap(({ runId }) => {
+      const tokens = joined.get(runId);
+      return tokens ? [[runId, tokens] as const] : [];
+    }),
+  );
 }
 
 export function formatTotals(t: TokenTotals): string {
