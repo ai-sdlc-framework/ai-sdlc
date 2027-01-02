@@ -21,7 +21,7 @@ import type {
   ReviewRoundState,
   SpawnedReviewer,
 } from '../next-step/types.js';
-import { workflowNextStep } from './execute-host.js';
+import { readLedger, workflowNextStep } from './execute-host.js';
 
 const advance = vi.hoisted(() => vi.fn());
 vi.mock('../next-step/staged-round.js', async (orig) => ({
@@ -85,6 +85,8 @@ const approved: AggregatedVerdict = {
 };
 
 let prepares: number;
+/** `workflow.yaml` on the base branch; null runs the built-in default. */
+let baseDocument: string | null;
 const greenRun: NextStepDeps['runVerify'] = async (o) => ({
   ok: true,
   results: [],
@@ -137,6 +139,8 @@ beforeEach(() => {
   worktree = join(h.root, '.worktrees', 'aisdlc-900');
   mkdirSync(worktree, { recursive: true });
   h.runner.on(/^git rev-parse --verify/, ok('a'.repeat(40)));
+  baseDocument = null;
+  h.runner.on(/^git show .*workflow\.yaml/, () => (baseDocument ? ok(baseDocument) : fail('none')));
   h.runner.on(/^git show /, fail('none'));
   advance.mockReset();
   prepares = 0;
@@ -254,5 +258,57 @@ describe('staged review stages through the engine', () => {
     expect(prepares).toBe(2);
     expect(readState(ctx.statePath)?.review?.staged).toBeUndefined();
     expect(h.logs.some((l) => l.includes('fell back to the three-reviewer set'))).toBe(true);
+  });
+});
+
+describe('staged review sampling (`plan.with.stagedSample`)', () => {
+  const document = (knobs: string): string =>
+    'metadata: { name: sampled, extends: ai-sdlc/execute-task@1 }\n' +
+    `spec:\n  nodes:\n    plan: { with: { ${knobs} } }\n`;
+
+  /** One run up to the review spawn, with the pull request number as the sample key. */
+  async function planWith(knobs: string | null, pr: number): Promise<boolean | undefined> {
+    if (knobs !== null) baseDocument = document(knobs);
+    ctx.env.AI_SDLC_PR_NUMBER = String(pr);
+    let staged: boolean | undefined;
+    const d = deps(true, {
+      prepareReview: async (_c, _s, round, opts) => {
+        staged = opts?.noStaged !== true && (opts?.stagedSampledIn?.() ?? true);
+        return { kind: 'spawn', review: review(round, staged), classifierLine: 'c' };
+      },
+    });
+    await workflowNextStep(ctx, { task: 'AISDLC-900' }, d);
+    const out = await workflowNextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, d);
+    expect(out.instruction.action).toBe('spawn-reviewers');
+    return staged;
+  }
+
+  it('runs the staged review for key 6 of 1/3, with no ledger entry', async () => {
+    expect(await planWith('stagedSample: 1/3', 6)).toBe(true);
+    expect(readLedger(ctx)).toEqual([]);
+  });
+
+  it('skips and ledgers it for key 7 of 1/3', async () => {
+    expect(await planWith('stagedSample: 1/3', 7)).toBe(false);
+    expect(readLedger(ctx)).toEqual([
+      expect.objectContaining({
+        node: 'plan',
+        role: 'staged-review',
+        gating: false,
+        skipped: true,
+        sampleKey: { source: 'pr', value: 7 },
+      }),
+    ]);
+    expect(readState(ctx.statePath)?.workflow?.ledger).toHaveLength(1);
+  });
+
+  it('is never applied when the document promotes the staged lens to gating', async () => {
+    expect(await planWith('lenses: [staged, security], stagedSample: 1/3', 7)).toBe(true);
+    expect(readLedger(ctx)).toEqual([]);
+  });
+
+  it('samples nothing without the knob', async () => {
+    expect(await planWith(null, 7)).toBe(true);
+    expect(readLedger(ctx)).toEqual([]);
   });
 });

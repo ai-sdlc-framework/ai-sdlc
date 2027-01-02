@@ -258,6 +258,11 @@ export async function prepareReview(
   round: number,
   opts: {
     noStaged?: boolean;
+    /**
+     * `plan.with.stagedSample` (RFC-0056 OQ-1): asked only when the staged review would start;
+     * `false` leaves it out of this round and the normal set reviews alone.
+     */
+    stagedSampledIn?: () => boolean;
     /** Test seam: inject the round plan. */
     planRound?: BuildReviewPromptsOptions['planRound'];
   } = {},
@@ -470,7 +475,10 @@ export async function prepareReview(
     };
   }
   const stagedWanted =
-    built.reviewerSetMode === 'staged' && opts.noStaged !== true && planForState.mode !== 'skip';
+    built.reviewerSetMode === 'staged' &&
+    opts.noStaged !== true &&
+    planForState.mode !== 'skip' &&
+    (opts.stagedSampledIn?.() ?? true);
   if (selected.length === 0 && !stagedWanted) {
     return { kind: 'nothing-to-spawn', review: baseReview, classifierLine, verdicts: [] };
   }

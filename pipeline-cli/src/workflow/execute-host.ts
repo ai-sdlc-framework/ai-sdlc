@@ -59,6 +59,7 @@ import type {
 import {
   loadWorkflowFromBase,
   newRunState,
+  sampleDivisor,
   WorkflowEngine,
   WorkflowRefusal,
   type EngineHost,
@@ -403,12 +404,14 @@ class ExecuteHost implements EngineHost {
     const lensesOptOut = Array.isArray(lenses) && !lenses.includes('staged');
     const noStaged = run.scratch.noStaged === true || lensesOptOut;
     delete run.scratch.noStaged;
-    const prep = await deps.prepareReview(
-      ctx,
-      state,
-      state.reviewRound,
-      noStaged ? { noStaged } : {},
-    );
+    // A document that names the `staged` lens promotes it to gating: never sampled.
+    const promoted = Array.isArray(lenses) && lenses.includes('staged');
+    const sample = this.prepared.nodes.plan?.with?.stagedSample;
+    const divisor = promoted ? 1 : sampleDivisor(sample as number | string | undefined);
+    const prep = await deps.prepareReview(ctx, state, state.reviewRound, {
+      ...(noStaged ? { noStaged } : {}),
+      ...(divisor > 1 ? { stagedSampledIn: () => this.stagedSampledIn(divisor, run) } : {}),
+    });
     if (prep.kind === 'abort') {
       return { kind: 'halt', instruction: await failRun(ctx, state, 'aborted', prep.reason) };
     }
@@ -426,6 +429,27 @@ class ExecuteHost implements EngineHost {
     run.scratch.nothingToSpawn = false;
     refreshClaimHeartbeat(ctx, state.taskIdLower, '07-reviewers-running');
     return { kind: 'ok', output: { reviewers: prep.review.spawned.map((r) => r.agent) } };
+  }
+
+  /** `sample: 1/N` for the staged review inside `plan`; a skip goes to the comparison ledger. */
+  private stagedSampledIn(divisor: number, run: WorkflowRunState): boolean {
+    const key = this.sampleKey();
+    if (key.value % divisor === 0) return true;
+    const entry: LedgerEntry = {
+      at: this.now().toISOString(),
+      taskId: this.taskId(),
+      node: 'plan',
+      role: 'staged-review',
+      gating: false,
+      skipped: true,
+      sampleKey: key,
+    };
+    run.ledger.push(entry);
+    this.appendLedger(entry);
+    this.ctx.logger.info(
+      `staged review skipped: sample 1/${divisor}, ${key.source} ${key.value} is not a multiple`,
+    );
+    return false;
   }
 
   /** Step 9: the next developer prompt; the loop edge then re-enters `develop`. */

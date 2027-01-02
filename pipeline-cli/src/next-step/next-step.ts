@@ -76,7 +76,7 @@ export interface NextStepDeps {
     ctx: NextStepContext,
     state: NextStepState,
     round: number,
-    opts?: { noStaged?: boolean },
+    opts?: { noStaged?: boolean; stagedSampledIn?: () => boolean },
   ) => Promise<ReviewPrepareResult>;
   finalizeReview: (
     ctx: NextStepContext,
