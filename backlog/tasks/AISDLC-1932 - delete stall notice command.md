@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1932
 title: 'refactor(hierarchy): the stall-notice command is deleted because the watchdog covers it'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -14,7 +14,7 @@ dependencies:
 assumes: [RFC-0064]
 references:
   - spec/rfcs/RFC-0064-workflow-gap-watchdog.md
-  - pipeline-cli/src/hierarchy/stall-notice.ts
+  - pipeline-cli/src/hierarchy/desktop-notice.ts
   - pipeline-cli/src/hierarchy/handoff-table.ts
   - pipeline-cli/src/cli/hierarchy.ts
   - pipeline-cli/src/cli/dispatch.ts

@@ -14,7 +14,7 @@ references:
   - pipeline-cli/src/hierarchy/playbook.ts
   - pipeline-cli/src/hierarchy/reconcile.ts
   - pipeline-cli/src/hierarchy/drain-stall.ts
-  - pipeline-cli/src/hierarchy/stall-notice.ts
+  - pipeline-cli/src/hierarchy/desktop-notice.ts
   - pipeline-cli/src/hierarchy/human-attention.ts
   - pipeline-cli/src/hierarchy/dispatch-loop.ts
   - pipeline-cli/src/hierarchy/status.ts

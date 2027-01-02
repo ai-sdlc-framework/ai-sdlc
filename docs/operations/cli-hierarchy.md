@@ -477,32 +477,6 @@ There is no grace for a dead holder: `spawn` installs a tmux `pane-exited` hook 
 second call finds nothing inflight and does nothing. `down` removes the hook before it asks a session to
 exit, so a requested stop is not an exit. The `gone` state in `status` is display only.
 
-### `stall-notice`
-
-An alert-only check for a drain that stopped moving (AISDLC-871). With eligible queued work and
-no new verdict and no moved heartbeat for N minutes it raises one desktop notification
-(`osascript` on macOS, `notify-send` elsewhere) and appends one line to
-`<board-dir>/stall-digest.log`. The same stall is reported once: the progress timestamp it was
-reported for is kept in `<board-dir>/stall-notice.json`, so a second run says nothing until
-something moves and stalls again. An empty queue or recent progress sends nothing. It never
-relaunches a session, never sends keys or messages to one and never starts a model, so it spends
-no tokens.
-
-```bash
-cli-hierarchy stall-notice [--minutes <n>]
-```
-
-`--minutes` overrides the default of 45. It prints one JSON object (`action`, `reason`,
-`idleMinutes`). Exit code `0`. Run it on a timer, for example every 10 minutes from cron:
-
-```cron
-*/10 * * * * cd /path/to/repo && node pipeline-cli/bin/cli-hierarchy.mjs stall-notice >> /tmp/stall-notice.log 2>&1
-```
-
-or from a launchd agent (`~/Library/LaunchAgents/io.ai-sdlc.stall-notice.plist`) with
-`ProgramArguments` of `node`, `pipeline-cli/bin/cli-hierarchy.mjs`, `stall-notice`,
-`WorkingDirectory` set to the repository and `StartInterval` `600`.
-
 ### `webhook`
 
 The local GitHub webhook receiver (RFC-0054, AISDLC-880). A delivery is a trigger, never a fact:
@@ -667,7 +641,7 @@ The thresholds are `spec.webhook.staleAfterMinutes` and `spec.webhook.downAfterM
 `.ai-sdlc/pr-lifecycle.yaml`. The dispatch tick reads the class once per tick and reports to the planner
 (a report of kind `webhook-health`) only when the class changes. Entering `degraded` or `down` files one
 operational escalation per episode (`cli-decisions escalate --route operational` shape, scope
-`webhook-health:<since>`) and fires the stall-notice channel once; returning to `healthy` closes the
+`webhook-health:<since>`) and fires the stall channel (desktop notification and one `stall-digest.log` line) once; returning to `healthy` closes the
 episode with a note.
 
 **When a record closes.** A record is withdrawn on a `healthy` pass when an event was received after its episode

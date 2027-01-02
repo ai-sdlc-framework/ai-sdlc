@@ -274,7 +274,7 @@ invariant is therefore: **every failed executor verdict ends in exactly one of t
 terminal states**: (i) repaired and re-queued or delivered by the dispatch playbook,
 which after a repair push verifies the attestation, marks the PR ready and writes a
 `delivered` verdict; (ii) a timeboxed Decision Catalog entry with an autonomous
-fallback; or (iii) an operator notification with a deadline through the stall-notice
+fallback; or (iii) an operator notification with a deadline through the desktop notice
 channel. A mechanical repair is a command and never routes to a model session;
 `route-to-planner` is not a terminal state and ages like every other action. The tick
 checks the invariant and opens a `stuck-pr` stall when a verdict is in any other state

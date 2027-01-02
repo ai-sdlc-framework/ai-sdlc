@@ -9,8 +9,6 @@
  *     session named after the agent, and write the roster. Idempotent.
  *   - `status [--json] [--ids]` — the roster with each session's live state, whether a
  *     client is attached, and the board's inflight task.
- *   - `stall-notice [--minutes <n>]` — one notification and one digest line when queued work has
- *     not moved for n minutes (default 45); never relaunches or messages a session.
  *   - `attach <name>` — show one agent in this terminal (`switch-client` inside
  *     tmux, `attach-session` outside).
  *   - `terminals --vscode [--out <dir>] [--force] [--print]` — generate a VS Code
@@ -206,7 +204,6 @@ Commands:
   restart    Stop and start one session or all of them, updating the roster (restart <name>|--all)
   scheduled-restart  The OS job that runs restart --all on a schedule: scheduled-restart install|remove|show
   register   Re-record an executor whose process was restarted by hand (register <executor>)
-  stall-notice  Alert once when queued work has not moved for N minutes (no relaunch, no model)
   webhook    Local GitHub webhook receiver: webhook up|down|status|rotate-secret
   hold       Pause claims and relaunches, never reporting (--reason <text>); planner or operator only
   pr-hold    Keep one PR from being armed or merged (pr-hold <pr> --reason <text> [--until <date>] | <pr> --clear); planner or operator only
@@ -268,9 +265,6 @@ Options for status:
   --json                   Print machine-readable output
   --ids                    List unbriefed and held task ids and every gh caller (default: counts)
   --check                  Exit 1 when a failed verdict has been in no terminal state longer than stuckAfterMinutes
-
-Options for stall-notice:
-  --minutes <n>            Minutes without a verdict or heartbeat before alerting (default 45)
 
 Options for webhook:
   --port <n>               Local port, bound to 127.0.0.1. Pinned: it must be free. Unset: scans up to 20 ports from the recorded
@@ -1077,28 +1071,6 @@ export async function runHierarchyCli(
           (hasStuckViolation(result) || hasOpenWatchdogGap(deps.boardDir))
           ? 1
           : 0;
-      }
-      case 'stall-notice': {
-        const { runStallNotice, DEFAULT_STALL_NOTICE_MINUTES } =
-          await import('../hierarchy/stall-notice.js');
-
-        const minutes = intFlag(flags, 'minutes');
-        if (minutes === null) return 2;
-        if (minutes !== undefined && minutes < 1) {
-          process.stderr.write('cli-hierarchy: --minutes must be at least 1\n');
-          return 2;
-        }
-        deps.log(
-          JSON.stringify(
-            runStallNotice({
-              boardDir: deps.boardDir,
-              now: deps.now,
-              run: deps.run,
-              minutes: minutes ?? DEFAULT_STALL_NOTICE_MINUTES,
-            }),
-          ),
-        );
-        return 0;
       }
       case 'webhook': {
         const {
@@ -1955,7 +1927,7 @@ export async function runHierarchyCli(
         const { buildStuckPrDecision, fileStuckPrDecision } =
           await import('../hierarchy/stuck-pr-decision.js');
         const { resolveStuckTimeboxHours } = await import('../hierarchy/drain-stall.js');
-        const { desktopNotice } = await import('../hierarchy/stall-notice.js');
+        const { desktopNotice } = await import('../hierarchy/desktop-notice.js');
         const { readRosterChecked } = await import('../hierarchy/roster.js');
         const { settleMessageRequests } = await import('../hierarchy/message-request.js');
         const { runRedMainTick } = await import('../dispatch/red-main.js');
@@ -2684,7 +2656,7 @@ export async function runHierarchyCli(
         } = await import('../hierarchy/handoff.js');
         const { createSystemIdentity, resolveCaller } =
           await import('../hierarchy/caller-identity.js');
-        const { desktopNotice } = await import('../hierarchy/stall-notice.js');
+        const { desktopNotice } = await import('../hierarchy/desktop-notice.js');
         const { resolveTranscriptSource, pendingOperatorQuestion, recordDyingTranscript } =
           await import('../hierarchy/transcript-recall.js');
         const { appendRotationLog, checkHandoffProof, newerResumeElsewhere, markRotation } =

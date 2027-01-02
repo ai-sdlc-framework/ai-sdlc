@@ -100,7 +100,7 @@ Two further findings are not failures of one hand-off but of the system over tim
 5. **The tick**: it hosts the webhook, drain-stall, stuck-PR, canary and sweep checks.
 
 Fallbacks that exist on paper are not running: the desktop stall notice
-(`stall-notice.ts`) has no installed job, and the 30-minute planner wake kept by DEC-0401
+has no installed job, and the 30-minute planner wake kept by DEC-0401
 was a session cron job deleted on 2026-11-11 on the operator's instruction "stop the
 scheduled task", with no decision event recording it. An hourly `/loop` the planner started
 on 2026-11-30 was later stopped. The planner launch list disallows CronCreate, CronDelete
@@ -205,7 +205,7 @@ Which gap kinds may be repaired without a person is OQ-2.
 ### The channel above the planner
 
 A delivery path that does not depend on any hierarchy session or on the subscription
-quota. Candidates and the choice are OQ-3. The `stall-notice` code, which has no installed job,
+quota. Candidates and the choice are OQ-3. The desktop notice code
 and the launchd installer of the webhook forwarder are the existing pieces.
 
 ### The planner loop

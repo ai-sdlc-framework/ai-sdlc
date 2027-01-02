@@ -14,7 +14,7 @@ references:
   - pipeline-cli/src/hierarchy/status.ts
   - pipeline-cli/src/hierarchy/dispatch-loop.ts
   - pipeline-cli/src/hierarchy/drain-stall.ts
-  - pipeline-cli/src/hierarchy/stall-notice.ts
+  - pipeline-cli/src/hierarchy/desktop-notice.ts
   - ai-sdlc-plugin/hooks/hierarchy/dispatch.ts
   - docs/operations/cli-hierarchy.md
 priority: high
