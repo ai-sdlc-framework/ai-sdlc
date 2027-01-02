@@ -731,7 +731,7 @@ export async function runDispatchCli(
     }
 
     case 'reprioritize': {
-      const { reprioritizeQueued } = await import('../dispatch/reprioritize.js');
+      const { claimPlaceOf, reprioritizeQueued } = await import('../dispatch/reprioritize.js');
       const { readQueuedManifest } = await import('../dispatch/board.js');
 
       const positional = argv[1] && !argv[1].startsWith('--') ? argv[1] : undefined;
@@ -755,6 +755,7 @@ export async function runDispatchCli(
           ok: true,
           path: written,
           priority,
+          ...claimPlaceOf(boardDir, taskId),
           ...(resumeNote !== undefined ? { resumeNote: resumeNote.split('\n')[0] } : {}),
         });
         return 0;
@@ -2028,7 +2029,7 @@ Subcommands:
   backup [--backup-dir <path>]   (tar the board to ~/.ai-sdlc/board-backups/<repo-id>/<date>.tar.gz; keeps seven)
   restore --backup <file> [--force]   (extract a backup into the board; refuses a non-empty board)
   peek [--order]   (--order lists eligible queue entries in claim order: wave, priority, dispatchedAt)
-  reprioritize <task-id> --priority <n> [--note "<text>"]   (queued tasks only; lower claims first)
+  reprioritize <task-id> --priority <n> [--note "<text>"]   (queued tasks only; lower claims first: 0 critical, 1 high, 2 medium, 3 low; wins over the task file; prints claimPosition)
   claim --worker-kind {in-session-agent|claude-p-shell} [--worker <name>] [--wait <sec>]
   collect-verdicts [--include-failed]
   write-verdict --task-id <id> --outcome <enum> [--worker <name>; required for executors]

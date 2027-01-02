@@ -10,9 +10,14 @@ import {
   ensureBoardDirs,
   peekQueueOrder,
   rankingShadow,
+  readQueuedManifest,
+  requeueInflight,
   writeManifest,
 } from './board.js';
 import { ageBonus, compareRankKeys, readRankingMode, shadowLine } from './ranking.js';
+import { reprioritizeQueued } from './reprioritize.js';
+import { requeueFailed, snapshotFailedManifest } from './requeue.js';
+import { resumeDone } from './resume.js';
 import type { DispatchManifest } from './types.js';
 
 const roots: string[] = [];
@@ -227,5 +232,65 @@ describe('ranking helpers', () => {
 
   it('shadowLine handles unequal lengths', () => {
     expect(shadowLine(['A'], ['A', 'B'])).toContain('legacy -');
+  });
+});
+
+describe('reprioritize under effective-priority (AISDLC-1992)', () => {
+  const order = (board: string) => peekQueueOrder(board).map((e) => e.taskId);
+  const setup = () => {
+    const board = mkRepo('effective-priority', [
+      { id: 'AISDLC-1', priority: 'high' },
+      { id: 'AISDLC-2', priority: 'low' },
+    ]);
+    enqueue(
+      board,
+      { 'AISDLC-1': 1_000, 'AISDLC-2': 2_000 },
+      { 'AISDLC-2': { priority: 0 }, 'AISDLC-1': { priority: 3 } },
+    );
+    return board;
+  };
+
+  it('ignores a manifest number copied at enqueue', () => {
+    expect(order(setup())).toEqual(['AISDLC-1', 'AISDLC-2']);
+  });
+
+  it('lists a task marked 0 before a high task of the same wave', () => {
+    const board = setup();
+    reprioritizeQueued(board, 'AISDLC-2', { priority: 0 });
+    expect(order(board)).toEqual(['AISDLC-2', 'AISDLC-1']);
+  });
+
+  it('keeps the mark after a requeue and a resume', () => {
+    const board = setup();
+    reprioritizeQueued(board, 'AISDLC-2', { priority: 0 });
+    const claim = () => claimNext(board, 'in-session-agent', () => new Date(), {}).manifest;
+    const marked = { priority: 0, priorityPinned: true };
+
+    expect(claim()?.taskId).toBe('AISDLC-2');
+    expect(requeueInflight(board, 'AISDLC-2', 1)).toBe(true);
+    expect(readQueuedManifest(board, 'AISDLC-2')).toMatchObject(marked);
+    expect(order(board)[0]).toBe('AISDLC-2');
+
+    const verdict = (dir: string, outcome: string) =>
+      writeFileSync(
+        path.join(board, dir, 'AISDLC-2.verdict.json'),
+        JSON.stringify({ schemaVersion: 'v1', taskId: 'AISDLC-2', outcome }),
+      );
+    const inflight = path.join(board, 'inflight', 'AISDLC-2.dispatch.json');
+
+    const failed = claim()!;
+    snapshotFailedManifest(board, failed);
+    verdict('failed', 'failed');
+    rmSync(inflight);
+    requeueFailed(board, 'AISDLC-2');
+    expect(readQueuedManifest(board, 'AISDLC-2')).toMatchObject(marked);
+
+    const done = claim()!;
+    writeFileSync(path.join(board, 'done', 'AISDLC-2.manifest.json'), JSON.stringify(done));
+    verdict('done', 'success');
+    rmSync(inflight);
+    resumeDone(board, 'AISDLC-2', { note: 'fix the review findings' }, { resumedBy: 'test' });
+    expect(readQueuedManifest(board, 'AISDLC-2')).toMatchObject(marked);
+    expect(order(board)[0]).toBe('AISDLC-2');
   });
 });

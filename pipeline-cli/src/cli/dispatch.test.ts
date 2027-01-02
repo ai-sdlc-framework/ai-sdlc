@@ -1904,12 +1904,16 @@ describe('runDispatchCli ordering commands', () => {
       utimesSync(q(id), t, t);
     };
 
-    it('rewrites only priority and keeps every other byte', async () => {
+    it('rewrites only priority and its mark and keeps every other byte', async () => {
       put('T-1', { priority: 3 }, 10);
       const before = readFileSync(q('T-1'), 'utf-8');
       expect(await run('T-1', '--priority', '0')).toBe(0);
       const after = readFileSync(q('T-1'), 'utf-8');
-      expect(after).toBe(before.replace('"priority": 3', '"priority": 0'));
+      expect(JSON.parse(after)).toEqual({
+        ...JSON.parse(before),
+        priority: 0,
+        priorityPinned: true,
+      });
     });
 
     it('stores the note in reorderNote without creating a resume block, and refuses a note over the limit', async () => {
@@ -1958,6 +1962,20 @@ describe('runDispatchCli ordering commands', () => {
       expect(await run('T-1')).toBe(2);
       expect(JSON.parse(readFileSync(q('T-1'), 'utf-8')).priority).toBeUndefined();
       err.mockRestore();
+    });
+
+    it('names the new place in the claim order, or why there is none', async () => {
+      put('T-1', { priority: 2 }, 20);
+      put('T-2', { priority: 2 }, 10);
+      put('T-3', { after: ['T-99'] }, 5);
+      const moved = await captureStdout(() => run('T-2', '--priority', '0'));
+      expect(readLastJson(moved.captured)).toMatchObject({ claimPosition: 1, eligibleCount: 2 });
+      const held = await captureStdout(() => run('T-3', '--priority', '0'));
+      expect(readLastJson(held.captured)).toMatchObject({
+        claimPosition: null,
+        eligibleCount: 2,
+        held: expect.stringContaining('T-99'),
+      });
     });
 
     it('peek --order prints the claim order on a mixed board', async () => {
