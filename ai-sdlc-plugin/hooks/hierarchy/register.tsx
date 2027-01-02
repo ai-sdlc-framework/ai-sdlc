@@ -5,6 +5,7 @@
 import {
   LEGACY_LOG_KEY,
   LEGACY_REENTER_QUEUE_KEY,
+  PRIMITIVES,
   ROTATION_KEY,
   exists,
   hierarchyKey,
@@ -22,6 +23,7 @@ import {
   safe,
   setSwallowSink,
   startPinnedTask,
+  VERSION_FLOOR,
   writeReceipt,
   writeWatchdogReceipt,
 } from './executor.ts';
@@ -67,6 +69,9 @@ interface Router {
   projectDir: string | undefined;
   /** AISDLC-1517: the roster's project; scopes every plugin-store key of the three roles. */
   project: string;
+  /** OQ-4: module chain lines seen before session.start; `chainLog` takes over once the role is armed. */
+  chain: string[];
+  chainLog: ((line: string) => Promise<void>) | undefined;
 }
 
 // The validator follows `$` only into functions declared at the top of the file or imported from the
@@ -119,6 +124,14 @@ async function onReceive(r: Router, $: Any, e: Any, next: Any): Promise<Any> {
     );
   return result;
 }
+// RFC-0058 OQ-4: the chain is logged, never refused (user tier). The host reports only the modules it
+// judges through this hook, which are those registered after this one.
+async function onPluginRegister(r: Router, e: Any, next: Any): Promise<Any> {
+  const line = `module registered name=${String(e?.name)} tier=${String(e?.tier)}`;
+  if (r.chainLog) await r.chainLog(line);
+  else r.chain.push(line);
+  return next(e);
+}
 function onPromptSubmit(r: Router, $: Any, e: Any, next: Any): Any {
   return r.current === 'planner' ? plannerPromptSubmit(r.planner, $, e, next) : next(e);
 }
@@ -158,12 +171,15 @@ export const register = (on: Any, options?: Any): void => {
     boardDir: options?.boardDir,
     projectDir: undefined,
     project: '',
+    chain: [],
+    chainLog: undefined,
   };
   const state = router.executor;
   const dispatch = router.dispatch;
   const planner = router.planner;
   // The host refuses any on() after register() returned (AISDLC-1081), so every hook is registered here,
   // once. The forwarders pass the event through while router.current is empty (no role armed).
+  on('plugin.register', ($: Any, e: Any, next: Any) => onPluginRegister(router, e, next));
   on('session.receive', ($: Any, e: Any, next: Any) => onReceive(router, $, e, next));
   on('prompt.submit', ($: Any, e: Any, next: Any) => onPromptSubmit(router, $, e, next));
   on('turn.start', ($: Any, e: Any, next: Any) => onTurnStart(router, $, e, next));
@@ -269,10 +285,14 @@ export const register = (on: Any, options?: Any): void => {
 
     // OQ-4: informational only, never authority.
     const identity = (await safe(() => $.session.identity())).value;
+    // The guards that passed above: the version floor and each probed primitive.
+    const guards = role === 'operator-dispatch' ? DISPATCH_PRIMITIVES : PRIMITIVES;
     await log(
       p,
-      `role=${role} tier=${identity ? 'managed' : 'user'} identity=${identity ? JSON.stringify(identity) : 'none'}`,
+      `role=${role} tier=${identity ? 'managed' : 'user'} identity=${identity ? JSON.stringify(identity) : 'none'} guards=version>=${VERSION_FLOOR},${guards.join(',')}`,
     );
+    for (const line of router.chain.splice(0)) await log(p, line);
+    router.chainLog = (line) => log(p, line);
     // AISDLC-1163: the configured threshold, resolved once; the role constant is the per-role fallback.
     const fallbackAt =
       role === 'operator-dispatch'

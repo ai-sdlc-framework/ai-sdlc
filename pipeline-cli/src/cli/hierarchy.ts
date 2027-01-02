@@ -227,7 +227,7 @@ Commands:
   send            Message a session listed in this project's roster; refuses any other name
   pane-exited     Record the exit of a spawned executor's pane (run by the tmux hook; pane-exited <session>)
   spawn           Start one ephemeral executor session for one task (spawn <task-id> [--model <m>])
-  executor-start  Executor identity, repository check and a blocking claim, as one call
+  executor-start  Executor identity, repository check and one claim, as one call
   check-repo      Exit 0 only when the working directory is this roster's repository
   service         The local control service as an operating-system job (service install|remove|status)
   watchdog        Evaluate the hand-off table, write the gap report and make the repairs of the closed catalogue (watchdog run --board-dir <absolute path>)
@@ -368,14 +368,13 @@ Options for spawn:
   --model <m>              Executor model (default sonnet)
 
 Options for executor-start:
-  --wait <sec>             Refused (exit 1) under AI_SDLC_EXECUTOR_TASK, which claims only that task
-                           and exits 1 with the reason when it is not claimable. Also refused when
-                           this session has no hooks-module heartbeat; a repeat
-                           call within 60 s with no new enqueue returns {"taskId":null,"repeat":true}.
   (none)                   Prints the identity line, then one JSON line: {name, project, dispatch,
                            taskId|null, manifest?}. Claims once and does not wait: the hierarchy
                            hooks module wakes an idle executor. Exit 1 when this is not an executor
-                           session or the working directory is not the project's repository.
+                           session or the working directory is not the project's repository. Under
+                           AI_SDLC_EXECUTOR_TASK only that task is claimed, exit 1 with the reason
+                           when it is not claimable. A repeat call within 60 s with no new enqueue
+                           returns {"taskId":null,"repeat":true}.
 
 Options for handoff:
   write | read             write regenerates the file from board and catalog state; read
@@ -2598,15 +2597,14 @@ export async function runHierarchyCli(
         const { createSystemIdentity } = await import('../hierarchy/caller-identity.js');
         const { executorStart } = await import('../hierarchy/executor-start.js');
 
-        const startWait = intFlag(flags, 'wait');
-        if (startWait === null) return 2;
+        // RFC-0058 phase 1: the hooks module wakes an idle executor, so there is nothing to wait for.
+        if (flags['wait'] !== undefined) {
+          process.stderr.write('cli-hierarchy executor-start: unknown flag --wait\n');
+          return 2;
+        }
         try {
           const result = await executorStart(
-            {
-              boardDir: deps.boardDir,
-              cwd: deps.cwd,
-              ...(startWait === undefined ? {} : { waitSec: startWait }),
-            },
+            { boardDir: deps.boardDir, cwd: deps.cwd },
             {
               identity:
                 extras.identity ?? createSystemIdentity(deps.boardDir, extras.processLookup),

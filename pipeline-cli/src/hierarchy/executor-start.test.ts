@@ -3,7 +3,7 @@
  * roster and board, an injected git runner. No session, tmux or network.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -390,15 +390,16 @@ describe('cli-hierarchy executor-start (executor)', () => {
     expect(r.err).toMatch(/not a running executor/);
   });
 
-  it('refuses --wait without a module heartbeat and ignores --sender-pid and --sender-ref', async () => {
+  it('rejects --wait as an unknown flag and ignores --sender-pid and --sender-ref', async () => {
     writeManifest(board, mkManifest('AISDLC-4'));
     const extras = {
       identity: identityFor('executor', 'proj-executor-alpha'),
       repoGit: gitAt(tmp),
     };
-    const refused = await run(['executor-start', '--wait', '600'], extras);
-    expect(refused.code).toBe(1);
-    expect(refused.err).toMatch(/--wait 600 refused/);
+    const refused = await run(['executor-start', '--wait', '5'], extras);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toMatch(/unknown flag --wait/);
+    expect(refused.out).toEqual([]);
     // removed flags are ignored, not waited on: the claim returns at once
     const ok = await run(['executor-start', '--sender-pid', '1', '--sender-ref', 'x'], extras);
     expect(ok.code).toBe(0);
@@ -407,9 +408,9 @@ describe('cli-hierarchy executor-start (executor)', () => {
 });
 
 describe('executorStart idle polling guards (AISDLC-1065)', () => {
-  const run = (waitSec?: number, lines: string[] = []) =>
+  const run = (lines: string[] = []) =>
     executorStart(
-      { boardDir: board, cwd: tmp, ...(waitSec === undefined ? {} : { waitSec }) },
+      { boardDir: board, cwd: tmp },
       {
         identity: identityFor('executor', 'proj-executor-alpha'),
         repoGit: gitAt(tmp),
@@ -417,24 +418,11 @@ describe('executorStart idle polling guards (AISDLC-1065)', () => {
       },
     );
 
-  it('refuses --wait without a module heartbeat, naming the rule', async () => {
-    await expect(run(1500)).rejects.toThrow(/--wait 1500 refused: .*no hooks-module heartbeat/);
-  });
-
-  it('accepts --wait with a loaded heartbeat', async () => {
-    mkdirSync(path.join(board, 'handoff'), { recursive: true });
-    writeFileSync(
-      path.join(board, 'handoff', 'module-proj-executor-alpha.json'),
-      JSON.stringify({ state: 'loaded', at: new Date().toISOString() }),
-    );
-    await expect(run(1500)).resolves.toMatchObject({ taskId: null });
-  });
-
   it('returns repeat on a second idle call within 60 s and resets after an enqueue', async () => {
     const first = await run();
     expect(first.repeat).toBeUndefined();
     const lines: string[] = [];
-    const second = await run(undefined, lines);
+    const second = await run(lines);
     expect(second).toMatchObject({ taskId: null, repeat: true });
     expect(lines.join('\n')).toContain('already idle; stop the turn');
     writeManifest(board, mkManifest('AISDLC-9'));
@@ -456,9 +444,9 @@ describe('executorStart idle polling guards (AISDLC-1065)', () => {
 });
 
 describe('executorStart under AI_SDLC_EXECUTOR_TASK (AISDLC-1073)', () => {
-  const run = (task: string, waitSec?: number) =>
+  const run = (task: string) =>
     executorStart(
-      { boardDir: board, cwd: tmp, ...(waitSec === undefined ? {} : { waitSec }) },
+      { boardDir: board, cwd: tmp },
       {
         identity: identityFor('executor', 'proj-executor-alpha'),
         repoGit: gitAt(tmp),
@@ -479,8 +467,7 @@ describe('executorStart under AI_SDLC_EXECUTOR_TASK (AISDLC-1073)', () => {
     await expect(run('AISDLC-9')).rejects.toThrow(/cannot claim AISDLC-9/);
   });
 
-  it('refuses --wait and a malformed task id', async () => {
-    await expect(run('AISDLC-9', 30)).rejects.toThrow(/--wait 30 refused.*AI_SDLC_EXECUTOR_TASK/);
+  it('refuses a malformed task id', async () => {
     await expect(run('nope')).rejects.toThrow(/not a valid task id/);
   });
 
