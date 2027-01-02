@@ -38,6 +38,7 @@ import { blockedChanges, commitDeveloperWork, outsidePaths, readGitPointer } fro
 import {
   codexRunStatePath,
   insideCodexSandbox,
+  mainInstructionsOf,
   removeApiKeys,
   runCodexTask,
   type CodexDriverOptions,
@@ -120,7 +121,9 @@ else if (args[0] === 'login') {
       ['response_item', { type: 'additional_tools', tools: [{ name: 'exec' }] }],
       ['response_item', { type: 'message', role: 'user', content: [{ text: prompt }],
         internal_chat_message_metadata_passthrough: { content_item_kinds: ['user.text'] } }],
-      ['turn_context', { model, sandbox_policy: { type: 'read-only' } }],
+      ['turn_context', { model, sandbox_policy: { type: 'read-only' }, permission_profile: {
+        type: 'managed', network: 'restricted',
+        file_system: { type: 'restricted', entries: [{ access: 'read' }] } } }],
       ['event_msg', { type: 'task_complete', last_agent_message: verdict }],
     ];
     fs.writeFileSync(file, lines.map(([type, payload]) => JSON.stringify({ type, payload })).join('\\n'));
@@ -862,6 +865,36 @@ describe('a Codex review counts for nothing (AC-7)', () => {
     cfg.claudeError = true;
     expect(reason(await run())).toContain('Claude Code did not run the review');
     expect(reviewers()).toEqual([]);
+  });
+});
+
+describe('the role instructions of the target ref', () => {
+  const read = () => {
+    Object.assign(h.ctx, { workDir: repo, pluginScriptsDir: join(h.root, 'plugin', 'scripts') });
+    const run = { ctx: h.ctx, git: defaultRunner, childEnv: process.env };
+    return mainInstructionsOf(run, 'code-reviewer');
+  };
+  beforeEach(() => {
+    mkdirSync(join(h.root, 'plugin', 'agents'), { recursive: true });
+    writeFileSync(join(h.root, 'plugin', 'agents', 'code-reviewer.md'), 'from the plugin\n');
+  });
+
+  it('come from the target ref when it holds the role file', async () => {
+    mkdirSync(join(repo, 'ai-sdlc-plugin', 'agents'), { recursive: true });
+    writeFileSync(join(repo, 'ai-sdlc-plugin', 'agents', 'code-reviewer.md'), 'from main\n');
+    git(['add', 'ai-sdlc-plugin']);
+    git(['commit', '-m', 'role']);
+    git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    expect(await read()).toBe('from main');
+  });
+
+  it('come from the installed plugin when the ref exists without the role file', async () => {
+    expect(await read()).toBe('from the plugin');
+  });
+
+  it('are an error that names a target ref that does not exist', async () => {
+    git(['update-ref', '-d', 'refs/remotes/origin/main']);
+    await expect(read()).rejects.toThrow('origin/main does not exist');
   });
 });
 
