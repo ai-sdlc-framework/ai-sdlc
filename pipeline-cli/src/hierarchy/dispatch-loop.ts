@@ -336,18 +336,18 @@ export function briefToEnqueueEntries(brief: ParsedBrief): EnqueueEntry[] {
 }
 
 /**
- * `after` ids in a brief block that are neither a task in the block nor already done.
- * Returns `"<task> -> <after>"` strings; empty when the block is self-consistent.
+ * `after` ids in a brief block that are neither a task in the block nor known to the caller
+ * (on the board in any state, or done). A known id that is unfinished holds its task. Returns `"<task> -> <after>"` strings; empty when the block is self-consistent.
  */
 export function findUnresolvedAfter(
   entries: readonly EnqueueEntry[],
-  isDone: (taskId: string) => boolean,
+  isKnown: (taskId: string) => boolean,
 ): string[] {
   const inBlock = new Set(entries.map((e) => e.taskId.toUpperCase()));
   const out: string[] = [];
   for (const e of entries) {
     for (const dep of e.after ?? []) {
-      if (!inBlock.has(dep.toUpperCase()) && !isDone(dep)) out.push(`${e.taskId} -> ${dep}`);
+      if (!inBlock.has(dep.toUpperCase()) && !isKnown(dep)) out.push(`${e.taskId} -> ${dep}`);
     }
   }
   return out;

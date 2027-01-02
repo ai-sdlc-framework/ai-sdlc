@@ -895,12 +895,15 @@ function renderBriefOf(plan: ReturnType<typeof planBrief>): string {
 }
 
 describe('external prerequisites are called out', () => {
-  it('states next to the affected wave that the YAML does not gate them', () => {
+  it('states next to the affected wave that the board holds the tasks on them', () => {
     const md = readFileSync(brief({ rfc: 'RFC-0099' }).file, 'utf-8');
     const wave = md.split('## Sequence groups')[0]!;
-    expect(wave).toMatch(/Not gated by the YAML/);
+    expect(wave).toMatch(/the board holds these tasks/);
     expect(wave).toMatch(/DEMO-6 needs EXT-9/);
-    expect(md.split('## External prerequisites')[1]!.split('## ')[0]).toMatch(/NOT gated/);
+    const section = md.split('## External prerequisites')[1]!.split('## ')[0];
+    expect(section).toMatch(/the board holds the affected tasks/);
+    expect(md).toMatch(/after: \[[^\]]*EXT-9/);
+    expect(md).not.toMatch(/not gated|will not hold/i);
   });
 });
 

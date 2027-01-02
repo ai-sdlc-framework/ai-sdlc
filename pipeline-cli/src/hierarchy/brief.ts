@@ -485,7 +485,7 @@ export function renderBrief(
     if (open.length > 0) {
       lines.push(
         '',
-        'Not gated by the YAML: the prerequisites below are outside this brief, so the board will not hold these tasks back. Resolve them before dispatching this wave.',
+        'The prerequisites below are outside this brief. They are in the `after` list, so the board holds these tasks until each one is done. One that is neither on the board nor done must be resolved before this wave is enqueued.',
       );
       for (const x of open) {
         lines.push(`- ${x.task} needs ${mdText(x.prerequisite)} (${x.reason})`);
@@ -523,7 +523,7 @@ export function renderBrief(
 
   lines.push('## External prerequisites', '');
   lines.push(
-    'These are NOT gated by the YAML block. The operator must resolve them before dispatching the affected tasks.',
+    'These are outside this brief. They are in the `after` lists of the YAML block, so the board holds the affected tasks until they are done. Nothing in this brief completes them.',
     '',
   );
   if (plan.external.length === 0) lines.push('None.');

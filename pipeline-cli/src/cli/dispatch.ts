@@ -1617,10 +1617,13 @@ export async function runDispatchCli(
           const ctx = loadEligibilityContext(boardDir, workDir);
           const unresolved = findUnresolvedAfter(
             entries,
-            (id) => ctx.doneTaskIds.has(id) || (ctx.isDoneOnMain?.(id) ?? false),
+            // An unfinished id on the board is fine: `after` holds the task until it is done.
+            (id) => ctx.onBoardTaskIds.has(id) || (ctx.isDoneOnMain?.(id) ?? false),
           );
           if (unresolved.length > 0) {
-            throw new Error(`after id neither in the brief nor done: ${unresolved.join(', ')}`);
+            throw new Error(
+              `after id not in the brief, not on the board and not done: ${unresolved.join(', ')}`,
+            );
           }
         } else {
           const ids = argv.flatMap((tok, i) =>

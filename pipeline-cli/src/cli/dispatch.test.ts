@@ -24,6 +24,7 @@ import { dispatchEnsureBoardDirs, dispatchWriteManifest } from '../index.js';
 import type { DispatchManifest } from '../index.js';
 
 import { renderBriefBlock } from '../hierarchy/index.js';
+import { listBoard } from '../dispatch/board.js';
 import { headVerdictCovers, parseArgv, runDispatchCli } from './dispatch.js';
 import { appendRunEvent } from '../runs/record.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -1732,18 +1733,46 @@ describe('runDispatchCli ordering commands', () => {
     }
   });
 
-  it('reports an after id that is neither in the brief nor done, and accepts a done one', async () => {
+  it.each(['queue', 'inflight'])(
+    'enqueues a brief whose after id is in %s and holds the task on it (AISDLC-1890)',
+    async (state) => {
+      for (const id of ['TT-7', 'TT-8']) {
+        writeFileSync(path.join(root, 'backlog', 'tasks', `${id} - x.md`), '');
+      }
+      expect(await runDispatchCli(['enqueue', '--task', 'TT-8', ...base()])).toBe(0);
+      if (state === 'inflight') {
+        renameSync(
+          path.join(boardDir, 'queue', 'TT-8.dispatch.json'),
+          path.join(boardDir, 'inflight', 'TT-8.dispatch.json'),
+        );
+      }
+      const brief = path.join(root, 'held.md');
+      writeFileSync(
+        brief,
+        '```yaml\ndispatchBrief:\n  - task: TT-7\n    after: [TT-8]\n    wave: 2\n```\n',
+      );
+      expect(await runDispatchCli(['enqueue', '--from-brief', brief, ...base()])).toBe(0);
+      expect(listBoard(boardDir).find((e) => e.taskId === 'TT-7')).toMatchObject({
+        state: 'queue',
+        eligible: false,
+        waitsOn: ['TT-8'],
+      });
+    },
+  );
+
+  it('refuses an unknown after id and writes nothing, and accepts a done one', async () => {
     writeFileSync(path.join(root, 'backlog', 'tasks', 'TT-7 - x.md'), '');
     const brief = path.join(root, 'dangling.md');
     writeFileSync(
       brief,
-      '```yaml\ndispatchBrief:\n  - task: TT-7\n    after: [TT-99]\n    wave: 2\n```\n',
+      '```yaml\ndispatchBrief:\n  - task: TT-6\n    wave: 1\n  - task: TT-7\n    after: [TT-99]\n    wave: 2\n```\n',
     );
+    writeFileSync(path.join(root, 'backlog', 'tasks', 'TT-6 - x.md'), '');
     const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     expect(await runDispatchCli(['enqueue', '--from-brief', brief, ...base()])).toBe(1);
     expect(err.mock.calls.join('')).toContain('TT-7 -> TT-99');
     err.mockRestore();
-    expect(existsSync(path.join(boardDir, 'queue', 'TT-7.dispatch.json'))).toBe(false);
+    expect(readdirSync(path.join(boardDir, 'queue'))).toEqual([]);
     mkdirSync(path.join(boardDir, 'done'), { recursive: true });
     writeFileSync(path.join(boardDir, 'done', 'TT-99.completed.json'), '{}');
     expect(await runDispatchCli(['enqueue', '--from-brief', brief, ...base()])).toBe(0);
