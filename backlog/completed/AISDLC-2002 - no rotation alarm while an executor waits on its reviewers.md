@@ -1,7 +1,7 @@
 ---
 id: AISDLC-2002
 title: 'fix(pipeline-cli): an executor that waits on its reviewers raises no rotation alarm'
-status: To Do
+status: Done
 assignee: []
 created_date: '2027-01-01'
 labels:
@@ -35,10 +35,10 @@ Seen on 2027-01-01: `ai-sdlc-executor-aisdlc-1906` at 121k of 120k tokens, phase
 
 ## Acceptance Criteria
 
-- [ ] #1 An over-threshold executor in state `unknown`, in phase `awaiting-reviewers` and with fresh progress, files no decision when the grace ends (test).
-- [ ] #2 The same executor with stale progress, or past the upper limit, files exactly one decision (test for each).
-- [ ] #3 An over-threshold executor without an inflight task, and a planner, behave as before (test).
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 An over-threshold executor in state `unknown`, in phase `awaiting-reviewers` and with fresh progress, files no decision when the grace ends (test).
+- [x] #2 The same executor with stale progress, or past the upper limit, files exactly one decision (test for each).
+- [x] #3 An over-threshold executor without an inflight task, and a planner, behave as before (test).
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 

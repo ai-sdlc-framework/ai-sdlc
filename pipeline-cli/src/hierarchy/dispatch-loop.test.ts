@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   checkEligibility,
+  DEFAULT_HEARTBEAT_STALE_MS,
   loadEligibilityContext,
   peekQueueOrder,
   writeHeartbeat,
@@ -1928,6 +1929,61 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     for (let i = 0; i < ROTATE_GRACE_TICKS; i++) await runDispatchTick(d());
     expect(restarted).toEqual([]);
     expect(escalated).toEqual(['planner']);
+  });
+
+  describe('an executor waiting on its reviewers (AISDLC-2002)', () => {
+    const waiting = (over: Partial<SessionHealth> = {}): SessionHealth => ({
+      name: 'executor-alpha',
+      role: 'executor',
+      state: 'unknown',
+      inflightTask: 'AISDLC-1',
+      phase: 'awaiting-reviewers',
+      lastHeartbeat: new Date(clock).toISOString(),
+      overThreshold: true,
+      ...over,
+    });
+    const run = async (): Promise<string[]> => {
+      const escalated: string[] = [];
+      const d = () =>
+        deps({
+          sessions: () => health,
+          restartSession: async () => ({ ok: true }),
+          requestRotate: async () => ({ ok: true }),
+          escalateRotation: (name) => {
+            escalated.push(name);
+            return 'DEC-9001';
+          },
+        });
+      for (let i = 0; i < ROTATE_GRACE_TICKS * 3; i++) await runDispatchTick(d());
+      return escalated;
+    };
+
+    it('files no decision while its progress is fresh', async () => {
+      health = [waiting()];
+      expect(await run()).toEqual([]);
+    });
+
+    it('files one decision when its progress is stale', async () => {
+      health = [
+        waiting({ lastHeartbeat: new Date(clock - DEFAULT_HEARTBEAT_STALE_MS).toISOString() }),
+      ];
+      expect(await run()).toEqual(['executor-alpha']);
+    });
+
+    it('files one decision when its context reached the upper limit', async () => {
+      health = [waiting({ overCeiling: true })];
+      expect(await run()).toEqual(['executor-alpha']);
+    });
+
+    it.each([
+      ['without an inflight task', { inflightTask: undefined }],
+      ['in another phase', { phase: 'awaiting-developer' }],
+      ['with no heartbeat', { lastHeartbeat: undefined }],
+      ['that is a planner', { name: 'planner', role: 'planner' }],
+    ])('still files one decision for a session %s', async (_label, over) => {
+      health = [waiting(over)];
+      expect(await run()).toEqual([health[0]!.name]);
+    });
   });
 
   it('gives a written handoff one more grace before it escalates (AISDLC-1793)', async () => {

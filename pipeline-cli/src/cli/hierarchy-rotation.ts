@@ -20,8 +20,11 @@ import {
   markRotation,
   readRotateRequest,
 } from '../hierarchy/index.js';
+import type { SessionHealth } from '../hierarchy/dispatch-loop.js';
 import { executorLooksBusy } from '../hierarchy/idle-executor.js';
 import { listInflight } from '../hierarchy/inflight.js';
+import { resolveThresholds, ROTATE_CEILING_FACTOR } from '../hierarchy/thresholds.js';
+import type { HierarchyRole } from '../hierarchy/types.js';
 
 /**
  * AISDLC-1592: an executor the host calls idle may still run a long `next-step` (a live process under
@@ -39,6 +42,33 @@ export function busyBeyondPane(
       ),
     now: deps.now,
   });
+}
+
+/**
+ * AISDLC-2002: what the tick needs to tell an over-context executor that waits on its reviewers from
+ * one that is stuck: the phase and last heartbeat of its claim, and whether its context reached the
+ * upper limit. Empty for a session under its threshold.
+ */
+export function rotationProgress(
+  boardDir: string,
+  row: {
+    entry: { role: HierarchyRole };
+    inflightTask?: string;
+    phase?: string;
+    contextTokens?: number;
+    overThreshold?: boolean;
+  },
+): Pick<SessionHealth, 'phase' | 'lastHeartbeat' | 'overCeiling'> {
+  if (!row.overThreshold) return {};
+  const limit = resolveThresholds(boardDir)[row.entry.role] * ROTATE_CEILING_FACTOR;
+  const lastHeartbeat = listInflight(boardDir).find(
+    (i) => i.taskId === row.inflightTask,
+  )?.lastHeartbeat;
+  return {
+    ...(row.phase ? { phase: row.phase } : {}),
+    ...(lastHeartbeat ? { lastHeartbeat } : {}),
+    ...((row.contextTokens ?? 0) >= limit ? { overCeiling: true } : {}),
+  };
 }
 
 /** Largest handoff text `tick` hands back, in characters. */

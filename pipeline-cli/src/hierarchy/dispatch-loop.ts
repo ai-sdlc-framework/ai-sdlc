@@ -53,6 +53,7 @@ import {
   TASK_ID_RE,
   unmetPrerequisites,
   unreadableTaskFile,
+  DEFAULT_HEARTBEAT_STALE_MS,
 } from '../dispatch/board.js';
 import type { EnqueueEntry } from '../dispatch/enqueue.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
@@ -211,6 +212,23 @@ export interface SessionHealth {
   tmuxTimedOut?: boolean;
   /** Measured context is above the role's clear threshold. */
   overThreshold?: boolean;
+  /** AISDLC-2002: measured context reached the upper limit (`ROTATE_CEILING_FACTOR`). */
+  overCeiling?: boolean;
+  /** Pipeline phase of {@link inflightTask}. */
+  phase?: string;
+  /** ISO time of the last heartbeat of {@link inflightTask}. */
+  lastHeartbeat?: string;
+}
+
+/**
+ * AISDLC-2002: an executor waiting on its reviewer subagents reads as `unknown` and cannot rotate until
+ * its turn ends, so a lapsed grace raises no alarm while the claim heartbeat is younger than
+ * {@link DEFAULT_HEARTBEAT_STALE_MS} and its context is under the upper limit.
+ */
+function waitsOnReviewers(s: SessionHealth, now: Date): boolean {
+  if (s.role !== 'executor' || s.state !== 'unknown' || s.overCeiling) return false;
+  if (!s.inflightTask || s.phase !== 'awaiting-reviewers' || !s.lastHeartbeat) return false;
+  return now.getTime() - Date.parse(s.lastHeartbeat) < DEFAULT_HEARTBEAT_STALE_MS;
 }
 
 /** What the tick did about one restart rule or request. */
@@ -1289,7 +1307,12 @@ async function runRestarts(
         continue;
       }
       nextAsked[s.name] = age + 1;
-      if (age + 1 >= ROTATE_GRACE_TICKS && s.state !== 'busy' && !escalated.has(s.name)) {
+      if (
+        age + 1 >= ROTATE_GRACE_TICKS &&
+        s.state !== 'busy' &&
+        !escalated.has(s.name) &&
+        !waitsOnReviewers(s, deps.now())
+      ) {
         escalated.add(s.name);
         let reason = 'grace lapsed with no module rotation; not restarted';
         try {
