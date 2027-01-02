@@ -109,9 +109,9 @@ describe('rotationProgress (AISDLC-2002)', () => {
     mkdirSync(path.join(boardDir, 'inflight'), { recursive: true });
     writeFileSync(path.join(boardDir, 'inflight', 'AISDLC-1.dispatch.json'), '{}');
     writeHeartbeat(boardDir, {
-      schemaVersion: 'v1',
       taskId: 'AISDLC-1',
       workerId: NAME,
+      workerKind: 'in-session-agent',
       startedAt: T0.toISOString(),
       lastHeartbeat: T0.toISOString(),
     });
