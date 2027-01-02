@@ -22,6 +22,7 @@ import {
   takeTickJobResult,
   TICK_JOB_STALE_MS,
 } from '../hierarchy/tick-jobs.js';
+import { isRunning } from '../__test-helpers/is-running.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runHierarchyCli } from './hierarchy.js';
 import { writeRedMain } from '../dispatch/red-main.js';
@@ -296,7 +297,7 @@ describe('tick job record', () => {
     const pid = spawnTickJob(['--help'], process.cwd())!;
     expect(pid).toBeGreaterThan(0);
     try {
-      await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), {
+      await vi.waitFor(() => expect(isRunning(pid)).toBe(false), {
         timeout: 20_000,
         interval: 50,
       });

@@ -71,5 +71,21 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // AISDLC-2000: the sandbox container has no init process, so a killed orphan stays a
+    // zombie that signal 0 still reaches. Such a test passes locally and fails in CI.
+    files: ['pipeline-cli/src/**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[arguments.length=2][arguments.1.value=0]:matches([callee.name='kill'], [callee.property.name='kill'])",
+          message:
+            'Use isRunning from pipeline-cli/src/__test-helpers/is-running.ts: signal 0 still reaches a killed zombie in the sandbox container (no init process).',
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
 );
