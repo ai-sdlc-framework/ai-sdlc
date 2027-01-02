@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1954
 title: 'chore(pipeline-cli): stop recording notices the product never sends'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -14,12 +14,19 @@ references:
   - spec/rfcs/RFC-0071-local-first-observability.md
   - pipeline-cli/src/capture/capture-lifecycle.ts
   - pipeline-cli/src/cli/capture-lifecycle.ts
-  - pipeline-cli/src/decisions/notification.ts
   - pipeline-cli/src/decisions/decisions-config.ts
   - pipeline-cli/src/decisions/index.ts
   - spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md
 assumes:
   - RFC-0071
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/decisions/notification.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Description

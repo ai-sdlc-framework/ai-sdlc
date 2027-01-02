@@ -31,43 +31,6 @@ import type { PillarOwnerConfig } from './stage-b.js';
 // type here so the capacity tier map keys carry the same union.
 import type { DecisionTier } from './decision-record.js';
 
-// ── Notification surface configuration ──────────────────────────────────────
-
-export interface TuiNotificationConfig {
-  /**
-   * Whether the TUI decisions-pending pane shows a resolution banner after
-   * an operator resolves a Decision.  Default: true.
-   */
-  enabled?: boolean;
-}
-
-export interface SlackNotificationConfig {
-  /**
-   * Whether to POST a Slack message on Decision resolution.  Default: false.
-   * When enabled, `webhookUrl` is required.
-   */
-  enabled?: boolean;
-  /** Slack Incoming-Webhook URL — required when `enabled: true`. */
-  webhookUrl?: string;
-}
-
-export interface EmailNotificationConfig {
-  /**
-   * Whether to append a pending-email record to
-   * `$ARTIFACTS_DIR/_operator/notifications.jsonl` on Decision resolution.
-   * Default: false.
-   */
-  enabled?: boolean;
-  /** List of recipient email addresses. Empty list disables email even when `enabled: true`. */
-  recipients?: string[];
-}
-
-export interface NotificationConfig {
-  tui?: TuiNotificationConfig;
-  slack?: SlackNotificationConfig;
-  email?: EmailNotificationConfig;
-}
-
 // ── Audit digest config ───────────────────────────────────────────────────────
 
 export interface AuditDigestConfig {
@@ -158,8 +121,6 @@ export interface FatigueConfig {
 // ── Top-level config shape ────────────────────────────────────────────────────
 
 export interface DecisionsConfig {
-  /** Per-surface notification enablement — AC#6. */
-  notification?: NotificationConfig;
   /** RFC-0029 pillar-owner mapping — used by actor-routing rubric (Stage B). */
   pillarOwners?: PillarOwnerConfig;
   /** Audit digest mode (RFC-0035 OQ-14). */
@@ -434,11 +395,6 @@ export function resolveTimeboxConfig(loaded: DecisionsConfig): {
 }
 
 export function resolveDecisionsConfig(loaded: DecisionsConfig): {
-  notification: {
-    tui: Required<TuiNotificationConfig>;
-    slack: Required<SlackNotificationConfig>;
-    email: Required<EmailNotificationConfig>;
-  };
   pillarOwners: PillarOwnerConfig;
   auditDigest: Required<AuditDigestConfig>;
   overrideWindowHours: number;
@@ -449,19 +405,6 @@ export function resolveDecisionsConfig(loaded: DecisionsConfig): {
   fatigue: Required<FatigueConfig>;
 } {
   return {
-    notification: {
-      tui: {
-        enabled: loaded.notification?.tui?.enabled ?? true,
-      },
-      slack: {
-        enabled: loaded.notification?.slack?.enabled ?? false,
-        webhookUrl: loaded.notification?.slack?.webhookUrl ?? '',
-      },
-      email: {
-        enabled: loaded.notification?.email?.enabled ?? false,
-        recipients: loaded.notification?.email?.recipients ?? [],
-      },
-    },
     pillarOwners: loaded.pillarOwners ?? {},
     auditDigest: {
       mode: loaded.auditDigest?.mode ?? 'overridden-only',

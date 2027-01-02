@@ -20,17 +20,6 @@ pillarOwners:
   design:      carol@example.com
   operator:    alice@example.com         # cross-pillar fallback
 
-# Notification surfaces fired when a Decision is resolved.
-notification:
-  tui:
-    enabled: true                        # default true
-  slack:
-    enabled: false                       # default false
-    webhookUrl: ""                       # required when enabled
-  email:
-    enabled: false                       # default false
-    recipients: []                       # required when enabled
-
 # OQ-14 audit digest mode for auto-decisions.
 auditDigest:
   mode: overridden-only                  # overridden-only (default) | all | anomalous

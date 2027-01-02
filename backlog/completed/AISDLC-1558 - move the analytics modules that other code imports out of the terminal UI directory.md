@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1558
-title: 'move the analytics modules that other code imports out of the terminal UI directory'
+title: >-
+  move the analytics modules that other code imports out of the terminal UI
+  directory
 status: Done
 assignee: []
 created_date: '2026-12-13'
@@ -13,11 +15,18 @@ dependencies: []
 references:
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
   - pipeline-cli/src/judgment/failure-class.ts
-  - pipeline-cli/src/decisions/notification.ts
   - pipeline-cli/src/cli/quality.ts
   - pipeline-cli/src/cli/quality-corpus.ts
   - pipeline-cli/src/orchestrator/loop.ts
 priority: medium
+drift_log:
+  - date: '2027-01-02'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/decisions/notification.ts
+    resolution: flagged
+drift_checked: '2027-01-02'
 ---
 
 ## Description

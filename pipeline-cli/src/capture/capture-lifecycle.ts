@@ -8,7 +8,7 @@
  *   - **OQ-2** Pending-triage auto-classify at `pendingTriageDays` (default 14d)
  *   - **OQ-5** Unknown-severity auto-classify at `unknownSeverityDays` (default 14d)
  *   - **OQ-6** Rate-ceiling notification at `dailyCapPerAgentRole` (default 50)
- *   - **OQ-9** Stale ladder: 3d TUI → 7d Slack → 14d email → 21d archive
+ *   - **OQ-9** Stale ladder: 7d Slack → 14d email → 21d archive
  *
  * Per §15.1: every auto-action is reversible via the matching CLI command.
  * Timeboxes are per-org configurable in `.ai-sdlc/capture-config.yaml`.
@@ -18,6 +18,8 @@
  * `$ARTIFACTS_DIR/_capture-notifications/email-digest-pending.jsonl`.
  * External cron jobs (operator-wired `curl`) consume these files to actually
  * send the messages — the same pattern as `dor/slack-digest.ts`.
+ * The product sends nothing itself, and both files are deprecated (RFC-0071
+ * OQ-4, DEC-0577).
  *
  * **LLM invoker requirement**: auto-classify steps (OQ-2 / OQ-5) require an
  * `LlmInvoker`. When the invoker is unavailable (e.g. background cron without
@@ -63,7 +65,7 @@ export interface CaptureLifecycleConfig {
   unknownSeverityDays: number;
   /** OQ-9 notification ladder thresholds. */
   staleNotificationLadder: {
-    /** Days before TUI blocker highlight appears. Default: 3. */
+    /** No effect: the TUI it highlighted is deleted. Still accepted in config. */
     tuiHighlightDays: number;
     /** Days before Slack DM is sent. Default: 7. */
     slackDmDays: number;
@@ -807,8 +809,7 @@ export function checkRateCeiling(opts: {
 
 // ── OQ-9: Stale notification ladder ──────────────────────────────────────────
 
-export type StaleLadderActionKind =
-  'tui-highlight' | 'slack-notify' | 'email-notify' | 'archive' | 'none';
+export type StaleLadderActionKind = 'slack-notify' | 'email-notify' | 'archive' | 'none';
 
 export interface StaleLadderAction {
   captureId: string;
@@ -827,7 +828,6 @@ export interface StaleLadderResult {
  * OQ-9 — Check all submitted `triage: tbd` captures and fire the appropriate
  * stale-ladder notification/action based on their age:
  *
- *   - Day 3:  TUI blocker highlight — adds `stale-3d-tui-notified` audit entry.
  *   - Day 7:  Slack DM — adds `stale-7d-slack-notified` audit entry + writes
  *             payload to `_capture-notifications/slack-pending.jsonl`.
  *   - Day 14: Email digest — adds `stale-14d-email-notified` audit entry + writes
@@ -977,36 +977,6 @@ export async function checkStaleLadder(opts: {
       continue;
     }
 
-    // Day 3: TUI highlight.
-    if (ageDays >= ladder.tuiHighlightDays) {
-      if (!hasAuditAction(record, 'stale-3d-tui-notified')) {
-        updateSubmittedCapture({
-          captureId: record.id,
-          auditEntry: {
-            action: 'stale-3d-tui-notified',
-            by: 'framework',
-            at: now.toISOString(),
-            ageDays,
-          },
-          repoRoot: opts.repoRoot,
-        });
-        actions.push({
-          captureId: record.id,
-          ageDays,
-          action: 'tui-highlight',
-          alreadyApplied: false,
-        });
-      } else {
-        actions.push({
-          captureId: record.id,
-          ageDays,
-          action: 'tui-highlight',
-          alreadyApplied: true,
-        });
-      }
-      continue;
-    }
-
     actions.push({ captureId: record.id, ageDays, action: 'none', alreadyApplied: false });
   }
 
@@ -1110,6 +1080,11 @@ export function writeRateCeilingNotifications(
   }
 }
 
+/** Printed by a tick that writes a pending file (RFC-0071 OQ-4, DEC-0577). */
+export const PENDING_FILE_DEPRECATION_LINE =
+  '[capture-lifecycle] deprecated: the product sends nothing from a pending file, ' +
+  'and the file is removed in a later release unless a user asks to keep it.';
+
 // ── Main orchestration: runLifecycleTick ──────────────────────────────────────
 
 export interface LifecycleTickResult {
@@ -1183,6 +1158,11 @@ export async function runLifecycleTick(opts: {
   // 5. OQ-6 — rate ceiling.
   const violations = checkRateCeiling({ config, repoRoot: opts.repoRoot, now });
   writeRateCeilingNotifications(violations, { artifactsDir: opts.artifactsDir, now });
+
+  // stderr, so that `tick --format json` stays parseable.
+  if (staleResult.notificationsWritten > 0 || violations.length > 0) {
+    process.stderr.write(`${PENDING_FILE_DEPRECATION_LINE}\n`);
+  }
 
   return {
     submittedDrafts: draftResult.submitted,
