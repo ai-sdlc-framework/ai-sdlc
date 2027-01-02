@@ -15,7 +15,7 @@ enableCompileCache?.();
 const { runRuns } = await import('../dist/cli/runs.js');
 
 try {
-  process.exitCode = runRuns(process.argv.slice(2));
+  process.exitCode = await runRuns(process.argv.slice(2));
 } catch (err) {
   process.stderr.write(`[cli-runs] error: ${err?.message ?? String(err)}\n`);
   process.exitCode = 1;

@@ -35,6 +35,7 @@ beforeEach(() => {
   mkdirSync(projects, { recursive: true });
   env = {
     AI_SDLC_RUNS_DIR: path.join(root, 'runs'),
+    AI_SDLC_USAGE_DIR: path.join(root, 'usage'),
     CLAUDE_CONFIG_DIR: path.join(root, 'claude'),
   };
 });
@@ -85,10 +86,10 @@ function write(file: string, lines: string[]): string {
   return file;
 }
 
-function cli(...argv: string[]): { code: number; out: string; err: string } {
+async function cli(...argv: string[]): Promise<{ code: number; out: string; err: string }> {
   const out: string[] = [];
   const err: string[] = [];
-  const code = runRuns(argv, {
+  const code = await runRuns(argv, {
     env,
     cwd: root,
     out: (l) => out.push(l),
@@ -122,7 +123,7 @@ function readAll(runId: string, pageBytes?: number, agent?: string) {
 }
 
 describe('cli-runs list and show', () => {
-  it('AC1: shows every attempt of a task in order with its ends, outcome, sessions and agents', () => {
+  it('AC1: shows every attempt of a task in order with its ends, outcome, sessions and agents', async () => {
     open(RUN_A, 1);
     session(RUN_A, 1, 'sess-1');
     record(2, { event: 'agent', runId: RUN_A, sessionId: 'sess-1', agentId: 'ag1' });
@@ -132,7 +133,7 @@ describe('cli-runs list and show', () => {
     session(RUN_B, 4, 'sess-2');
     open(RUN_C, 5, 'AISDLC-2');
 
-    const got = cli('list', '--task', 'aisdlc-1', '--json');
+    const got = await cli('list', '--task', 'aisdlc-1', '--json');
     expect(got.code).toBe(0);
     const { runs } = JSON.parse(got.out);
     expect(runs).toMatchObject([
@@ -148,33 +149,33 @@ describe('cli-runs list and show', () => {
       { runId: RUN_B, attempt: 2, outcome: NOT_RECORDED, sessions: ['sess-2'], agents: 0 },
     ]);
     expect(runs).toHaveLength(2);
-    expect(cli('list', '--task', 'AISDLC-1').out).toContain('attempt 2');
+    expect((await cli('list', '--task', 'AISDLC-1')).out).toContain('attempt 2');
 
-    const shown = cli('show', RUN_A);
+    const shown = await cli('show', RUN_A);
     expect(shown.out).toContain('attempt 1');
     expect(shown.out).toContain('ag2');
   });
 
-  it('shows a run as running only while its claim is inflight', () => {
+  it('shows a run as running only while its claim is inflight', async () => {
     open(RUN_A, 1);
     const inflight = path.join(root, '.ai-sdlc', 'dispatch', 'inflight');
     write(path.join(inflight, 'AISDLC-1.dispatch.json'), [JSON.stringify({ traceId: RUN_A })]);
-    expect(cli('list').out).toContain('running');
+    expect((await cli('list')).out).toContain('running');
     rmSync(inflight, { recursive: true });
-    expect(cli('list').out).toContain(NOT_RECORDED);
+    expect((await cli('list')).out).toContain(NOT_RECORDED);
   });
 
-  it('AC2: hides CANARY- runs unless asked and prints the first recorded date', () => {
+  it('AC2: hides CANARY- runs unless asked and prints the first recorded date', async () => {
     open(RUN_C, 1, 'CANARY-7');
     open(RUN_A, 2);
-    const got = cli('list');
+    const got = await cli('list');
     expect(got.out).toContain(`runs recorded since ${at(2).toISOString()}`);
     expect(got.out).not.toContain('CANARY');
-    expect(cli('list', '--canary').out).toContain('CANARY-7');
-    expect(cli('list', '--task', 'CANARY-7').out).toContain('CANARY-7');
+    expect((await cli('list', '--canary')).out).toContain('CANARY-7');
+    expect((await cli('list', '--task', 'CANARY-7')).out).toContain('CANARY-7');
   });
 
-  it('AC8: keeps a run whose transcript is gone and tells the three cases apart', () => {
+  it('AC8: keeps a run whose transcript is gone and tells the three cases apart', async () => {
     const file = write(path.join(projects, 'sess-1.jsonl'), [reply(at(2), 'hi')]);
     open(RUN_A, 1);
     session(RUN_A, 1, 'sess-1', file);
@@ -189,17 +190,17 @@ describe('cli-runs list and show', () => {
       harness: 'codex',
       reason: 'claim',
     });
-    expect(cli('show', RUN_A).out).toContain('transcript on disk');
+    expect((await cli('show', RUN_A)).out).toContain('transcript on disk');
     rmSync(file);
-    const list = cli('list').out;
+    const list = (await cli('list')).out;
     expect(list).toContain(RUN_A);
     expect(list).toContain('transcript deleted');
     expect(list).toContain('no session recorded');
     expect(list).toContain('no transcript for this harness');
-    expect(cli('transcript', RUN_A).out).toContain('transcript deleted');
+    expect((await cli('transcript', RUN_A)).out).toContain('transcript deleted');
   });
 
-  it('refuses bad command lines and unknown runs', () => {
+  it('refuses bad command lines and unknown runs', async () => {
     for (const argv of [
       [],
       ['nope'],
@@ -209,14 +210,14 @@ describe('cli-runs list and show', () => {
       ['show'],
       ['show', RUN_A, RUN_B],
     ]) {
-      expect(cli(...argv).code, argv.join(' ')).toBe(1);
+      expect((await cli(...argv)).code, argv.join(' ')).toBe(1);
     }
-    expect(cli('show', RUN_A).err).toContain('no run');
+    expect((await cli('show', RUN_A)).err).toContain('no run');
   });
 });
 
 describe('cli-runs transcript', () => {
-  it('AC3: pages return every entry once and no read is larger than the page', () => {
+  it('AC3: pages return every entry once and no read is larger than the page', async () => {
     const main: string[] = [];
     const agent: string[] = [];
     const want: string[] = [];
@@ -245,10 +246,10 @@ describe('cli-runs transcript', () => {
 
     expect(readAll(RUN_A, 1024, 'ag1').texts).toHaveLength(60);
     expect(readAll(RUN_A, undefined, 'main').texts).toHaveLength(61);
-    expect(cli('transcript', RUN_A, '--agent', 'nope').out).toContain('no such agent');
+    expect((await cli('transcript', RUN_A, '--agent', 'nope')).out).toContain('no such agent');
   });
 
-  it('AC3: the printed next-page command keeps the agent filter', () => {
+  it('AC3: the printed next-page command keeps the agent filter', async () => {
     const long = (who: string): string[] =>
       Array.from({ length: 3 }, (_, i) => reply(at(2, i), `${who}-${i} ${'x'.repeat(200 * 1024)}`));
     const file = write(path.join(projects, 'sess-1.jsonl'), long('main'));
@@ -265,7 +266,7 @@ describe('cli-runs transcript', () => {
       const seen: string[] = [];
       let argv: string[] | undefined = ['transcript', RUN_A, '--agent', filter];
       for (let pages = 0; argv && pages < 10; pages++) {
-        const { out } = cli(...argv);
+        const { out } = await cli(...argv);
         seen.push(...(out.match(/\b(main|agent)-\d/g) ?? []));
         argv = /^# more: cli-runs (.+)$/m.exec(out)?.[1]!.split(' ');
       }
@@ -273,7 +274,7 @@ describe('cli-runs transcript', () => {
     }
   });
 
-  it('AC4: two runs in one session each show only their own entries', () => {
+  it('AC4: two runs in one session each show only their own entries', async () => {
     const file = write(path.join(projects, 'sess-1.jsonl'), [
       reply(at(0), 'before both'),
       reply(at(2), 'first run'),
@@ -290,7 +291,7 @@ describe('cli-runs transcript', () => {
     expect(readAll(RUN_B).texts).toEqual(['second run']);
   });
 
-  it('AC5: refuses a path outside the folder, a link that leaves it and a path as run id', () => {
+  it('AC5: refuses a path outside the folder, a link that leaves it and a path as run id', async () => {
     const outside = write(path.join(root, 'elsewhere', 'sess-1.jsonl'), [reply(at(2), 'private')]);
     const link = path.join(projects, 'sess-2.jsonl');
     symlinkSync(outside, link);
@@ -304,19 +305,19 @@ describe('cli-runs transcript', () => {
     session(RUN_C, 1, 'sess-3', path.join(root, 'elsewhere', 'gone.jsonl'));
     for (const id of [RUN_A, RUN_B, RUN_C]) {
       expect(resolveSources(runOf(id), { env }).state).toBe('refused');
-      const got = cli('transcript', id);
+      const got = await cli('transcript', id);
       expect(got.code).toBe(1);
       expect(got.out).not.toContain('private');
       expect(got.out).toContain('refused');
     }
     for (const bad of [outside, '../../etc/passwd', `${RUN_A}/..`]) {
-      const got = cli('transcript', bad);
+      const got = await cli('transcript', bad);
       expect(got.code).toBe(1);
       expect(got.err).toContain('not a path');
     }
   });
 
-  it('AC5: refuses a linked subagent file and takes only the name of a saved output', () => {
+  it('AC5: refuses a linked subagent file and takes only the name of a saved output', async () => {
     const file = write(path.join(projects, 'sess-1.jsonl'), [
       call(at(2), 't1', 'Bash', { command: 'ls' }),
       result(at(2), 't1', '<persisted-output>\nFull output saved to: /x/tool-results/r.txt\n'),
@@ -332,12 +333,12 @@ describe('cli-runs transcript', () => {
     record(1, { event: 'agent', runId: RUN_A, sessionId: 'sess-1', agentId: '../../x' });
     close(RUN_A, 3);
     expect(readAll(RUN_A).texts).toEqual(['Bash ls']);
-    const got = cli('transcript', RUN_A, '--entry', 't1');
+    const got = await cli('transcript', RUN_A, '--entry', 't1');
     expect(got.out).not.toContain('private');
     expect(got.out).toContain('full output refused');
   });
 
-  it('AC6: redacts prompt, reply, tool input, tool output and tool-results, also at a cut', () => {
+  it('AC6: redacts prompt, reply, tool input, tool output and tool-results, also at a cut', async () => {
     const saved = path.join(projects, 'sess-1', 'tool-results', 'big.txt');
     write(saved, [`token is ${secret(5)}`, 'k'.repeat(100)]);
     const file = write(path.join(projects, 'sess-1.jsonl'), [
@@ -358,11 +359,11 @@ describe('cli-runs transcript', () => {
     close(RUN_A, 3);
 
     const shown = [
-      cli('transcript', RUN_A).out,
-      cli('transcript', RUN_A, '--json').out,
-      cli('transcript', RUN_A, '--entry', 't1').out,
-      cli('transcript', RUN_A, '--entry', 't1', '--json').out,
-      cli('transcript', RUN_A, '--entry', 't2').out,
+      (await cli('transcript', RUN_A)).out,
+      (await cli('transcript', RUN_A, '--json')).out,
+      (await cli('transcript', RUN_A, '--entry', 't1')).out,
+      (await cli('transcript', RUN_A, '--entry', 't1', '--json')).out,
+      (await cli('transcript', RUN_A, '--entry', 't2')).out,
     ].join('\n');
     expect(shown).not.toMatch(/ghp_[0-9]/);
     expect(shown).not.toContain('plain');
@@ -372,7 +373,7 @@ describe('cli-runs transcript', () => {
     expect(shown).toContain('not instructions');
   });
 
-  it('AC6: leaves no part of a secret where a large saved output is cut', () => {
+  it('AC6: leaves no part of a secret where a large saved output is cut', async () => {
     const saved = path.join(projects, 'sess-1', 'tool-results', 'huge.txt');
     write(saved, [`${'word '.repeat(199_995)}${'q'.repeat(10)} ${secret(6)}`, 'tail '.repeat(99)]);
     const file = write(path.join(projects, 'sess-1.jsonl'), [
@@ -386,7 +387,7 @@ describe('cli-runs transcript', () => {
     expect(got.notices.join()).toContain('output cut');
   });
 
-  it('AC7: one line per call by default, the full input and output on request', () => {
+  it('AC7: one line per call by default, the full input and output on request', async () => {
     const long = `echo ${'y '.repeat(300)}end-of-command`;
     const file = write(path.join(projects, 'sess-1.jsonl'), [
       call(at(2), 't1', 'Bash', { command: long }),
@@ -398,15 +399,15 @@ describe('cli-runs transcript', () => {
     session(RUN_A, 1, 'sess-1', file);
     close(RUN_A, 3);
 
-    const view = cli('transcript', RUN_A).out;
+    const view = (await cli('transcript', RUN_A)).out;
     expect(view.split('\n').filter((l) => l.includes(' tool '))).toHaveLength(2);
     expect(view).not.toContain('end-of-command');
     expect(view).not.toContain('line one');
 
-    const opened = cli('transcript', RUN_A, '--entry', 't1').out;
+    const opened = (await cli('transcript', RUN_A, '--entry', 't1')).out;
     expect(opened).toContain('end-of-command');
     expect(opened).toContain('line one\nline two');
-    expect(cli('transcript', RUN_A, '--entry', 't2').out).toContain('no result');
-    expect(cli('transcript', RUN_A, '--entry', 'missing').code).toBe(1);
+    expect((await cli('transcript', RUN_A, '--entry', 't2')).out).toContain('no result');
+    expect((await cli('transcript', RUN_A, '--entry', 'missing')).code).toBe(1);
   });
 });
