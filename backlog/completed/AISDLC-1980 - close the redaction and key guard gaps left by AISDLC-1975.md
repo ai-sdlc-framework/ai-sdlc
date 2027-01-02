@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1980
 title: 'fix(plugin): close the redaction and key guard gaps left by AISDLC-1975'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30'
 labels:
@@ -36,16 +36,52 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 A hook test gives a random hex value as `WEBHOOK_SECRET: <value>` and as `"AI_SDLC_WEBHOOK_SECRET": "<value>"` and gets both names without the value.
-- [ ] #2 A hook test gives a generated token with a dot in an `Authorization: Bearer` line and in a `password:` line and gets neither value.
-- [ ] #3 `password: config.password`, `Authorization: Bearer $TOKEN`, a git sha list and a content hash are returned unchanged.
-- [ ] #4 The four command forms named in the problem are refused for `~/.ai-sdlc/signing-key.pem`; the signing command and `openssl pkey -in <key> -pubout` stay allowed.
-- [ ] #5 A test builds a temporary plugin layout for each `node_modules` path that an installed plugin uses and finds the redactor in it.
-- [ ] #6 `codex-plugin/` is generated again and its status message fits shell calls.
-- [ ] #7 `docs/operations/tool-output-redaction.md` lists the forms that are still not covered.
-- [ ] #8 No test or fixture contains a real key or token; values are generated at run time.
+- [x] #1 A hook test gives a random hex value as `WEBHOOK_SECRET: <value>` and as `"AI_SDLC_WEBHOOK_SECRET": "<value>"` and gets both names without the value.
+- [x] #2 A hook test gives a generated token with a dot in an `Authorization: Bearer` line and in a `password:` line and gets neither value.
+- [x] #3 `password: config.password`, `Authorization: Bearer $TOKEN`, a git sha list and a content hash are returned unchanged.
+- [x] #4 The four command forms named in the problem are refused for `~/.ai-sdlc/signing-key.pem`; the signing command and `openssl pkey -in <key> -pubout` stay allowed.
+- [x] #5 A test builds a temporary plugin layout for each `node_modules` path that an installed plugin uses and finds the redactor in it.
+- [x] #6 `codex-plugin/` is generated again and its status message fits shell calls.
+- [x] #7 `docs/operations/tool-output-redaction.md` lists the forms that are still not covered.
+- [x] #8 No test or fixture contains a real key or token; values are generated at run time.
 
 ## Context
 
 - Review verdicts of PR #4525 (AISDLC-1975): 7 minor findings and 2 suggestions, 2026-12-30.
 - DEC-0692: the planner files a class (a) fix at once after a duplicate check. No open task covers these cases.
+
+## Final Summary
+
+## Summary
+
+Closed the gaps left by AISDLC-1975: colon-form names ending in SECRET and dotted tokens are now redacted, the key file guard reads past shell keywords, timeout and sudo options, and the redactor is found in nested installed-plugin layouts. codex-plugin/ was regenerated and the docs list what is still not covered.
+
+## Changes
+
+- ai-sdlc-plugin/.claude-plugin/plugin.json
+- ai-sdlc-plugin/plugin.json
+- ai-sdlc-plugin/hooks/lib/output-redaction.js
+- ai-sdlc-plugin/hooks/lib/key-file-guard.js
+- ai-sdlc-plugin/hooks/redact-output.test.mjs
+- ai-sdlc-plugin/hooks/enforce-key-files.test.mjs
+- codex-plugin/hooks/hooks.json
+- codex-plugin/hooks/lib/output-redaction.js
+- codex-plugin/hooks/lib/key-file-guard.js
+- docs/operations/tool-output-redaction.md
+
+## Design decisions
+
+The one full cli-verify run passed build, test and lint and failed only format:check, on output-redaction.js. After the Prettier fix I re-ran the repo-wide Prettier check and the hook tests (1670 passed), not the whole cli-verify. A real installed plugin (0.60.0) also nests the redactor under plugin-mcp-server, which was not searched before. An auth header with a literal placeholder word such as `Bearer token` is now redacted. The task file in /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1980/backlog/tasks/ has an uncommitted status change (To Do to In Progress) that was not mine; I left it unstaged and it is not in the PR. The task file has not been moved to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (4453 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
