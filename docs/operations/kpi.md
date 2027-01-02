@@ -154,7 +154,11 @@ The aggregate KPIs cannot see one PR wasting a run. On a tick that read GitHub, 
 | --- | --- |
 | `late-pr` | an open task PR is older than the `time-to-land` target; the record gives age, time in DIRTY, BEHIND, CI and REVIEW, and the board events that overlap the PR's life (below) |
 | `push-before-verdict` | the "Review verdict (code PRs)" check is running while `refs/ai-sdlc/verdicts/<head>` is missing on origin and no carry-forward applies; it names the push when a source is known |
-| `duplicate-gate-run` | the rollup shows two runs of one check on one head; a finished run whose only non-skipped job is `Detect Changes` (draft) is not counted, and exactly two `pull_request` runs both created within 60 s of a `ready_for_review` event raise nothing; the record names each run id, its event and what can be told about its action |
+| `duplicate-gate-run` | the rollup shows two runs of one check on one head; a finished run whose only non-skipped job is `Detect Changes` (draft) is not counted, and exactly two `pull_request` runs both created within 60 s of a `ready_for_review` event raise nothing; the record names each run id, its event and what can be told about its action. A failed `gh run list` waits for a later tick (below) |
+
+#### Duplicate runs: an unreadable run list (AISDLC-1892)
+
+Without the run list neither the all-skipped check nor the push and ready pair can be made, so one failed `gh run list` raises nothing. The next tick reads the runs again, and a good read is judged as usual and ends the wait. Only when the reads have failed for 60 minutes is the alarm raised, with the text "Event and action not read". The time of the first failure is kept per PR, head and workflow in `<board-dir>/kpi-alarms.json`. A PR that leaves the open list during the wait raises nothing.
 
 #### Late PRs: three cases (AISDLC-1750)
 

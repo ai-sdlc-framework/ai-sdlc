@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1892
 title: 'fix(kpi): a duplicate gate run alarm waits when the run list cannot be read'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29'
 labels:
@@ -32,12 +32,12 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 One failed `gh run list` raises no alarm, and the next tick reads the runs again (test).
-- [ ] #2 A failed read followed by a good read of two runs with only skipped jobs raises nothing (test).
-- [ ] #3 A failed read followed by a good read of two runs that did real work raises the alarm (test).
-- [ ] #4 Reads that fail for 60 minutes raise the alarm with the "not read" text (test).
-- [ ] #5 `docs/operations/kpi.md` describes the wait.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 One failed `gh run list` raises no alarm, and the next tick reads the runs again (test).
+- [x] #2 A failed read followed by a good read of two runs with only skipped jobs raises nothing (test).
+- [x] #3 A failed read followed by a good read of two runs that did real work raises the alarm (test).
+- [x] #4 Reads that fail for 60 minutes raise the alarm with the "not read" text (test).
+- [x] #5 `docs/operations/kpi.md` describes the wait.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
