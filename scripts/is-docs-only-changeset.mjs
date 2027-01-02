@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 /**
  * scripts/is-docs-only-changeset.mjs — AISDLC-206

@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 /**
  * scripts/read-pr-lifecycle.mjs (AISDLC-879)

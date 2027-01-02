@@ -1,3 +1,4 @@
+import './sync-meta.mjs';
 #!/usr/bin/env node
 /**
  * check-rfc-lifecycle-transitions.mjs — enforce the RFC lifecycle ladder.
