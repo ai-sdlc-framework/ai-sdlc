@@ -12,7 +12,6 @@ labels:
 priority: low
 dependencies:
   - AISDLC-1924
-  - AISDLC-1923
   - AISDLC-1999
 references:
   - pipeline-cli/src/runtime/spawners/copilot-harness.ts
@@ -57,3 +56,7 @@ Automated last: none.
 - [ ] #2 The three restored test cases exist and pass.
 - [ ] #3 No document presents `--spawner codex` or a removed function as usable.
 - [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Context
+
+- **Dependency on AISDLC-1923 removed (planner, 2027-01-02).** AISDLC-1923 is blocked on a paid Codex plan (class c, DEC-0751). No fix in this task runs Codex, so it does not wait for that task. Both edit `docs/operations/codex-execution-path.md`; the later one rebases.
