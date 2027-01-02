@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1989
 title: 'fix(pipeline-cli): time to land covers its whole window and shows the wait for a repair'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-31'
 labels:
@@ -37,11 +37,11 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 A landed PR without a stage record changes neither the shares nor the named largest stage, and is counted in the output (test).
-- [ ] #2 With more PRs in the window than one page holds, either all are counted or the output states the real start (test).
-- [ ] #3 A ready PR with a failed gate and no session for 80 minutes shows 80 minutes as waiting for a repair, and the stages add up to the total (test).
-- [ ] #4 The tick makes no more GitHub calls than before (test).
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A landed PR without a stage record changes neither the shares nor the named largest stage, and is counted in the output (test).
+- [x] #2 With more PRs in the window than one page holds, either all are counted or the output states the real start (test).
+- [x] #3 A ready PR with a failed gate and no session for 80 minutes shows 80 minutes as waiting for a repair, and the stages add up to the total (test).
+- [x] #4 The tick makes no more GitHub calls than before (test).
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -49,3 +49,33 @@ dispatchable: true
 - **Decisions.** DEC-0702 (open record of the late KPI).
 - **Related.** AISDLC-1847 (stages), AISDLC-1846 (a task with an open PR is claimed first).
 - **Not covered.** The cause of the wait: the pacer allowed one executor, and it was busy with another task. Changing that limit needs an operator decision.
+
+## Final Summary
+
+## Summary
+
+Fixed both findings for PR #4639. A cut PR list is now labelled `7d, of PRs opened since <time>`, and the gate reads only the newest `ai-sdlc/pr-ready` row when the rows carry a time.
+
+## Changes
+
+- pipeline-cli/src/kpi/flow.ts
+- pipeline-cli/src/kpi/stages.ts
+- pipeline-cli/src/kpi/stages.test.ts
+- docs/operations/kpi.md
+
+## Design decisions
+
+Committed on top of e8a2d6355; not rebased or pushed, as the orchestrator pushes in this round. cli-verify exited 0 (build, related tests, gates, patch coverage, lint, format). Its patch-coverage step ran against the previous head e8a2d6355, before this commit. "Newest" is decided by startedAt, falling back to completedAt, because a cancelled run can complete after the run that replaced it. If any pr-ready row has no time, the earlier behaviour applies. No GitHub calls were added. The backlog task file for AISDLC-1989 (modified) and .ai-sdlc/reviews/aisdlc-1989.jsonl (untracked) were already dirty in the worktree and were left uncommitted.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (7267 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
