@@ -24,11 +24,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { runOrchestratorTick, type OrchestratorAdapters } from './index.js';
 import { defaultOrchestratorConfig, ORCHESTRATOR_SPAWNER_ENV } from './loop.js';
 import type { PipelineLogger, PipelineResult } from '../types.js';
 import type { ExecuteCommandResult } from '../cli/execute.js';
 import type { RichDispatchResult } from './types.js';
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -654,6 +658,42 @@ describe('runOrchestratorTick — umbrella dispatch (AISDLC-229)', () => {
       const outcome = tick.outcomes[0];
       // Umbrella failed without fallback → failure recorded.
       expect(outcome.failure).toBeDefined();
+    });
+
+    it('real copilot spawner path fails before task mutation when COPILOT_SPAWN_AGENT_BIN is unset', async () => {
+      const previousBridge = process.env.COPILOT_SPAWN_AGENT_BIN;
+      delete process.env.COPILOT_SPAWN_AGENT_BIN;
+      process.env.AI_SDLC_ORCHESTRATOR_SPAWNER_FALLBACK = 'api-key';
+      const workDir = mkdtempSync(join(tmpdir(), 'aisdlc-1924-1-copilot-missing-'));
+      const taskId = 'AISDLC-1924.1-REAL-COPILOT';
+
+      try {
+        const tick = await runOrchestratorTick(
+          defaultOrchestratorConfig({ workDir, maxConcurrent: 1, maxTicks: 1 }),
+          {
+            logger: silentLogger(),
+            frontier: fakeFrontier([taskId]),
+            umbrellaSpawnerKind: 'copilot',
+            escalate: async () => {},
+            ...hermeticFilterAdapters(),
+          },
+          1,
+        );
+
+        expect(tick.dispatched).toEqual([taskId]);
+        const outcome = tick.outcomes[0];
+        expect(outcome.failure?.type).toBe('spawner-unavailable');
+        expect(outcome.failure?.message).toContain('COPILOT_SPAWN_AGENT_BIN');
+        expect(existsSync(join(workDir, '.worktrees'))).toBe(false);
+        expect(existsSync(join(workDir, 'backlog'))).toBe(false);
+      } finally {
+        if (previousBridge === undefined) {
+          delete process.env.COPILOT_SPAWN_AGENT_BIN;
+        } else {
+          process.env.COPILOT_SPAWN_AGENT_BIN = previousBridge;
+        }
+        removeFixtureDir(workDir);
+      }
     });
   });
 

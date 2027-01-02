@@ -104,10 +104,10 @@ which codex
 codex --version
 ```
 
-Expected output:
+Expected output (0.177.3 is the minimum version, as for the Codex driver):
 ```
 /opt/homebrew/bin/codex
-codex-cli 0.128.0
+codex-cli 0.177.3
 ```
 
 If `which codex` returns nothing, install Codex CLI:
@@ -132,7 +132,7 @@ codex login
 
 Follow the browser OAuth flow. Credentials are stored in `~/.codex/auth.json`.
 
-### Check sandbox mode support (v0.128.0+)
+### Check sandbox mode support
 
 The Codex reviewer agents require the `-s read-only` sandbox flag. Verify this is available:
 
@@ -147,7 +147,7 @@ Expected output includes:
           [possible values: read-only, workspace-write, danger-full-access]
 ```
 
-If `-s` / `--sandbox` is not listed, upgrade Codex CLI — `v0.128.0` introduced this flag.
+If `-s` / `--sandbox` is not listed, upgrade Codex CLI to 0.177.3 or newer.
 
 ### Verify non-interactive invocation works
 
@@ -281,7 +281,7 @@ Run `codex login --check` to verify authentication. If expired, run `codex login
 
 ### Codex reviewer returns "sandbox mode unavailable" critical finding
 
-The installed Codex CLI does not support `-s read-only`. Upgrade to v0.128.0+:
+The installed Codex CLI does not support `-s read-only`. Upgrade to 0.177.3 or newer:
 
 ```bash
 brew upgrade codex-cli
@@ -412,7 +412,7 @@ corpus.
 
 ### Prerequisites
 
-1. Codex CLI v0.128.0+ installed and authenticated (see "Prerequisites" above).
+1. Codex CLI v0.177.3+ installed and authenticated (see "Prerequisites" above).
 2. A backlog task with `dispatchable: true` and limited blast radius (docs change
    or localized bug fix). Do NOT pilot on critical-path work.
 

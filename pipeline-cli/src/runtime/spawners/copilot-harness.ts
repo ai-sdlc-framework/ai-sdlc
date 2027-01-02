@@ -254,10 +254,12 @@ export function tryParseJson(output: string): unknown | undefined {
   } catch {
     // Tolerate JSON wrapped in markdown fences (Copilot agents sometimes
     // emit ```json … ``` despite system prompts asking for raw JSON).
-    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]+?)\s*```/);
+    // No `\s*` may sit beside the lazy group: overlapping quantifiers backtrack
+    // polynomially on an unclosed fence (CodeQL js/polynomial-redos). Trim instead.
+    const fenced = trimmed.match(/```(?:json)?\n?([\s\S]+?)```/);
     if (fenced && fenced[1]) {
       try {
-        return JSON.parse(fenced[1]);
+        return JSON.parse(fenced[1].trim());
       } catch {
         return undefined;
       }

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1924.1
 title: 'fix(pipeline-cli): close the review findings left from the Codex path removal'
-status: To Do
+status: Done
 assignee: []
 created_date: '2027-01-02'
 labels:
