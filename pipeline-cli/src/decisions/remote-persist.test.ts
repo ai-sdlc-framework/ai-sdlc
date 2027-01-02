@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -12,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -32,6 +33,7 @@ import {
   persistDecisionLog,
   type GitRunner,
 } from './remote-persist.js';
+import { writeEscalationFile } from '../hierarchy/escalation-file.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const git = (cwd: string, ...args: string[]): string =>
@@ -426,6 +428,60 @@ describe('sync pull request spacing and ceiling (AISDLC-1344)', () => {
     }
     expect(creates()).toBe(2);
     expect(escalations()).toHaveLength(1);
+  });
+
+  const boardDir = (): string => join(parent, '.ai-sdlc', 'dispatch');
+  const marker = (file: string): string =>
+    join(boardDir(), 'escalations', file.replace(/\.json$/, '.answered'));
+  /** Reach a ceiling of one pull request on day one, leaving its escalation file. */
+  function hitCeiling(): string {
+    writeFileSync(
+      join(parent, '.ai-sdlc', 'decisions-config.yaml'),
+      'syncPrMinIntervalMinutes: 1\nsyncPrMaxPerDay: 1\n',
+    );
+    addDec(parent, 'DEC-0001');
+    persistDecisionLog({ workDir: parent, runner, now: at(0) });
+    addDec(parent, 'DEC-0002');
+    persistDecisionLog({ workDir: parent, runner, now: at(2) });
+    expect(escalations()).toHaveLength(1);
+    return escalations()[0]!;
+  }
+
+  it('a run that opens a pull request after the reset marks the ceiling escalation answered with its number (AISDLC-1893)', () => {
+    const file = hitCeiling();
+    addDec(parent, 'DEC-0003');
+    const next = persistDecisionLog({ workDir: parent, runner, now: at(24 * 60) });
+    expect(next.prUrl).toBeDefined();
+    expect(readFileSync(marker(file), 'utf8')).toContain('pull request #1 ');
+  });
+
+  it('a run from another worktree closes the escalation on the main checkout board (AISDLC-1893)', () => {
+    const file = hitCeiling();
+    const wt = join(root, 'wt');
+    git(parent, 'worktree', 'add', '--detach', wt);
+    addDec(wt, 'DEC-0003');
+    expect(persistDecisionLog({ workDir: wt, runner, now: at(24 * 60) }).prUrl).toBeDefined();
+    expect(existsSync(marker(file))).toBe(true);
+  });
+
+  it('a run still stopped by the ceiling leaves the escalation open (AISDLC-1893)', () => {
+    const file = hitCeiling();
+    addDec(parent, 'DEC-0003');
+    expect(persistDecisionLog({ workDir: parent, runner, now: at(10) }).prUrl).toBeUndefined();
+    expect(existsSync(marker(file))).toBe(false);
+  });
+
+  it('a decisions-sync escalation with another cause stays open (AISDLC-1893)', () => {
+    const { file } = writeEscalationFile({
+      boardDir: boardDir(),
+      taskId: 'decisions-sync',
+      message: 'decisions sync push was rejected',
+      now: at(0)(),
+      run: () => ({ status: 0, stdout: '', stderr: '' }),
+    });
+    addDec(parent, 'DEC-0001');
+    expect(persistDecisionLog({ workDir: parent, runner, now: at(1) }).prUrl).toBeDefined();
+    expect(existsSync(marker(basename(file)))).toBe(false);
   });
 
   it('reads the interval from the decisions config instead of the default', () => {

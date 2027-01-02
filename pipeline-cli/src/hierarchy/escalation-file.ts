@@ -212,6 +212,38 @@ export function notifyEscalation(
   return true;
 }
 
+/**
+ * Mark answered every open file of one task whose `message` matches, with the reason in the `.answered`
+ * marker (AISDLC-1893): the condition the file reported is over. Returns the names marked.
+ */
+export function answerEscalationFiles(
+  boardDir: string,
+  taskId: string,
+  message: RegExp,
+  reason: string,
+  now: Date,
+): string[] {
+  const dir = path.join(boardDir, 'escalations');
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const answered: string[] = [];
+  for (const name of names) {
+    if (!name.startsWith(`${taskId}-`) || !/^\d+\.json$/.test(name.slice(taskId.length + 1)))
+      continue;
+    const marker = `${name.slice(0, -'.json'.length)}.answered`;
+    if (names.includes(marker)) continue;
+    const body = readJson(path.join(dir, name));
+    if (!body || body.answeredAt || !message.test(String(body.message))) continue;
+    writeFileSync(path.join(dir, marker), `${reason} (closed ${now.toISOString()})\n`, 'utf-8');
+    answered.push(name);
+  }
+  return answered;
+}
+
 /** A `CANARY-*` escalation file older than one canary interval is closed even when it is the newest. */
 export const CANARY_STALE_MS = 24 * 60 * 60 * 1000;
 
