@@ -147,9 +147,11 @@ describe('scope under manual', () => {
     },
   );
 
-  it('adds the package of an untracked file pnpm does not report', async () => {
-    const s = scenario({ changed: ['other/src/new.ts'] });
+  it('asks pnpm for the package of an untracked file', async () => {
+    const s = scenario({ changed: [], affected: ['other'] });
+    s.fr.on(/ls-files/, ok('other/src/new.ts\n'));
     expect((await s.run()).scopePackages).toEqual(['other']);
+    expect(s.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain('...{./other}');
   });
 
   it.each([
