@@ -178,6 +178,25 @@ export function writeBatchBrief(
   return dest;
 }
 
+/**
+ * AISDLC-1994: why {@link writeAutoBrief} or {@link writeBatchBrief} wrote nothing for `taskFiles`
+ * at `boardDir` under the brief name `name` (without `.md`).
+ */
+export function noBriefReason(
+  repo: string,
+  taskFiles: readonly string[],
+  name: string,
+  boardDir: string,
+): string {
+  const blocked = readBlockedPaths(repo);
+  const briefable = taskFiles.some((file) => {
+    const raw = readFileSync(file, 'utf8');
+    return readDispatchFacts(raw)?.eligible && !blockedOnlyPaths(raw, blocked);
+  });
+  if (briefable) return `${path.join(briefsDir(boardDir), `${name}.md`)} already exists`;
+  return 'no task is dispatchable (dispatchable: false, blocked.reason, finished status, no task id in the frontmatter, or only blockedPaths referenced)';
+}
+
 /** A dependency an unbriefed task waits on; `missing` when no task file has that id. */
 export interface WaitingDependency {
   id: string;
