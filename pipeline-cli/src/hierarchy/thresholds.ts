@@ -15,6 +15,12 @@ export const DEFAULT_CONTEXT_THRESHOLDS: Record<HierarchyRole, number> = {
   executor: 120_000,
 };
 
+/**
+ * Multiple of the role's threshold that is the upper limit of a session's context (AISDLC-2002). Same
+ * value as the hooks module's compaction ceiling (`CEILING_FACTOR` in `hooks/hierarchy/executor.ts`).
+ */
+export const ROTATE_CEILING_FACTOR = 1.5;
+
 /** Config file read for threshold overrides. */
 export function configPath(boardDir: string): string {
   return path.join(boardDir, 'config.json');

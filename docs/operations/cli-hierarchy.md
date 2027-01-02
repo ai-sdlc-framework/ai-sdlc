@@ -1240,6 +1240,13 @@ request (step 4); the module no longer calls `handoff mark` or `verify`.
    the desktop notification and reports `restart <name> (over-context): escalated` to the planner.
    It never restarts an over-context session (AISDLC-1465): the restart types `/exit` into the pane,
    and rotation types nothing.
+
+   **An executor waiting on its reviewers (AISDLC-2002).** It reads as `unknown` and can only rotate
+   when its turn ends. While its state is `unknown`, its claim is in phase `awaiting-reviewers`, the
+   claim heartbeat is younger than 30 minutes and its context is under 1.5 times the threshold, the
+   lapsed grace raises no alarm. Every later tick checks again, so a stale heartbeat or a context at
+   that limit files the one decision then.
+
    **Alert.** The tick records when it first saw each session over its threshold (`overSince` in the
    loop state). `cli-hierarchy status` prints
    `ALERT: <name> has been over its context threshold since <iso> (<N> s) and no module rotation was

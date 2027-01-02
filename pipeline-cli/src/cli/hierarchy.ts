@@ -1980,8 +1980,13 @@ export async function runHierarchyCli(
           reviewTurnBudget,
         } = await import('../hierarchy/turn-budget.js');
         const { loadUsageConfig } = await import('../usage/usage-config.js');
-        const { busyBeyondPane, dispatchHandoff, escalateRotation, requestRotate } =
-          await import('./hierarchy-rotation.js');
+        const {
+          busyBeyondPane,
+          dispatchHandoff,
+          escalateRotation,
+          requestRotate,
+          rotationProgress,
+        } = await import('./hierarchy-rotation.js');
         const { withdrawGoneRotations } = await import('../hierarchy/handoff-proof.js');
 
         // AISDLC-1096: the watch scheduler stands in for a silent host; it ticks only when the
@@ -2166,6 +2171,7 @@ export async function runHierarchyCli(
                     : r.state,
                 ...(r.inflightTask ? { inflightTask: r.inflightTask } : {}),
                 ...(r.overThreshold ? { overThreshold: true } : {}),
+                ...rotationProgress(deps.boardDir, r),
                 ...(r.tmuxTimedOut ? { tmuxTimedOut: true } : {}),
               })),
             restartSession: async (name) => {

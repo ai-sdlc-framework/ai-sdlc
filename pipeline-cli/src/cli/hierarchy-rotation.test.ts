@@ -5,11 +5,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { writeHeartbeat } from '../dispatch/board.js';
 import { listDecisions } from '../decisions/projection.js';
 import { markRotation, rotationLogPath } from '../hierarchy/handoff-proof.js';
 import type { HierarchyDeps } from '../hierarchy/index.js';
 import { writeRoster } from '../hierarchy/roster.js';
-import { escalateRotation } from './hierarchy-rotation.js';
+import { escalateRotation, rotationProgress } from './hierarchy-rotation.js';
 
 const T0 = new Date('2026-11-26T21:45:28.000Z');
 const NAME = 'executor-alpha';
@@ -88,5 +89,44 @@ describe('escalateRotation (AISDLC-1793)', () => {
   it('escalates when no rotation request is recorded', () => {
     expect(escalateRotation(deps, tmp, NAME)).toBeDefined();
     expect(log()).toContain('no rotation request is recorded');
+  });
+});
+
+describe('rotationProgress (AISDLC-2002)', () => {
+  const row = {
+    entry: { role: 'executor' as const },
+    inflightTask: 'AISDLC-1',
+    phase: 'awaiting-reviewers',
+    contextTokens: 121_000,
+    overThreshold: true,
+  };
+
+  it('reports nothing for a session under its threshold', () => {
+    expect(rotationProgress(boardDir, { ...row, overThreshold: false })).toEqual({});
+  });
+
+  it('reports the phase and heartbeat of the claim, and the upper limit', () => {
+    mkdirSync(path.join(boardDir, 'inflight'), { recursive: true });
+    writeFileSync(path.join(boardDir, 'inflight', 'AISDLC-1.dispatch.json'), '{}');
+    writeHeartbeat(boardDir, {
+      schemaVersion: 'v1',
+      taskId: 'AISDLC-1',
+      workerId: NAME,
+      startedAt: T0.toISOString(),
+      lastHeartbeat: T0.toISOString(),
+    });
+    expect(rotationProgress(boardDir, row)).toEqual({
+      phase: 'awaiting-reviewers',
+      lastHeartbeat: T0.toISOString(),
+    });
+    expect(rotationProgress(boardDir, { ...row, contextTokens: 180_000 })).toMatchObject({
+      overCeiling: true,
+    });
+  });
+
+  it('omits what it cannot read', () => {
+    expect(
+      rotationProgress(boardDir, { entry: { role: 'executor' }, overThreshold: true }),
+    ).toEqual({});
   });
 });
