@@ -65,7 +65,7 @@ Migration guide: docs/operations/claude-cli-spawner-removed.md
 ```
 AI_SDLC_ORCHESTRATOR_SPAWNER=claude-cli is no longer supported. The `claude-cli`
 inline-manifest spawner was removed in RFC-0041 Phase 3.3 (AISDLC-377.6). Set
-AI_SDLC_ORCHESTRATOR_SPAWNER=claude (default), api-key, or codex, or unset it.
+AI_SDLC_ORCHESTRATOR_SPAWNER=claude (default), api-key, or copilot, or unset it.
 See docs/operations/claude-cli-spawner-removed.md.
 ```
 

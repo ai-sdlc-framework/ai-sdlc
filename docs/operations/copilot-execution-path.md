@@ -230,8 +230,8 @@ TTY consideration:
    through unmodified so whichever auth path the operator's machine
    uses works. Tests inject a mock so no real auth is required.
 3. **Streaming stdout + stderr.** Use `child_process.spawn` (not
-   `execFile`) so large transcripts don't buffer in memory. Same
-   pattern as `subprocessCodexSpawnAgent()`. The `output` field on
+   `execFile`) so large transcripts don't buffer in memory. The
+   `output` field on
    `CopilotSpawnAgentResponse` accumulates the full transcript;
    `parsed` is set when the bridge extracts a JSON envelope.
 4. **Per-call timeout.** Honour `request.timeoutMs` — default 30

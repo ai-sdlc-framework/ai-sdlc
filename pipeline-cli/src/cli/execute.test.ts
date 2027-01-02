@@ -1056,6 +1056,18 @@ describe('CLI router integration — `execute` subcommand', () => {
     expect(readFileSync(taskPath, 'utf8')).toBe(before);
   });
 
+  it('execute --spawner codex parsed through the command names the driver (AISDLC-1924)', async () => {
+    const errors: string[] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args.join(' '));
+    };
+    process.argv = ['node', 'ai-sdlc-pipeline', 'execute', 'AISDLC-300', '--spawner', 'codex'];
+
+    await expect((async () => buildCli().parseAsync())()).rejects.toThrow(/process\.exit/);
+
+    expect([...errors, ...stderrChunks].join('\n')).toContain('codex-run --task');
+  });
+
   it('dry-run path emits a plan envelope', async () => {
     writeTaskFile(tmp, { id: 'AISDLC-300', title: 'cli dry run', status: 'To Do' });
     process.argv = [

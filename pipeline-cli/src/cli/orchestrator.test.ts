@@ -136,6 +136,30 @@ function fakeAdapters(ids: string[]): OrchestratorAdapters {
   };
 }
 
+function umbrellaRecordingAdapters(taskId: string): {
+  adapters: OrchestratorAdapters;
+  calls: string[];
+} {
+  const calls: string[] = [];
+  const adapters: OrchestratorAdapters = {
+    ...noHostProbes,
+    logger: silentLogger(),
+    sleep: () => Promise.resolve(),
+    frontier: () => [{ id: taskId, title: taskId }],
+    escalate: async () => {},
+    umbrellaExecutor: async (id, spawnerKind) => {
+      calls.push(`${id}:${spawnerKind}`);
+      return { ok: true, pipeline: approvedResult(id) };
+    },
+    graphLoader: () => ({ nodes: new Map(), openIds: [], completedIds: [] }),
+    taskLabelsLoader: () => [],
+    calibrationLogPath: '/nonexistent-bypass.jsonl',
+    // AISDLC-363 — skip the parent-branch guard in tests (no real git state).
+    parentBranchGuard: async () => {},
+  };
+  return { adapters, calls };
+}
+
 describe('cli-orchestrator router', () => {
   describe('start', () => {
     it('refuses to start when AI_SDLC_AUTONOMOUS_ORCHESTRATOR=off (post-AISDLC-411 opt-out)', async () => {
@@ -158,6 +182,26 @@ describe('cli-orchestrator router', () => {
       expect(out.ok).toBe(true);
       expect(out.mode).toBe('start');
       expect(out.ticksRun).toBe(2);
+    });
+
+    it('threads --spawner copilot into start umbrella dispatch', async () => {
+      process.env[ORCHESTRATOR_FLAG] = 'experimental';
+      const { adapters, calls } = umbrellaRecordingAdapters('AISDLC-START-COPILOT');
+      setArgv(
+        'start',
+        '--max-ticks',
+        '1',
+        '--tick-interval-sec',
+        '0',
+        '--max-concurrent',
+        '1',
+        '--spawner',
+        'copilot',
+      );
+
+      await buildOrchestratorCli(adapters).parseAsync();
+
+      expect(calls).toEqual(['AISDLC-START-COPILOT:copilot']);
     });
 
     it('rejects --spawner codex on start and names the driver (AISDLC-1924)', async () => {
@@ -193,6 +237,16 @@ describe('cli-orchestrator router', () => {
       expect(out.ok).toBe(true);
       expect(out.mode).toBe('tick');
       expect(out.tick.dispatched).toEqual(['AISDLC-Z']);
+    });
+
+    it('threads --spawner copilot into tick umbrella dispatch', async () => {
+      process.env[ORCHESTRATOR_FLAG] = 'experimental';
+      const { adapters, calls } = umbrellaRecordingAdapters('AISDLC-TICK-COPILOT');
+      setArgv('tick', '--max-concurrent', '1', '--spawner', 'copilot');
+
+      await buildOrchestratorCli(adapters).parseAsync();
+
+      expect(calls).toEqual(['AISDLC-TICK-COPILOT:copilot']);
     });
 
     it('rejects --spawner codex on tick and names the driver (AISDLC-1924)', async () => {

@@ -464,6 +464,13 @@ describe('normalizeReviewerVerdict', () => {
 });
 
 describe('tryParseJson', () => {
+  it('parses an unclosed fence with a long whitespace run in linear time (AISDLC-1924.1)', () => {
+    const input = '```' + ' '.repeat(100_000) + 'x';
+    const started = performance.now();
+    expect(tryParseJson(input)).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('returns parsed JSON for clean input', () => {
     expect(tryParseJson('{"a":1}')).toEqual({ a: 1 });
   });
