@@ -36,6 +36,9 @@ interface World {
   /** Base copy of any changed RFC file. */
   rfc?: string;
   gate: string | null;
+  tier?: 'none' | 'isolated';
+  /** The independence policy on main; absent reads as a 404. */
+  independencePolicy?: string;
   fail?: string;
   mergeCode: number;
 }
@@ -85,7 +88,7 @@ function fake(w: World) {
         name,
         harness: 'ucvg-sandbox',
         model: '',
-        independenceTier: 'isolated' as const,
+        independenceTier: w.tier ?? ('isolated' as const),
         verdict: 'approved' as const,
       })),
       coverage: { policy: 'p', required: names, satisfied: true },
@@ -112,6 +115,9 @@ function fake(w: World) {
     if (w.rfc && key.includes('contents/spec/rfcs/')) return w.rfc;
     if (key.includes('git/ref/heads/main')) return JSON.stringify({ type: 'commit', sha: MAIN });
     if (key.includes('contents/.ai-sdlc/agent-role.yaml')) return POLICY;
+    if (w.independencePolicy && key.includes('contents/.ai-sdlc/independence-policy.yaml')) {
+      return w.independencePolicy;
+    }
     if (key.includes('contents/.ai-sdlc/untrusted-pr-gate.yaml')) {
       return w.gate ?? { stdout: '', stderr: '404', code: 1 };
     }
@@ -171,6 +177,21 @@ describe('runForkMerge', () => {
     expect(merges()).toEqual([
       ['pr', 'merge', '7', '--squash', '--match-head-commit', HEAD, '--repo', 'o/r'],
     ]);
+  });
+
+  it.each<[string, Partial<World>, string]>([
+    [
+      'a record below the policy tier on main',
+      { independencePolicy: 'requiredTier: attested\n', tier: 'none' },
+      'tier-short',
+    ],
+    ['a malformed policy', { independencePolicy: 'requiredTier: atested\n' }, 'could not read'],
+    ['an unreadable policy', { fail: 'independence-policy.yaml' }, 'could not read'],
+  ])('refuses %s', async (_label, over, reason) => {
+    const { r, merges } = await run(world(over));
+    expect(r.eligibility.eligible).toBe(false);
+    expect(r.eligibility.reason).toContain(reason);
+    expect(merges()).toEqual([]);
   });
 
   it('refuses --arm and a dry run never merges', async () => {

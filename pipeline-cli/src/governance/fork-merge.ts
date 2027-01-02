@@ -10,6 +10,11 @@
  * @module governance/fork-merge
  */
 
+import {
+  INDEPENDENCE_POLICY_PATH,
+  parseIndependencePolicyYaml,
+  type IndependenceTier,
+} from '../attestation/independence-policy.js';
 import { judgeVerdictRecord } from '../attestation/verdict-check.js';
 import {
   LEAVES_FILE,
@@ -172,11 +177,40 @@ function snapshotRefusal(pr: PrSnapshot): string | null {
   return null;
 }
 
+/**
+ * AISDLC-1933.1: the tier main's independence policy requires. Only a 404 reads as no policy;
+ * any other failure, or a malformed file, returns null (fail closed).
+ */
+async function requiredTierOnMain(
+  repoSlug: string,
+  mainSha: string,
+  runner: Runner,
+  cwd?: string,
+): Promise<IndependenceTier | null> {
+  const r = await runner(
+    'gh',
+    [
+      'api',
+      '-H',
+      'Accept: application/vnd.github.raw',
+      `repos/${repoSlug}/contents/${INDEPENDENCE_POLICY_PATH}?ref=${mainSha}`,
+    ],
+    { cwd, allowFailure: true },
+  );
+  if (r.code !== 0) return /\b404\b/.test(r.stderr) ? 'none' : null;
+  try {
+    return parseIndependencePolicyYaml(r.stdout, INDEPENDENCE_POLICY_PATH).requiredTier;
+  } catch {
+    return null;
+  }
+}
+
 /** Refusal from the verdict record itself: green alone does not prove a review (docs-only PRs). */
 async function verdictRefusal(args: {
   prNumber: number;
   repoSlug: string;
   headSha: string;
+  mainSha: string;
   runner: Runner;
   cwd?: string;
 }): Promise<string | null> {
@@ -210,7 +244,12 @@ async function verdictRefusal(args: {
   if (parsed.subject.repository.toLowerCase() !== repoSlug.toLowerCase()) {
     return none(`the record is for repository ${parsed.subject.repository}`);
   }
+  const requiredTier = await requiredTierOnMain(repoSlug, args.mainSha, runner, cwd);
+  if (requiredTier === null) {
+    return `could not read ${INDEPENDENCE_POLICY_PATH} from main — refusing (fail-closed)`;
+  }
   const judged = judgeVerdictRecord(parsed, leaves, {
+    requiredTier,
     headSha,
     pullRequest: args.prNumber,
     changedPaths: null,
@@ -331,7 +370,7 @@ export async function runForkMerge(opts: RunForkMergeOptions): Promise<RunMergeI
   const { snapshot } = first;
   const headSha = snapshot.headRefOid;
 
-  const unreviewed = await verdictRefusal({ prNumber, repoSlug, headSha, runner, cwd });
+  const unreviewed = await verdictRefusal({ prNumber, repoSlug, headSha, mainSha, runner, cwd });
   if (unreviewed) return refuse(unreviewed);
 
   const listed = await fetchChangedFilesDetailed(mainSha, headSha, repoSlug, runner, cwd);

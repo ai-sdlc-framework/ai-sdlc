@@ -27,7 +27,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { makeCarryForward } from '../attestation/verdict-cli.js';
+import { requiredTierAt } from '../attestation/independence-policy.js';
+import { carryForwardAtTier, headRecordMeetsTier } from '../attestation/verdict-cli.js';
 import type { Runner } from '../runtime/exec.js';
 import { verdictRefName } from '../attestation/verdict-record.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
@@ -79,7 +80,7 @@ const FIRED_RETENTION_MS = 30 * 86_400_000;
 const READY_FLIP_WINDOW_MS = 60_000;
 const DRAFT_ONLY_JOB = 'Detect Changes';
 
-export type HeadVerdictProbe = 'present' | 'carried' | 'missing' | 'unknown';
+export type HeadVerdictProbe = 'present' | 'carried' | 'missing' | 'tier-short' | 'unknown';
 
 export interface WorkflowRun {
   id: string;
@@ -200,20 +201,32 @@ function defaultHeadVerdict(
     const cwd = deps.workDir;
     const ls = run('git', ['ls-remote', 'origin', verdictRefName(sha)], { cwd, env: deps.env });
     if (ls.status !== 0) return 'unknown';
-    if (ls.stdout.trim()) return 'present';
-    // The carry-forward replay needs the head's commits and the merge-base with the target.
-    const fetched = run('git', ['fetch', 'origin', `refs/pull/${pr}/head`], { cwd, env: deps.env });
-    if (fetched.status !== 0) return 'unknown';
-    const base = run('git', ['merge-base', `origin/${resolveTargetBranch(cwd)}`, sha], {
-      cwd,
-      env: deps.env,
-    });
-    if (base.status !== 0 || !base.stdout.trim()) return 'unknown';
     const asyncRunner: Runner = async (cmd, args, o) => {
       const r = run(cmd, args, { cwd: o?.cwd ?? cwd, env: deps.env });
       return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
     };
-    const carried = await makeCarryForward(asyncRunner, cwd, base.stdout.trim(), pr)(sha);
+    const target = `origin/${resolveTargetBranch(cwd)}`;
+    // AISDLC-1933.1: a record below the base policy's tier is not a review.
+    const requiredTier = () => requiredTierAt(asyncRunner, cwd, target);
+    if (ls.stdout.trim()) {
+      const tier = await requiredTier();
+      if (tier === null) return 'unknown';
+      return (await headRecordMeetsTier(asyncRunner, cwd, sha, tier)) ? 'present' : 'tier-short';
+    }
+    // The carry-forward replay needs the head's commits and the merge-base with the target.
+    const fetched = run('git', ['fetch', 'origin', `refs/pull/${pr}/head`], { cwd, env: deps.env });
+    if (fetched.status !== 0) return 'unknown';
+    const base = run('git', ['merge-base', target, sha], { cwd, env: deps.env });
+    if (base.status !== 0 || !base.stdout.trim()) return 'unknown';
+    const carried = await carryForwardAtTier(
+      asyncRunner,
+      cwd,
+      base.stdout.trim(),
+      pr,
+      // An unreadable policy is read as `none` here: a head with no record at all still alarms.
+      (await requiredTier()) ?? 'none',
+      sha,
+    );
     return carried ? 'carried' : 'missing';
   };
 }
@@ -428,7 +441,12 @@ async function candidates(
     if (!sha || p.isDraft) continue;
     const verdictCheck = rollupOf(p).find((c) => c.name === VERDICT_CHECK_NAME && running(c));
     const vKey = `push-before-verdict/${p.number}/${sha}`;
-    if (verdictCheck && !state.fired[vKey] && (await headVerdict(sha, p.number)) === 'missing') {
+    const probe = verdictCheck && !state.fired[vKey] ? await headVerdict(sha, p.number) : undefined;
+    if (verdictCheck && (probe === 'missing' || probe === 'tier-short')) {
+      const why =
+        probe === 'missing'
+          ? `refs/ai-sdlc/verdicts/${sha} does not exist on origin and no earlier verdict carries forward`
+          : `the record at refs/ai-sdlc/verdicts/${sha} is below the required independence tier`;
       const source = deps.pushSource?.(p.number, sha) ?? 'unknown';
       const summary = `PR #${p.number} head ${sha.slice(0, 9)} was pushed before it had a review verdict; the "Review verdict" check will fail`;
       out.push({
@@ -437,7 +455,7 @@ async function candidates(
         pr: p.number,
         summary,
         summaryPrefix: summary,
-        body: `PR #${p.number} (${p.headRefName}) head ${sha}: the "${VERDICT_CHECK_NAME}" check is ${verdictCheck.status}, refs/ai-sdlc/verdicts/${sha} does not exist on origin and no earlier verdict carries forward.\nPush that caused it: ${source}.`,
+        body: `PR #${p.number} (${p.headRefName}) head ${sha}: the "${VERDICT_CHECK_NAME}" check is ${verdictCheck.status}, ${why}.\nPush that caused it: ${source}.`,
       });
     }
     for (const d of duplicateRuns(p)) {

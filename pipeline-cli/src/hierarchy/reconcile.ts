@@ -60,6 +60,7 @@ import {
   PR_HOLD_LABEL,
 } from '../governance/merge-if-eligible.js';
 import { securityAlwaysFrom } from '../attestation/review-coverage.js';
+import { loadIndependencePolicyAtSync } from '../attestation/independence-policy.js';
 import { judgeVerdictRecord } from '../attestation/verdict-check.js';
 import { LEAVES_FILE, RECORD_FILE, VerdictRecordSchema } from '../attestation/verdict-record.js';
 import { isReviewAuthorityHold } from '../governance/rfc-review-authorities.js';
@@ -2192,7 +2193,18 @@ function verdictValidDespiteRedCheck(
   const record = VerdictRecordSchema.safeParse(parse<unknown>(text));
   if (!record.success) return false;
   const config = run('git', ['show', `origin/${pr.baseRef}:.ai-sdlc/review-config.yaml`], { cwd });
+  // AISDLC-1933.1: a rerun cannot turn a record below the base policy's tier green.
+  let requiredTier;
+  try {
+    requiredTier = loadIndependencePolicyAtSync((args) => {
+      const r = run('git', args, { cwd });
+      return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+    }, `origin/${pr.baseRef}`).requiredTier;
+  } catch {
+    return false;
+  }
   return judgeVerdictRecord(record.data, leaves, {
+    requiredTier,
     headSha: pr.headSha,
     pullRequest: pr.number,
     changedPaths: pr.files.length > 0 && pr.files.length < PR_FILES_PAGE ? pr.files : null,

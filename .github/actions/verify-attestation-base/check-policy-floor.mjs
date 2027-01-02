@@ -4,10 +4,9 @@
  *
  * Optional consumer-workflow guard: the `required-independence-tier` workflow
  * input is a FLOOR on the BASE-branch `.ai-sdlc/independence-policy.yaml`
- * `requiredTier`. It does not evaluate the envelope (that is
- * `cli-attestation independence-policy`'s job) and never parses `verify`
- * output; it only stops a consumer policy file from being weaker than the
- * floor the workflow caller asked for.
+ * `requiredTier`. It does not evaluate the verdict record (that is
+ * `cli-attestation verdict-check`'s job); it only stops a consumer policy
+ * file from being weaker than the floor the workflow caller asked for.
  *
  * Usage: node check-policy-floor.mjs --repo-root <dir> --floor <none|attested|isolated>
  */

@@ -12,6 +12,7 @@ import { findCarriedVerdict, type ReplaySubject } from './clean-replay.js';
 import {
   INDEPENDENCE_POLICY_PATH,
   loadIndependencePolicyAt,
+  meetsTier,
   stricterTier,
 } from './independence-policy.js';
 import { securityReviewAlwaysAt } from './review-coverage.js';
@@ -20,6 +21,7 @@ import {
   RECORD_FILE,
   VERDICT_REF_PREFIX,
   VerdictRecordSchema,
+  readVerdictRecord,
   type IndependenceTier,
 } from './verdict-record.js';
 
@@ -142,15 +144,18 @@ const subjectsOf = (records: CachedRecord[]): ReplaySubject[] =>
 
 /**
  * Approved records for earlier heads of the same PR, newest first (best effort, never throws).
- * One batched fetch per process window serves every caller (AISDLC-1592).
+ * One batched fetch per process window serves every caller (AISDLC-1592). AISDLC-1933.1: records
+ * below `requiredTier` are left out; null (an unreadable policy) leaves out every record.
  */
 export async function listEarlierSubjects(
   runner: Runner,
   cwd: string,
   headSha: string,
   pullRequest: number | undefined,
+  requiredTier: IndependenceTier | null = 'none',
 ): Promise<ReplaySubject[]> {
-  return subjectsOf(await earlierRecords(runner, cwd, headSha, pullRequest));
+  const records = await earlierRecords(runner, cwd, headSha, pullRequest);
+  return subjectsOf(records.filter((r) => meetsTier(r.lowestTier, requiredTier)));
 }
 
 /**
@@ -168,7 +173,7 @@ export function makeCarryForward(
 ): (headSha: string) => Promise<{ from: string; lowestTier: IndependenceTier } | null> {
   return async (headSha) => {
     const earlier = await earlierRecords(runner, cwd, headSha, pullRequest);
-    const meets = (r: CachedRecord) => stricterTier(r.lowestTier, requiredTier) === r.lowestTier;
+    const meets = (r: CachedRecord) => meetsTier(r.lowestTier, requiredTier);
     for (const group of [earlier.filter(meets), earlier.filter((r) => !meets(r))]) {
       if (group.length === 0) continue;
       try {
@@ -187,6 +192,39 @@ export function makeCarryForward(
     }
     return null;
   };
+}
+
+/**
+ * AISDLC-1933.1: {@link makeCarryForward} for a local reader, which has no `tier-short` code to
+ * report: only a record that meets `requiredTier` counts.
+ */
+export async function carryForwardAtTier(
+  runner: Runner,
+  cwd: string,
+  baseSha: string,
+  pullRequest: number | undefined,
+  requiredTier: IndependenceTier | null,
+  headSha: string,
+): Promise<{ from: string } | null> {
+  if (requiredTier === null) return null;
+  const carry = makeCarryForward(runner, cwd, baseSha, pullRequest, requiredTier);
+  const carried = await carry(headSha);
+  return carried && meetsTier(carried.lowestTier, requiredTier) ? carried : null;
+}
+
+/**
+ * AISDLC-1933.1: whether the remote's record on `headSha` meets `requiredTier`. With no
+ * requirement the ref's existence is enough, so the record is not read.
+ */
+export async function headRecordMeetsTier(
+  runner: Runner,
+  cwd: string,
+  headSha: string,
+  requiredTier: IndependenceTier | null,
+): Promise<boolean> {
+  if (requiredTier === 'none') return true;
+  const held = await readVerdictRecord(runner, cwd, headSha);
+  return held !== null && meetsTier(lowestReviewerTier(held.record.reviewers), requiredTier);
 }
 
 /** Run the check and post the `ai-sdlc/attestation` status. */

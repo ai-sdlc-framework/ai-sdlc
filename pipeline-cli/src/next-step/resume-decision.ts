@@ -188,6 +188,8 @@ async function decide(
     return decideFromRecord(ctx, cwd, opts, verdict.from, why);
   }
 
+  if (verdict.status === 'tier-short') return FULL;
+
   const head = verdict.headSha || ((await git(['rev-parse', 'HEAD']))?.trim() ?? '');
   // AISDLC-1220: the baseline is chosen among earlier approved heads of THIS PR only; no PR, no delta.
   const pullRequest =
@@ -195,7 +197,10 @@ async function decide(
   if (pullRequest === null) return FULL;
   const earlierHeads =
     opts.earlierHeads ??
-    (async (c, d, h, pr) => (await listEarlierSubjects(c.runner, d, h, pr)).map((x) => x.headSha));
+    (async (c, d, h, pr) => {
+      const tier = verdict.status === 'missing' ? verdict.requiredTier : undefined;
+      return (await listEarlierSubjects(c.runner, d, h, pr, tier)).map((x) => x.headSha);
+    });
   let lastHead: string | null = null;
   for (const candidate of await earlierHeads(ctx, cwd, head, pullRequest)) {
     // Records name their PR (PR 0 is no record, AISDLC-1270); a baseline must also be an

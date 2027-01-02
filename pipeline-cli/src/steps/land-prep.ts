@@ -127,7 +127,8 @@ export async function landPrep(opts: LandPrepOptions): Promise<LandPrepResult> {
         conflictingFiles: [],
         ...base,
         reviewRequired: true,
-        reason: 'the rebase changed the patch: needs a review round before its one push',
+        reason:
+          'the rebase changed the patch, or no record meets the required tier: needs a review round before its one push',
       };
     }
     carriedFrom = carried.from;

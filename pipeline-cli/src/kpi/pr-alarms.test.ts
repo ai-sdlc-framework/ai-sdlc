@@ -245,6 +245,25 @@ describe('runPrAlarmTick', () => {
     expect(r.alarms.map((a) => a.cause)).toEqual(['push-before-verdict']);
   });
 
+  it('default probe: a record below the base policy tier is not a review', async () => {
+    const run: GitRunner = (_cmd, args) => {
+      const ok = (stdout: string) => ({ status: 0, stdout, stderr: '' });
+      if (args[0] === 'ls-remote') return ok('abc\trefs/x');
+      if (args[0] === 'ls-tree') return ok('blob\n');
+      if (args[0] === 'show' && args[1]!.endsWith('independence-policy.yaml')) {
+        return ok('requiredTier: attested\n');
+      }
+      // The record cannot be read back, so it cannot meet the tier.
+      return { status: 1, stdout: '', stderr: '' };
+    };
+    snapshot([pr({ statusCheckRollup: [{ name: VERDICT_CHECK_NAME, status: 'QUEUED' }] })]);
+    const r = await runPrAlarmTick({ ...deps({ runner: run }), headVerdict: undefined });
+    expect(r.alarms.map((a) => a.cause)).toEqual(['push-before-verdict']);
+    expect(listDecisions({ workDir: work }).decisions.at(-1)?.spec.body).toContain(
+      'below the required independence tier',
+    );
+  });
+
   // AISDLC-1668
   const check = (name: string, run: number) => ({
     name,
