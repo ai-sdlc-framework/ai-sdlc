@@ -86,13 +86,20 @@ function cli(name: 'cli-runs' | 'cli-logs', ...args: string[]): Record<string, u
   return JSON.parse(r.stdout) as Record<string, unknown>;
 }
 
+/** The token figures of `cli-runs` (AISDLC-1907) are not part of the control contract. */
+function withoutTokens(printed: unknown): Record<string, unknown> {
+  const { tokens, tokensByAgentType: _byType, ...rest } = printed as Record<string, unknown>;
+  expect(tokens).toBe('not recorded');
+  return rest;
+}
+
 describe('the run calls return what the commands print (AC1, AC2)', () => {
   it('runs.list as cli-runs list', async () => {
     const res = await client.call('runs.list', {});
     if (!res.ok) throw new Error(res.reason);
     const printed = cli('cli-runs', 'list');
     expect(res.items).toHaveLength(1);
-    expect(res.items).toEqual(printed['runs']);
+    expect(res.items).toEqual((printed['runs'] as unknown[]).map(withoutTokens));
     expect(res.recordedSince).toBe(printed['recordedSince']);
     const none = await client.call('runs.list', { task: 'AISDLC-9' });
     expect(none).toMatchObject({ ok: true, items: [], total: 0 });
@@ -107,7 +114,7 @@ describe('the run calls return what the commands print (AC1, AC2)', () => {
   it('runs.show as cli-runs show, with the records of cli-logs --trace', async () => {
     const res = await client.call('runs.show', { runId: RUN_ID });
     if (!res.ok) throw new Error(res.reason);
-    expect(res.run).toEqual(cli('cli-runs', 'show', RUN_ID));
+    expect(res.run).toEqual(withoutTokens(cli('cli-runs', 'show', RUN_ID)));
     const records = cli('cli-logs', '--trace', RUN_ID)['records'] as Array<{ msg: string }>;
     expect(records.map((r) => r.msg.split(' ')[0])).toEqual(['first', 'second', 'third']);
     const printed = cli('cli-logs', '--trace', RUN_ID);
